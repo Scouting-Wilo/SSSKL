@@ -26,7 +26,7 @@ To check that the key is stored:
 dotnet user-secrets list --project SSSKL.Web
 ```
 
-User-secrets are loaded in the Development environment, so the key also applies when you start the stack with `dotnet run --project SSSKL.AppHost`.
+User-secrets are loaded in the Development environment, so the key also applies when you start the stack with `dotnet run --project Backend/SSSKL.AppHost`.
 
 ## Production (Azure App Service)
 

@@ -6,7 +6,7 @@ var db = sql.AddDatabase("db");
 var storage = builder.AddAzureStorage("storage").RunAsEmulator(c => c.WithDataVolume());
 var blobs = storage.AddBlobs("blobs");
 
-var backend = builder.AddProject<Projects.SSSKL_Web>("ssskl")
+var backend = builder.AddDotnetProject("ssskl", "../SSSKL.Web/SSSKL.Web.csproj")
     .WithEndpoint("http", endpoint =>
     {
         endpoint.Port = 5251;
@@ -17,11 +17,11 @@ var backend = builder.AddProject<Projects.SSSKL_Web>("ssskl")
     .WaitFor(db)
     .WaitFor(blobs);
 
-builder.AddNpmApp("frontend", "../../Frontend")
+// Frontend/Dockerfile is used when publishing.
+builder.AddJavaScriptApp("frontend", "../../Frontend", "start")
     .WithReference(backend)
     .WaitFor(backend)
     .WithHttpsEndpoint(port: 4200, env: "PORT")
-    .WithExternalHttpEndpoints()
-    .PublishAsDockerFile();
+    .WithExternalHttpEndpoints();
 
 await builder.Build().RunAsync();

@@ -1,4 +1,6 @@
 version: 2
+# Groups keep Dependabot to roughly one PR per ecosystem and update type: a dependency lands in the
+# first group it matches. `applies-to: security-updates` groups bundle the security fixes too.
 updates:
   - package-ecosystem: nuget
     directory: /
@@ -7,6 +9,11 @@ updates:
     groups:
       nuget-minor-patch:
         update-types: [minor, patch]
+      nuget-major:
+        update-types: [major]
+      nuget-security:
+        applies-to: security-updates
+        patterns: ["*"]
   - package-ecosystem: npm
     directory: /Frontend
     schedule:
@@ -19,14 +26,33 @@ updates:
         patterns: ["vitest", "@vitest/*"]
       npm-minor-patch:
         update-types: [minor, patch]
+      npm-major:
+        update-types: [major]
+      npm-security:
+        applies-to: security-updates
+        patterns: ["*"]
     ignore:
       # TypeScript is pinned by the @angular/build peer range; bump it together with Angular.
       - dependency-name: typescript
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
+  # fastlane for the store uploads (Mobile/Gemfile)
+  - package-ecosystem: bundler
+    directory: /Mobile
+    schedule:
+      interval: monthly
+    groups:
+      bundler:
+        patterns: ["*"]
+      bundler-security:
+        applies-to: security-updates
+        patterns: ["*"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: monthly
+    groups:
+      github-actions:
+        patterns: ["*"]
   # Base images of Backend/Dockerfile and Frontend/Dockerfile
   - package-ecosystem: docker
     directories: ["/Backend", "/Frontend"]
@@ -40,3 +66,6 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    groups:
+      docker-compose:
+        patterns: ["*"]
