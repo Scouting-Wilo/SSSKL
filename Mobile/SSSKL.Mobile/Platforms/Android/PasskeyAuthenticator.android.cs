@@ -52,16 +52,20 @@ public sealed partial class PasskeyAuthenticator
         public void OnError(Java.Lang.Object? error)
         {
             // The callback hands the GetCredentialException over as a plain Object (Java exceptions are no
-            // Java.Lang.Object in .NET): resolve it to its bound exception type to tell the cases apart.
+            // Java.Lang.Object in .NET). Its bound .NET type can't be trusted (a canceled sheet arrived as the
+            // abstract GetCredentialExceptionInvoker), so tell the cases apart by the exception's type string.
             var exception = error is null
                 ? null
                 : Java.Lang.Object.GetObject<Java.Lang.Throwable>(error.Handle, JniHandleOwnership.DoNotTransfer);
-            Exception result = exception switch
-            {
-                GetCredentialCancellationException => new PasskeyCanceledException(exception.Message),
-                NoCredentialException => new PasskeyUnavailableException(exception.Message),
-                _ => new InvalidOperationException($"Credential Manager failed: {exception?.GetType().Name}: {exception?.Message}", exception),
-            };
+            // XAOBS001: Type is public in androidx.credentials, the binding only flags it as internal-ish API.
+#pragma warning disable XAOBS001
+            var type = (exception as GetCredentialException)?.Type;
+#pragma warning restore XAOBS001
+            var result = CredentialManagerErrors.ToPasskeyException(
+                type,
+                exception?.Class?.Name,
+                exception?.Message,
+                exception);
             completion.TrySetException(result);
         }
     }

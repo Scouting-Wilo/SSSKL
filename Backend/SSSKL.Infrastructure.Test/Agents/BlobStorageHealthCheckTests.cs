@@ -58,6 +58,21 @@ public class BlobStorageHealthCheckTests
     }
 
     [TestMethod]
+    [DataRow(503, "ServerBusy")]
+    [DataRow(500, "InternalError")]
+    [DataRow(429, "TooManyRequests")]
+    public async Task CheckHealthAsync_StorageTransientlyUnavailable_IsDegraded(int status, string errorCode)
+    {
+        _container.ExistsAsync(Arg.Any<CancellationToken>())
+            .ThrowsAsync(new RequestFailedException(status, "The server is busy.", errorCode, null));
+
+        var result = await Check("images");
+
+        result.Status.Should().Be(HealthStatus.Degraded);
+        result.Exception.Should().BeOfType<RequestFailedException>();
+    }
+
+    [TestMethod]
     public async Task CheckHealthAsync_NoContainerConfigured_IsUnhealthy()
     {
         (await Check(null)).Status.Should().Be(HealthStatus.Unhealthy);

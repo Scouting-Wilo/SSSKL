@@ -32,8 +32,11 @@ public static class AntiforgeryRegistrations
     {
         return app.Use(async (context, next) =>
         {
-            // Skip antiforgery for blob image requests to avoid Set-Cookie headers that prevent CDN caching
-            if (context.Request.Path.StartsWithSegments("/api/v1/blob"))
+            // Skip antiforgery for blob image requests to avoid Set-Cookie headers that prevent CDN caching.
+            // Also skip plain-HTTP requests when cookies must be Secure: antiforgery throws for those. Browsers
+            // always arrive over HTTPS (forwarded headers); only platform probes such as App Service's warm-up
+            // request (GET /robots933456.txt to the container) come in over HTTP, and they need no token.
+            if (context.Request.Path.StartsWithSegments("/api/v1/blob") || (secureCookie && !context.Request.IsHttps))
             {
                 await next(context);
                 return;
