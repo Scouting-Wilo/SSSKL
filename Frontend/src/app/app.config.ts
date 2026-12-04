@@ -20,6 +20,8 @@ import { environment } from '../environments/environment';
 import { PwaZoomLockService } from './core/services/pwa-zoom-lock.service';
 import { isEmbedded } from './core/services/embedded.service';
 import * as Sentry from '@sentry/angular';
+import { ChunkReloadErrorHandler } from './core/errors/chunk-reload-error-handler';
+import { WINDOW } from './core/services/app-update.service';
 
 const MyPreset = definePreset(Aura, {
   semantic: {
@@ -44,7 +46,11 @@ export const appConfig: ApplicationConfig = {
     provideAnimationsAsync(),
     provideBrowserGlobalErrorListeners(),
     // Report uncaught errors to Sentry (still logged to the console), and trace route changes.
-    { provide: ErrorHandler, useValue: Sentry.createErrorHandler() },
+    // A lazy chunk that's gone after a deploy reloads the page once instead of being reported.
+    {
+      provide: ErrorHandler,
+      useFactory: () => new ChunkReloadErrorHandler(Sentry.createErrorHandler(), inject(WINDOW))
+    },
     provideAppInitializer(() => { inject(Sentry.TraceService); }),
     provideRouter(routes),
     provideHttpClient(
