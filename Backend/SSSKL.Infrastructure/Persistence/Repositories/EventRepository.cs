@@ -113,6 +113,7 @@ public class EventRepository(IDbContextFactory<ApplicationDbContext> dbContextFa
             .Include(e => e.Image)
             .Include(e => e.RequiredRoles)
             .Include(e => e.Organisers)
+            .AsSplitQuery()
             .SingleOrDefaultAsync(e => e.Id == entity.Id);
 
         if (existing == null)

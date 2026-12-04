@@ -518,8 +518,8 @@ public class EventHandlerTests
 
         await CreateEvent(dto, "creator-id");
 
-        await _eventRepository.Received(1).Add(Arg.Is<Event>(e =>
-            e.Organisers.Select(o => o.UserId).SequenceEqual(new[] { "co-1", "co-2" })));
+        var added = _eventRepository.ReceivedCalls().Single(c => c.GetMethodInfo().Name == nameof(IEventRepository.Add)).GetArguments()[0] as Event;
+        added!.Organisers.Select(o => o.UserId).Should().Equal("co-1", "co-2");
     }
 
     [TestMethod]
