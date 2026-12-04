@@ -582,7 +582,8 @@ public class EventHandlerTests
         _blobStorageAgent.UploadFileToBlobAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Stream>())
             .Returns(new BlobStorageItem { FileName = "f.png", Uri = "https://x/f.png", ContentType = "image/png" });
 
-        await UpdateEventImage(id, "co-1", false, new MemoryStream([1, 2, 3]), "image/png");
+        using var stream = new MemoryStream([1, 2, 3]);
+        await UpdateEventImage(id, "co-1", false, stream, "image/png");
 
         await _eventRepository.Received(1).UpdateImage(id, Arg.Any<EventImage>());
     }
