@@ -35,7 +35,7 @@ npm run e2e:install        # once: Playwright Chromium
 npm run e2e                # Playwright; starts the API (E2E env, :5252) and ng serve (:4300), or reuses running ones
 npx playwright test e2e/pos-order.e2e.ts   # single e2e spec
 ```
-- E2E specs live in `Frontend/e2e/*.e2e.ts` (outside `src/`, so Vitest and Sonar skip them). `auth.setup.ts` stores a logged-in state per role in `e2e/.auth/`; seeded users are mirrored in `e2e/support/users.ts`. Specs run serially against one database and must tolerate data left by earlier runs when servers are reused (assert deltas, use unique names).
+- E2E specs live in `Frontend/e2e/*.e2e.ts` (outside `src/`, so Vitest skips them; Sonar ignores `sonar.sources` and needs the `e2e/**` entry in `sonar.exclusions`). `auth.setup.ts` stores a logged-in state per role in `e2e/.auth/`; seeded users are mirrored in `e2e/support/users.ts`. Specs run serially against one database and must tolerate data left by earlier runs when servers are reused (assert deltas, use unique names).
 - `npm start` and `npm run build` go through `ng-env.js`, which injects `PRIMEUI_LICENSE_KEY` (from the environment or gitignored `Frontend/.env`, see `.env.example`) as a build-time define. The Static Web Apps deploy reads it from the `PRIMEUI_LICENSE_KEY` repo secret; without it the app builds but PrimeUI shows a license banner.
 
 ## Backend architecture
