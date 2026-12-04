@@ -178,6 +178,7 @@ Sentry org `scouting-wilo` (EU region). One project per app: `ssskl-api`, `ssskl
   - Sentry is off in automated browsers (`navigator.webdriver`), so Playwright and Vitest runs don't report.
   - Events carry an `embedded` tag, true inside the mobile app.
 - **Mobile app:** `Sentry.Maui`, set up with `UseSentry` in `MauiProgram.cs`.
+  - Sentry is off on Firebase Test Lab devices (`Services/TestLab`), i.e. Google Play's pre-launch robot, whose own Material classes crash the app there.
 
 **Releases**
 - All three use the app version (the release tag, see below): `SSSKL.Web@<v>`, `SSSKL.Mobile@<v>` and `ssskl-frontend@<v>`. The SPA's is computed in `Frontend/sentry-release.js` (from `APP_VERSION`) and injected by `ng-env.js`.
