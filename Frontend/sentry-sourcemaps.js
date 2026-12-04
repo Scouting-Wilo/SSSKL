@@ -13,13 +13,14 @@ const { execFileSync } = require('child_process');
 const { sentryRelease } = require('./sentry-release');
 
 const dist = path.join(__dirname, 'dist', 'SSSKL', 'browser');
-const cli = require.resolve('@sentry/cli/bin/sentry-cli');
+// Sentry CLI 4 (the `sentry` package) only exports its library entry, dist/index.cjs; the CLI sits next to it.
+const cli = path.join(path.dirname(require.resolve('sentry')), 'bin.cjs');
 const serviceWorkerScripts = ['ngsw-worker.js', 'safety-worker.js', 'worker-basic.min.js'];
 
 function sentryCli(...args) {
   execFileSync(process.execPath, [cli, ...args], {
     stdio: 'inherit',
-    env: { ...process.env, SENTRY_ORG: 'scouting-wilo', SENTRY_PROJECT: 'ssskl-frontend' },
+    env: { ...process.env, SENTRY_ORG: 'scouting-wilo', SENTRY_PROJECT: 'ssskl-frontend', SENTRY_CLI_NO_TELEMETRY: '1' },
   });
 }
 

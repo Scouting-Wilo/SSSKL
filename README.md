@@ -86,14 +86,14 @@ SSSKL is a modern, full-stack management and Point of Sale (POS) system designed
 ### Local Development (Aspire)
 The easiest way to run the entire stack is using .NET Aspire:
 
-1. Clone the repository.
+1. Clone the repository and install the [Aspire CLI](https://get.aspire.dev) (`dotnet tool install -g Aspire.Cli`). Aspire 17 runs the dashboard and orchestrator from the CLI, so the AppHost doesn't start without it.
 2. Open the solution in **Visual Studio 2022** or **JetBrains Rider**.
 3. Set `SSSKL.AppHost` (in `Backend/`) as the startup project.
 4. Press `F5` to start. This will launch the Aspire Dashboard, SQL Server, Azurite, the API, and the Frontend.
 
 Alternatively, you can use the **CLI**:
 ```bash
-dotnet run --project Backend/SSSKL.AppHost
+aspire run --project Backend/SSSKL.AppHost/SSSKL.AppHost.csproj   # or: dotnet run --project Backend/SSSKL.AppHost
 ```
 
 ### Manual Setup

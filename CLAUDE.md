@@ -10,7 +10,7 @@ SSSKL is a POS / club management system for Scouting Wilo: a .NET 11 ASP.NET Cor
 
 ### Backend (run from repo root)
 ```bash
-dotnet run --project Backend/SSSKL.AppHost  # full stack: SQL Server, Azurite, API (:5251), frontend (:4200)
+dotnet run --project Backend/SSSKL.AppHost  # full stack: SQL Server, Azurite, API (:5251), frontend (:4200); needs the Aspire CLI
 dotnet build SSSKL.slnx
 dotnet test SSSKL.slnx
 dotnet test Backend/SSSKL.Application.Test --filter "FullyQualifiedName~OrderServiceTests"          # one class
@@ -18,6 +18,7 @@ dotnet test Backend/SSSKL.Application.Test --filter "FullyQualifiedName~OrderSer
 dotnet ef migrations add <Name> --project Backend/SSSKL.Infrastructure --startup-project Backend/SSSKL.Web --output-dir Persistence/Migrations
 ```
 - The build needs a SixLabors ImageSharp license at the **repo root** as `sixlabors.lic` (see `docs/SIXLABORS_LICENSE_SETUP.md`).
+- The AppHost (Aspire 17) is a plain `Microsoft.NET.Sdk` project with `Aspire.Hosting.AppHost`: the API is added with `AddDotnetProject` (a path, no `ProjectReference`) and the SPA with `AddJavaScriptApp(..., "start")`, which also runs `npm install`. The dashboard and orchestrator come from the Aspire CLI (`dotnet tool install -g Aspire.Cli`), so `dotnet run` fails without it.
 - Scalar API docs: `http://localhost:5251/scalar` (Development only).
 - MediatR (v13+) is commercially licensed; the Community license key is read from `MediatR:LicenseKey` (user-secrets locally, App Service setting `MediatR__LicenseKey` in production; see `docs/MEDIATR_LICENSE_SETUP.md`). Without it MediatR only logs a warning, so tests and CI don't need it.
 - Migrations are applied automatically on startup (`db.Database.MigrateAsync()` in `SSSKL.Web/Program.cs`) and live in `SSSKL.Infrastructure/Persistence/Migrations/`. The `dotnet-ef` tool is pinned in `.config/dotnet-tools.json` (`dotnet tool restore`).
@@ -183,7 +184,7 @@ Sentry org `scouting-wilo` (EU region). One project per app: `ssskl-api`, `ssskl
 **Readable stack traces**
 - Uploads only run when `SENTRY_AUTH_TOKEN` is set. It's a repository secret holding a Sentry organization auth token.
 - **API:** the Release `dotnet publish` in `master_sssklv2-app.yml` uploads PDBs and sources. The settings are in `Backend/SSSKL.Web/SSSKL.Web.csproj`.
-- **SPA:** production builds emit hidden source maps. `postbuild` (`Frontend/sentry-sourcemaps.js`) injects Debug IDs, uploads the maps, then deletes all `.map` files so they're never deployed. Injecting changes JS files, so it rehashes `ngsw.json` afterwards (otherwise service-worker updates never install). A Sentry failure only prints a `::warning::`; the build still succeeds.
+- **SPA:** production builds emit hidden source maps. `postbuild` (`Frontend/sentry-sourcemaps.js`, Sentry CLI 4 from the `sentry` npm package) injects Debug IDs, uploads the maps, then deletes all `.map` files so they're never deployed. Injecting changes JS files, so it rehashes `ngsw.json` afterwards (otherwise service-worker updates never install). A Sentry failure only prints a `::warning::`; the build still succeeds.
 - **Mobile app:** `SSSKL.Mobile.csproj` uploads symbols in Release builds that have the token set. `mobile.yml` doesn't pass the token, because those builds aren't shipped; `mobile-release.yml` does.
 
 ## Versioning & deployment
