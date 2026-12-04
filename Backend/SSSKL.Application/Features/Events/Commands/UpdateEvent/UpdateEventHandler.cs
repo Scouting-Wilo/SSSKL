@@ -7,6 +7,7 @@ namespace SSSKL.Application.Features.Events.Commands.UpdateEvent;
 internal sealed class UpdateEventHandler(
     IEventRepository eventRepository,
     IRoleRepository roleRepository,
+    IApplicationUserRepository userRepository,
     IEventNotifier eventNotifier) : IRequestHandler<UpdateEventCommand>
 {
     public async Task Handle(UpdateEventCommand request, CancellationToken cancellationToken)
@@ -16,6 +17,7 @@ internal sealed class UpdateEventHandler(
 
         EventAccess.ApplyDetails(e, request.Event);
         await EventAccess.ApplyRequiredRoles(roleRepository, e, request.Event.RequiredRoles);
+        await EventAccess.ApplyOrganisers(userRepository, e, request.Event.OrganiserIds);
 
         await eventRepository.Update(e);
         await eventNotifier.NotifyEventChangedAsync();

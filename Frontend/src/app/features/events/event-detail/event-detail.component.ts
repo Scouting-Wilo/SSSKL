@@ -22,7 +22,12 @@ import { DialogModule } from 'primeng/dialog';
 import { EventService } from '../services/event.service';
 import { LanguageService } from '../../../core/services/language.service';
 import { AuthService } from '../../../core/auth/auth.service';
-import { EventDto, EventResponseStatus } from '../../../core/models/event.model';
+import {
+  EventDto,
+  EventResponseStatus,
+  eventOrganisers,
+  isEventOrganiser,
+} from '../../../core/models/event.model';
 import { ProgressSpinnerModule } from 'primeng/progressspinner';
 import { MessageService } from 'primeng/api';
 import { Meta, Title } from '@angular/platform-browser';
@@ -172,6 +177,8 @@ import { ReactionListComponent } from '../../../shared/components/reaction-list/
                   [outlined]="true"
                   (onClick)="triggerImageUpload()"
                 />
+              }
+              @if (canDelete()) {
                 <p-button
                   [label]="ls.t().delete"
                   icon="pi pi-trash"
@@ -451,30 +458,33 @@ import { ReactionListComponent } from '../../../shared/components/reaction-list/
 
               <p-card header="Informatie">
                 <div class="flex flex-col gap-3 text-sm">
-                  <div class="flex justify-between items-center">
-                    <span class="text-surface-500">Gemaakt door</span>
-                    <div class="flex items-center gap-2">
-                      <p-avatar
-                        [image]="
-                          ($safeNavigationMigration(event()?.creatorProfilePictureUrl)
-                            | resolveApiUrl) || undefined
-                        "
-                        [label]="
-                          !event()?.creatorProfilePictureUrl
-                            ? $safeNavigationMigration(event()?.creatorName?.substring(0, 1))
-                            : undefined
-                        "
-                        shape="circle"
-                        size="normal"
-                        class="w-6 h-6 text-[10px] cursor-pointer"
-                        (click)="drawerService.open($safeNavigationMigration(event()?.creatorId)!)"
-                      ></p-avatar>
-                      <span
-                        class="font-medium cursor-pointer hover:underline"
-                        (click)="drawerService.open($safeNavigationMigration(event()?.creatorId)!)"
-                        >{{ event()?.creatorName }}</span
-                      >
-                    </div>
+                  <div class="flex justify-between items-start gap-4">
+                    <span class="text-surface-500">{{ ls.t().organisers }}</span>
+                    <ul class="flex flex-col items-end gap-2 m-0 p-0 list-none">
+                      @for (organiser of organisers(); track organiser.userId) {
+                        <li class="flex items-center gap-2">
+                          <p-avatar
+                            [image]="(organiser.profilePictureUrl | resolveApiUrl) || undefined"
+                            [label]="
+                              !organiser.profilePictureUrl
+                                ? organiser.userName.substring(0, 1)
+                                : undefined
+                            "
+                            shape="circle"
+                            size="normal"
+                            class="w-6 h-6 text-[10px] cursor-pointer"
+                            (click)="drawerService.open(organiser.userId)"
+                          ></p-avatar>
+                          <button
+                            type="button"
+                            class="font-medium cursor-pointer hover:underline bg-transparent border-0 p-0 text-inherit"
+                            (click)="drawerService.open(organiser.userId)"
+                          >
+                            {{ organiser.userName }}
+                          </button>
+                        </li>
+                      }
+                    </ul>
                   </div>
                   <div class="flex justify-between">
                     <span class="text-surface-500">Gemaakt op</span>
@@ -569,7 +579,21 @@ export default class EventDetailComponent implements OnInit {
     const currentEvent = this.event();
     if (!user || !currentEvent) return false;
 
+    return user.roles.includes('Admin') || isEventOrganiser(currentEvent, user.id);
+  });
+
+  /** Co-organisers can edit, but only the creator and admins can delete. */
+  canDelete = computed(() => {
+    const user = this.authService.currentUser();
+    const currentEvent = this.event();
+    if (!user || !currentEvent) return false;
+
     return user.roles.includes('Admin') || user.id === currentEvent.creatorId;
+  });
+
+  organisers = computed(() => {
+    const currentEvent = this.event();
+    return currentEvent ? eventOrganisers(currentEvent) : [];
   });
 
   canRsvp = computed(() => {

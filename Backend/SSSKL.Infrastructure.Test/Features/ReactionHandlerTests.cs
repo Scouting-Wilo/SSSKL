@@ -227,6 +227,38 @@ public class ReactionHandlerTests : RepositoryTest
     }
 
     [TestMethod]
+    public async Task ToggleReaction_OnEvent_ShouldNotifyCoOrganisersButNotTheReactingOrganiser()
+    {
+        // Arrange
+        var creatorId = Guid.NewGuid().ToString();
+        var coId = Guid.NewGuid().ToString();
+        await CreateUser(creatorId);
+        await CreateUser(coId);
+
+        var evt = new Event
+        {
+            Id = Guid.NewGuid(),
+            Title = "Party",
+            Description = "D",
+            CreatorId = creatorId,
+            StartDateTime = DateTime.UtcNow,
+            EndDateTime = DateTime.UtcNow.AddHours(2)
+        };
+        evt.Organisers.Add(new EventOrganiser { EventId = evt.Id, UserId = coId });
+        evt.Organisers.Add(new EventOrganiser { EventId = evt.Id, UserId = TestUser.Id });
+        _dbContext.Event.Add(evt);
+        await _dbContext.SaveChangesAsync(TestContext.CancellationToken);
+
+        // Act
+        await ToggleReaction(evt.Id, "Event", "👍", TestUser.Id);
+
+        // Assert
+        await _userNotifier.Received(1).NotifyAsync(creatorId, "Nieuwe reactie", Arg.Any<string>(), Arg.Any<string>(), true);
+        await _userNotifier.Received(1).NotifyAsync(coId, "Nieuwe reactie", Arg.Any<string>(), Arg.Any<string>(), true);
+        await _userNotifier.DidNotReceive().NotifyAsync(TestUser.Id, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>());
+    }
+
+    [TestMethod]
     public async Task ToggleReaction_OnReaction_ShouldNotifyAuthor()
     {
         // Arrange

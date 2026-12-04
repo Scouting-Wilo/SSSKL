@@ -520,6 +520,21 @@ namespace SSSKL.Infrastructure.Persistence.Migrations
                     b.ToTable("Event");
                 });
 
+            modelBuilder.Entity("SSSKL.Domain.Entities.EventOrganiser", b =>
+                {
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("UserId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("EventId", "UserId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("EventOrganiser");
+                });
+
             modelBuilder.Entity("SSSKL.Domain.Entities.EventResponse", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1255,6 +1270,25 @@ namespace SSSKL.Infrastructure.Persistence.Migrations
                     b.Navigation("Image");
                 });
 
+            modelBuilder.Entity("SSSKL.Domain.Entities.EventOrganiser", b =>
+                {
+                    b.HasOne("SSSKL.Domain.Entities.Event", "Event")
+                        .WithMany("Organisers")
+                        .HasForeignKey("EventId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SSSKL.Domain.Entities.ApplicationUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Event");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("SSSKL.Domain.Entities.EventResponse", b =>
                 {
                     b.HasOne("SSSKL.Domain.Entities.Event", "Event")
@@ -1430,6 +1464,8 @@ namespace SSSKL.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("SSSKL.Domain.Entities.Event", b =>
                 {
+                    b.Navigation("Organisers");
+
                     b.Navigation("Responses");
                 });
 

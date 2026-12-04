@@ -151,6 +151,9 @@ public sealed record EventItem
     public DateTime EndDateTime { get; init; }
     public string CreatorName { get; init; } = "";
     public string CreatorId { get; init; } = "";
+    public string? CreatorProfilePictureUrl { get; init; }
+    /// <summary>The creator first, then the co-organisers. Empty from APIs older than organisers.</summary>
+    public IReadOnlyList<EventMember> Organisers { get; init; } = [];
     public IReadOnlyList<EventMember> AcceptedUsers { get; init; } = [];
     public IReadOnlyList<EventMember> DeclinedUsers { get; init; } = [];
     /// <summary><see cref="EventResponse.Accepted"/>, <see cref="EventResponse.Declined"/> or null.</summary>

@@ -31,11 +31,16 @@ public class EventHandlerTests
     private IUserRoleProvider _roleProvider = null!;
     private IEventNotifier _eventNotifier = null!;
     private IRoleRepository _roleRepository = null!;
+    private IApplicationUserRepository _userRepository = null!;
 
     [TestInitialize]
     public void TestInitialize()
     {
         _roleRepository = Substitute.For<IRoleRepository>();
+        _userRepository = Substitute.For<IApplicationUserRepository>();
+        // Every requested user exists unless a test says otherwise.
+        _userRepository.GetByIds(Arg.Any<IEnumerable<string>>())
+            .Returns(ci => ci.Arg<IEnumerable<string>>().Select(id => new ApplicationUser { Id = id }).ToList());
 
         _eventRepository = Substitute.For<IEventRepository>();
         _blobStorageAgent = Substitute.For<IBlobStorageAgent>();
@@ -61,10 +66,10 @@ public class EventHandlerTests
         new GetEventByIdHandler(_eventRepository).Handle(new GetEventByIdQuery(id, null), CancellationToken.None);
 
     private async Task<Guid> CreateEvent(EventCreateDto dto, string creatorId) =>
-        (await new CreateEventHandler(_eventRepository, _roleRepository, _blobStorageAgent, _eventNotifier).Handle(new CreateEventCommand(dto, creatorId), CancellationToken.None)).Id;
+        (await new CreateEventHandler(_eventRepository, _roleRepository, _userRepository, _blobStorageAgent, _eventNotifier).Handle(new CreateEventCommand(dto, creatorId), CancellationToken.None)).Id;
 
     private Task UpdateEvent(Guid id, EventCreateDto dto, string userId, bool isAdmin) =>
-        new UpdateEventHandler(_eventRepository, _roleRepository, _eventNotifier).Handle(new UpdateEventCommand(id, dto, userId, isAdmin), CancellationToken.None);
+        new UpdateEventHandler(_eventRepository, _roleRepository, _userRepository, _eventNotifier).Handle(new UpdateEventCommand(id, dto, userId, isAdmin), CancellationToken.None);
 
     private Task UpdateEventImage(Guid id, string userId, bool isAdmin, Stream imageContent, string contentType) =>
         new UpdateEventImageHandler(_eventRepository, _blobStorageAgent, _eventNotifier).Handle(new UpdateEventImageCommand(id, userId, isAdmin, imageContent, contentType), CancellationToken.None);
@@ -500,5 +505,118 @@ public class EventHandlerTests
 
         // Assert
         await _eventRepository.Received(1).Add(Arg.Is<Event>(e => e.Description == expected));
+    }
+
+    [TestMethod]
+    public async Task CreateEvent_WithOrganisers_ShouldAddCoOrganisersWithoutCreator()
+    {
+        var dto = new EventCreateDto
+        {
+            Title = "Kamp", Description = "x", StartDateTime = DateTime.UtcNow, EndDateTime = DateTime.UtcNow.AddHours(1),
+            OrganiserIds = ["creator-id", "co-1", "co-2", "co-1", ""]
+        };
+
+        await CreateEvent(dto, "creator-id");
+
+        await _eventRepository.Received(1).Add(Arg.Is<Event>(e =>
+            e.Organisers.Select(o => o.UserId).SequenceEqual(new[] { "co-1", "co-2" })));
+    }
+
+    [TestMethod]
+    public async Task CreateEvent_WithUnknownOrganiser_ShouldThrowArgumentException()
+    {
+        _userRepository.GetByIds(Arg.Any<IEnumerable<string>>()).Returns(new List<ApplicationUser> { new() { Id = "co-1" } });
+        var dto = new EventCreateDto
+        {
+            Title = "Kamp", Description = "x", StartDateTime = DateTime.UtcNow, EndDateTime = DateTime.UtcNow.AddHours(1),
+            OrganiserIds = ["co-1", "ghost"]
+        };
+
+        await this.Invoking(s => s.CreateEvent(dto, "creator-id")).Should().ThrowAsync<ArgumentException>();
+        await _eventRepository.DidNotReceive().Add(Arg.Any<Event>());
+    }
+
+    [TestMethod]
+    public async Task UpdateEvent_AsCoOrganiser_ShouldUpdate()
+    {
+        var id = Guid.NewGuid();
+        var e = new Event { Id = id, CreatorId = "creator-id", Organisers = [new EventOrganiser { EventId = id, UserId = "co-1" }] };
+        _eventRepository.GetById(id).Returns(e);
+
+        await UpdateEvent(id, new EventCreateDto { Title = "Nieuw" }, "co-1", false);
+
+        await _eventRepository.Received(1).Update(Arg.Is<Event>(x => x.Title == "Nieuw"));
+    }
+
+    [TestMethod]
+    public async Task UpdateEvent_WithoutOrganiserIds_ShouldKeepOrganisers()
+    {
+        var id = Guid.NewGuid();
+        var e = new Event { Id = id, CreatorId = "creator-id", Organisers = [new EventOrganiser { EventId = id, UserId = "co-1" }] };
+        _eventRepository.GetById(id).Returns(e);
+
+        await UpdateEvent(id, new EventCreateDto { Title = "Nieuw" }, "creator-id", false);
+
+        await _eventRepository.Received(1).Update(Arg.Is<Event>(x => x.Organisers.Single().UserId == "co-1"));
+        await _userRepository.DidNotReceive().GetByIds(Arg.Any<IEnumerable<string>>());
+    }
+
+    [TestMethod]
+    public async Task UpdateEvent_WithOrganiserIds_ShouldReplaceOrganisers()
+    {
+        var id = Guid.NewGuid();
+        var e = new Event { Id = id, CreatorId = "creator-id", Organisers = [new EventOrganiser { EventId = id, UserId = "co-1" }] };
+        _eventRepository.GetById(id).Returns(e);
+
+        await UpdateEvent(id, new EventCreateDto { Title = "Nieuw", OrganiserIds = ["creator-id", "co-2"] }, "co-1", false);
+
+        await _eventRepository.Received(1).Update(Arg.Is<Event>(x => x.Organisers.Single().UserId == "co-2"));
+    }
+
+    [TestMethod]
+    public async Task UpdateEventImage_AsCoOrganiser_ShouldUpload()
+    {
+        var id = Guid.NewGuid();
+        var e = new Event { Id = id, Title = "Kamp", CreatorId = "creator-id", Organisers = [new EventOrganiser { EventId = id, UserId = "co-1" }] };
+        _eventRepository.GetById(id).Returns(e);
+        _blobStorageAgent.UploadFileToBlobAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Stream>())
+            .Returns(new BlobStorageItem { FileName = "f.png", Uri = "https://x/f.png", ContentType = "image/png" });
+
+        await UpdateEventImage(id, "co-1", false, new MemoryStream([1, 2, 3]), "image/png");
+
+        await _eventRepository.Received(1).UpdateImage(id, Arg.Any<EventImage>());
+    }
+
+    [TestMethod]
+    public async Task DeleteEvent_AsCoOrganiser_ShouldThrowUnauthorized()
+    {
+        var id = Guid.NewGuid();
+        var e = new Event { Id = id, CreatorId = "creator-id", Organisers = [new EventOrganiser { EventId = id, UserId = "co-1" }] };
+        _eventRepository.GetById(id).Returns(e);
+
+        await this.Invoking(s => s.DeleteEvent(id, "co-1", false)).Should().ThrowAsync<UnauthorizedAccessException>();
+        await _eventRepository.DidNotReceive().Delete(Arg.Any<Guid>());
+    }
+
+    [TestMethod]
+    public async Task GetEventById_ShouldListCreatorFirstThenCoOrganisers()
+    {
+        var id = Guid.NewGuid();
+        var e = new Event
+        {
+            Id = id, CreatorId = "creator-id", Creator = new ApplicationUser { Id = "creator-id", Name = "Zoë" },
+            Organisers =
+            [
+                new EventOrganiser { EventId = id, UserId = "co-2", User = new ApplicationUser { Id = "co-2", Name = "Bram" } },
+                new EventOrganiser { EventId = id, UserId = "co-1", User = new ApplicationUser { Id = "co-1", Name = "Anna" } }
+            ]
+        };
+        _eventRepository.GetById(id).Returns(e);
+
+        var result = await GetEventById(id);
+
+        result.Organisers.Select(o => o.UserId).Should().Equal("creator-id", "co-1", "co-2");
+        result.Organisers[0].UserName.Should().Be("Zoë");
+        result.CreatorId.Should().Be("creator-id");
     }
 }

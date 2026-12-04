@@ -15,8 +15,8 @@ namespace SSSKL.Mobile.Presentation.ViewModels;
 
 /// <summary>
 /// One event (SPA events/{id}): image, times, location (opens Google Maps), description, "Ben je erbij?",
-/// attendees and comments. The creator and admins can change the image, delete it, or edit it in the
-/// SPA's form (events/{id}/edit) in the WebView.
+/// organisers, attendees and comments. Organisers (the creator and co-organisers) and admins can change the
+/// image or edit it in the SPA's form (events/{id}/edit) in the WebView; only the creator and admins can delete it.
 /// </summary>
 public sealed partial class EventDetailViewModel(
     ISssklApi api,
@@ -38,6 +38,7 @@ public sealed partial class EventDetailViewModel(
     private Uri? _mapsUrl;
 
     public CommentsViewModel Comments => comments;
+    public ObservableCollection<MemberRow> Organisers { get; } = [];
     public ObservableCollection<MemberRow> Accepted { get; } = [];
     public ObservableCollection<MemberRow> Declined { get; } = [];
 
@@ -79,6 +80,9 @@ public sealed partial class EventDetailViewModel(
 
     [ObservableProperty]
     public partial bool CanEdit { get; set; }
+
+    [ObservableProperty]
+    public partial bool CanDelete { get; set; }
 
     [ObservableProperty]
     public partial bool IsPast { get; set; }
@@ -293,8 +297,12 @@ public sealed partial class EventDetailViewModel(
         var isMember = isAdmin || (me?.IsInRole(RoleNames.User) ?? false);
         // Like the SPA, plus the API's own rule: only members (User, Admin) can respond, edit or delete.
         CanRsvp = isMember && (isAdmin || item.RequiredRoles.Count == 0 || item.RequiredRoles.Any(r => me!.IsInRole(r)));
-        CanEdit = isMember && (isAdmin || item.CreatorId == me?.Id);
+        var organisers = OrganisersOf(item);
+        var isCreator = me is not null && item.CreatorId == me.Id;
+        CanEdit = isMember && (isAdmin || isCreator || organisers.Any(o => o.UserId == me?.Id));
+        CanDelete = isMember && (isAdmin || isCreator);
 
+        Fill(Organisers, organisers, me?.Id);
         Fill(Accepted, item.AcceptedUsers, me?.Id);
         Fill(Declined, item.DeclinedUsers, me?.Id);
         AttendeesText = $"{Texts.Attendees} ({item.AcceptedUsers.Count})";
@@ -302,6 +310,10 @@ public sealed partial class EventDetailViewModel(
         HasNoAttendees = item.AcceptedUsers.Count == 0;
         HasDeclined = item.DeclinedUsers.Count > 0;
     }
+
+    /// <summary>The API's organisers, or the creator alone from an API without them.</summary>
+    private static IReadOnlyList<EventMember> OrganisersOf(EventItem item) =>
+        item.Organisers.Count > 0 ? item.Organisers : [new EventMember(item.CreatorId, item.CreatorName, item.CreatorProfilePictureUrl)];
 
     private void Fill(ObservableCollection<MemberRow> rows, IReadOnlyList<EventMember> members, string? me)
     {

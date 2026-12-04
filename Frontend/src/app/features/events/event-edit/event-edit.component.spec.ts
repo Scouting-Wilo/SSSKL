@@ -9,11 +9,13 @@ import { EventService } from '../services/event.service';
 import { AuthService } from '../../../core/auth/auth.service';
 import { RoleService } from '../../admin/services/role.service';
 import { EmbeddedService } from '../../../core/services/embedded.service';
+import { ApplicationUserService } from '../../users/services/application-user.service';
 
 describe('EventEditComponent', () => {
   let component: EventEditComponent;
   let eventService: any;
   let roleService: { getAllRoles: ReturnType<typeof vi.fn> };
+  let userService: { getUsers: ReturnType<typeof vi.fn> };
   let messageService: { add: ReturnType<typeof vi.fn> };
   let router: { navigate: ReturnType<typeof vi.fn> };
   let currentUser: ReturnType<typeof signal<any>>;
@@ -26,6 +28,11 @@ describe('EventEditComponent', () => {
     startDateTime: '2026-07-01T10:00:00Z',
     endDateTime: '2026-07-01T12:00:00Z',
     creatorName: 'jan',
+    creatorId: 'jan-id',
+    organisers: [
+      { userId: 'jan-id', userName: 'Jan' },
+      { userId: 'kees-id', userName: 'Kees' },
+    ],
     locationName: 'Clubhuis',
     latitude: 52.1,
     longitude: 5.1,
@@ -39,6 +46,7 @@ describe('EventEditComponent', () => {
         { provide: EmbeddedService, useValue: { isEmbedded: embedded, notifyNative: vi.fn() } },
         { provide: EventService, useValue: eventService },
         { provide: RoleService, useValue: roleService },
+        { provide: ApplicationUserService, useValue: userService },
         { provide: AuthService, useValue: { currentUser } },
         { provide: Router, useValue: router },
         { provide: MessageService, useValue: messageService },
@@ -58,9 +66,21 @@ describe('EventEditComponent', () => {
       updateEvent: vi.fn(() => of({})),
     };
     roleService = { getAllRoles: vi.fn(() => of([{ name: 'Leiding' }])) };
+    userService = {
+      getUsers: vi.fn(() =>
+        of({
+          items: [
+            { id: 'kees-id', fullName: 'Kees', userName: 'kees' },
+            { id: 'jan-id', fullName: 'Jan', userName: 'jan' },
+            { id: 'anna-id', fullName: 'Anna', userName: 'anna' },
+          ],
+          totalCount: 3,
+        }),
+      ),
+    };
     messageService = { add: vi.fn() };
     router = { navigate: vi.fn() };
-    currentUser = signal<any>({ userName: 'jan', roles: [] });
+    currentUser = signal<any>({ id: 'jan-id', userName: 'jan', roles: [] });
   });
 
   afterEach(() => vi.useRealTimers());
@@ -88,9 +108,39 @@ describe('EventEditComponent', () => {
     expect(component.eventForm.value.requiredRoles).toEqual(['Leiding']);
   });
 
+  it('offers every user but the creator as organiser, sorted by name', () => {
+    create('e1');
+    expect(component.organiserOptions().map((u) => u.id)).toEqual(['anna-id', 'kees-id']);
+    expect(component.eventForm.value.organiserIds).toEqual(['kees-id']);
+  });
+
+  it('lets a co-organiser edit the event', () => {
+    currentUser.set({ id: 'kees-id', userName: 'kees', roles: [] });
+    create('e1');
+    expect(messageService.add).not.toHaveBeenCalled();
+    expect(component.eventForm.value.title).toBe('Kamp');
+  });
+
+  it('always sends the creator with the organisers, so clearing co-organisers reaches the API', () => {
+    create('e1');
+    component.eventForm.patchValue({ organiserIds: [] });
+    component.onSubmit();
+
+    const formData: FormData = eventService.updateEvent.mock.calls[0][1];
+    expect(formData.getAll('OrganiserIds[0]')).toEqual(['jan-id']);
+    expect(formData.get('OrganiserIds[1]')).toBeNull();
+  });
+
+  it('logs when the users cannot be loaded', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    userService.getUsers.mockReturnValue(throwError(() => new Error('x')));
+    create();
+    expect(error).toHaveBeenCalledWith('Failed to load users');
+  });
+
   it('sends other users back to the events list', () => {
     vi.useFakeTimers();
-    currentUser.set({ userName: 'piet', roles: [] });
+    currentUser.set({ id: 'piet-id', userName: 'piet', roles: [] });
     create('e1');
     expect(messageService.add).toHaveBeenCalledWith(expect.objectContaining({ summary: 'Toegang geweigerd' }));
     vi.advanceTimersByTime(1500);
@@ -98,7 +148,7 @@ describe('EventEditComponent', () => {
   });
 
   it('lets admins edit any event and reports load failures', () => {
-    currentUser.set({ userName: 'admin', roles: ['Admin'] });
+    currentUser.set({ id: 'admin-id', userName: 'admin', roles: ['Admin'] });
     create('e1');
     expect(component.eventForm.value.title).toBe('Kamp');
 
@@ -150,6 +200,7 @@ describe('EventEditComponent', () => {
       latitude: 51,
       longitude: 4,
       requiredRoles: ['Leiding', 'Bestuur'],
+      organiserIds: ['kees-id'],
     });
     component.onSubmit();
 
@@ -159,6 +210,8 @@ describe('EventEditComponent', () => {
     expect(formData.get('EndDateTime')).toBe('2026-07-01T12:00:00.000Z');
     expect(formData.get('Latitude')).toBe('51');
     expect(formData.get('RequiredRoles[1]')).toBe('Bestuur');
+    expect(formData.get('OrganiserIds[0]')).toBe('jan-id');
+    expect(formData.get('OrganiserIds[1]')).toBe('kees-id');
     expect(component.submitting()).toBe(false);
 
     vi.advanceTimersByTime(1000);
@@ -199,7 +252,7 @@ describe('EventEditComponent', () => {
 
     it('goes back to the edited event', () => {
       vi.useFakeTimers();
-      currentUser.set({ userName: 'jan', roles: ['Admin'] });
+      currentUser.set({ id: 'jan-id', userName: 'jan', roles: ['Admin'] });
       create('e1', true);
       fill();
 
