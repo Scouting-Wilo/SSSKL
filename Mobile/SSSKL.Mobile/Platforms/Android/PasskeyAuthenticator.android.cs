@@ -63,7 +63,7 @@ public sealed partial class PasskeyAuthenticator
 #pragma warning restore XAOBS001
             var result = CredentialManagerErrors.ToPasskeyException(
                 type,
-                exception?.Class.Name,
+                exception?.Class?.Name,
                 exception?.Message,
                 exception);
             completion.TrySetException(result);
