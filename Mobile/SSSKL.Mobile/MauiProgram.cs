@@ -27,7 +27,12 @@ public static class MauiProgram
             // Also traces the API calls of IHttpClientFactory clients, continuing the trace into ssskl-api.
             .UseSentry(options =>
             {
-                options.Dsn = "https://4fcc8b9ff3fe7e11684254dcd7ef61a5@o4512437930426368.ingest.de.sentry.io/4512437954936912";
+                // Off on Google Play's pre-launch devices (Firebase Test Lab): its robot's own Material classes
+                // crash the app there (NoSuchMethodError in FocusRingDrawable), which says nothing about real
+                // devices; Play Console's pre-launch report still lists those crashes. An empty DSN disables the SDK.
+                options.Dsn = TestLab.IsRunning()
+                    ? string.Empty
+                    : "https://4fcc8b9ff3fe7e11684254dcd7ef61a5@o4512437930426368.ingest.de.sentry.io/4512437954936912";
 #if DEBUG
                 options.Environment = "development";
                 options.TracesSampleRate = 1.0;
