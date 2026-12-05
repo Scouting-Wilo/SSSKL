@@ -107,6 +107,22 @@ describe('EventDetailComponent (rendered)', () => {
     expect(drawer.open).toHaveBeenCalledWith('creator');
   });
 
+  it('lists every organiser and hides delete from co-organisers', () => {
+    currentUser.set({ id: 'co', roles: ['Leiding'] });
+    create(evt({ organisers: [user('creator'), user('co', '/pic/co')] }));
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(text()).toContain('Organisatoren');
+    expect(text()).toContain('user-creator');
+    expect(text()).toContain('user-co');
+    expect(text()).toContain('Afbeelding wijzigen');
+    expect(text()).not.toContain('Verwijderen');
+
+    const names = Array.from(el.querySelectorAll<HTMLButtonElement>('li button'));
+    names.find((b) => b.textContent?.includes('user-co'))?.click();
+    expect(drawer.open).toHaveBeenCalledWith('co');
+  });
+
   it('renders an empty event without location, roles or attendees', () => {
     create(
       evt({

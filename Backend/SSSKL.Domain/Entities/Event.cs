@@ -32,7 +32,14 @@ public class Event : BaseModel
 
     public double? Longitude { get; set; }
 
+    /// <summary>Co-organisers besides the creator; they can manage the event like the creator, except delete it.</summary>
+    public ICollection<EventOrganiser> Organisers { get; set; } = new List<EventOrganiser>();
+
     public ICollection<EventResponse> Responses { get; set; } = new List<EventResponse>();
     
     public ICollection<IdentityRole> RequiredRoles { get; set; } = new List<IdentityRole>();
+
+    /// <summary>Whether the user is the creator or a co-organiser.</summary>
+    public bool IsOrganiser(string userId) =>
+        CreatorId == userId || Organisers.Any(o => o.UserId == userId);
 }

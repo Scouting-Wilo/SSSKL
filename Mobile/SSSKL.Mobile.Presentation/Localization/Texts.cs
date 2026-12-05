@@ -136,6 +136,7 @@ public static class Texts
     public static string RsvpDeclined => "Je bent afgemeld.";
     public static string RsvpFailed => "Aan- of afmelden mislukt.";
     public static string RsvpNoRole => "Je hebt niet de juiste rol om je aan te melden.";
+    public static string Organisers => "Organisatoren";
     public static string Attendees => "Deelnemers";
     public static string NoAttendees => "Nog geen aanmeldingen.";
     public static string Declined => "Afgemeld";

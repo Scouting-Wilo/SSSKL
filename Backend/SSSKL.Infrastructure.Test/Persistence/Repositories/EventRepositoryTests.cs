@@ -284,4 +284,80 @@ public class EventRepositoryTests : RepositoryTest
         await _repository.DeleteResponse(response);
         (await _repository.GetResponse(e.Id, u.Id)).Should().BeNull();
     }
+
+    private async Task<ApplicationUser> AddUser(string name)
+    {
+        var user = new ApplicationUser
+        {
+            Id = Guid.NewGuid().ToString(),
+            UserName = $"{name}@example.com",
+            Email = $"{name}@example.com",
+            Name = name
+        };
+        await _context.Users.AddAsync(user, TestContext.CancellationToken);
+        await _context.SaveChangesAsync(TestContext.CancellationToken);
+        return user;
+    }
+
+    private static Event NewEvent(string creatorId) => new()
+    {
+        Id = Guid.NewGuid(),
+        Title = "Kamp",
+        Description = "Desc",
+        CreatorId = creatorId,
+        StartDateTime = DateTime.UtcNow.AddDays(1),
+        EndDateTime = DateTime.UtcNow.AddDays(2)
+    };
+
+    [TestMethod]
+    public async Task Add_WithOrganisers_GetByIdLoadsThemWithUsers()
+    {
+        var creator = await AddUser("creator");
+        var co = await AddUser("co");
+        var e = NewEvent(creator.Id);
+        e.Organisers.Add(new EventOrganiser { EventId = e.Id, UserId = co.Id });
+
+        await _repository.Add(e);
+        var loaded = await _repository.GetById(e.Id);
+
+        loaded!.Organisers.Should().ContainSingle();
+        loaded.Organisers.Single().User.Name.Should().Be("co");
+        loaded.IsOrganiser(co.Id).Should().BeTrue();
+        loaded.IsOrganiser(creator.Id).Should().BeTrue();
+    }
+
+    [TestMethod]
+    public async Task Update_ReplacesOrganisers()
+    {
+        var creator = await AddUser("creator");
+        var keep = await AddUser("keep");
+        var drop = await AddUser("drop");
+        var add = await AddUser("add");
+        var e = NewEvent(creator.Id);
+        e.Organisers.Add(new EventOrganiser { EventId = e.Id, UserId = keep.Id });
+        e.Organisers.Add(new EventOrganiser { EventId = e.Id, UserId = drop.Id });
+        await _repository.Add(e);
+
+        var loaded = await _repository.GetById(e.Id);
+        loaded!.Organisers = [new EventOrganiser { EventId = e.Id, UserId = keep.Id }, new EventOrganiser { EventId = e.Id, UserId = add.Id }];
+        await _repository.Update(loaded);
+
+        var updated = await _repository.GetById(e.Id);
+        updated!.Organisers.Select(o => o.UserId).Should().BeEquivalentTo([keep.Id, add.Id]);
+    }
+
+    [TestMethod]
+    public async Task Delete_RemovesOrganiserRows()
+    {
+        var creator = await AddUser("creator");
+        var co = await AddUser("co");
+        var e = NewEvent(creator.Id);
+        e.Organisers.Add(new EventOrganiser { EventId = e.Id, UserId = co.Id });
+        await _repository.Add(e);
+
+        await _repository.Delete(e.Id);
+
+        await using var context = new ApplicationDbContext(GetOptions());
+        (await context.EventOrganiser.CountAsync(TestContext.CancellationToken)).Should().Be(0);
+    }
 }

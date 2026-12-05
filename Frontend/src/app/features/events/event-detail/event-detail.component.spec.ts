@@ -120,6 +120,27 @@ describe('EventDetailComponent', () => {
     expect(component.canEdit()).toBe(false);
   });
 
+  it('lets co-organisers edit but only the creator and admins delete', () => {
+    eventService.getEvent.mockReturnValue(
+      of({ ...evt, organisers: [{ userId: 'creator', userName: 'Creator' }, { userId: 'co', userName: 'Co' }] }),
+    );
+    create();
+
+    currentUser.set({ id: 'co', roles: [] });
+    expect(component.canEdit()).toBe(true);
+    expect(component.canDelete()).toBe(false);
+
+    currentUser.set({ id: 'creator', roles: [] });
+    expect(component.canDelete()).toBe(true);
+
+    currentUser.set({ id: 'u2', roles: ['Admin'] });
+    expect(component.canDelete()).toBe(true);
+
+    currentUser.set({ id: 'u3', roles: [] });
+    expect(component.canEdit()).toBe(false);
+    expect(component.canDelete()).toBe(false);
+  });
+
   it('only lets users with a required role RSVP', () => {
     create();
     expect(component.canRsvp()).toBe(false);

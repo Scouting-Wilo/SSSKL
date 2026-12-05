@@ -21,6 +21,7 @@ namespace SSSKL.Infrastructure.Persistence
         public DbSet<Event> Event { get; set; } = default!;
         public DbSet<EventResponse> EventResponse { get; set; } = default!;
         public DbSet<EventImage> EventImage { get; set; } = default!;
+        public DbSet<EventOrganiser> EventOrganiser { get; set; } = default!;
         public DbSet<UserImage> UserImage { get; set; } = default!;
         public DbSet<GlobalSetting> GlobalSetting { get; set; } = default!;
         public DbSet<Reaction> Reaction { get; set; } = default!;
@@ -183,6 +184,19 @@ namespace SSSKL.Infrastructure.Persistence
                     j => j.HasOne<IdentityRole>().WithMany().HasForeignKey("RoleId"),
                     j => j.HasOne<Event>().WithMany().HasForeignKey("EventId")
                 );
+
+            builder.Entity<EventOrganiser>()
+                .HasKey(o => new { o.EventId, o.UserId });
+            builder.Entity<EventOrganiser>()
+                .HasOne(o => o.Event)
+                .WithMany(e => e.Organisers)
+                .HasForeignKey(o => o.EventId)
+                .OnDelete(DeleteBehavior.Cascade);
+            builder.Entity<EventOrganiser>()
+                .HasOne(o => o.User)
+                .WithMany()
+                .HasForeignKey(o => o.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
 
             builder.Entity<EventResponse>()
                 .Property(s => s.CreatedOn)

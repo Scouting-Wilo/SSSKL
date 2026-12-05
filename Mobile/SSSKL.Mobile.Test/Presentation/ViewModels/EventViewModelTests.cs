@@ -172,6 +172,7 @@ public class EventViewModelTests
         var sut = Detail();
         await sut.LoadCommand.ExecuteAsync(null);
         sut.CanEdit.Should().BeTrue();
+        sut.CanDelete.Should().BeTrue();
 
         // Act
         await sut.EditCommand.ExecuteAsync(null);
@@ -181,6 +182,44 @@ public class EventViewModelTests
         await _navigator.Received(1).OpenWebAsync($"events/{EventId}/edit");
         await _api.Received(1).DeleteEventAsync(EventId, Arg.Any<CancellationToken>());
         await _navigator.Received(1).CloseAsync();
+    }
+
+    [TestMethod]
+    public async Task CoOrganiser_CanEditButNotDelete()
+    {
+        // Arrange
+        SignIn("co");
+        _api.GetEventAsync(EventId, Arg.Any<CancellationToken>()).Returns(Event() with
+        {
+            Organisers = [new EventMember("creator", "Creator", null), new EventMember("co", "Co", "/pic/co")]
+        });
+        var sut = Detail();
+
+        // Act
+        await sut.LoadCommand.ExecuteAsync(null);
+
+        // Assert
+        sut.CanEdit.Should().BeTrue();
+        sut.CanDelete.Should().BeFalse();
+        sut.Organisers.Select(o => o.UserId).Should().Equal("creator", "co");
+        sut.Organisers[1].IsSelf.Should().BeTrue();
+    }
+
+    [TestMethod]
+    public async Task Organisers_FallBackToTheCreator()
+    {
+        // Arrange
+        SignIn("someone");
+        _api.GetEventAsync(EventId, Arg.Any<CancellationToken>()).Returns(Event() with { CreatorName = "Creator" });
+        var sut = Detail();
+
+        // Act
+        await sut.LoadCommand.ExecuteAsync(null);
+
+        // Assert
+        sut.Organisers.Should().ContainSingle().Which.UserId.Should().Be("creator");
+        sut.CanEdit.Should().BeFalse();
+        sut.CanDelete.Should().BeFalse();
     }
 
     [TestMethod]

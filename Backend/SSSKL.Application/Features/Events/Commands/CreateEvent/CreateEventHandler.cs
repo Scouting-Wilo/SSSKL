@@ -11,6 +11,7 @@ namespace SSSKL.Application.Features.Events.Commands.CreateEvent;
 internal sealed class CreateEventHandler(
     IEventRepository eventRepository,
     IRoleRepository roleRepository,
+    IApplicationUserRepository userRepository,
     IBlobStorageAgent blobStorageAgent,
     IEventNotifier eventNotifier) : IRequestHandler<CreateEventCommand, EventDto>
 {
@@ -20,6 +21,7 @@ internal sealed class CreateEventHandler(
         var e = new Event { CreatorId = request.CreatorId };
         EventAccess.ApplyDetails(e, dto);
         await EventAccess.ApplyRequiredRoles(roleRepository, e, dto.RequiredRoles);
+        await EventAccess.ApplyOrganisers(userRepository, e, dto.OrganiserIds);
         await ApplyImage(e, dto);
 
         await eventRepository.Add(e);

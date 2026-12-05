@@ -26,7 +26,7 @@ public class EventIntegrationTests : IntegrationTestBase
     [ClassCleanup]
     public static async Task Cleanup() => await _factory.DisposeAsync();
 
-    private static MultipartFormDataContent EventForm(string title = "Opkomst", string description = "<p>Gezellig</p>", IEnumerable<string>? requiredRoles = null)
+    private static MultipartFormDataContent EventForm(string title = "Opkomst", string description = "<p>Gezellig</p>", IEnumerable<string>? requiredRoles = null, IList<string>? organiserIds = null)
     {
         var start = DateTime.UtcNow.Date.AddDays(7).AddHours(19);
         var form = new MultipartFormDataContent
@@ -39,6 +39,11 @@ public class EventIntegrationTests : IntegrationTestBase
         foreach (var role in requiredRoles ?? [])
         {
             form.Add(new StringContent(role), "RequiredRoles");
+        }
+        // Indexed, like the SPA sends them.
+        for (var i = 0; i < (organiserIds?.Count ?? 0); i++)
+        {
+            form.Add(new StringContent(organiserIds![i]), $"OrganiserIds[{i}]");
         }
         return form;
     }
@@ -190,5 +195,46 @@ public class EventIntegrationTests : IntegrationTestBase
     {
         (await AnonymousClient().GetAsync("/api/v1/events/public", CT)).StatusCode.Should().Be(HttpStatusCode.OK);
         (await AnonymousClient().GetAsync("/api/v1/events", CT)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    private static List<string?> OrganiserIdsOf(JsonElement dto) =>
+        dto.GetProperty("organisers").EnumerateArray().Select(u => u.GetProperty("userId").GetString()).ToList();
+
+    [TestMethod]
+    public async Task Organisers_CoOrganiserCanEditButNotDelete_AndOldClientsKeepThem()
+    {
+        var (creator, creatorUser) = await CreateAuthenticatedClientAsync(Roles.User);
+        var (co, coUser) = await CreateAuthenticatedClientAsync(Roles.User);
+        var (other, _) = await CreateAuthenticatedClientAsync(Roles.User);
+        var id = await CreateEventAsync(creator, EventForm(organiserIds: [creatorUser.Id, coUser.Id]));
+
+        var dto = await ReadJsonAsync<JsonElement>(await creator.GetAsync($"/api/v1/events/{id}", CT));
+        OrganiserIdsOf(dto).Should().Equal(creatorUser.Id, coUser.Id);
+        dto.GetProperty("creatorId").GetString().Should().Be(creatorUser.Id);
+
+        // A co-organiser may edit; a form without OrganiserIds (older clients) keeps the organisers.
+        var update = await co.PutAsync($"/api/v1/events/{id}", EventForm("Door co"), CT);
+        update.StatusCode.Should().Be(HttpStatusCode.NoContent, await Describe(update));
+        dto = await ReadJsonAsync<JsonElement>(await creator.GetAsync($"/api/v1/events/{id}", CT));
+        dto.GetProperty("title").GetString().Should().Be("Door co");
+        OrganiserIdsOf(dto).Should().Equal(creatorUser.Id, coUser.Id);
+
+        (await other.PutAsync($"/api/v1/events/{id}", EventForm("Gekaapt"), CT)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await co.DeleteAsync($"/api/v1/events/{id}", CT)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        // Sending only the creator removes the co-organiser, who then can't edit any more.
+        (await creator.PutAsync($"/api/v1/events/{id}", EventForm(organiserIds: [creatorUser.Id]), CT)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        OrganiserIdsOf(await ReadJsonAsync<JsonElement>(await creator.GetAsync($"/api/v1/events/{id}", CT))).Should().Equal(creatorUser.Id);
+        (await co.PutAsync($"/api/v1/events/{id}", EventForm("Weer"), CT)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [TestMethod]
+    public async Task Create_WithUnknownOrganiser_Returns400()
+    {
+        var (creator, _) = await CreateAuthenticatedClientAsync(Roles.User);
+
+        var response = await creator.PostAsync("/api/v1/events", EventForm(organiserIds: ["no-such-user"]), CT);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest, await Describe(response));
     }
 }
