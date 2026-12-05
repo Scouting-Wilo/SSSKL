@@ -10,7 +10,7 @@ internal sealed class DeleteEventHandler(IEventRepository eventRepository, IEven
     public async Task Handle(DeleteEventCommand request, CancellationToken cancellationToken)
     {
         var e = await eventRepository.GetExisting(request.Id);
-        EventAccess.EnsureCanManage(e, request.UserId, request.IsAdmin, "delete");
+        EventAccess.EnsureCanDelete(e, request.UserId, request.IsAdmin);
 
         await eventRepository.Delete(request.Id);
         await eventNotifier.NotifyEventChangedAsync();

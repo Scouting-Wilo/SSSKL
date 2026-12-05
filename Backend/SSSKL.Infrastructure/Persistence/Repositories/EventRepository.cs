@@ -13,6 +13,8 @@ public class EventRepository(IDbContextFactory<ApplicationDbContext> dbContextFa
 
         var query = context.Event
             .Include(e => e.Creator)
+            .Include(e => e.Organisers)
+                .ThenInclude(o => o.User)
             .Include(e => e.Image)
             .Include(e => e.RequiredRoles)
             .Include(e => e.Responses)
@@ -78,6 +80,8 @@ public class EventRepository(IDbContextFactory<ApplicationDbContext> dbContextFa
         return await context.Event
             .AsNoTracking()
             .Include(e => e.Creator)
+            .Include(e => e.Organisers)
+                .ThenInclude(o => o.User)
             .Include(e => e.Image)
             .Include(e => e.RequiredRoles)
             .Include(e => e.Responses)
@@ -108,6 +112,8 @@ public class EventRepository(IDbContextFactory<ApplicationDbContext> dbContextFa
         var existing = await context.Event
             .Include(e => e.Image)
             .Include(e => e.RequiredRoles)
+            .Include(e => e.Organisers)
+            .AsSplitQuery()
             .SingleOrDefaultAsync(e => e.Id == entity.Id);
 
         if (existing == null)
@@ -141,7 +147,25 @@ public class EventRepository(IDbContextFactory<ApplicationDbContext> dbContextFa
             }
         }
 
+        SyncOrganisers(existing, entity.Organisers.Select(o => o.UserId));
+
         await context.SaveChangesAsync();
+    }
+
+    /// <summary>Makes the tracked event's co-organisers exactly <paramref name="userIds"/>, keeping rows that stay.</summary>
+    private static void SyncOrganisers(Event existing, IEnumerable<string> userIds)
+    {
+        var wanted = userIds.ToHashSet(StringComparer.Ordinal);
+
+        foreach (var organiser in existing.Organisers.Where(o => !wanted.Contains(o.UserId)).ToList())
+        {
+            existing.Organisers.Remove(organiser);
+        }
+
+        foreach (var userId in wanted.Where(id => existing.Organisers.All(o => o.UserId != id)))
+        {
+            existing.Organisers.Add(new EventOrganiser { EventId = existing.Id, UserId = userId });
+        }
     }
 
     public async Task UpdateImage(Guid eventId, EventImage image)

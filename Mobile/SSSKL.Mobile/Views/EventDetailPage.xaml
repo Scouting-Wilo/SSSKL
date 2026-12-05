@@ -127,6 +127,18 @@
                             </VerticalStackLayout>
                         </Border>
 
+                        <!-- Organisers -->
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="{x:Static loc:Texts.Organisers}" Style="{StaticResource SectionHeader}" Margin="0" SemanticProperties.HeadingLevel="Level2" />
+                            <VerticalStackLayout Spacing="8" Margin="-16,0" BindableLayout.ItemsSource="{Binding Organisers}">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:MemberRow">
+                                        <controls:MemberRowView Command="{Binding OpenMemberCommand, Source={RelativeSource AncestorType={x:Type vm:EventDetailViewModel}}, x:DataType=vm:EventDetailViewModel}" />
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </VerticalStackLayout>
+                        </VerticalStackLayout>
+
                         <!-- Attendees -->
                         <VerticalStackLayout Spacing="8">
                             <Label Text="{Binding AttendeesText}" Style="{StaticResource SectionHeader}" Margin="0" SemanticProperties.HeadingLevel="Level2" />
@@ -150,14 +162,14 @@
                             </VerticalStackLayout>
                         </VerticalStackLayout>
 
-                        <!-- Creator and admins -->
+                        <!-- Organisers and admins; deleting only the creator and admins -->
                         <Border Style="{StaticResource Group}" IsVisible="{Binding CanEdit}">
                             <VerticalStackLayout>
                                 <controls:MenuRow IsFirst="True" Icon="{x:Static loc:Icons.Pencil}" Title="{x:Static loc:Texts.Edit}"
                                                   Command="{Binding EditCommand}" />
                                 <controls:MenuRow Icon="{x:Static loc:Icons.Photo}" Title="{x:Static loc:Texts.ChangeImage}"
                                                   Command="{Binding ChangeImageCommand}" />
-                                <controls:MenuRow Icon="{x:Static loc:Icons.Trash}" Title="{x:Static loc:Texts.DeleteEvent}"
+                                <controls:MenuRow Icon="{x:Static loc:Icons.Trash}" Title="{x:Static loc:Texts.DeleteEvent}" IsVisible="{Binding CanDelete}"
                                                   IsDestructive="True" ShowChevron="False" Command="{Binding DeleteCommand}" />
                             </VerticalStackLayout>
                         </Border>

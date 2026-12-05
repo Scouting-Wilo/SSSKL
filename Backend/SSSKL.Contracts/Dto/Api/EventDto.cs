@@ -23,6 +23,9 @@ public class EventDto
     public double? Latitude { get; set; }
     public double? Longitude { get; set; }
     public IList<string> RequiredRoles { get; set; } = new List<string>();
+
+    /// <summary>Everyone who organises the event: the creator first, then the co-organisers.</summary>
+    public List<EventResponseUserDto> Organisers { get; set; } = new();
 }
 
 public class EventCreateDto
@@ -38,6 +41,12 @@ public class EventCreateDto
     public double? Latitude { get; set; }
     public double? Longitude { get; set; }
     public IList<string> RequiredRoles { get; set; } = new List<string>();
+
+    /// <summary>
+    /// The organisers' user ids. The creator is always an organiser, whether listed or not. Left out (null), an
+    /// update keeps the current organisers, so clients that don't know about organisers don't clear them.
+    /// </summary>
+    public IList<string>? OrganiserIds { get; set; }
 }
 
 public class EventResponseDto

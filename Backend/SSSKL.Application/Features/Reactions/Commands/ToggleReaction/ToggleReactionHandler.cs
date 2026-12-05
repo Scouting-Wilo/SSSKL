@@ -48,7 +48,7 @@ internal sealed class ToggleReactionHandler(
 
         if (targetType == ReactionTargetType.Event)
         {
-            await NotifyEventCreator(targetId, userId, actorName);
+            await NotifyEventOrganisers(targetId, userId, actorName);
         }
         else if (targetType == ReactionTargetType.Reaction)
         {
@@ -58,17 +58,25 @@ internal sealed class ToggleReactionHandler(
         await eventDispatcher.DispatchAsync(new ReactionAddedEvent(reaction));
     }
 
-    private async Task NotifyEventCreator(Guid eventId, string userId, string actorName)
+    private async Task NotifyEventOrganisers(Guid eventId, string userId, string actorName)
     {
         var evt = await eventRepository.GetById(eventId);
-        if (evt == null || evt.CreatorId == userId) return;
+        if (evt == null) return;
 
-        await userNotifier.NotifyAsync(
-            evt.CreatorId,
-            "Nieuwe reactie",
-            $"{actorName} heeft gereageerd op jouw evenement '{evt.Title}'.",
-            $"/events/{evt.Id}",
-            sendPush: true);
+        var organiserIds = evt.Organisers.Select(o => o.UserId)
+            .Prepend(evt.CreatorId)
+            .Where(id => id != userId)
+            .Distinct(StringComparer.Ordinal);
+
+        foreach (var organiserId in organiserIds)
+        {
+            await userNotifier.NotifyAsync(
+                organiserId,
+                "Nieuwe reactie",
+                $"{actorName} heeft gereageerd op jouw evenement '{evt.Title}'.",
+                $"/events/{evt.Id}",
+                sendPush: true);
+        }
     }
 
     private async Task NotifyParentAuthor(Guid parentReactionId, string userId, string actorName)

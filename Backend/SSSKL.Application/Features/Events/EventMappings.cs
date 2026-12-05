@@ -26,7 +26,8 @@ public static class EventMappings
             Longitude = e.Longitude,
             AcceptedUsers = MapResponses(e, EventResponseStatus.Accepted),
             DeclinedUsers = MapResponses(e, EventResponseStatus.Declined),
-            RequiredRoles = e.RequiredRoles?.Select(r => r.Name ?? string.Empty).ToList() ?? new List<string>()
+            RequiredRoles = e.RequiredRoles?.Select(r => r.Name ?? string.Empty).ToList() ?? new List<string>(),
+            Organisers = MapOrganisers(e)
         };
 
         if (userId != null)
@@ -37,14 +38,26 @@ public static class EventMappings
         return dto;
     }
 
+    private static List<EventResponseUserDto> MapOrganisers(Event e)
+    {
+        var organisers = new List<EventResponseUserDto> { ToUserDto(e.CreatorId, e.Creator) };
+        organisers.AddRange(e.Organisers
+            .Where(o => o.UserId != e.CreatorId)
+            .Select(o => ToUserDto(o.UserId, o.User))
+            .OrderBy(o => o.UserName, StringComparer.CurrentCultureIgnoreCase));
+        return organisers;
+    }
+
+    private static EventResponseUserDto ToUserDto(string userId, ApplicationUser? user) => new()
+    {
+        UserId = userId,
+        UserName = user?.FullName ?? "Unknown",
+        ProfilePictureUrl = user?.ProfileImageId != null ? $"/api/v1/blob/profilepicture/image/{user.ProfileImageId}" : null
+    };
+
     private static List<EventResponseUserDto> MapResponses(Event e, EventResponseStatus status) =>
         e.Responses
             .Where(r => r.Status == status)
-            .Select(r => new EventResponseUserDto
-            {
-                UserId = r.UserId,
-                UserName = r.User?.FullName ?? "Unknown",
-                ProfilePictureUrl = r.User?.ProfileImageId != null ? $"/api/v1/blob/profilepicture/image/{r.User.ProfileImageId}" : null
-            })
+            .Select(r => ToUserDto(r.UserId, r.User))
             .ToList();
 }

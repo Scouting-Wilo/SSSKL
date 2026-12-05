@@ -40,3 +40,25 @@ test('a member accepts the seeded event and is listed as attending', async ({ pa
 
   await expect(page.getByText(USERS.user.fullName).first()).toBeVisible();
 });
+
+test('a member adds a co-organiser, who is listed on the event', async ({ page }) => {
+  const title = `E2E Samen ${Date.now()}`;
+
+  await page.goto('/events/new');
+  await page.locator('#title').fill(title);
+  await pickDayNextMonth(page, 'startDateTime', 12);
+  await pickDayNextMonth(page, 'endDateTime', 13);
+  await page.locator('p-multiselect').filter({ has: page.locator('#organiserIds') }).click();
+  await page.getByRole('option', { name: USERS.user2.fullName }).click();
+  await page.keyboard.press('Escape');
+  await page.locator('.ql-editor').click();
+  await page.keyboard.type('Samen georganiseerd');
+  await page.getByRole('button', { name: 'Opslaan' }).click();
+
+  await expect(page).toHaveURL(/\/events$/);
+  await page.getByRole('heading', { name: title }).click();
+  await expect(page).toHaveURL(/\/events\/[0-9a-f-]{36}$/);
+  const organisers = page.getByRole('list').filter({ hasText: USERS.user2.fullName });
+  await expect(organisers.getByText(USERS.user.fullName)).toBeVisible();
+  await expect(organisers.getByText(USERS.user2.fullName)).toBeVisible();
+});

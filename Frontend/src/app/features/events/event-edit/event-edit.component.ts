@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, inject, signal, OnInit } from '@angular/core';
+import { Component, ChangeDetectionStrategy, computed, inject, signal, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import {
@@ -25,6 +25,9 @@ import { ResolveApiUrlPipe } from '../../../shared/pipes/resolve-api-url.pipe';
 import { EmbeddedService } from '../../../core/services/embedded.service';
 import { RoleService } from '../../admin/services/role.service';
 import { Role } from '../../../core/models/role.model';
+import { ApplicationUserDto } from '../../../core/models/application-user.model';
+import { isEventOrganiser } from '../../../core/models/event.model';
+import { ApplicationUserService } from '../../users/services/application-user.service';
 import {
   LocationSelectorComponent,
   LocationResult,
@@ -124,6 +127,25 @@ import {
           </div>
 
           <div class="flex flex-col gap-2">
+            <label for="organiserIds" class="font-bold">{{ ls.t().organisers }}</label>
+            <p-multiselect
+              inputId="organiserIds"
+              formControlName="organiserIds"
+              [options]="organiserOptions()"
+              optionLabel="fullName"
+              optionValue="id"
+              [filter]="true"
+              filterBy="fullName,userName"
+              [placeholder]="ls.t().select_organisers"
+              display="chip"
+              appendTo="body"
+              class="w-full"
+            >
+            </p-multiselect>
+            <small class="text-surface-500">{{ ls.t().organisers_hint }}</small>
+          </div>
+
+          <div class="flex flex-col gap-2">
             <label class="font-bold">Afbeelding</label>
             @if (isEdit && currentImageUri()) {
               <div class="mb-2">
@@ -218,8 +240,15 @@ export default class EventEditComponent implements OnInit {
   submitting = signal<boolean>(false);
   currentImageUri = signal<string | null>(null);
   availableRoles = signal<Role[]>([]);
+  availableUsers = signal<ApplicationUserDto[]>([]);
+  /** The event's creator (the current user for a new event): always an organiser, so not a choice. */
+  creatorId = signal<string | null>(null);
+  organiserOptions = computed(() =>
+    this.availableUsers().filter((u) => u.id !== this.creatorId()),
+  );
 
   private readonly roleService = inject(RoleService);
+  private readonly userService = inject(ApplicationUserService);
 
   constructor() {
     this.eventForm = this.fb.group({
@@ -231,6 +260,7 @@ export default class EventEditComponent implements OnInit {
       latitude: [null],
       longitude: [null],
       requiredRoles: [[]],
+      organiserIds: [[]],
     });
 
     this.eventForm.get('startDateTime')?.valueChanges.subscribe((startDateVal) => {
@@ -259,8 +289,21 @@ export default class EventEditComponent implements OnInit {
       this.eventId = id;
       this.isEdit = true;
       this.loadEvent(id);
+    } else {
+      this.creatorId.set(this.authService.currentUser()?.id ?? null);
     }
     this.loadRoles();
+    this.loadUsers();
+  }
+
+  loadUsers(): void {
+    this.userService.getUsers().subscribe({
+      next: (res) =>
+        this.availableUsers.set(
+          [...res.items].sort((a, b) => a.fullName.localeCompare(b.fullName, 'nl')),
+        ),
+      error: () => console.error('Failed to load users'),
+    });
   }
 
   loadRoles(): void {
@@ -273,21 +316,22 @@ export default class EventEditComponent implements OnInit {
   loadEvent(id: string): void {
     this.eventService.getEvent(id).subscribe({
       next: (event) => {
-        // Check permissions: Admin can edit anything, User can only edit their own
+        // Check permissions: admins can edit anything, users only events they organise
         const user = this.authService.currentUser();
         const isAdmin = user?.roles.includes('Admin');
-        const isCreator = user?.userName === event.creatorName;
+        const isOrganiser = !!user && isEventOrganiser(event, user.id);
 
-        if (!isAdmin && !isCreator) {
+        if (!isAdmin && !isOrganiser) {
           this.messageService.add({
             severity: 'error',
             summary: 'Toegang geweigerd',
-            detail: 'Je kunt alleen je eigen evenementen bewerken',
+            detail: 'Je kunt alleen evenementen bewerken die je organiseert',
           });
           setTimeout(() => this.router.navigate(['/events']), 1500);
           return;
         }
 
+        this.creatorId.set(event.creatorId);
         this.currentImageUri.set(event.imageUrl || null);
         this.eventForm.patchValue({
           title: event.title,
@@ -298,6 +342,9 @@ export default class EventEditComponent implements OnInit {
           latitude: event.latitude,
           longitude: event.longitude,
           requiredRoles: event.requiredRoles || [],
+          organiserIds: (event.organisers ?? [])
+            .map((o) => o.userId)
+            .filter((userId) => userId !== event.creatorId),
         });
       },
       error: () =>
@@ -355,6 +402,13 @@ export default class EventEditComponent implements OnInit {
         formData.append(`RequiredRoles[${index}]`, role);
       });
     }
+
+    // Always send the creator too, so the list is never empty and removing every co-organiser still
+    // reaches the API (an absent list keeps the organisers, for older clients).
+    const organiserIds = [this.creatorId(), ...(formValue.organiserIds ?? [])].filter(
+      (userId): userId is string => !!userId,
+    );
+    organiserIds.forEach((userId, index) => formData.append(`OrganiserIds[${index}]`, userId));
 
     const request: Observable<any> =
       this.isEdit && this.eventId

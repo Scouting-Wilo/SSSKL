@@ -23,10 +23,39 @@ internal static class EventAccess
         return (userRoles, userRoles.Contains(Roles.Admin));
     }
 
+    /// <summary>Editing (details, image, organisers): any organiser or an admin.</summary>
     public static void EnsureCanManage(Event e, string userId, bool isAdmin, string action)
     {
+        if (!e.IsOrganiser(userId) && !isAdmin)
+            throw new UnauthorizedAccessException($"Only an organiser or an admin can {action} this event.");
+    }
+
+    /// <summary>Deleting: only the creator or an admin, not co-organisers.</summary>
+    public static void EnsureCanDelete(Event e, string userId, bool isAdmin)
+    {
         if (e.CreatorId != userId && !isAdmin)
-            throw new UnauthorizedAccessException($"Only the creator or an admin can {action} this event.");
+            throw new UnauthorizedAccessException("Only the creator or an admin can delete this event.");
+    }
+
+    /// <summary>
+    /// Sets the co-organisers from <paramref name="organiserIds"/> (the creator is left out: always an organiser).
+    /// Null keeps the current ones. Unknown user ids are rejected.
+    /// </summary>
+    public static async Task ApplyOrganisers(IApplicationUserRepository userRepository, Event e, IEnumerable<string>? organiserIds)
+    {
+        if (organiserIds == null)
+            return;
+
+        var ids = organiserIds
+            .Where(id => !string.IsNullOrWhiteSpace(id) && id != e.CreatorId)
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
+        var known = (await userRepository.GetByIds(ids)).Select(u => u.Id).ToHashSet(StringComparer.Ordinal);
+        if (ids.Any(id => !known.Contains(id)))
+            throw new ArgumentException("One or more organisers do not exist.");
+
+        e.Organisers = ids.Select(id => new EventOrganiser { EventId = e.Id, UserId = id }).ToList();
     }
 
     public static void ApplyDetails(Event e, EventCreateDto dto)
