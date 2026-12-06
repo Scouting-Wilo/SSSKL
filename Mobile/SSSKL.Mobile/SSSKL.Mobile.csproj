@@ -98,20 +98,11 @@
        Sonar scan's Debug build) or for the simulator (CI's unsigned one) have no certificate. Not named
        Entitlements.plist: MAUI would pick that up for every build. -->
   <PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios' and $(RuntimeIdentifier.StartsWith('ios-'))">
-    <CodesignEntitlements>Platforms\iOS\Device.entitlements</CodesignEntitlements>
-    <!-- Push (APNs) only with -p:SssklIosPush=true, once the App ID has the Push Notifications capability: the
-         aps-environment entitlement makes signing fail without it. Release builds (TestFlight, App Store) use the
-         production gateway, others the development one (the API's Push:Apns:UseSandbox must match). -->
-    <CodesignEntitlements Condition="'$(SssklIosPush)' == 'true' and '$(Configuration)' == 'Release'">Platforms\iOS\DevicePush.entitlements</CodesignEntitlements>
-    <CodesignEntitlements Condition="'$(SssklIosPush)' == 'true' and '$(Configuration)' != 'Release'">Platforms\iOS\DevicePushDevelopment.entitlements</CodesignEntitlements>
+    <!-- Both carry push (aps-environment): Release builds (TestFlight, App Store) use APNs' production gateway,
+         others the development one (the API's Push:Apns:UseSandbox must match). -->
+    <CodesignEntitlements Condition="'$(Configuration)' == 'Release'">Platforms\iOS\Device.entitlements</CodesignEntitlements>
+    <CodesignEntitlements Condition="'$(Configuration)' != 'Release'">Platforms\iOS\DeviceDevelopment.entitlements</CodesignEntitlements>
   </PropertyGroup>
-  <!-- Tells the app (Platforms/iOS/PushPlatform.ios.cs) that it may register for push. -->
-  <ItemGroup Condition="'$(SssklIosPush)' == 'true'">
-    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
-      <_Parameter1>SssklIosPush</_Parameter1>
-      <_Parameter2>true</_Parameter2>
-    </AssemblyAttribute>
-  </ItemGroup>
 
   <!-- Apple's privacy manifest: required-reason APIs the .NET runtime uses and the data the app collects. -->
   <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">

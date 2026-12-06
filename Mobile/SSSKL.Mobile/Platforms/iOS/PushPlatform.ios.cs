@@ -1,4 +1,3 @@
-using System.Reflection;
 using Foundation;
 using Microsoft.Extensions.Logging;
 using UIKit;
@@ -7,9 +6,8 @@ using UserNotifications;
 namespace SSSKL.Mobile.Services;
 
 /// <summary>
-/// iOS: APNs. Off unless the app was built with -p:SssklIosPush=true, which adds the aps-environment entitlement
-/// (needs an Apple Developer account with the Push Notifications capability on the App ID); without it
-/// registration can only fail, so the app doesn't ask for permission.
+/// iOS: APNs. Device builds carry the aps-environment entitlement (Platforms/iOS/Device*.entitlements); simulator
+/// builds don't, so registration there fails and the app runs without push.
 /// </summary>
 public sealed partial class PushPlatform
 {
@@ -17,20 +15,12 @@ public sealed partial class PushPlatform
     private static TaskCompletionSource<string?>? _registration;
     private static string? _lastToken;
 
-    private static readonly bool PushEnabledInBuild = typeof(PushPlatform).Assembly
-        .GetCustomAttributes<AssemblyMetadataAttribute>()
-        .Any(m => m.Key == "SssklIosPush" && string.Equals(m.Value, "true", StringComparison.OrdinalIgnoreCase));
-
     public string Platform => "Ios";
 
-    public bool IsAvailable => PushEnabledInBuild;
+    public bool IsAvailable => true;
 
     public async Task<string?> RegisterAsync(CancellationToken cancellationToken = default)
     {
-        if (!IsAvailable)
-        {
-            return null;
-        }
         var (granted, _) = await UNUserNotificationCenter.Current.RequestAuthorizationAsync(
             UNAuthorizationOptions.Alert | UNAuthorizationOptions.Sound | UNAuthorizationOptions.Badge);
         if (!granted)

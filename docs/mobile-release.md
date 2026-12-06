@@ -27,7 +27,7 @@ A pre-release tag (`v1.5.0-rc.1`) stops after step 2. If a release needs no new 
 ### Apple
 1. Enrol **Scouting Wilo** in the Apple Developer Program as an organisation (needs a D-U-N-S number; €99/year).
 2. Certificates, Identifiers & Profiles:
-   - Register the App ID `nl.scoutingwilo.ssskl` with the **Associated Domains** capability (passkey sign-in: the app's `webcredentials:ssskl.scoutingwilo.nl` entitlement, `Platforms/iOS/Device.entitlements`).
+   - Register the App ID `nl.scoutingwilo.ssskl` with the **Associated Domains** capability (passkey sign-in: the app's `webcredentials:ssskl.scoutingwilo.nl` entitlement) and **Push Notifications** (`aps-environment`), both in `Platforms/iOS/Device.entitlements`. Without either capability the profile won't sign the app.
    - Create an **App Store** provisioning profile for it (regenerate it after adding a capability). CI downloads it, so it never goes in a secret.
    - Put the Team ID (Membership details) in `Frontend/public/.well-known/apple-app-site-association` (`<TeamID>.nl.scoutingwilo.ssskl`), so iOS lets the app use the site's passkeys.
    - Create an **Apple Distribution** certificate and export it from Keychain Access as a `.p12` with a password.
@@ -66,7 +66,7 @@ Settings → Environments. Restrict every environment to tags matching `v*` (*De
 | `android-internal` | Ricardo | `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` (the whole JSON file) |
 | `android-production` | Ricardo | `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` |
 
-Push notifications (optional, see [push-notifications.md](push-notifications.md)): repository secret `GOOGLE_SERVICES_JSON` (Firebase's `google-services.json`) turns push on in the Android build, and repository variable `IOS_PUSH=true` adds the push entitlement to the iOS build once the App ID has the Push Notifications capability (regenerate the App Store profile after adding it). Without them the apps ship without push.
+Push notifications (optional, see [push-notifications.md](push-notifications.md)): repository secret `GOOGLE_SERVICES_JSON` (Firebase's `google-services.json`) turns push on in the Android build; without it the Android app ships without push. The iOS build always carries the push entitlement (see the App ID above).
 
 Optional repository variable: `ANDROID_PRODUCTION_ROLLOUT`, for example `0.2` for a staged rollout to 20% of users. Without it, the release goes to everyone. `SENTRY_AUTH_TOKEN` is already a repository secret.
 

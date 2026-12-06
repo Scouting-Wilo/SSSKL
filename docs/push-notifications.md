@@ -37,11 +37,10 @@ Event reminders and the weekly negative-saldo reminder are sent by `ScheduledNot
 
 ## Setting up iOS (APNs), once the Apple Developer account exists
 
-1. In the Apple Developer portal, enable **Push Notifications** on the App ID `nl.scoutingwilo.ssskl` and regenerate the App Store provisioning profile.
+1. In the Apple Developer portal, enable **Push Notifications** on the App ID `nl.scoutingwilo.ssskl` before generating the App Store provisioning profile (the build needs it to sign).
 2. Create an APNs key (Keys → +, Apple Push Notifications service) and download the `.p8` file. Set on the API:
    - `Push__Apns__KeyId` (the key's id), `Push__Apns__TeamId`, `Push__Apns__PrivateKey` (the `.p8` contents);
    - `Push__Apns__UseSandbox=true` only for an API that serves Debug builds; TestFlight and App Store builds use the production gateway.
-3. Build the app with `-p:SssklIosPush=true` (adds the `aps-environment` entitlement, `Platforms/iOS/DevicePush*.entitlements`). For releases, set the repository variable `IOS_PUSH=true`.
-   Without it the app never asks for notification permission and the settings say push isn't available yet.
+3. Nothing to set in the app: device builds always carry the `aps-environment` entitlement (`Platforms/iOS/Device.entitlements` for Release, `DeviceDevelopment.entitlements` otherwise). Simulator builds have none, so push registration fails there and the app runs without push.
 
 A platform without credentials on the API is skipped (metric `sssklv2.push.sent` with `outcome=not_configured`). Tokens that FCM or APNs reject as unregistered are deleted.

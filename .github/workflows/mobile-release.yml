@@ -245,9 +245,6 @@ jobs:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           VERSION: ${{ needs.version.outputs.version }}
           BUILD_NUMBER: ${{ needs.meta.outputs.build_number }}
-          # Repository variable IOS_PUSH=true once the App ID has the Push Notifications capability (and the
-          # profile includes it): adds the aps-environment entitlement. Until then the app ships without push.
-          IOS_PUSH: ${{ vars.IOS_PUSH }}
         # CodesignKey "Apple Distribution" matches the imported certificate; with CodesignProvision "Automatic"
         # the SDK picks the downloaded App Store profile for the bundle ID.
         run: >
@@ -257,7 +254,6 @@ jobs:
           -p:ArchiveOnBuild=true
           -p:CodesignKey="Apple Distribution"
           -p:CodesignProvision=Automatic
-          -p:SssklIosPush="${IOS_PUSH:-false}"
           -o "$RUNNER_TEMP/publish"
 
       - name: Collect .ipa
