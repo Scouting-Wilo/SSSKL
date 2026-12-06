@@ -70,7 +70,7 @@ public class OrderUxTests
         IList<Order>? created = null;
         await orders.CreateRange(Arg.Do<IEnumerable<Order>>(o => created = o.ToList()));
         var sut = new CreateOrderHandler(orders, products, users, Substitute.For<IPurchaseNotifier>(), Substitute.For<IUserNotifier>(),
-            Substitute.For<IDomainEventDispatcher>(), NullLogger<CreateOrderHandler>.Instance);
+            Substitute.For<IDomainEventDispatcher>(), Substitute.For<IPushWarnings>(), NullLogger<CreateOrderHandler>.Instance);
         var dto = new OrderSubmitDto { Products = [product.Id], Users = [Guid.NewGuid(), Guid.NewGuid()], Amount = 1 };
 
         var result = await sut.Handle(new CreateOrderCommand(dto, null, "kiosk-id"), CancellationToken.None);

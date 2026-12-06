@@ -7,14 +7,19 @@ namespace SSSKL.Application.Shared;
 internal sealed class UserNotifier(
     INotificationRepository notificationRepository,
     IApplicationUserRepository applicationUserRepository,
-    IWebPushService webPushService) : IUserNotifier
+    INotificationPreferenceRepository preferenceRepository,
+    IWebPushService webPushService,
+    INativePushService nativePushService) : IUserNotifier
 {
-    public Task NotifyAsync(string userId, string title, string message, string? linkUri = null, bool sendPush = false)
-        => NotifyManyAsync([userId], title, message, linkUri, sendPush);
+    public Task NotifyAsync(string userId, string title, string message, string? linkUri = null, bool sendPush = false,
+        NotificationType type = NotificationType.General)
+        => NotifyManyAsync([userId], title, message, linkUri, sendPush, type);
 
-    public async Task NotifyManyAsync(IEnumerable<string>? userIds, string title, string message, string? linkUri = null, bool sendPush = false)
+    public async Task NotifyManyAsync(IEnumerable<string>? userIds, string title, string message, string? linkUri = null, bool sendPush = false,
+        NotificationType type = NotificationType.General)
     {
         var targetUserIds = (userIds ?? await applicationUserRepository.GetAllIds()).ToList();
+        if (targetUserIds.Count == 0) return;
 
         var notifications = targetUserIds.Select(userId => new Notification
         {
@@ -28,12 +33,16 @@ internal sealed class UserNotifier(
 
         await notificationRepository.AddRange(notifications);
 
-        if (sendPush)
+        if (!sendPush) return;
+
+        var optedOut = type == NotificationType.General
+            ? new HashSet<string>()
+            : await preferenceRepository.GetUserIdsWithPushDisabled(type, targetUserIds);
+
+        foreach (var userId in targetUserIds.Where(id => !optedOut.Contains(id)))
         {
-            foreach (var userId in targetUserIds)
-            {
-                await webPushService.SendNotificationAsync(userId, title, message, linkUri);
-            }
+            await webPushService.SendNotificationAsync(userId, title, message, linkUri);
+            await nativePushService.SendNotificationAsync(userId, title, message, linkUri);
         }
     }
 }

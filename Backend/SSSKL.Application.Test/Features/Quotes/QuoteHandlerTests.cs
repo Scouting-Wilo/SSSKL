@@ -212,7 +212,8 @@ public class QuoteHandlerTests
             "Nieuwe Quote! 💬",
             "Jan: \"Hallo\"",
             "/quotes",
-            true);
+            true,
+            NotificationType.Quotes);
     }
 
     [TestMethod]
@@ -228,7 +229,7 @@ public class QuoteHandlerTests
         await sut.Handle(new CreateQuoteCommand(new QuoteCreateDto { Text = "Hoi", SendNotification = true }, UserId), CancellationToken.None);
 
         // Assert
-        await _userNotifier.Received(1).NotifyManyAsync(null, Arg.Any<string>(), "Iemand: \"Hoi\"", "/quotes", true);
+        await _userNotifier.Received(1).NotifyManyAsync(null, Arg.Any<string>(), "Iemand: \"Hoi\"", "/quotes", true, NotificationType.Quotes);
     }
 
     [TestMethod]

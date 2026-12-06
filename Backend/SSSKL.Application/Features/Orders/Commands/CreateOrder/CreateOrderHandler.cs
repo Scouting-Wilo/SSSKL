@@ -18,6 +18,7 @@ internal sealed class CreateOrderHandler(
     IPurchaseNotifier purchaseNotifier,
     IUserNotifier userNotifier,
     IDomainEventDispatcher eventDispatcher,
+    IPushWarnings pushWarnings,
     ILogger<CreateOrderHandler> logger) : IRequestHandler<CreateOrderCommand, OrderPlacedDto>
 {
     public async Task<OrderPlacedDto> Handle(CreateOrderCommand request, CancellationToken cancellationToken)
@@ -43,6 +44,10 @@ internal sealed class CreateOrderHandler(
         var placedById = request.PlacedById ?? request.ActingUserId;
         foreach (var o in orders) o.PlacedById = placedById;
 
+        // CreateRange updates the loaded users and products in memory; keep the values before for the warnings.
+        var saldoBefore = users.ToDictionary(u => u.Id, u => u.Saldo);
+        var stockBefore = products.ToDictionary(p => p.Id, p => p.Stock);
+
         await orderRepository.CreateRange(orders);
         SssklTelemetry.RecordOrders(orders);
 
@@ -61,6 +66,11 @@ internal sealed class CreateOrderHandler(
         {
             await RunSideEffect("on-behalf notifications", () => NotifyOnBehalf(request.ActingUserId, users, products));
         }
+
+        await RunSideEffect("low saldo warnings", () => pushWarnings.CheckBalancesAsync(
+            users.Select(u => new BalanceChange(u.Id, saldoBefore[u.Id], u.Saldo))));
+        await RunSideEffect("low stock warnings", () => pushWarnings.CheckStockAsync(
+            products.Select(p => new StockChange(p, stockBefore[p.Id]))));
 
         return new OrderPlacedDto
         {
@@ -124,7 +134,8 @@ internal sealed class CreateOrderHandler(
                 "Nieuwe bestelling!",
                 $"{actingUserName} heeft {productNames} voor je besteld!",
                 "/orders/personal",
-                sendPush: true);
+                sendPush: true,
+                type: NotificationType.Orders);
         }
     }
 }

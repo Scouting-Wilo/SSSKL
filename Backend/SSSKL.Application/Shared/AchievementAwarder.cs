@@ -116,7 +116,8 @@ internal sealed class AchievementAwarder(
                 "Nieuwe prestatie ontgrendeld!",
                 $"Gefeliciteerd! Je hebt de prestatie '{entry.Achievement.Name}' ontgrendeld.",
                 "/achievements",
-                sendPush: true
+                sendPush: true,
+                type: NotificationType.Achievements
             );
         }
     }

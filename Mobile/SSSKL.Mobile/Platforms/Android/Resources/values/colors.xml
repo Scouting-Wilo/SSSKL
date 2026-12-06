@@ -3,4 +3,6 @@
     <color name="colorPrimary">#047857</color>
     <color name="colorPrimaryDark">#065F46</color>
     <color name="colorAccent">#34D399</color>
+    <!-- All lower case: the build lower-cases resource names in AndroidManifest.xml. -->
+    <color name="notification_color">#047857</color>
 </resources>

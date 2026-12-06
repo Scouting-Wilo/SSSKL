@@ -29,6 +29,7 @@ public static class ApplicationServiceCollectionExtensions
             .AddSingleton<OrderCsvExportJob>()
             .AddTransient<IUserNotifier, UserNotifier>()
             .AddTransient<IAchievementAwarder, AchievementAwarder>()
+            .AddTransient<IPushWarnings, PushWarnings>()
             .AddTransient<IUserRoleProvider, UserRoleProvider>()
             .AddTransient<QuoteAccess>()
             .AddScoped<IDomainEventDispatcher, DomainEventDispatcher>();

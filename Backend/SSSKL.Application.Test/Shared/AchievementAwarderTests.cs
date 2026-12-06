@@ -77,7 +77,7 @@ public class AchievementAwarderTests
         await _achievementRepository.Received(1).CreateEntryRange(Arg.Is<IEnumerable<AchievementEntry>>(entries =>
             entries.Count() == 1 && entries.First().Achievement.Id == achievementId));
         await _purchaseNotifier.Received(1).NotifyAchievementAsync(Arg.Is<AchievementEvent>(e => e.AchievementName == "A1"));
-        await _userNotifier.Received(1).NotifyAsync(_testUser.Id, "Nieuwe prestatie ontgrendeld!", Arg.Any<string>(), "/achievements", true);
+        await _userNotifier.Received(1).NotifyAsync(_testUser.Id, "Nieuwe prestatie ontgrendeld!", Arg.Any<string>(), "/achievements", true, NotificationType.Achievements);
     }
 
     [TestMethod]

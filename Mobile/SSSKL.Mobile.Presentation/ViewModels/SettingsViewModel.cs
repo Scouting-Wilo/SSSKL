@@ -1,7 +1,9 @@
+using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using SSSKL.Mobile.Core.Api;
+using SSSKL.Mobile.Core.Push;
 using SSSKL.Mobile.Core.Services;
 using SSSKL.Mobile.Domain.Models;
 using SSSKL.Mobile.Presentation.Localization;
@@ -9,7 +11,7 @@ using SSSKL.Mobile.Presentation.Localization;
 namespace SSSKL.Mobile.Presentation.ViewModels;
 
 /// <summary>
-/// Native settings: name and phone number, colour mode, and the account status. Changing the e-mail
+/// Native settings: name and phone number, colour mode, push per notification type, and the account status. Changing the e-mail
 /// address, password, passkeys, 2FA or personal data opens that tab of the SPA's settings page.
 /// </summary>
 public sealed partial class SettingsViewModel(
@@ -18,6 +20,7 @@ public sealed partial class SettingsViewModel(
     IUserDialogs dialogs,
     IAppNavigator navigator,
     ThemePreference theme,
+    PushRegistration push,
     ILogger<SettingsViewModel> logger) : ObservableObject
 {
     public const string SecurityPath = "settings?tab=security";
@@ -79,6 +82,20 @@ public sealed partial class SettingsViewModel(
     public bool IsLight => Theme == ThemeMode.Light;
     public bool IsDark => Theme == ThemeMode.Dark;
 
+    /// <summary>A switch per notification type; empty until loaded (or when loading failed).</summary>
+    public ObservableCollection<NotificationToggleViewModel> NotificationToggles { get; } = [];
+
+    /// <summary>Why pushes won't arrive (no push in this build, or blocked in the system settings); empty when they will.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPushWarning))]
+    public partial string PushWarning { get; set; } = "";
+
+    public bool HasPushWarning => PushWarning.Length > 0;
+
+    /// <summary>The warning is about the system settings, which the button opens.</summary>
+    [ObservableProperty]
+    public partial bool CanOpenSystemSettings { get; set; }
+
     public bool IsDirty =>
         Normalize(Name) != _saved.Name || Normalize(Surname) != _saved.Surname || Normalize(PhoneNumber) != _saved.Phone;
 
@@ -92,8 +109,9 @@ public sealed partial class SettingsViewModel(
                 Apply(cached);
             }
             var twoFactorTask = LoadTwoFactorAsync();
+            var pushTask = LoadPushAsync();
             Apply(await currentUser.RefreshAsync());
-            await twoFactorTask;
+            await Task.WhenAll(twoFactorTask, pushTask);
         }
         catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
         {
@@ -139,6 +157,72 @@ public sealed partial class SettingsViewModel(
 
     [RelayCommand]
     private Task OpenAsync(string path) => navigator.OpenAsync(path);
+
+    [RelayCommand]
+    private void OpenSystemSettings() => push.OpenSystemSettings();
+
+    /// <summary>Loads the switches and whether pushes can arrive. Failures leave the switches out.</summary>
+    public async Task LoadPushAsync()
+    {
+        if (!push.IsAvailable)
+        {
+            PushWarning = Texts.PushUnavailable;
+            CanOpenSystemSettings = false;
+        }
+        else
+        {
+            var allowed = await push.AreNotificationsAllowedAsync();
+            PushWarning = allowed ? "" : Texts.PushBlocked;
+            CanOpenSystemSettings = !allowed;
+        }
+
+        try
+        {
+            var preferences = await api.GetNotificationPreferencesAsync();
+            ApplyPreferences(preferences);
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        {
+            logger.LogWarning(ex, "Loading the notification preferences failed");
+        }
+    }
+
+    private void ApplyPreferences(IReadOnlyList<NotificationPreference> preferences)
+    {
+        // Keep the switch objects when the types are the same, so a reload doesn't rebuild the list.
+        if (NotificationToggles.Select(t => t.Type).SequenceEqual(preferences.Select(p => p.Type)))
+        {
+            for (var i = 0; i < preferences.Count; i++)
+            {
+                NotificationToggles[i].Reset(preferences[i].PushEnabled);
+            }
+            return;
+        }
+        NotificationToggles.Clear();
+        foreach (var preference in preferences)
+        {
+            NotificationToggles.Add(new NotificationToggleViewModel(preference.Type, preference.PushEnabled, SavePreferenceAsync));
+        }
+    }
+
+    private async Task SavePreferenceAsync(NotificationToggleViewModel toggle, bool pushEnabled)
+    {
+        toggle.IsSaving = true;
+        try
+        {
+            await api.UpdateNotificationPreferencesAsync([new NotificationPreference(toggle.Type, pushEnabled)]);
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        {
+            logger.LogWarning(ex, "Saving the notification preference failed");
+            toggle.Reset(!pushEnabled);
+            await dialogs.ToastAsync(Texts.PushSaveFailed);
+        }
+        finally
+        {
+            toggle.IsSaving = false;
+        }
+    }
 
     [RelayCommand]
     private async Task LogoutAsync()

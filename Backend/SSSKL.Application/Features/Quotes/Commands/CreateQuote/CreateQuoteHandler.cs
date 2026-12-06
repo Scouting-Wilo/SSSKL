@@ -66,6 +66,7 @@ internal sealed class CreateQuoteHandler(
             "Nieuwe Quote! 💬",
             $"{authorsText}: \"{quote.Text}\"",
             "/quotes",
-            sendPush: true);
+            sendPush: true,
+            type: NotificationType.Quotes);
     }
 }
