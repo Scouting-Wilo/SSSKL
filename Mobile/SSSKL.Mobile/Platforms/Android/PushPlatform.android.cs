@@ -1,6 +1,5 @@
 using Android.App;
 using Android.Content;
-using Android.Gms.Tasks;
 using Android.OS;
 using AndroidX.Core.App;
 using Firebase;
@@ -133,7 +132,7 @@ public sealed partial class PushPlatform
     private static void Log(string message, Exception ex) =>
         IPlatformApplication.Current?.Services.GetService<ILogger<PushPlatform>>()?.LogWarning(ex, "{Message}", message);
 
-    private sealed class TokenListener(TaskCompletionSource<string?> completion) : Java.Lang.Object, IOnCompleteListener
+    private sealed class TokenListener(TaskCompletionSource<string?> completion) : Java.Lang.Object, Android.Gms.Tasks.IOnCompleteListener
     {
         public void OnComplete(Android.Gms.Tasks.Task task)
         {
