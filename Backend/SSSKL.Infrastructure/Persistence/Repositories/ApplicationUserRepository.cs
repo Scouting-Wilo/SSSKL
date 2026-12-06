@@ -159,11 +159,11 @@ public class ApplicationUserRepository(
         return await GetConsumerUsersQuery(context).Select(u => u.Id).ToListAsync();
     }
 
-    public async Task<IList<string>> GetIdsWithNegativeSaldoNotNotifiedSince(DateTime notifiedBefore)
+    public async Task<IList<string>> GetIdsWithSaldoBelowNotNotifiedSince(decimal threshold, DateTime notifiedBefore)
     {
         await using var context = await dbContextFactory.CreateDbContextAsync();
         return await GetConsumerUsersQuery(context)
-            .Where(u => u.Saldo < 0 && (u.LowBalanceNotifiedOn == null || u.LowBalanceNotifiedOn < notifiedBefore))
+            .Where(u => u.Saldo < threshold && (u.LowBalanceNotifiedOn == null || u.LowBalanceNotifiedOn < notifiedBefore))
             .Select(u => u.Id)
             .ToListAsync();
     }

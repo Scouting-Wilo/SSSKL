@@ -20,6 +20,10 @@ public static class GlobalSettingsKeys
     public const string LowBalanceThreshold = "LowBalanceThreshold";
     public const decimal DefaultLowBalanceThreshold = 5m;
 
+    /// <summary>Saldo (euro) below which a user gets the weekly saldo reminder. Default <see cref="DefaultSaldoReminderThreshold"/>.</summary>
+    public const string SaldoReminderThreshold = "SaldoReminderThreshold";
+    public const decimal DefaultSaldoReminderThreshold = 0m;
+
     /// <summary>Products with tracked stock at or below this number are low on stock (default 5).</summary>
     public const string LowStockThreshold = "LowStockThreshold";
 

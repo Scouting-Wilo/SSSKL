@@ -12,7 +12,7 @@ Every push is also an in-app notification (the Notificaties tab, `/notifications
 | Type (`NotificationType`) | When | Link |
 |---|---|---|
 | `Orders` | someone orders for you | `/orders/personal` |
-| `LowBalance` | your saldo drops below the threshold, and weekly while it is negative | `/orders/saldo` |
+| `LowBalance` | your saldo drops below the threshold, and weekly while it stays below `SaldoReminderThreshold` | `/orders/saldo` |
 | `EventReminders` | 24 hours before an event, if you said yes or haven't answered (and can see it) | `/events/<id>` |
 | `Reactions` | comments on your event, replies to your comment | `/events/<id>` |
 | `Quotes` | a new quote (when its author ticks "send notification") | `/quotes` |
@@ -22,9 +22,9 @@ Every push is also an in-app notification (the Notificaties tab, `/notifications
 
 Users turn push off per type (not `General`) in the settings: the website's settings page and the app's native settings (`GET/PUT /api/v1/notifications/preferences`). The in-app notification is still created.
 
-Thresholds are global settings (admin → Globale instellingen): `LowBalanceThreshold` (euro, default 5) and `LowStockThreshold` (default 5).
+Thresholds are global settings (admin → Globale instellingen): `LowBalanceThreshold` (euro, default 5), `SaldoReminderThreshold` (euro, default 0: the weekly reminder goes to everyone whose saldo stays below it, e.g. -20 for only large debts) and `LowStockThreshold` (default 5).
 
-Event reminders and the weekly negative-saldo reminder are sent by `ScheduledNotificationsService` in the API every 10 minutes (`SendScheduledNotificationsCommand`). Each reminder is marked before it is sent (`Event.ReminderSentOn`, `ApplicationUser.LowBalanceNotifiedOn`), so it goes out once. With more than one API instance, turn the scheduler off on all but one: `Notifications__Scheduler__Enabled=false`.
+Event reminders and the weekly saldo reminder are sent by `ScheduledNotificationsService` in the API every 10 minutes (`SendScheduledNotificationsCommand`). Each reminder is marked before it is sent (`Event.ReminderSentOn`, `ApplicationUser.LowBalanceNotifiedOn`), so it goes out once. With more than one API instance, turn the scheduler off on all but one: `Notifications__Scheduler__Enabled=false`.
 
 ## Setting up Android (FCM)
 

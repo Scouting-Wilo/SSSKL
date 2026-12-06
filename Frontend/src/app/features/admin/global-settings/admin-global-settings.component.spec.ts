@@ -96,6 +96,19 @@ describe('AdminGlobalSettingsComponent', () => {
     expect(component.globalSettingsForm.dirty).toBe(false);
   });
 
+  it('saves a negative weekly saldo reminder threshold and rejects text', () => {
+    const component = create();
+    const control = component.globalSettingsForm.controls.saldoReminderThreshold;
+    control.setValue('veel');
+    expect(control.valid).toBe(false);
+
+    control.setValue('-20');
+    control.markAsDirty();
+    component.save();
+
+    expect(settingsService.updateSetting).toHaveBeenCalledWith('SaldoReminderThreshold', { value: '-20' });
+  });
+
   it('keeps stored secrets when their field is left empty', () => {
     const component = create();
     const c = component.globalSettingsForm.controls;

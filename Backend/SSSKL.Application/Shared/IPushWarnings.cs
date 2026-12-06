@@ -8,7 +8,7 @@ public interface IPushWarnings
     /// <summary>Warns users whose saldo just dropped below the threshold.</summary>
     Task CheckBalancesAsync(IEnumerable<BalanceChange> changes);
 
-    /// <summary>Weekly reminder for users whose saldo is negative.</summary>
+    /// <summary>Weekly reminder for users whose saldo is below the <c>SaldoReminderThreshold</c> setting (default 0, i.e. negative).</summary>
     Task RemindNegativeBalancesAsync(DateTime now);
 
     /// <summary>Tells admins when a product's stock just dropped to the threshold.</summary>
