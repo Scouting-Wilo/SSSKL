@@ -70,7 +70,7 @@ public class NotificationPushHandlerTests
             new NotificationPreferenceDto { Type = NotificationType.Orders, PushEnabled = false }
         ]), CancellationToken.None);
         await _preferences.Received(1).Set("user", Arg.Is<IReadOnlyDictionary<NotificationType, bool>>(d =>
-            d.Count == 1 && d[NotificationType.Orders] == false));
+            d.Count == 1 && !d[NotificationType.Orders]));
 
         await sut.Invoking(s => s.Handle(new UpdateNotificationPreferencesCommand("user",
                 [new NotificationPreferenceDto { Type = NotificationType.General, PushEnabled = false }]), CancellationToken.None))

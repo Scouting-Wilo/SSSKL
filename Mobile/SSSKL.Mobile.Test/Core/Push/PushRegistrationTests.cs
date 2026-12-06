@@ -44,7 +44,7 @@ public class PushRegistrationTests
     [TestMethod]
     public async Task Register_PermissionRefused_SendsNothing()
     {
-        _platform.RegisterAsync(Arg.Any<CancellationToken>()).Returns((string?)null);
+        _platform.RegisterAsync(Arg.Any<CancellationToken>()).Returns(default(string));
 
         await CreateSut().RegisterAsync();
 

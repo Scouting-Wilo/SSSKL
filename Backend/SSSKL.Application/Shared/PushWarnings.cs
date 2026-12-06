@@ -61,13 +61,13 @@ internal sealed class PushWarnings(
         var threshold = await GetLowStockThreshold();
         var low = changes
             .Where(c => c.Before > threshold && c.Product.Stock <= threshold)
+            .Select(c => c.Product)
             .ToList();
         if (low.Count == 0) return;
 
         var adminIds = await roleRepository.GetUserIdsInRoles([Roles.Admin]);
-        foreach (var change in low)
+        foreach (var product in low)
         {
-            var product = change.Product;
             await userNotifier.NotifyManyAsync(
                 adminIds,
                 "Voorraad bijna op",
