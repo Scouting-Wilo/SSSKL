@@ -11,6 +11,7 @@ public static partial class IcsCalendar
 {
     public const string ContentType = "text/calendar; charset=utf-8";
 
+    /// <summary>Writes the events as an iCalendar (RFC 5545) document.</summary>
     /// <param name="websiteUrl">The SPA's origin (e.g. https://ssskl.scoutingwilo.nl), for each event's link; null leaves links out.</param>
     /// <param name="name">The calendar's name, shown by calendar apps that subscribe to a feed; null for a single-event download.</param>
     public static string Write(IEnumerable<Event> events, string? websiteUrl, DateTime utcNow, string? name = null)
@@ -95,6 +96,7 @@ public static partial class IcsCalendar
     {
         const int maxOctets = 75;
         var octets = 0;
+        Span<char> utf16 = stackalloc char[2];
         foreach (var rune in line.EnumerateRunes())
         {
             var size = rune.Utf8SequenceLength;
@@ -103,7 +105,7 @@ public static partial class IcsCalendar
                 sb.Append("\r\n ");
                 octets = 1;
             }
-            sb.Append(rune.ToString());
+            sb.Append(utf16[..rune.EncodeToUtf16(utf16)]);
             octets += size;
         }
         sb.Append("\r\n");

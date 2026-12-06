@@ -53,7 +53,7 @@ internal sealed class UndoOrdersHandler(
                     $"{actingUser?.FullName ?? "Iemand"} heeft de bestelling van {products} ongedaan gemaakt.",
                     "/orders/personal");
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 // The orders are already refunded; a failed notification must not report the undo as failed.
                 logger.LogError(ex, "Undo notifications failed after the orders were deleted");

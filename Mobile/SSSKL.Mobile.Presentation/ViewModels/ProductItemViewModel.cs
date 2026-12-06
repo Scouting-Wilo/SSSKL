@@ -3,6 +3,7 @@ using SSSKL.Mobile.Domain.Models;
 
 namespace SSSKL.Mobile.Presentation.ViewModels;
 
+/// <summary>A product tile in the Kassa.</summary>
 /// <param name="isFrequent">One of your most ordered products: listed first, with a star.</param>
 public sealed partial class ProductItemViewModel(OrderProduct product, bool isFrequent = false) : ObservableObject
 {

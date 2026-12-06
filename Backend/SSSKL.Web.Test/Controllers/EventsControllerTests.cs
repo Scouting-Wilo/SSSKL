@@ -246,7 +246,7 @@ public class EventsControllerTests
     [TestMethod]
     public async Task GetCalendarFeedFile_UnknownToken_ReturnsNotFound()
     {
-        _sender.Send(Arg.Any<GetCalendarFeedQuery>(), Arg.Any<CancellationToken>()).Returns((string?)null);
+        _sender.Send(Arg.Any<GetCalendarFeedQuery>(), Arg.Any<CancellationToken>()).Returns(default(string));
 
         (await _sut.GetCalendarFeedFile("nope")).Should().BeOfType<NotFoundResult>();
     }

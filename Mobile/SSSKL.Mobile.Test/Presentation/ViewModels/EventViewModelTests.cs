@@ -286,7 +286,7 @@ public class EventViewModelTests
         await sut.SubscribeCalendarCommand.ExecuteAsync(null);
         _dialogs.ActionSheetAsync(Arg.Any<string?>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<string[]>()).Returns(Texts.CalendarShareLink);
         await sut.SubscribeCalendarCommand.ExecuteAsync(null);
-        _dialogs.ActionSheetAsync(Arg.Any<string?>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<string[]>()).Returns((string?)null);
+        _dialogs.ActionSheetAsync(Arg.Any<string?>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<string[]>()).Returns(default(string));
         await sut.SubscribeCalendarCommand.ExecuteAsync(null);
 
         var feed = _endpoints.ResolveApiUrl("/api/v1/events/calendar/tok.ics")!;

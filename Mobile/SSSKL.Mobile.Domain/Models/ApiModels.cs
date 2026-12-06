@@ -30,6 +30,7 @@ public sealed record OrderInitialize
     public IReadOnlyList<Guid> FrequentProductIds { get; init; } = [];
 }
 
+/// <summary>A product on sale in the Kassa.</summary>
 /// <param name="TrackStock">False: the stock isn't tracked (older APIs leave it out: tracked).</param>
 public sealed record OrderProduct(Guid Id, string Name, int Stock, decimal Price, bool TrackStock = true);
 
