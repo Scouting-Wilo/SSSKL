@@ -102,7 +102,7 @@ public sealed partial class PushPlatform
         {
             intent.PutExtra(UrlKey, url);
         }
-        var requestCode = Environment.TickCount;
+        var requestCode = System.Environment.TickCount;
         var pending = PendingIntent.GetActivity(context, requestCode, intent, PendingIntentFlags.Immutable | PendingIntentFlags.UpdateCurrent);
 
         var notification = new NotificationCompat.Builder(context, ChannelId)
@@ -142,7 +142,7 @@ public sealed partial class PushPlatform
             }
             else
             {
-                Log("Getting the FCM token failed", task.Exception ?? new InvalidOperationException("No FCM token"));
+                Log("Getting the FCM token failed", (System.Exception?)task.Exception ?? new InvalidOperationException("No FCM token"));
                 completion.TrySetResult(null);
             }
         }
