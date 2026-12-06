@@ -42,7 +42,7 @@ public sealed partial class PushPlatform
     }
 
     public Task<bool> AreNotificationsAllowedAsync() =>
-        Task.FromResult(NotificationManagerCompat.From(MauiPlatform.AppContext).AreNotificationsEnabled());
+        Task.FromResult(NotificationManagerCompat.From(MauiPlatform.AppContext)?.AreNotificationsEnabled() ?? false);
 
     private static bool InitializeFirebase()
     {
@@ -62,7 +62,10 @@ public sealed partial class PushPlatform
     private static async Task<string?> GetTokenAsync(CancellationToken cancellationToken)
     {
         var completion = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        // The binding marks GetToken (and OnNewToken below) deprecated, but they are FCM's current API: there is no replacement.
+#pragma warning disable CS0618
         FirebaseMessaging.Instance.GetToken().AddOnCompleteListener(new TokenListener(completion));
+#pragma warning restore CS0618
         using var registration = cancellationToken.Register(() => completion.TrySetCanceled(cancellationToken));
         return await completion.Task;
     }
@@ -91,7 +94,8 @@ public sealed partial class PushPlatform
     {
         var context = MauiPlatform.AppContext;
         EnsureChannel();
-        if (!NotificationManagerCompat.From(context).AreNotificationsEnabled())
+        var notifications = NotificationManagerCompat.From(context);
+        if (notifications?.AreNotificationsEnabled() != true)
         {
             return;
         }
@@ -105,16 +109,18 @@ public sealed partial class PushPlatform
         var requestCode = System.Environment.TickCount;
         var pending = PendingIntent.GetActivity(context, requestCode, intent, PendingIntentFlags.Immutable | PendingIntentFlags.UpdateCurrent);
 
-        var notification = new NotificationCompat.Builder(context, ChannelId)
-            .SetSmallIcon(Resource.Drawable.ic_stat_notification)
-            .SetContentTitle(title)
-            .SetContentText(body)
-            .SetStyle(new NotificationCompat.BigTextStyle().BigText(body))
-            .SetAutoCancel(true)
-            .SetPriority(NotificationCompat.PriorityHigh)
-            .SetContentIntent(pending)
-            .Build();
-        NotificationManagerCompat.From(context).Notify(requestCode, notification);
+        var builder = new NotificationCompat.Builder(context, ChannelId);
+        builder.SetSmallIcon(Resource.Drawable.ic_stat_notification);
+        builder.SetContentTitle(title);
+        builder.SetContentText(body);
+        builder.SetStyle(new NotificationCompat.BigTextStyle().BigText(body));
+        builder.SetAutoCancel(true);
+        builder.SetPriority(NotificationCompat.PriorityHigh);
+        builder.SetContentIntent(pending);
+        if (builder.Build() is { } notification)
+        {
+            notifications.Notify(requestCode, notification);
+        }
     }
 
     /// <summary>The route of a tapped push: FCM puts the data payload in the launch intent's extras.</summary>
@@ -154,11 +160,13 @@ public sealed partial class PushPlatform
 [IntentFilter(new[] { "com.google.firebase.MESSAGING_EVENT" })]
 public class SssklFirebaseMessagingService : FirebaseMessagingService
 {
+#pragma warning disable CS0618, CS0672 // Deprecated only in the binding: FCM's current way to hear about new tokens.
     public override void OnNewToken(string token)
     {
         base.OnNewToken(token);
         PushPlatform.OnTokenChanged(token);
     }
+#pragma warning restore CS0618, CS0672
 
     public override void OnMessageReceived(RemoteMessage message)
     {

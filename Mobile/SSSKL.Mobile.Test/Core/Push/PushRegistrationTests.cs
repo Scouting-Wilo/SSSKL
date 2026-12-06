@@ -19,6 +19,8 @@ public class PushRegistrationTests
     private readonly InMemorySettingsStore _settings = new();
     private InMemoryTokenStore _tokens = null!;
 
+    public TestContext TestContext { get; set; } = null!;
+
     [TestInitialize]
     public void Setup()
     {
@@ -35,7 +37,7 @@ public class PushRegistrationTests
     [TestMethod]
     public async Task Register_SendsTheTokenAndRemembersIt()
     {
-        await CreateSut().RegisterAsync();
+        await CreateSut().RegisterAsync(TestContext.CancellationToken);
 
         await _api.Received(1).RegisterDeviceAsync(new DeviceRegistration("tok-1", "Android"), Arg.Any<CancellationToken>());
         _settings.Get(PushRegistration.TokenKey).Should().Be("tok-1");
@@ -46,7 +48,7 @@ public class PushRegistrationTests
     {
         _platform.RegisterAsync(Arg.Any<CancellationToken>()).Returns(default(string));
 
-        await CreateSut().RegisterAsync();
+        await CreateSut().RegisterAsync(TestContext.CancellationToken);
 
         await _api.DidNotReceiveWithAnyArgs().RegisterDeviceAsync(default!, default);
     }
@@ -56,7 +58,7 @@ public class PushRegistrationTests
     {
         _platform.IsAvailable.Returns(false);
 
-        await CreateSut().RegisterAsync();
+        await CreateSut().RegisterAsync(TestContext.CancellationToken);
 
         await _platform.DidNotReceiveWithAnyArgs().RegisterAsync(default);
     }
@@ -66,7 +68,7 @@ public class PushRegistrationTests
     {
         _api.RegisterDeviceAsync(Arg.Any<DeviceRegistration>(), Arg.Any<CancellationToken>()).ThrowsAsync(new HttpRequestException("offline"));
 
-        await CreateSut().Invoking(s => s.RegisterAsync()).Should().NotThrowAsync();
+        await CreateSut().Invoking(s => s.RegisterAsync(TestContext.CancellationToken)).Should().NotThrowAsync();
         _settings.Get(PushRegistration.TokenKey).Should().BeNull();
     }
 

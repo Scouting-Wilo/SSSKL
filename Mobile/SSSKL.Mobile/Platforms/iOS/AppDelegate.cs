@@ -17,6 +17,8 @@ public class AppDelegate : MauiUIApplicationDelegate
         return base.FinishedLaunching(application, launchOptions);
     }
 
+    // Objective-C calls these on the delegate instance, so they can't be static.
+#pragma warning disable CA1822
     [Export("application:didRegisterForRemoteNotificationsWithDeviceToken:")]
     public void RegisteredForRemoteNotifications(UIApplication application, NSData deviceToken) =>
         PushPlatform.OnRegistered(deviceToken);
@@ -24,4 +26,5 @@ public class AppDelegate : MauiUIApplicationDelegate
     [Export("application:didFailToRegisterForRemoteNotificationsWithError:")]
     public void FailedToRegisterForRemoteNotifications(UIApplication application, NSError error) =>
         PushPlatform.OnRegistrationFailed(error);
+#pragma warning restore CA1822
 }
