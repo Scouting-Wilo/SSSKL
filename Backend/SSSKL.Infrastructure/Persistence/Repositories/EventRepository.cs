@@ -49,6 +49,26 @@ public class EventRepository(IDbContextFactory<ApplicationDbContext> dbContextFa
             .ToListAsync();
     }
 
+    public async Task<IList<Event>> GetForCalendar(DateTime endsAfter, IList<string>? userRoles, bool isAdmin)
+    {
+        await using var context = await dbContextFactory.CreateDbContextAsync();
+
+        var query = context.Event
+            .AsNoTracking()
+            .Include(e => e.Responses)
+            .Where(e => e.EndDateTime >= endsAfter);
+
+        if (!isAdmin)
+        {
+            query = query.Where(e => !e.RequiredRoles.Any() ||
+                                     (userRoles != null && e.RequiredRoles.Any(r => userRoles.Contains(r.Name!))));
+        }
+
+        return await query
+            .OrderBy(e => e.StartDateTime)
+            .ToListAsync();
+    }
+
     public async Task<int> GetCount(bool futureOnly = false, IList<string>? userRoles = null, bool isAdmin = false, string? requiredRole = null)
     {
         await using var context = await dbContextFactory.CreateDbContextAsync();
@@ -126,6 +146,8 @@ public class EventRepository(IDbContextFactory<ApplicationDbContext> dbContextFa
         existing.LocationName = entity.LocationName;
         existing.Latitude = entity.Latitude;
         existing.Longitude = entity.Longitude;
+        existing.ResponseDeadline = entity.ResponseDeadline;
+        existing.MaxAttendees = entity.MaxAttendees;
 
         var incomingRoles = entity.RequiredRoles ?? [];
         existing.RequiredRoles.Clear();

@@ -5,13 +5,16 @@ namespace SSSKL.Application.Features.Products;
 
 public static class ProductMappings
 {
-    public static ProductDto ToDto(this Product p) => new()
+    /// <param name="lowStockThreshold">Fills <see cref="ProductDto.IsLowStock"/>; see <see cref="LowStock"/>.</param>
+    public static ProductDto ToDto(this Product p, int lowStockThreshold = Product.DefaultLowStockThreshold) => new()
     {
         Id = p.Id,
         Name = p.Name,
         Description = p.Description,
         Price = p.Price,
         Stock = p.Stock,
-        EnableLeaderboard = p.EnableLeaderboard
+        EnableLeaderboard = p.EnableLeaderboard,
+        TrackStock = p.TrackStock,
+        IsLowStock = p.IsLowStock(lowStockThreshold)
     };
 }

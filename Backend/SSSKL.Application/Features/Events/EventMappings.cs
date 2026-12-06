@@ -27,7 +27,11 @@ public static class EventMappings
             AcceptedUsers = MapResponses(e, EventResponseStatus.Accepted),
             DeclinedUsers = MapResponses(e, EventResponseStatus.Declined),
             RequiredRoles = e.RequiredRoles?.Select(r => r.Name ?? string.Empty).ToList() ?? new List<string>(),
-            Organisers = MapOrganisers(e)
+            Organisers = MapOrganisers(e),
+            ResponseDeadline = e.ResponseDeadline,
+            MaxAttendees = e.MaxAttendees,
+            ResponsesClosed = e.IsResponseClosed(DateTime.UtcNow),
+            IsFull = e.IsFull
         };
 
         if (userId != null)

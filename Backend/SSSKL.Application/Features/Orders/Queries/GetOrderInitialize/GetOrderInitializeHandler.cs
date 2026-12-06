@@ -1,12 +1,14 @@
 using MediatR;
 using SSSKL.Contracts.Dto.Api.v1;
 using SSSKL.Contracts.Repositories;
+using SSSKL.Domain.Entities;
 
 namespace SSSKL.Application.Features.Orders.Queries.GetOrderInitialize;
 
 internal sealed class GetOrderInitializeHandler(
     IProductRepository productRepository,
-    IApplicationUserRepository applicationUserRepository)
+    IApplicationUserRepository applicationUserRepository,
+    IProductUserStatRepository productUserStatRepository)
     : IRequestHandler<GetOrderInitializeQuery, OrderInitializeDto>
 {
     public async Task<OrderInitializeDto> Handle(GetOrderInitializeQuery request, CancellationToken cancellationToken)
@@ -21,14 +23,37 @@ internal sealed class GetOrderInitializeHandler(
                 Id = p.Id,
                 Name = p.Name,
                 Stock = p.Stock,
-                Price = p.Price
+                Price = p.Price,
+                TrackStock = p.TrackStock
             }).ToList(),
             Users = users.Select(u => new OrderInitializeUserDto
             {
                 Id = u.Id,
                 FullName = u.FullName,
                 ProfilePictureUrl = u.ProfileImageId != null ? $"/api/v1/blob/profilepicture/image/{u.ProfileImageId}" : null
-            }).ToList()
+            }).ToList(),
+            FrequentProductIds = await GetFrequentProductIds(request.UserId, products)
         };
+    }
+
+    /// <summary>The most products shown first; more would push the rest of the list down too far on a phone.</summary>
+    public const int MaxFrequentProducts = 4;
+
+    /// <summary>A product counts as frequent after this many orders.</summary>
+    public const int MinOrdersForFrequent = 2;
+
+    private async Task<IList<Guid>> GetFrequentProductIds(string? userId, IList<Product> available)
+    {
+        if (string.IsNullOrEmpty(userId)) return [];
+
+        var availableIds = available.Select(p => p.Id).ToHashSet();
+        var stats = await productUserStatRepository.GetByUserId(userId);
+        return stats
+            .Where(s => availableIds.Contains(s.ProductId) && s.TotalOrders >= MinOrdersForFrequent)
+            .OrderByDescending(s => s.TotalOrders)
+            .ThenByDescending(s => s.LastOrderDate)
+            .Take(MaxFrequentProducts)
+            .Select(s => s.ProductId)
+            .ToList();
     }
 }

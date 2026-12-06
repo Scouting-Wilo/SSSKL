@@ -14,6 +14,10 @@ public interface IOrderRepository
     public Task CreateRange(IEnumerable<Order> orders);
     public Task<Order> GetById(Guid id);
     public Task Delete(Guid id);
+    /// <summary>The orders with these ids, with their user; unknown ids are left out.</summary>
+    public Task<IList<Order>> GetByIds(IEnumerable<Guid> ids);
+    /// <summary>A user's orders from <paramref name="from"/> on, without navigation properties.</summary>
+    public Task<IList<Order>> GetPersonalSince(string userId, DateTime from);
     // SQL-side GROUP BY sum per user, optionally restricted to a set of user ids and/or an end date
     public Task<IList<OrderAggregate>> GetAmountAggregates(Guid productId, DateTime from, DateTime? to = null, IEnumerable<string>? userIds = null);
 }

@@ -3,10 +3,11 @@ using SSSKL.Application.Shared;
 using SSSKL.Contracts.Repositories;
 using SSSKL.Domain.Constants;
 using SSSKL.Domain.Entities;
+using SSSKL.Domain.Exceptions;
 
 namespace SSSKL.Application.Features.Events.Commands.RespondToEvent;
 
-internal sealed class RespondToEventHandler(IEventRepository eventRepository, IUserRoleProvider roleProvider)
+internal sealed class RespondToEventHandler(IEventRepository eventRepository, IUserRoleProvider roleProvider, TimeProvider timeProvider)
     : IRequestHandler<RespondToEventCommand>
 {
     public async Task Handle(RespondToEventCommand request, CancellationToken cancellationToken)
@@ -22,7 +23,18 @@ internal sealed class RespondToEventHandler(IEventRepository eventRepository, IU
             }
         }
 
+        if (e.IsResponseClosed(timeProvider.GetUtcNow().UtcDateTime))
+        {
+            throw new ConflictException("De aanmelddeadline is verstreken.");
+        }
+
         var response = await eventRepository.GetResponse(request.Id, request.UserId);
+        var alreadyAccepted = response?.Status == EventResponseStatus.Accepted;
+        if (request.Status == EventResponseStatus.Accepted && !alreadyAccepted && e.IsFull)
+        {
+            throw new ConflictException("Dit evenement zit vol.");
+        }
+
         if (response == null)
         {
             await eventRepository.AddResponse(new EventResponse

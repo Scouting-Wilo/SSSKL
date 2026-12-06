@@ -11,6 +11,10 @@ namespace SSSKL.Contracts.Dto.Api.v1
         public decimal Price { get; set; }
         public int Stock { get; set; }
         public bool EnableLeaderboard { get; set; }
+        /// <summary>Whether orders count down the stock. False: the product is always available.</summary>
+        public bool TrackStock { get; set; } = true;
+        /// <summary>The stock is tracked and at or below the low-stock threshold.</summary>
+        public bool IsLowStock { get; set; }
 
     }
 
@@ -25,6 +29,8 @@ namespace SSSKL.Contracts.Dto.Api.v1
         public int Stock { get; set; }
         [JsonRequired]
         public bool EnableLeaderboard { get; set; }
+        /// <summary>Left out (null): tracked when creating, unchanged when updating.</summary>
+        public bool? TrackStock { get; set; }
 
     }
 
@@ -41,6 +47,8 @@ namespace SSSKL.Contracts.Dto.Api.v1
         public int Stock { get; set; }
         [JsonRequired]
         public bool EnableLeaderboard { get; set; }
+        /// <summary>Left out (null): tracked when creating, unchanged when updating.</summary>
+        public bool? TrackStock { get; set; }
 
     }
 }

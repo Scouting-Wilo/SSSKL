@@ -66,6 +66,65 @@ public class EventIntegrationTests : IntegrationTestBase
         WithDbAsync(db => db.Event.AsNoTracking().SingleAsync(e => e.Id == id, CT));
 
     [TestMethod]
+    public async Task Rsvp_WhenFull_Returns409_ButDecliningStillWorks()
+    {
+        var (organiser, _) = await CreateAuthenticatedClientAsync(Roles.User);
+        var form = EventForm();
+        form.Add(new StringContent("1"), "MaxAttendees");
+        var id = await CreateEventAsync(organiser, form);
+        var (first, _) = await CreateAuthenticatedClientAsync(Roles.User);
+        var (second, _) = await CreateAuthenticatedClientAsync(Roles.User);
+
+        (await first.PostAsJsonAsync($"/api/v1/events/{id}/rsvp", new { status = "Accepted" }, CT)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await second.PostAsJsonAsync($"/api/v1/events/{id}/rsvp", new { status = "Accepted" }, CT)).StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await second.PostAsJsonAsync($"/api/v1/events/{id}/rsvp", new { status = "Declined" }, CT)).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var dto = await ReadJsonAsync<JsonElement>(await second.GetAsync($"/api/v1/events/{id}", CT));
+        dto.GetProperty("maxAttendees").GetInt32().Should().Be(1);
+        dto.GetProperty("isFull").GetBoolean().Should().BeTrue();
+        dto.GetProperty("responsesClosed").GetBoolean().Should().BeFalse();
+    }
+
+    [TestMethod]
+    public async Task Rsvp_AfterDeadline_Returns409()
+    {
+        var (organiser, _) = await CreateAuthenticatedClientAsync(Roles.User);
+        var form = EventForm();
+        form.Add(new StringContent(DateTime.UtcNow.AddMinutes(-5).ToString("yyyy-MM-ddTHH:mm:ssZ")), "ResponseDeadline");
+        var id = await CreateEventAsync(organiser, form);
+
+        var response = await organiser.PostAsJsonAsync($"/api/v1/events/{id}/rsvp", new { status = "Accepted" }, CT);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await LoadEventAsync(id)).ResponseDeadline!.Value.Kind.Should().Be(DateTimeKind.Utc);
+    }
+
+    [TestMethod]
+    public async Task Calendar_DownloadAndPersonalFeed()
+    {
+        var (client, _) = await CreateAuthenticatedClientAsync(Roles.User);
+        var id = await CreateEventAsync(client, EventForm(title: "Feestavond"));
+
+        var ics = await client.GetAsync($"/api/v1/events/{id}/calendar", CT);
+        ics.StatusCode.Should().Be(HttpStatusCode.OK);
+        ics.Content.Headers.ContentType!.MediaType.Should().Be("text/calendar");
+        (await ics.Content.ReadAsStringAsync(CT)).Should().Contain("SUMMARY:Feestavond");
+
+        var feed = await ReadJsonAsync<JsonElement>(await client.GetAsync("/api/v1/events/calendar/feed", CT));
+        var path = feed.GetProperty("path").GetString()!;
+        path.Should().StartWith("/api/v1/events/calendar/").And.EndWith(".ics");
+        (await ReadJsonAsync<JsonElement>(await client.GetAsync("/api/v1/events/calendar/feed", CT))).GetProperty("path").GetString().Should().Be(path);
+
+        using var anonymous = AnonymousClient();
+        var body = await anonymous.GetStringAsync(path, CT);
+        body.Should().Contain("SUMMARY:Feestavond").And.Contain("X-WR-CALNAME");
+
+        var reset = await ReadJsonAsync<JsonElement>(await client.PostAsync("/api/v1/events/calendar/feed/reset", null, CT));
+        reset.GetProperty("path").GetString().Should().NotBe(path);
+        (await anonymous.GetAsync(path, CT)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [TestMethod]
     public async Task Create_WithoutImage_Returns201_AndSanitizesDescription()
     {
         var (client, user) = await CreateAuthenticatedClientAsync(Roles.User);

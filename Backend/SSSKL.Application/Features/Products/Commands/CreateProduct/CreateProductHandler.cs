@@ -17,7 +17,8 @@ internal sealed class CreateProductHandler(IProductRepository productRepository)
             Description = dto.Description ?? string.Empty,
             Price = dto.Price,
             Stock = dto.Stock,
-            EnableLeaderboard = dto.EnableLeaderboard
+            EnableLeaderboard = dto.EnableLeaderboard,
+            TrackStock = dto.TrackStock ?? true
         };
 
         await productRepository.Create(product);

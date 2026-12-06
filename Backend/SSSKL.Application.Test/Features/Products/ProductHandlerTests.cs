@@ -20,11 +20,13 @@ namespace SSSKL.Application.Test.Features.Products;
 public class ProductHandlerTests
 {
     private IProductRepository _mockRepository = null!;
+    private IGlobalSettingRepository _settings = null!;
 
     [TestInitialize]
     public void TestInitialize()
     {
         _mockRepository = Substitute.For<IProductRepository>();
+        _settings = Substitute.For<IGlobalSettingRepository>();
     }
 
     #region GetProductById Tests
@@ -36,7 +38,7 @@ public class ProductHandlerTests
         var productId = Guid.NewGuid();
         var expectedProduct = CreateProduct(productId, "Test Product", 10.99m);
         _mockRepository.GetById(productId).Returns(expectedProduct);
-        var sut = new GetProductByIdHandler(_mockRepository);
+        var sut = new GetProductByIdHandler(_mockRepository, _settings);
 
         // Act
         var result = await sut.Handle(new GetProductByIdQuery(productId), CancellationToken.None);
@@ -52,7 +54,7 @@ public class ProductHandlerTests
         // Arrange
         var productId = Guid.NewGuid();
         _mockRepository.GetById(productId).Throws(new NotFoundException("Product not found"));
-        var sut = new GetProductByIdHandler(_mockRepository);
+        var sut = new GetProductByIdHandler(_mockRepository, _settings);
 
         // Act
         Func<Task> action = () => sut.Handle(new GetProductByIdQuery(productId), CancellationToken.None);
@@ -67,7 +69,7 @@ public class ProductHandlerTests
         // Arrange
         var productId = Guid.NewGuid();
         _mockRepository.GetById(productId).Throws(new InvalidOperationException("Database connection error"));
-        var sut = new GetProductByIdHandler(_mockRepository);
+        var sut = new GetProductByIdHandler(_mockRepository, _settings);
 
         // Act
         Func<Task> action = () => sut.Handle(new GetProductByIdQuery(productId), CancellationToken.None);
@@ -90,7 +92,7 @@ public class ProductHandlerTests
             CreateProduct(Guid.NewGuid(), "Product 2", 20.50m)
         };
         _mockRepository.GetAll().Returns(products);
-        var sut = new GetAllProductsHandler(_mockRepository);
+        var sut = new GetAllProductsHandler(_mockRepository, _settings);
 
         // Act
         var result = await sut.Handle(new GetAllProductsQuery(), CancellationToken.None);
@@ -105,7 +107,7 @@ public class ProductHandlerTests
     {
         // Arrange
         _mockRepository.GetAll().Returns(new List<Product>());
-        var sut = new GetAllProductsHandler(_mockRepository);
+        var sut = new GetAllProductsHandler(_mockRepository, _settings);
 
         // Act
         var result = await sut.Handle(new GetAllProductsQuery(), CancellationToken.None);
@@ -119,7 +121,7 @@ public class ProductHandlerTests
     {
         // Arrange
         _mockRepository.GetAll().Throws(new InvalidOperationException("Database connection error"));
-        var sut = new GetAllProductsHandler(_mockRepository);
+        var sut = new GetAllProductsHandler(_mockRepository, _settings);
 
         // Act
         Func<Task> action = () => sut.Handle(new GetAllProductsQuery(), CancellationToken.None);
@@ -135,7 +137,7 @@ public class ProductHandlerTests
         var products = new List<Product> { CreateProduct(Guid.NewGuid(), "Product 1", 10.99m) };
         _mockRepository.GetAll(10, 5).Returns(products);
         _mockRepository.GetCount().Returns(42);
-        var sut = new GetProductsHandler(_mockRepository);
+        var sut = new GetProductsHandler(_mockRepository, _settings);
 
         // Act
         var result = await sut.Handle(new GetProductsQuery(10, 5), CancellationToken.None);
@@ -163,7 +165,7 @@ public class ProductHandlerTests
             CreateProduct(Guid.NewGuid(), "Available Product 2", 20.50m, 3)
         };
         _mockRepository.GetAllAvailable().Returns(availableProducts);
-        var sut = new GetAvailableProductsHandler(_mockRepository);
+        var sut = new GetAvailableProductsHandler(_mockRepository, _settings);
 
         // Act
         var result = await sut.Handle(new GetAvailableProductsQuery(), CancellationToken.None);
@@ -178,7 +180,7 @@ public class ProductHandlerTests
     {
         // Arrange
         _mockRepository.GetAllAvailable().Returns(new List<Product>());
-        var sut = new GetAvailableProductsHandler(_mockRepository);
+        var sut = new GetAvailableProductsHandler(_mockRepository, _settings);
 
         // Act
         var result = await sut.Handle(new GetAvailableProductsQuery(), CancellationToken.None);
@@ -192,7 +194,7 @@ public class ProductHandlerTests
     {
         // Arrange
         _mockRepository.GetAllAvailable().Throws(new InvalidOperationException("Database connection error"));
-        var sut = new GetAvailableProductsHandler(_mockRepository);
+        var sut = new GetAvailableProductsHandler(_mockRepository, _settings);
 
         // Act
         Func<Task> action = () => sut.Handle(new GetAvailableProductsQuery(), CancellationToken.None);
@@ -366,4 +368,65 @@ public class ProductHandlerTests
     }
 
     #endregion
+
+    [TestMethod]
+    public async Task GetProducts_FlagsLowStockWithTheConfiguredThreshold()
+    {
+        var low = CreateProduct(Guid.NewGuid(), "Low", 1m);
+        low.Stock = 8;
+        var untracked = CreateProduct(Guid.NewGuid(), "Untracked", 1m);
+        untracked.Stock = 0;
+        untracked.TrackStock = false;
+        var plenty = CreateProduct(Guid.NewGuid(), "Plenty", 1m);
+        plenty.Stock = 20;
+        _mockRepository.GetAll(0, 10).Returns(new List<Product> { low, untracked, plenty });
+        _settings.GetByKey(SSSKL.Domain.Constants.GlobalSettingsKeys.LowStockThreshold).Returns(new GlobalSetting { Key = "LowStockThreshold", Value = "10" });
+        var sut = new GetProductsHandler(_mockRepository, _settings);
+
+        var result = await sut.Handle(new GetProductsQuery(0, 10), CancellationToken.None);
+
+        result.Items.Select(p => (p.Name, p.IsLowStock, p.TrackStock)).Should().Equal(("Low", true, true), ("Untracked", false, false), ("Plenty", false, true));
+    }
+
+    [TestMethod]
+    [DataRow(null, 5)]
+    [DataRow("abc", 5)]
+    [DataRow("-1", 5)]
+    [DataRow("0", 0)]
+    [DataRow("12", 12)]
+    public async Task LowStockThreshold_FallsBackToTheDefault(string? value, int expected)
+    {
+        _settings.GetByKey(SSSKL.Domain.Constants.GlobalSettingsKeys.LowStockThreshold)
+            .Returns(value == null ? null : new GlobalSetting { Key = "LowStockThreshold", Value = value });
+
+        (await LowStock.GetThreshold(_settings)).Should().Be(expected);
+    }
+
+    [TestMethod]
+    public async Task CreateProduct_TrackStockDefaultsToTrue_AndCanBeTurnedOff()
+    {
+        var sut = new CreateProductHandler(_mockRepository);
+
+        var tracked = await sut.Handle(new CreateProductCommand(new ProductCreateDto { Name = "A", Price = 1m, Stock = 1 }), CancellationToken.None);
+        var untracked = await sut.Handle(new CreateProductCommand(new ProductCreateDto { Name = "B", Price = 1m, Stock = 0, TrackStock = false }), CancellationToken.None);
+
+        tracked.TrackStock.Should().BeTrue();
+        untracked.TrackStock.Should().BeFalse();
+    }
+
+    [TestMethod]
+    public async Task UpdateProduct_WithoutTrackStock_KeepsIt()
+    {
+        var id = Guid.NewGuid();
+        var existing = CreateProduct(id, "A", 1m);
+        existing.TrackStock = false;
+        _mockRepository.GetById(id).Returns(existing);
+        var sut = new UpdateProductHandler(_mockRepository);
+
+        await sut.Handle(new UpdateProductCommand(id, new ProductUpdateDto { Id = id, Name = "A", Price = 2m, Stock = 0 }), CancellationToken.None);
+        existing.TrackStock.Should().BeFalse();
+
+        await sut.Handle(new UpdateProductCommand(id, new ProductUpdateDto { Id = id, Name = "A", Price = 2m, Stock = 0, TrackStock = true }), CancellationToken.None);
+        existing.TrackStock.Should().BeTrue();
+    }
 }

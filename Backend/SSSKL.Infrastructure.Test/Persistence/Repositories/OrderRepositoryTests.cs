@@ -148,6 +148,69 @@ public class OrderRepositoryTests : RepositoryTest
 
     #endregion
 
+    #region Untracked stock, GetByIds and GetPersonalSince
+
+    [TestMethod]
+    public async Task CreateRangeAndDelete_UntrackedProduct_LeaveStockAlone()
+    {
+        TestUser.Saldo = 100m;
+        TestProduct.Stock = 0;
+        TestProduct.TrackStock = false;
+        await UpdateUserDirectly(TestUser);
+        await UpdateProductDirectly(TestProduct);
+        var order = new Order
+        {
+            Id = Guid.NewGuid(), CreatedOn = DateTime.UtcNow, User = TestUser, Product = TestProduct,
+            ProductNaam = TestProduct.Name, Amount = 3, Paid = 3m, PlacedById = TestUser.Id
+        };
+
+        await _sut.CreateRange([order]);
+        await using (var context = await _dbContextFactory.CreateDbContextAsync())
+        {
+            var product = await context.Product.FindAsync([TestProduct.Id], TestContext.CancellationToken);
+            Assert.AreEqual(0, product!.Stock);
+            var saved = await context.Order.AsNoTracking().SingleAsync(TestContext.CancellationToken);
+            Assert.AreEqual(TestUser.Id, saved.PlacedById);
+        }
+
+        await _sut.Delete(order.Id);
+        await using (var context = await _dbContextFactory.CreateDbContextAsync())
+        {
+            var product = await context.Product.FindAsync([TestProduct.Id], TestContext.CancellationToken);
+            Assert.AreEqual(0, product!.Stock);
+        }
+    }
+
+    [TestMethod]
+    public async Task GetByIds_ReturnsOnlyKnownOrdersWithTheirUser()
+    {
+        var order1 = CreateTestOrder(DateTime.UtcNow);
+        var order2 = CreateTestOrder(DateTime.UtcNow);
+        await SaveOrdersDirectly(order1, order2);
+
+        var result = await _sut.GetByIds([order1.Id, Guid.NewGuid(), order1.Id]);
+
+        Assert.HasCount(1, result);
+        Assert.AreEqual(order1.Id, result[0].Id);
+        Assert.AreEqual(TestUser.Id, result[0].User.Id);
+    }
+
+    [TestMethod]
+    public async Task GetPersonalSince_ReturnsTheUsersOrdersFromTheDateOn()
+    {
+        var old = CreateTestOrder(DateTime.UtcNow.AddMonths(-3));
+        var recent = CreateTestOrder(DateTime.UtcNow.AddDays(-1));
+        await SaveOrdersDirectly(old, recent);
+
+        var result = await _sut.GetPersonalSince(TestUser.Id, DateTime.UtcNow.AddMonths(-1));
+
+        Assert.HasCount(1, result);
+        Assert.AreEqual(recent.Id, result[0].Id);
+        Assert.IsEmpty(await _sut.GetPersonalSince("someone-else", DateTime.MinValue));
+    }
+
+    #endregion
+
     #region CreateRange Tests
 
     [TestMethod]

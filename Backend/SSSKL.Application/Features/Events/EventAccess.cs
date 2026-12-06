@@ -69,7 +69,15 @@ internal static class EventAccess
         e.LocationName = dto.LocationName;
         e.Latitude = dto.Latitude;
         e.Longitude = dto.Longitude;
+        e.ResponseDeadline = dto.ResponseDeadline.HasValue ? ToUtc(dto.ResponseDeadline.Value) : null;
+        e.MaxAttendees = dto.MaxAttendees;
     }
+
+    private static DateTime ToUtc(DateTime value) => value.Kind switch
+    {
+        DateTimeKind.Local => value.ToUniversalTime(),
+        _ => DateTime.SpecifyKind(value, DateTimeKind.Utc)
+    };
 
     public static async Task ApplyRequiredRoles(IRoleRepository roleRepository, Event e, IEnumerable<string>? requiredRoles)
     {

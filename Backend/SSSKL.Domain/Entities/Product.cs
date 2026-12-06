@@ -28,5 +28,16 @@ namespace SSSKL.Domain.Entities
 
         [DisplayName("Leaderboard Ingeschakeld")]
         public bool EnableLeaderboard { get; set; } = true;
+        /// <summary>
+        /// Whether orders count down <see cref="Stock"/>. Untracked products are always available and never low on stock.
+        /// </summary>
+        [DisplayName("Voorraad bijhouden")]
+        public bool TrackStock { get; set; } = true;
+
+        /// <summary>The low-stock threshold when the <c>LowStockThreshold</c> global setting isn't set.</summary>
+        public const int DefaultLowStockThreshold = 5;
+
+        /// <summary>Whether the stock is tracked and at or below <paramref name="threshold"/>.</summary>
+        public bool IsLowStock(int threshold) => TrackStock && Stock <= threshold;
     }
 }

@@ -18,9 +18,9 @@ internal sealed class CreateOrderHandler(
     IPurchaseNotifier purchaseNotifier,
     IUserNotifier userNotifier,
     IDomainEventDispatcher eventDispatcher,
-    ILogger<CreateOrderHandler> logger) : IRequestHandler<CreateOrderCommand>
+    ILogger<CreateOrderHandler> logger) : IRequestHandler<CreateOrderCommand, OrderPlacedDto>
 {
-    public async Task Handle(CreateOrderCommand request, CancellationToken cancellationToken)
+    public async Task<OrderPlacedDto> Handle(CreateOrderCommand request, CancellationToken cancellationToken)
     {
         var order = request.Order ?? throw new ArgumentNullException(nameof(request), "Order is required");
 
@@ -40,6 +40,8 @@ internal sealed class CreateOrderHandler(
         var orders = products
             .SelectMany(p => GenerateUserOrders(users, p, order.Amount, order.Split))
             .ToList();
+        var placedById = request.PlacedById ?? request.ActingUserId;
+        foreach (var o in orders) o.PlacedById = placedById;
 
         await orderRepository.CreateRange(orders);
         SssklTelemetry.RecordOrders(orders);
@@ -59,6 +61,12 @@ internal sealed class CreateOrderHandler(
         {
             await RunSideEffect("on-behalf notifications", () => NotifyOnBehalf(request.ActingUserId, users, products));
         }
+
+        return new OrderPlacedDto
+        {
+            OrderIds = orders.Select(o => o.Id).ToList(),
+            UndoUntil = orders.Select(o => o.CreatedOn).DefaultIfEmpty(DateTime.UtcNow).Min() + OrderUndo.Window
+        };
     }
 
     private static List<Order> GenerateUserOrders(IList<ApplicationUser> userList, Product p, int amount, bool goingDutch)
