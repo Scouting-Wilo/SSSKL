@@ -352,7 +352,7 @@ export class LanguageService {
     'notification_type_Orders': 'Bestellingen voor jou',
     'notification_type_Orders_desc': 'Als iemand anders iets voor je bestelt.',
     'notification_type_LowBalance': 'Laag saldo',
-    'notification_type_LowBalance_desc': 'Als je saldo laag wordt, en wekelijks zolang het negatief is.',
+    'notification_type_LowBalance_desc': 'Als je saldo laag wordt, en wekelijks zolang het te laag blijft.',
     'notification_type_EventReminders': 'Herinneringen voor evenementen',
     'notification_type_EventReminders_desc': 'Een dag van tevoren, als je komt of nog niet hebt gereageerd.',
     'notification_type_Reactions': 'Reacties',
@@ -364,7 +364,9 @@ export class LanguageService {
     'notification_type_LowStock': 'Lage voorraad (beheer)',
     'notification_type_LowStock_desc': 'Als een product bijna op is.',
     'low_balance_threshold': 'Grens voor laag saldo (€)',
-    'low_balance_threshold_help': 'Leden krijgen een pushmelding als hun saldo onder dit bedrag zakt (standaard 5). Zolang het saldo negatief is, volgt er elke week een herinnering.',
+    'low_balance_threshold_help': 'Leden krijgen een pushmelding als hun saldo onder dit bedrag zakt (standaard 5).',
+    'saldo_reminder_threshold': 'Grens voor wekelijkse saldoherinnering (€)',
+    'saldo_reminder_threshold_help': 'Zolang het saldo van een lid onder dit bedrag staat, krijgt het elke week een herinnering (standaard 0, dus bij een negatief saldo). Bijvoorbeeld -20 voor alleen grote schulden.',
 
     // Push Dialog
     'PUSH.DIALOG.TITLE': 'Blijf op de hoogte!',

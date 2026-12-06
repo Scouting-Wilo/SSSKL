@@ -177,6 +177,12 @@ import { finalize, forkJoin, of, catchError, map } from 'rxjs';
                    aria-describedby="lowBalanceThresholdHelp" class="w-full md:w-48" />
             <small id="lowBalanceThresholdHelp" class="text-surface-500">{{ ls.t().low_balance_threshold_help }}</small>
           </div>
+          <div class="flex flex-col gap-2 mt-4">
+            <label for="saldoReminderThreshold" class="font-bold">{{ ls.t().saldo_reminder_threshold }}</label>
+            <input pInputText id="saldoReminderThreshold" formControlName="saldoReminderThreshold" inputmode="decimal" placeholder="0,00"
+                   aria-describedby="saldoReminderThresholdHelp" class="w-full md:w-48" />
+            <small id="saldoReminderThresholdHelp" class="text-surface-500">{{ ls.t().saldo_reminder_threshold_help }}</small>
+          </div>
         </p-card>
 
         <!-- Quotes Feature Configuration -->
@@ -250,8 +256,12 @@ export default class AdminGlobalSettingsComponent implements OnInit {
     turnstileSiteKey: 'TurnstileSiteKey',
     turnstileSecretKey: 'TurnstileSecretKey',
     turnstileAllowedHostnames: 'TurnstileAllowedHostnames',
-    lowBalanceThreshold: 'LowBalanceThreshold'
+    lowBalanceThreshold: 'LowBalanceThreshold',
+    saldoReminderThreshold: 'SaldoReminderThreshold'
   } as const;
+
+  /** Euro amounts such as "5", "-20" or "2,50". */
+  private static readonly moneyPattern = /^\s*-?\d+([.,]\d{1,2})?\s*$/;
 
   private static readonly writeOnly = new Set<string>(['emailSmtpPassword', 'turnstileSecretKey']);
 
@@ -285,7 +295,8 @@ export default class AdminGlobalSettingsComponent implements OnInit {
     turnstileSiteKey: [''],
     turnstileSecretKey: [''],
     turnstileAllowedHostnames: [''],
-    lowBalanceThreshold: ['', Validators.pattern(/^\s*-?\d+([.,]\d{1,2})?\s*$/)]
+    lowBalanceThreshold: ['', Validators.pattern(AdminGlobalSettingsComponent.moneyPattern)],
+    saldoReminderThreshold: ['', Validators.pattern(AdminGlobalSettingsComponent.moneyPattern)]
   });
 
   availableRoles = signal<Role[]>([]);
@@ -324,7 +335,8 @@ export default class AdminGlobalSettingsComponent implements OnInit {
       // TurnstileSecretKey is write-only, like the SMTP password
       turnstileSecretExists: this.settingsService.settingExists('TurnstileSecretKey'),
       turnstileHostnames: get('TurnstileAllowedHostnames'),
-      lowBalanceThreshold: get('LowBalanceThreshold')
+      lowBalanceThreshold: get('LowBalanceThreshold'),
+      saldoReminderThreshold: get('SaldoReminderThreshold')
     }).subscribe({
       next: (results) => {
         this.passwordIsSet.set(results.emailPassExists);
@@ -343,7 +355,8 @@ export default class AdminGlobalSettingsComponent implements OnInit {
           turnstileEnabled: results.turnstileEnabled.value === 'true',
           turnstileSiteKey: results.turnstileSiteKey.value,
           turnstileAllowedHostnames: results.turnstileHostnames.value,
-          lowBalanceThreshold: results.lowBalanceThreshold.value
+          lowBalanceThreshold: results.lowBalanceThreshold.value,
+          saldoReminderThreshold: results.saldoReminderThreshold.value
         });
         this.globalSettingsForm.markAsPristine();
       },

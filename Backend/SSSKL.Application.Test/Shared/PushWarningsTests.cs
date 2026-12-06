@@ -69,7 +69,7 @@ public class PushWarningsTests
     public async Task RemindNegativeBalances_MarksThenNotifies()
     {
         var now = new DateTime(2026, 12, 1, 12, 0, 0, DateTimeKind.Utc);
-        _users.GetIdsWithNegativeSaldoNotNotifiedSince(now.AddDays(-7)).Returns(["u1"]);
+        _users.GetIdsWithSaldoBelowNotNotifiedSince(0m, now.AddDays(-7)).Returns(["u1"]);
         _users.GetByIds(Arg.Any<IEnumerable<string>>()).Returns([new ApplicationUser { Id = "u1", Saldo = -4.25m }]);
 
         await _sut.RemindNegativeBalancesAsync(now);
@@ -77,6 +77,31 @@ public class PushWarningsTests
         await _users.Received(1).SetLowBalanceNotifiedOn(Arg.Is<IEnumerable<string>>(ids => ids.Single() == "u1"), now);
         await _notifier.Received(1).NotifyAsync("u1", "Je saldo is negatief", Arg.Is<string>(m => m.Contains("4,25")),
             "/orders/saldo", true, NotificationType.LowBalance);
+    }
+
+    [TestMethod]
+    public async Task RemindNegativeBalances_UsesTheReminderThreshold()
+    {
+        var now = new DateTime(2026, 12, 1, 12, 0, 0, DateTimeKind.Utc);
+        Setting(GlobalSettingsKeys.SaldoReminderThreshold, "-20");
+
+        await _sut.RemindNegativeBalancesAsync(now);
+
+        await _users.Received(1).GetIdsWithSaldoBelowNotNotifiedSince(-20m, now.AddDays(-7));
+        await _users.DidNotReceiveWithAnyArgs().SetLowBalanceNotifiedOn(default!, default);
+    }
+
+    [TestMethod]
+    public async Task RemindNegativeBalances_PositiveThreshold_SaysLow()
+    {
+        var now = new DateTime(2026, 12, 1, 12, 0, 0, DateTimeKind.Utc);
+        Setting(GlobalSettingsKeys.SaldoReminderThreshold, "5");
+        _users.GetIdsWithSaldoBelowNotNotifiedSince(5m, Arg.Any<DateTime>()).Returns(["u1"]);
+        _users.GetByIds(Arg.Any<IEnumerable<string>>()).Returns([new ApplicationUser { Id = "u1", Saldo = 2m }]);
+
+        await _sut.RemindNegativeBalancesAsync(now);
+
+        await _notifier.Received(1).NotifyAsync("u1", "Je saldo is laag", Arg.Any<string>(), Arg.Any<string>(), true, NotificationType.LowBalance);
     }
 
     [TestMethod]

@@ -18,7 +18,7 @@ internal sealed class PushWarnings(
 
     public async Task CheckBalancesAsync(IEnumerable<BalanceChange> changes)
     {
-        var threshold = await GetLowBalanceThreshold();
+        var threshold = await GetDecimalSetting(GlobalSettingsKeys.LowBalanceThreshold, GlobalSettingsKeys.DefaultLowBalanceThreshold);
         var crossed = changes.Where(c => c.Before >= threshold && c.After < threshold).ToList();
         if (crossed.Count == 0) return;
 
@@ -38,7 +38,8 @@ internal sealed class PushWarnings(
 
     public async Task RemindNegativeBalancesAsync(DateTime now)
     {
-        var userIds = await userRepository.GetIdsWithNegativeSaldoNotNotifiedSince(now - NegativeReminderInterval);
+        var threshold = await GetDecimalSetting(GlobalSettingsKeys.SaldoReminderThreshold, GlobalSettingsKeys.DefaultSaldoReminderThreshold);
+        var userIds = await userRepository.GetIdsWithSaldoBelowNotNotifiedSince(threshold, now - NegativeReminderInterval);
         if (userIds.Count == 0) return;
 
         // Mark first: a crash halfway must not send everyone the reminder again on the next run.
@@ -48,7 +49,7 @@ internal sealed class PushWarnings(
         {
             await userNotifier.NotifyAsync(
                 user.Id,
-                "Je saldo is negatief",
+                user.Saldo < 0 ? "Je saldo is negatief" : "Je saldo is laag",
                 $"Je saldo staat op {FormatMoney(user.Saldo)}. Waardeer je saldo op.",
                 SaldoLink,
                 sendPush: true,
@@ -84,10 +85,10 @@ internal sealed class PushWarnings(
         }
     }
 
-    private async Task<decimal> GetLowBalanceThreshold()
+    private async Task<decimal> GetDecimalSetting(string key, decimal fallback)
     {
-        var value = (await settings.GetByKey(GlobalSettingsKeys.LowBalanceThreshold))?.Value;
-        return TryParseDecimal(value, out var threshold) ? threshold : GlobalSettingsKeys.DefaultLowBalanceThreshold;
+        var value = (await settings.GetByKey(key))?.Value;
+        return TryParseDecimal(value, out var parsed) ? parsed : fallback;
     }
 
     /// <summary>Accepts "5", "5.50" and "5,50".</summary>
