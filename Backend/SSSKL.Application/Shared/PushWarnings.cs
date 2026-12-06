@@ -1,0 +1,102 @@
+using System.Globalization;
+using SSSKL.Contracts.Repositories;
+using SSSKL.Domain.Constants;
+using SSSKL.Domain.Entities;
+
+namespace SSSKL.Application.Shared;
+
+internal sealed class PushWarnings(
+    IGlobalSettingRepository settings,
+    IApplicationUserRepository userRepository,
+    IRoleRepository roleRepository,
+    IUserNotifier userNotifier) : IPushWarnings
+{
+    internal static readonly TimeSpan NegativeReminderInterval = TimeSpan.FromDays(7);
+    internal const int DefaultLowStockThreshold = 5;
+    private static readonly CultureInfo Dutch = CultureInfo.GetCultureInfo("nl-NL");
+    private const string SaldoLink = "/orders/saldo";
+
+    public async Task CheckBalancesAsync(IEnumerable<BalanceChange> changes)
+    {
+        var threshold = await GetLowBalanceThreshold();
+        var crossed = changes.Where(c => c.Before >= threshold && c.After < threshold).ToList();
+        if (crossed.Count == 0) return;
+
+        foreach (var change in crossed)
+        {
+            await userNotifier.NotifyAsync(
+                change.UserId,
+                change.After < 0 ? "Je saldo is negatief" : "Je saldo is laag",
+                $"Je saldo is {FormatMoney(change.After)}. Vergeet niet op te waarderen.",
+                SaldoLink,
+                sendPush: true,
+                type: NotificationType.LowBalance);
+        }
+
+        await userRepository.SetLowBalanceNotifiedOn(crossed.Select(c => c.UserId), DateTime.UtcNow);
+    }
+
+    public async Task RemindNegativeBalancesAsync(DateTime now)
+    {
+        var userIds = await userRepository.GetIdsWithNegativeSaldoNotNotifiedSince(now - NegativeReminderInterval);
+        if (userIds.Count == 0) return;
+
+        // Mark first: a crash halfway must not send everyone the reminder again on the next run.
+        await userRepository.SetLowBalanceNotifiedOn(userIds, now);
+        var users = await userRepository.GetByIds(userIds);
+        foreach (var user in users)
+        {
+            await userNotifier.NotifyAsync(
+                user.Id,
+                "Je saldo is negatief",
+                $"Je saldo staat op {FormatMoney(user.Saldo)}. Waardeer je saldo op.",
+                SaldoLink,
+                sendPush: true,
+                type: NotificationType.LowBalance);
+        }
+    }
+
+    public async Task CheckStockAsync(IEnumerable<StockChange> changes)
+    {
+        var threshold = await GetLowStockThreshold();
+        var low = changes
+            .Where(c => c.Before > threshold && c.Product.Stock <= threshold)
+            .ToList();
+        if (low.Count == 0) return;
+
+        var adminIds = await roleRepository.GetUserIdsInRoles([Roles.Admin]);
+        foreach (var change in low)
+        {
+            var product = change.Product;
+            await userNotifier.NotifyManyAsync(
+                adminIds,
+                "Voorraad bijna op",
+                product.Stock <= 0
+                    ? $"{product.Name} is op."
+                    : $"Nog {product.Stock} × {product.Name} op voorraad.",
+                "/admin/products",
+                sendPush: true,
+                type: NotificationType.LowStock);
+        }
+    }
+
+    private async Task<decimal> GetLowBalanceThreshold()
+    {
+        var value = (await settings.GetByKey(GlobalSettingsKeys.LowBalanceThreshold))?.Value;
+        return TryParseDecimal(value, out var threshold) ? threshold : GlobalSettingsKeys.DefaultLowBalanceThreshold;
+    }
+
+    private async Task<int> GetLowStockThreshold()
+    {
+        var value = (await settings.GetByKey(GlobalSettingsKeys.LowStockThreshold))?.Value;
+        return int.TryParse(value?.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var threshold)
+            ? threshold
+            : DefaultLowStockThreshold;
+    }
+
+    /// <summary>Accepts "5", "5.50" and "5,50".</summary>
+    internal static bool TryParseDecimal(string? value, out decimal result) =>
+        decimal.TryParse(value?.Trim().Replace(',', '.'), NumberStyles.Number, CultureInfo.InvariantCulture, out result);
+
+    internal static string FormatMoney(decimal amount) => amount.ToString("C", Dutch);
+}

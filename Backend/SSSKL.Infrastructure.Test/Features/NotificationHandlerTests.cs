@@ -26,6 +26,7 @@ public class NotificationHandlerTests : RepositoryTest
 
     private ApplicationDbContext _dbContext = null!;
     private IWebPushService _webPushService = null!;
+    private INativePushService _nativePushService = null!;
     private NotificationRepository _notificationRepository = null!;
     private PushSubscriptionRepository _pushSubscriptionRepository = null!;
     private UserNotifier _userNotifier = null!;
@@ -36,12 +37,15 @@ public class NotificationHandlerTests : RepositoryTest
         InitializeDatabase();
         _dbContext = new ApplicationDbContext(GetOptions());
         _webPushService = Substitute.For<IWebPushService>();
+        _nativePushService = Substitute.For<INativePushService>();
         _notificationRepository = new NotificationRepository(_dbContext);
         _pushSubscriptionRepository = new PushSubscriptionRepository(_dbContext);
         _userNotifier = new UserNotifier(
             _notificationRepository,
             new ApplicationUserRepository(new MockDbContextFactory(GetOptions())),
-            _webPushService);
+            new NotificationPreferenceRepository(new MockDbContextFactory(GetOptions())),
+            _webPushService,
+            _nativePushService);
     }
 
     // The tests below were written against NotificationService; these helpers send the same calls to the handlers.

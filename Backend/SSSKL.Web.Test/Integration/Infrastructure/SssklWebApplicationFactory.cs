@@ -27,6 +27,7 @@ public sealed class SssklWebApplicationFactory : WebApplicationFactory<Program>
 
     public FakeEmailSender Emails { get; } = new();
     public FakeWebPushService Push { get; } = new();
+    public FakeNativePushService NativePush { get; } = new();
     public InMemoryBlobStorageAgent Blobs { get; } = new();
 
     public SssklWebApplicationFactory()
@@ -75,6 +76,8 @@ public sealed class SssklWebApplicationFactory : WebApplicationFactory<Program>
             services.AddSingleton<IEmailSender<ApplicationUser>>(Emails);
             services.RemoveAll<IWebPushService>();
             services.AddSingleton<IWebPushService>(Push);
+            services.RemoveAll<INativePushService>();
+            services.AddSingleton<INativePushService>(NativePush);
             services.RemoveAll<IBlobStorageAgent>();
             services.AddSingleton<IBlobStorageAgent>(Blobs);
 

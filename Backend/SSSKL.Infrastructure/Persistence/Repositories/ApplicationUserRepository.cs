@@ -138,6 +138,32 @@ public class ApplicationUserRepository(
             .ToListAsync();
     }
 
+    public async Task<IList<string>> GetConsumerIds()
+    {
+        await using var context = await dbContextFactory.CreateDbContextAsync();
+        return await GetConsumerUsersQuery(context).Select(u => u.Id).ToListAsync();
+    }
+
+    public async Task<IList<string>> GetIdsWithNegativeSaldoNotNotifiedSince(DateTime notifiedBefore)
+    {
+        await using var context = await dbContextFactory.CreateDbContextAsync();
+        return await GetConsumerUsersQuery(context)
+            .Where(u => u.Saldo < 0 && (u.LowBalanceNotifiedOn == null || u.LowBalanceNotifiedOn < notifiedBefore))
+            .Select(u => u.Id)
+            .ToListAsync();
+    }
+
+    public async Task SetLowBalanceNotifiedOn(IEnumerable<string> userIds, DateTime notifiedOn)
+    {
+        var ids = userIds.ToList();
+        if (ids.Count == 0) return;
+
+        await using var context = await dbContextFactory.CreateDbContextAsync();
+        await context.Users
+            .Where(u => ids.Contains(u.Id))
+            .ExecuteUpdateAsync(s => s.SetProperty(u => u.LowBalanceNotifiedOn, notifiedOn));
+    }
+
     private static IQueryable<ApplicationUser> GetConsumerUsersQuery(ApplicationDbContext context)
     {
         return context.Users

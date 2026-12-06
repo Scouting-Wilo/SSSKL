@@ -23,6 +23,8 @@ namespace SSSKL.Domain.Entities
         public UserImage? ProfileImage { get; set; }
         [PersonalData]
         public string? Description { get; set; }
+        /// <summary>When the last low-saldo push was sent; the weekly reminder while negative counts from it.</summary>
+        public DateTime? LowBalanceNotifiedOn { get; set; }
 
         
         public string FullName

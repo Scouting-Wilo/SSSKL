@@ -1,7 +1,9 @@
+using System.Net;
 using Azure.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Azure;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using SSSKL.Contracts.Agents;
 using SSSKL.Contracts.Repositories;
@@ -12,6 +14,7 @@ using SSSKL.Infrastructure.Hosting;
 using SSSKL.Infrastructure.Persistence;
 using SSSKL.Infrastructure.Persistence.Repositories;
 using SSSKL.Infrastructure.Services;
+using SSSKL.Infrastructure.Services.Push;
 
 namespace SSSKL.Infrastructure;
 
@@ -39,7 +42,8 @@ public static class InfrastructureServiceCollectionExtensions
             .AddTransient<IEmailSender<ApplicationUser>, SmtpEmailSender>()
             .AddTransient<IWebPushService, WebPushService>()
             .AddHttpClient()
-            .AddTurnstile();
+            .AddTurnstile()
+            .AddNativePush();
 
         return builder;
     }
@@ -119,6 +123,23 @@ public static class InfrastructureServiceCollectionExtensions
         return services;
     }
 
+    /// <summary>App push (FCM, APNs). Each platform is skipped while its credentials (section Push) are missing.</summary>
+    private static IServiceCollection AddNativePush(this IServiceCollection services)
+    {
+        services.AddOptions<PushOptions>().BindConfiguration(PushOptions.SectionName);
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddHttpClient(ApnsPushSender.HttpClientName, client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(15);
+            client.DefaultRequestVersion = HttpVersion.Version20;
+            client.DefaultVersionPolicy = HttpVersionPolicy.RequestVersionExact;
+        });
+        services.AddSingleton<IPlatformPushSender, FcmPushSender>();
+        services.AddSingleton<IPlatformPushSender, ApnsPushSender>();
+        services.AddTransient<INativePushService, NativePushService>();
+        return services;
+    }
+
     private static IServiceCollection AddRepositories(this IServiceCollection services)
     {
         return services
@@ -139,6 +160,8 @@ public static class InfrastructureServiceCollectionExtensions
             .AddTransient<IUserImageRepository, UserImageRepository>()
             .AddTransient<INotificationRepository, NotificationRepository>()
             .AddTransient<IPushSubscriptionRepository, PushSubscriptionRepository>()
+            .AddTransient<IDevicePushTokenRepository, DevicePushTokenRepository>()
+            .AddTransient<INotificationPreferenceRepository, NotificationPreferenceRepository>()
             .AddTransient<IReactionRepository, ReactionRepository>();
     }
 }

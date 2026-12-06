@@ -27,6 +27,8 @@ namespace SSSKL.Infrastructure.Persistence
         public DbSet<Reaction> Reaction { get; set; } = default!;
         public DbSet<Notification> Notification { get; set; } = default!;
         public DbSet<PushSubscription> PushSubscription { get; set; } = default!;
+        public DbSet<DevicePushToken> DevicePushToken { get; set; } = default!;
+        public DbSet<NotificationPreference> NotificationPreference { get; set; } = default!;
         public DbSet<Quote> Quote { get; set; } = default!;
         public DbSet<QuoteAuthor> QuoteAuthor { get; set; } = default!;
         public DbSet<QuoteVote> QuoteVote { get; set; } = default!;
@@ -290,6 +292,33 @@ namespace SSSKL.Infrastructure.Persistence
                 .WithMany()
                 .HasForeignKey(e => e.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            builder.Entity<DevicePushToken>(entity =>
+            {
+                entity.Property(t => t.Token).HasMaxLength(512).IsRequired();
+                entity.Property(t => t.UserId).IsRequired();
+                // FCM tokens are ~160 characters and APNs tokens 64; 512 keeps the unique index within SQL Server's key size.
+                entity.HasIndex(t => t.Token).IsUnique();
+                entity.HasIndex(t => t.UserId);
+                entity.Property(t => t.CreatedOn)
+                    .HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+                entity.Property(t => t.UpdatedOn)
+                    .HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+                entity.HasOne(t => t.User)
+                    .WithMany()
+                    .HasForeignKey(t => t.UserId)
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            builder.Entity<NotificationPreference>(entity =>
+            {
+                entity.Property(p => p.UserId).IsRequired();
+                entity.HasIndex(p => new { p.UserId, p.Type }).IsUnique();
+                entity.HasOne(p => p.User)
+                    .WithMany()
+                    .HasForeignKey(p => p.UserId)
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
 
             builder.Entity<Quote>()
                 .HasIndex(p => p.Id)

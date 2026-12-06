@@ -222,8 +222,7 @@ public class ReactionHandlerTests : RepositoryTest
             "Nieuwe reactie",
             Arg.Is<string>(s => s.Contains("Party")),
             Arg.Is<string>(s => s.Contains(evt.Id.ToString())),
-            true
-        );
+            true, NotificationType.Reactions);
     }
 
     [TestMethod]
@@ -253,9 +252,9 @@ public class ReactionHandlerTests : RepositoryTest
         await ToggleReaction(evt.Id, "Event", "👍", TestUser.Id);
 
         // Assert
-        await _userNotifier.Received(1).NotifyAsync(creatorId, "Nieuwe reactie", Arg.Any<string>(), Arg.Any<string>(), true);
-        await _userNotifier.Received(1).NotifyAsync(coId, "Nieuwe reactie", Arg.Any<string>(), Arg.Any<string>(), true);
-        await _userNotifier.DidNotReceive().NotifyAsync(TestUser.Id, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>());
+        await _userNotifier.Received(1).NotifyAsync(creatorId, "Nieuwe reactie", Arg.Any<string>(), Arg.Any<string>(), true, NotificationType.Reactions);
+        await _userNotifier.Received(1).NotifyAsync(coId, "Nieuwe reactie", Arg.Any<string>(), Arg.Any<string>(), true, NotificationType.Reactions);
+        await _userNotifier.DidNotReceive().NotifyAsync(TestUser.Id, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<NotificationType>());
     }
 
     [TestMethod]
@@ -286,8 +285,7 @@ public class ReactionHandlerTests : RepositoryTest
             "Nieuw antwoord",
             Arg.Any<string>(),
             Arg.Any<string>(),
-            true
-        );
+            true, NotificationType.Reactions);
     }
 
     [TestMethod]
@@ -301,7 +299,7 @@ public class ReactionHandlerTests : RepositoryTest
 
         // Assert
         await _userNotifier.DidNotReceive().NotifyAsync(
-            Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>());
+            Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<NotificationType>());
     }
 
     [TestMethod]

@@ -37,6 +37,9 @@ public class Event : BaseModel
 
     public ICollection<EventResponse> Responses { get; set; } = new List<EventResponse>();
     
+    /// <summary>When the reminder a day before the event was sent; null while it hasn't been.</summary>
+    public DateTime? ReminderSentOn { get; set; }
+
     public ICollection<IdentityRole> RequiredRoles { get; set; } = new List<IdentityRole>();
 
     /// <summary>Whether the user is the creator or a co-organiser.</summary>

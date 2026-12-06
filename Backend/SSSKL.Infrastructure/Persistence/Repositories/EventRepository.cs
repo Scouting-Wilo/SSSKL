@@ -247,4 +247,24 @@ public class EventRepository(IDbContextFactory<ApplicationDbContext> dbContextFa
         context.EventResponse.Remove(response);
         await context.SaveChangesAsync();
     }
+
+    public async Task<IList<Event>> GetDueForReminder(DateTime from, DateTime to)
+    {
+        await using var context = await dbContextFactory.CreateDbContextAsync();
+        return await context.Event
+            .Include(e => e.Responses)
+            .Include(e => e.RequiredRoles)
+            .AsSplitQuery()
+            .Where(e => e.ReminderSentOn == null && e.StartDateTime >= from && e.StartDateTime < to)
+            .OrderBy(e => e.StartDateTime)
+            .ToListAsync();
+    }
+
+    public async Task MarkReminderSent(Guid eventId, DateTime sentOn)
+    {
+        await using var context = await dbContextFactory.CreateDbContextAsync();
+        await context.Event
+            .Where(e => e.Id == eventId)
+            .ExecuteUpdateAsync(s => s.SetProperty(e => e.ReminderSentOn, sentOn));
+    }
 }

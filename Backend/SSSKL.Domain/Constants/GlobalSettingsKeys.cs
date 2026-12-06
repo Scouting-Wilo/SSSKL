@@ -15,6 +15,14 @@ public static class GlobalSettingsKeys
     public const string TurnstileSecretKey = "TurnstileSecretKey";
     public const string TurnstileAllowedHostnames = "TurnstileAllowedHostnames";
 
+    // Push warnings. Public: the values are no secret.
+    /// <summary>Saldo (euro) below which a user gets a low-saldo push. Default <see cref="DefaultLowBalanceThreshold"/>.</summary>
+    public const string LowBalanceThreshold = "LowBalanceThreshold";
+    public const decimal DefaultLowBalanceThreshold = 5m;
+
+    /// <summary>Stock at or below which admins get a low-stock push. Default 5.</summary>
+    public const string LowStockThreshold = "LowStockThreshold";
+
     /// <summary>
     /// Keys that are sensitive: they can be stored and used internally, but
     /// can only be retrieved by admins.

@@ -1,0 +1,26 @@
+using System.Text.Json.Serialization;
+
+namespace SSSKL.Domain.Entities;
+
+/// <summary>
+/// What a notification is about. Users can turn push off per type (<see cref="NotificationPreference"/>),
+/// except for <see cref="General"/> (admin messages, job results), which always pushes when asked to.
+/// Stored as its number: never renumber.
+/// </summary>
+[JsonConverter(typeof(JsonStringEnumConverter<NotificationType>))]
+public enum NotificationType
+{
+    General = 0,
+    /// <summary>Someone ordered something for you.</summary>
+    Orders = 1,
+    Achievements = 2,
+    /// <summary>Comments on your event and replies to your comments.</summary>
+    Reactions = 3,
+    Quotes = 4,
+    /// <summary>A day before an event you said yes to or haven't answered.</summary>
+    EventReminders = 5,
+    /// <summary>Your saldo dropped below the threshold, and a weekly reminder while it is negative.</summary>
+    LowBalance = 6,
+    /// <summary>Admins: a product's stock dropped to the threshold.</summary>
+    LowStock = 7
+}

@@ -372,6 +372,9 @@ namespace SSSKL.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("LockoutEnd")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<DateTime?>("LowBalanceNotifiedOn")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
@@ -468,6 +471,40 @@ namespace SSSKL.Infrastructure.Persistence.Migrations
                     b.UseTphMappingStrategy();
                 });
 
+            modelBuilder.Entity("SSSKL.Domain.Entities.DevicePushToken", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Platform")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Token")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
+                    b.Property<DateTime>("UpdatedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Token")
+                        .IsUnique();
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("DevicePushToken");
+                });
+
             modelBuilder.Entity("SSSKL.Domain.Entities.Event", b =>
                 {
                     b.Property<Guid>("Id")
@@ -501,6 +538,9 @@ namespace SSSKL.Infrastructure.Persistence.Migrations
 
                     b.Property<double?>("Longitude")
                         .HasColumnType("float");
+
+                    b.Property<DateTime?>("ReminderSentOn")
+                        .HasColumnType("datetime2");
 
                     b.Property<DateTime>("StartDateTime")
                         .HasColumnType("datetime2");
@@ -635,6 +675,33 @@ namespace SSSKL.Infrastructure.Persistence.Migrations
                     b.HasIndex("UserId", "IsRead");
 
                     b.ToTable("Notification");
+                });
+
+            modelBuilder.Entity("SSSKL.Domain.Entities.NotificationPreference", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("PushEnabled")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("int");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "Type")
+                        .IsUnique();
+
+                    b.ToTable("NotificationPreference");
                 });
 
             modelBuilder.Entity("SSSKL.Domain.Entities.OldUserMigration", b =>
@@ -1252,6 +1319,17 @@ namespace SSSKL.Infrastructure.Persistence.Migrations
                     b.Navigation("ProfileImage");
                 });
 
+            modelBuilder.Entity("SSSKL.Domain.Entities.DevicePushToken", b =>
+                {
+                    b.HasOne("SSSKL.Domain.Entities.ApplicationUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("SSSKL.Domain.Entities.Event", b =>
                 {
                     b.HasOne("SSSKL.Domain.Entities.ApplicationUser", "Creator")
@@ -1309,6 +1387,17 @@ namespace SSSKL.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("SSSKL.Domain.Entities.Notification", b =>
+                {
+                    b.HasOne("SSSKL.Domain.Entities.ApplicationUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("SSSKL.Domain.Entities.NotificationPreference", b =>
                 {
                     b.HasOne("SSSKL.Domain.Entities.ApplicationUser", "User")
                         .WithMany()
