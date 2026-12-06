@@ -398,4 +398,43 @@ public class SssklApiClientTests
         handler.Requests[1].Body.Should().Be($$"""{"targetId":"{{target}}","targetType":"Quote","content":"\uD83D\uDC4D"}""");
         handler.Requests[2].Request.Method.Should().Be(HttpMethod.Delete);
     }
+
+    [TestMethod]
+    public async Task RegisterDeviceAsync_PostsTokenAndPlatform()
+    {
+        var handler = new StubHttpHandler((_, _) => StubHttpHandler.Status(HttpStatusCode.NoContent));
+
+        await CreateSut(handler).RegisterDeviceAsync(new DeviceRegistration("tok", "Android"), TestContext.CancellationToken);
+
+        var (request, body) = handler.Requests.Single();
+        request.Method.Should().Be(HttpMethod.Post);
+        request.RequestUri.Should().Be("https://api.test/api/v1/Notifications/devices");
+        body.Should().Be("{\"token\":\"tok\",\"platform\":\"Android\"}");
+    }
+
+    [TestMethod]
+    public async Task UnregisterDeviceAsync_PostsToken()
+    {
+        var handler = new StubHttpHandler((_, _) => StubHttpHandler.Status(HttpStatusCode.NoContent));
+
+        await CreateSut(handler).UnregisterDeviceAsync("tok", TestContext.CancellationToken);
+
+        handler.Requests.Single().Request.RequestUri.Should().Be("https://api.test/api/v1/Notifications/devices/unregister");
+        handler.Requests.Single().Body.Should().Be("{\"token\":\"tok\"}");
+    }
+
+    [TestMethod]
+    public async Task NotificationPreferences_ReadAndUpdate()
+    {
+        var handler = new StubHttpHandler((_, _) => StubHttpHandler.Json("[{\"type\":\"Orders\",\"pushEnabled\":false},{\"type\":\"Future\",\"pushEnabled\":true}]"));
+        var sut = CreateSut(handler);
+
+        var read = await sut.GetNotificationPreferencesAsync(TestContext.CancellationToken);
+        var updated = await sut.UpdateNotificationPreferencesAsync([new NotificationPreference("Orders", false)], TestContext.CancellationToken);
+
+        read.Should().Equal(new NotificationPreference("Orders", false), new NotificationPreference("Future", true));
+        updated.Should().HaveCount(2);
+        handler.Requests[1].Request.Method.Should().Be(HttpMethod.Put);
+        handler.Requests[1].Body.Should().Be("[{\"type\":\"Orders\",\"pushEnabled\":false}]");
+    }
 }

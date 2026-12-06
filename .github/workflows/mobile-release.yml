@@ -107,6 +107,17 @@ jobs:
           if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then echo "::error::Secret ANDROID_KEYSTORE_BASE64 is missing (environment mobile-signing)"; exit 1; fi
           echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.keystore"
 
+      # Firebase config for push (Platforms/Android/google-services.json). Optional: without it the app ships without push.
+      - name: Firebase config
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > Mobile/SSSKL.Mobile/Platforms/Android/google-services.json
+          else
+            echo "::warning::Secret GOOGLE_SERVICES_JSON is not set: this build has no push notifications"
+          fi
+
       - name: Publish
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -234,6 +245,9 @@ jobs:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           VERSION: ${{ needs.version.outputs.version }}
           BUILD_NUMBER: ${{ needs.meta.outputs.build_number }}
+          # Repository variable IOS_PUSH=true once the App ID has the Push Notifications capability (and the
+          # profile includes it): adds the aps-environment entitlement. Until then the app ships without push.
+          IOS_PUSH: ${{ vars.IOS_PUSH }}
         # CodesignKey "Apple Distribution" matches the imported certificate; with CodesignProvision "Automatic"
         # the SDK picks the downloaded App Store profile for the bundle ID.
         run: >
@@ -243,6 +257,7 @@ jobs:
           -p:ArchiveOnBuild=true
           -p:CodesignKey="Apple Distribution"
           -p:CodesignProvision=Automatic
+          -p:SssklIosPush="${IOS_PUSH:-false}"
           -o "$RUNNER_TEMP/publish"
 
       - name: Collect .ipa

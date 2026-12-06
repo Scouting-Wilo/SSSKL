@@ -1,0 +1,47 @@
+# Push notifications
+
+Users get push messages in two ways, with the same content:
+
+- **Web push** in the browser (service worker, VAPID keys `VapidDetails:*`), as before.
+- **The mobile app**: Firebase Cloud Messaging (FCM) on Android, Apple Push Notification service (APNs) on iOS. The app registers its token with `POST /api/v1/notifications/devices` after sign-in and on every start, and removes it with `POST /api/v1/notifications/devices/unregister` on sign-out.
+
+Every push is also an in-app notification (the Notificaties tab, `/notifications`). Tapping a push opens its link.
+
+## What pushes, and the settings
+
+| Type (`NotificationType`) | When | Link |
+|---|---|---|
+| `Orders` | someone orders for you | `/orders/personal` |
+| `LowBalance` | your saldo drops below the threshold, and weekly while it is negative | `/orders/saldo` |
+| `EventReminders` | 24 hours before an event, if you said yes or haven't answered (and can see it) | `/events/<id>` |
+| `Reactions` | comments on your event, replies to your comment | `/events/<id>` |
+| `Quotes` | a new quote (when its author ticks "send notification") | `/quotes` |
+| `Achievements` | you earned an achievement | `/achievements` |
+| `LowStock` | admins: a product's stock reaches the threshold | `/admin/products` |
+| `General` | admin messages, job results | as sent |
+
+Users turn push off per type (not `General`) in the settings: the website's settings page and the app's native settings (`GET/PUT /api/v1/notifications/preferences`). The in-app notification is still created.
+
+Thresholds are global settings (admin → Globale instellingen): `LowBalanceThreshold` (euro, default 5) and `LowStockThreshold` (default 5).
+
+Event reminders and the weekly negative-saldo reminder are sent by `ScheduledNotificationsService` in the API every 10 minutes (`SendScheduledNotificationsCommand`). Each reminder is marked before it is sent (`Event.ReminderSentOn`, `ApplicationUser.LowBalanceNotifiedOn`), so it goes out once. With more than one API instance, turn the scheduler off on all but one: `Notifications__Scheduler__Enabled=false`.
+
+## Setting up Android (FCM)
+
+1. Create a Firebase project (console.firebase.google.com) and add an Android app with package `nl.scoutingwilo.ssskl`.
+2. Download its `google-services.json`:
+   - for local builds, put it at `Mobile/SSSKL.Mobile/Platforms/Android/google-services.json` (gitignored);
+   - for releases, store its contents as the repository secret `GOOGLE_SERVICES_JSON` (the release workflow writes the file).
+   Without the file the app builds and runs, just without push.
+3. In Firebase → Project settings → Service accounts, generate a private key (JSON). Set it on the API as `Push__Fcm__CredentialsJson` (the JSON itself; App Service setting) or point `Push:Fcm:CredentialsFile` at the file.
+
+## Setting up iOS (APNs), once the Apple Developer account exists
+
+1. In the Apple Developer portal, enable **Push Notifications** on the App ID `nl.scoutingwilo.ssskl` and regenerate the App Store provisioning profile.
+2. Create an APNs key (Keys → +, Apple Push Notifications service) and download the `.p8` file. Set on the API:
+   - `Push__Apns__KeyId` (the key's id), `Push__Apns__TeamId`, `Push__Apns__PrivateKey` (the `.p8` contents);
+   - `Push__Apns__UseSandbox=true` only for an API that serves Debug builds; TestFlight and App Store builds use the production gateway.
+3. Build the app with `-p:SssklIosPush=true` (adds the `aps-environment` entitlement, `Platforms/iOS/DevicePush*.entitlements`). For releases, set the repository variable `IOS_PUSH=true`.
+   Without it the app never asks for notification permission and the settings say push isn't available yet.
+
+A platform without credentials on the API is skipped (metric `sssklv2.push.sent` with `outcome=not_configured`). Tokens that FCM or APNs reject as unregistered are deleted.

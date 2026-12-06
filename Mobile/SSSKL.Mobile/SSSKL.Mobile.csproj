@@ -99,7 +99,19 @@
        Entitlements.plist: MAUI would pick that up for every build. -->
   <PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios' and $(RuntimeIdentifier.StartsWith('ios-'))">
     <CodesignEntitlements>Platforms\iOS\Device.entitlements</CodesignEntitlements>
+    <!-- Push (APNs) only with -p:SssklIosPush=true, once the App ID has the Push Notifications capability: the
+         aps-environment entitlement makes signing fail without it. Release builds (TestFlight, App Store) use the
+         production gateway, others the development one (the API's Push:Apns:UseSandbox must match). -->
+    <CodesignEntitlements Condition="'$(SssklIosPush)' == 'true' and '$(Configuration)' == 'Release'">Platforms\iOS\DevicePush.entitlements</CodesignEntitlements>
+    <CodesignEntitlements Condition="'$(SssklIosPush)' == 'true' and '$(Configuration)' != 'Release'">Platforms\iOS\DevicePushDevelopment.entitlements</CodesignEntitlements>
   </PropertyGroup>
+  <!-- Tells the app (Platforms/iOS/PushPlatform.ios.cs) that it may register for push. -->
+  <ItemGroup Condition="'$(SssklIosPush)' == 'true'">
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>SssklIosPush</_Parameter1>
+      <_Parameter2>true</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
 
   <!-- Apple's privacy manifest: required-reason APIs the .NET runtime uses and the data the app collects. -->
   <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">
@@ -122,6 +134,14 @@
     <!-- Version pins for PlayServicesAuth's dependencies (see Directory.Packages.props). -->
     <PackageReference Include="Xamarin.AndroidX.Fragment.Ktx" />
     <PackageReference Include="Xamarin.AndroidX.Lifecycle.Common.Java8" />
+    <!-- Push (Firebase Cloud Messaging). -->
+    <PackageReference Include="Xamarin.Firebase.Messaging" />
+  </ItemGroup>
+
+  <!-- Firebase's config for push. Without the file the app builds and runs without push (PushPlatform.IsAvailable).
+       Release CI writes it from the GOOGLE_SERVICES_JSON secret (mobile-release.yml). -->
+  <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android' and Exists('Platforms\Android\google-services.json')">
+    <GoogleServicesJson Include="Platforms\Android\google-services.json" />
   </ItemGroup>
 
   <ItemGroup>

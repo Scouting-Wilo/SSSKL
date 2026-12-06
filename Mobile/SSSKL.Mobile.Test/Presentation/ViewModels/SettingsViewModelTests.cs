@@ -3,10 +3,13 @@ using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute.ExceptionExtensions;
 using NSubstitute;
 using SSSKL.Mobile.Core.Api;
+using SSSKL.Mobile.Core.Auth;
+using SSSKL.Mobile.Core.Push;
 using SSSKL.Mobile.Core.Services;
 using SSSKL.Mobile.Domain.Models;
 using SSSKL.Mobile.Presentation.Localization;
 using SSSKL.Mobile.Presentation.ViewModels;
+using SSSKL.Mobile.Test.Util;
 
 namespace SSSKL.Mobile.Test.Presentation.ViewModels;
 
@@ -18,6 +21,7 @@ public class SettingsViewModelTests
     private readonly IAppNavigator _navigator = Substitute.For<IAppNavigator>();
     private readonly ISettingsStore _store = Substitute.For<ISettingsStore>();
     private readonly IThemeApplier _applier = Substitute.For<IThemeApplier>();
+    private readonly IPushPlatform _pushPlatform = Substitute.For<IPushPlatform>();
 
     private static readonly CurrentUser Jan = new()
     {
@@ -31,11 +35,89 @@ public class SettingsViewModelTests
     {
         _api.GetMeAsync(Arg.Any<CancellationToken>()).Returns(Jan);
         _api.GetTwoFactorStatusAsync(Arg.Any<CancellationToken>()).Returns(new TwoFactorStatus { IsTwoFactorEnabled = true });
+        _api.GetNotificationPreferencesAsync(Arg.Any<CancellationToken>()).Returns(
+            [new NotificationPreference("Orders", true), new NotificationPreference("Quotes", false)]);
+        _pushPlatform.IsAvailable.Returns(true);
+        _pushPlatform.AreNotificationsAllowedAsync().Returns(true);
     }
 
     private SettingsViewModel CreateSut() => new(
         _api, new CurrentUserService(_api), _dialogs, _navigator, new ThemePreference(_store, _applier),
+        new PushRegistration(_pushPlatform, _api,
+            new AuthSession(new InMemoryTokenStore(), Substitute.For<ITokenRefresher>(), NullLogger<AuthSession>.Instance),
+            new InMemorySettingsStore(), NullLogger<PushRegistration>.Instance),
         NullLogger<SettingsViewModel>.Instance);
+
+    [TestMethod]
+    public async Task LoadAsync_ShowsASwitchPerNotificationType()
+    {
+        var sut = CreateSut();
+
+        await sut.LoadCommand.ExecuteAsync(null);
+
+        sut.NotificationToggles.Select(t => (t.Type, t.IsEnabled)).Should().Equal(("Orders", true), ("Quotes", false));
+        sut.NotificationToggles[0].Title.Should().Be("Bestellingen voor jou");
+        sut.HasPushWarning.Should().BeFalse();
+
+        // A reload keeps the same switches.
+        var first = sut.NotificationToggles[0];
+        await sut.LoadCommand.ExecuteAsync(null);
+        sut.NotificationToggles[0].Should().BeSameAs(first);
+    }
+
+    [TestMethod]
+    public async Task Toggle_SavesThatType()
+    {
+        var sut = CreateSut();
+        await sut.LoadCommand.ExecuteAsync(null);
+
+        sut.NotificationToggles[1].IsEnabled = true;
+
+        await _api.Received(1).UpdateNotificationPreferencesAsync(
+            Arg.Is<IReadOnlyList<NotificationPreference>>(p => p.Single() == new NotificationPreference("Quotes", true)), Arg.Any<CancellationToken>());
+    }
+
+    [TestMethod]
+    public async Task Toggle_SaveFails_PutsTheSwitchBackAndToasts()
+    {
+        _api.UpdateNotificationPreferencesAsync(Arg.Any<IReadOnlyList<NotificationPreference>>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new HttpRequestException("offline"));
+        var sut = CreateSut();
+        await sut.LoadCommand.ExecuteAsync(null);
+
+        sut.NotificationToggles[0].IsEnabled = false;
+
+        sut.NotificationToggles[0].IsEnabled.Should().BeTrue();
+        await _dialogs.Received(1).ToastAsync(Texts.PushSaveFailed);
+        await _api.Received(1).UpdateNotificationPreferencesAsync(Arg.Any<IReadOnlyList<NotificationPreference>>(), Arg.Any<CancellationToken>());
+    }
+
+    [TestMethod]
+    public async Task LoadAsync_PushNotInThisBuild_SaysSo()
+    {
+        _pushPlatform.IsAvailable.Returns(false);
+        var sut = CreateSut();
+
+        await sut.LoadCommand.ExecuteAsync(null);
+
+        sut.PushWarning.Should().Be(Texts.PushUnavailable);
+        sut.CanOpenSystemSettings.Should().BeFalse();
+        sut.NotificationToggles.Should().HaveCount(2);
+    }
+
+    [TestMethod]
+    public async Task LoadAsync_NotificationsBlocked_OffersTheSystemSettings()
+    {
+        _pushPlatform.AreNotificationsAllowedAsync().Returns(false);
+        var sut = CreateSut();
+
+        await sut.LoadCommand.ExecuteAsync(null);
+        sut.OpenSystemSettingsCommand.Execute(null);
+
+        sut.PushWarning.Should().Be(Texts.PushBlocked);
+        sut.CanOpenSystemSettings.Should().BeTrue();
+        _pushPlatform.Received(1).OpenSystemSettings();
+    }
 
     [TestMethod]
     public async Task LoadAsync_ShowsProfileAndAccountStatus()

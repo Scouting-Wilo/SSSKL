@@ -296,6 +296,13 @@ public static class Texts
     // Settings
     public static string SectionProfile => "Profiel";
     public static string SectionAppearance => "Weergave";
+    public static string SectionNotifications => "Pushmeldingen";
+    public static string PushHint => "Kies waarvoor je een pushmelding krijgt. In Notificaties zie je ze altijd.";
+    public static string PushUnavailable => "Pushmeldingen werken nog niet in deze versie van de app.";
+    public static string PushBlocked => "Meldingen staan uit in de instellingen van je telefoon.";
+    public static string PushOpenSettings => "Instellingen openen";
+    public static string PushSaveFailed => "Je meldingsinstelling kon niet worden opgeslagen.";
+
     public static string SectionAccount => "Account";
     public static string SectionAbout => "Over";
     public static string FirstName => "Voornaam";

@@ -34,6 +34,18 @@ public interface ISssklApi
     Task MarkNotificationReadAsync(Guid id, CancellationToken cancellationToken = default);
     Task MarkAllNotificationsReadAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>Stores this device's push token for the signed-in user (it moves from whoever had it before).</summary>
+    Task RegisterDeviceAsync(DeviceRegistration device, CancellationToken cancellationToken = default);
+
+    /// <summary>Stops pushes to this device for the signed-in user.</summary>
+    Task UnregisterDeviceAsync(string token, CancellationToken cancellationToken = default);
+
+    /// <summary>The notification types the user can turn push off for, with their choice.</summary>
+    Task<IReadOnlyList<NotificationPreference>> GetNotificationPreferencesAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Changes the given types; returns all preferences.</summary>
+    Task<IReadOnlyList<NotificationPreference>> UpdateNotificationPreferencesAsync(IReadOnlyList<NotificationPreference> preferences, CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Whether the user may see quotes (they are limited to some roles), probed like the SPA menu does:
     /// only a 403 hides them.

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Device.entitlements plus push (APNs, development gateway). Used when building with -p:SssklIosPush=true
+	     (see SSSKL.Mobile.csproj); the App ID needs the Push Notifications capability, or the profile won't sign this.
+	     Keep the associated domains in step with Device.entitlements. -->
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>webcredentials:ssskl.scoutingwilo.nl</string>
+	</array>
+	<key>aps-environment</key>
+	<string>development</string>
+</dict>
+</plist>

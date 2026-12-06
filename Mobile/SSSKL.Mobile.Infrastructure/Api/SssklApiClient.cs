@@ -86,6 +86,31 @@ public sealed class SssklApiClient(HttpClient httpClient) : ISssklApi
     public Task MarkAllNotificationsReadAsync(CancellationToken cancellationToken = default) =>
         PostEmptyAsync("api/v1/Notifications/read-all", cancellationToken);
 
+    public async Task RegisterDeviceAsync(DeviceRegistration device, CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.PostAsJsonAsync("api/v1/Notifications/devices", device, ApiJsonContext.Default.DeviceRegistration, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+    }
+
+    public async Task UnregisterDeviceAsync(string token, CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.PostAsJsonAsync("api/v1/Notifications/devices/unregister", new DeviceUnregistration(token),
+            ApiJsonContext.Default.DeviceUnregistration, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<NotificationPreference>> GetNotificationPreferencesAsync(CancellationToken cancellationToken = default) =>
+        await GetAsync("api/v1/Notifications/preferences", ApiJsonContext.Default.ListNotificationPreference, cancellationToken);
+
+    public async Task<IReadOnlyList<NotificationPreference>> UpdateNotificationPreferencesAsync(IReadOnlyList<NotificationPreference> preferences, CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.PutAsJsonAsync("api/v1/Notifications/preferences", preferences.ToList(),
+            ApiJsonContext.Default.ListNotificationPreference, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync(ApiJsonContext.Default.ListNotificationPreference, cancellationToken)
+               ?? throw new ApiException(response.StatusCode, "Empty response");
+    }
+
     public async Task<bool> CanAccessQuotesAsync(CancellationToken cancellationToken = default)
     {
         using var response = await httpClient.GetAsync("api/v1/Quote?skip=0&take=1", cancellationToken);

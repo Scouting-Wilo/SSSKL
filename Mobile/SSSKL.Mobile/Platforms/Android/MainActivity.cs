@@ -1,7 +1,9 @@
 using Android.App;
+using Android.Content;
 using Android.Content.PM;
 using Android.Content.Res;
 using Android.OS;
+using SSSKL.Mobile.Services;
 
 namespace SSSKL.Mobile;
 
@@ -14,11 +16,20 @@ public class MainActivity : MauiAppCompatActivity
     {
         base.OnCreate(savedInstanceState);
         SystemBars.Apply(this);
+        // Started by tapping a push: open its link once signed in.
+        PushPlatform.HandleIntent(Intent);
         if (Microsoft.Maui.Controls.Application.Current is { } app)
         {
             // Also fires when the colour mode is picked in the app (UserAppTheme), not only by the system.
             app.RequestedThemeChanged += OnThemeChanged;
         }
+    }
+
+    /// <summary>A push was tapped while the app was running (SingleTop: the same activity gets the intent).</summary>
+    protected override void OnNewIntent(Intent? intent)
+    {
+        base.OnNewIntent(intent);
+        PushPlatform.HandleIntent(intent);
     }
 
     protected override void OnDestroy()

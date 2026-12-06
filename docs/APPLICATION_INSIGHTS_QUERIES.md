@@ -22,7 +22,7 @@ Business metrics (meter `SSSKL`):
 | `sssklv2.orders.revenue` | counter (EUR) | `product` | Amount charged for orders |
 | `sssklv2.topups.created` | counter | | Top-ups saved |
 | `sssklv2.topups.amount` | counter (EUR) | | Amount added by top-ups |
-| `sssklv2.push.sent` | counter | `outcome` (`success`, `expired`, `failed`) | Web push deliveries |
+| `sssklv2.push.sent` | counter | `outcome` (`success`, `expired`, `failed`, `not_configured`), `channel` (`web`, `android`, `ios`, `native`) | Push deliveries: web push and the app (FCM/APNs). `not_configured`: the platform's credentials are missing |
 | `sssklv2.side_effects.failed` | counter | `source` | Failures after a change was committed (domain event handlers, notifications, live updates) |
 | `sssklv2.jobs.duration` | histogram (s) | `job`, `outcome` | Background job durations |
 
@@ -275,15 +275,34 @@ traces
 | order by timestamp desc
 ```
 
-### Web push delivery outcomes
+### Push delivery outcomes
 
 ```kusto
 customMetrics
 | where timestamp > ago(7d)
 | where name == "sssklv2.push.sent"
-| extend Outcome = tostring(customDimensions["outcome"])
-| summarize Count = sum(value) by Outcome, Day = bin(timestamp, 1d)
+| extend Outcome = tostring(customDimensions["outcome"]), Channel = tostring(customDimensions["channel"])
+| summarize Count = sum(value) by Channel, Outcome, Day = bin(timestamp, 1d)
 | order by Day desc
+```
+
+App push errors (FCM, APNs) and removed device tokens:
+
+```kusto
+traces
+| where timestamp > ago(7d)
+| where message has "push to user" or message has "APNs rejected" or message has "invalid device push tokens"
+| project timestamp, message, severityLevel
+| order by timestamp desc
+```
+
+Scheduled notifications (event reminders, weekly negative-saldo reminder) that failed:
+
+```kusto
+traces
+| where timestamp > ago(7d)
+| where message in ("Sending scheduled notifications failed", "Sending event reminders failed", "Sending negative saldo reminders failed")
+| order by timestamp desc
 ```
 
 Push errors per user:

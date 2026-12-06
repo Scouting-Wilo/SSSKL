@@ -1,4 +1,7 @@
 using Foundation;
+using SSSKL.Mobile.Services;
+using UIKit;
+using UserNotifications;
 
 namespace SSSKL.Mobile;
 
@@ -6,4 +9,19 @@ namespace SSSKL.Mobile;
 public class AppDelegate : MauiUIApplicationDelegate
 {
     protected override MauiApp CreateMauiApp() => MauiProgram.CreateMauiApp();
+
+    public override bool FinishedLaunching(UIApplication application, NSDictionary? launchOptions)
+    {
+        // Before launching finishes, so a tap on a push that starts the app reaches the delegate.
+        UNUserNotificationCenter.Current.Delegate = new PushPlatform.NotificationDelegate();
+        return base.FinishedLaunching(application, launchOptions);
+    }
+
+    [Export("application:didRegisterForRemoteNotificationsWithDeviceToken:")]
+    public void RegisteredForRemoteNotifications(UIApplication application, NSData deviceToken) =>
+        PushPlatform.OnRegistered(deviceToken);
+
+    [Export("application:didFailToRegisterForRemoteNotificationsWithError:")]
+    public void FailedToRegisterForRemoteNotifications(UIApplication application, NSError error) =>
+        PushPlatform.OnRegistrationFailed(error);
 }

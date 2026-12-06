@@ -1,0 +1,30 @@
+namespace SSSKL.Mobile.Presentation.Localization;
+
+/// <summary>Dutch names of the API's notification types (the same as the website's settings).</summary>
+public static class NotificationTypeTexts
+{
+    /// <summary>The title of a notification type (the API's name); an unknown type shows as it is.</summary>
+    public static string Title(string type) => type switch
+    {
+        "Orders" => "Bestellingen voor jou",
+        "LowBalance" => "Laag saldo",
+        "EventReminders" => "Herinneringen voor evenementen",
+        "Reactions" => "Reacties",
+        "Quotes" => "Nieuwe quotes",
+        "Achievements" => "Achievements",
+        "LowStock" => "Lage voorraad (beheer)",
+        _ => type
+    };
+
+    public static string Description(string type) => type switch
+    {
+        "Orders" => "Als iemand anders iets voor je bestelt.",
+        "LowBalance" => "Als je saldo laag wordt, en wekelijks zolang het negatief is.",
+        "EventReminders" => "Een dag van tevoren, als je komt of nog niet hebt gereageerd.",
+        "Reactions" => "Reacties op je evenementen en antwoorden op je reacties.",
+        "Quotes" => "Als er een quote wordt toegevoegd.",
+        "Achievements" => "Als je een achievement behaalt.",
+        "LowStock" => "Als een product bijna op is.",
+        _ => ""
+    };
+}
