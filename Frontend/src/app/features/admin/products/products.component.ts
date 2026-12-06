@@ -1,5 +1,6 @@
 import { Component, ChangeDetectionStrategy, inject, signal, OnInit } from '@angular/core';
 import { finalize } from 'rxjs';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CurrencyPipe } from '@angular/common';
 import { TableModule } from 'primeng/table';
@@ -11,6 +12,7 @@ import { MessageService, ConfirmationService } from 'primeng/api';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { CardModule } from 'primeng/card';
 import { ToggleSwitchModule } from 'primeng/toggleswitch';
+import { TagModule } from 'primeng/tag';
 import { ProductService } from '../../pos/services/product.service';
 import { ProductDto, ProductCreateDto, ProductUpdateDto, PaginatedProducts } from '../../../core/models/product.model';
 import { LanguageService } from '../../../core/services/language.service';
@@ -29,7 +31,8 @@ import { LanguageService } from '../../../core/services/language.service';
     ConfirmDialogModule,
     ConfirmDialogModule,
     CardModule,
-    ToggleSwitchModule
+    ToggleSwitchModule,
+    TagModule
   ],
   template: `
     <div class="flex flex-wrap justify-between items-center gap-2 mb-4">
@@ -57,7 +60,18 @@ import { LanguageService } from '../../../core/services/language.service';
             <td [attr.data-label]="ls.t().product_name">{{ product.name }}</td>
             <td class="stack-cell-block" [attr.data-label]="ls.t().product_description">{{ product.description }}</td>
             <td [attr.data-label]="ls.t().price">{{ product.price | currency:'EUR' }}</td>
-            <td [attr.data-label]="ls.t().stock">{{ product.stock }}</td>
+            <td [attr.data-label]="ls.t().stock">
+              @if (product.trackStock === false) {
+                <span class="text-surface-500 dark:text-surface-400">{{ ls.t().stock_not_tracked }}</span>
+              } @else {
+                <span class="inline-flex items-center gap-2">
+                  {{ product.stock }}
+                  @if (product.isLowStock) {
+                    <p-tag severity="warn" icon="pi pi-exclamation-triangle" [value]="product.stock <= 0 ? ls.t().out_of_stock : ls.t().low_stock"></p-tag>
+                  }
+                </span>
+              }
+            </td>
             <td class="text-center" [attr.data-label]="ls.t().leaderboard">
               <i class="pi" [class.pi-check-circle]="product.enableLeaderboard" [class.text-primary-500]="product.enableLeaderboard" [class.pi-times-circle]="!product.enableLeaderboard" [class.text-red-500]="!product.enableLeaderboard"></i>
             </td>
@@ -94,10 +108,20 @@ import { LanguageService } from '../../../core/services/language.service';
           <p-input-number id="price" formControlName="price" mode="currency" currency="EUR" locale="nl-NL" class="w-full" [min]="0"></p-input-number>
         </div>
 
-        <div class="flex flex-col gap-2">
-          <label for="stock">{{ ls.t().stock }}</label>
-          <p-input-number id="stock" formControlName="stock" class="w-full" [min]="0" [showButtons]="true"></p-input-number>
+        <div class="flex items-center gap-3">
+          <p-toggle-switch inputId="trackStock" formControlName="trackStock"></p-toggle-switch>
+          <div class="flex flex-col">
+            <label for="trackStock">{{ ls.t().track_stock }}</label>
+            <small class="text-surface-500 dark:text-surface-400">{{ ls.t().track_stock_hint }}</small>
+          </div>
         </div>
+
+        @if (trackStock()) {
+          <div class="flex flex-col gap-2">
+            <label for="stock">{{ ls.t().stock }}</label>
+            <p-input-number inputId="stock" formControlName="stock" class="w-full" [min]="0" [showButtons]="true"></p-input-number>
+          </div>
+        }
 
         <div class="flex items-center gap-3">
           <p-toggle-switch id="enableLeaderboard" formControlName="enableLeaderboard"></p-toggle-switch>
@@ -139,8 +163,12 @@ export default class ProductsComponent implements OnInit {
     description: [''],
     price: [0, [Validators.required, Validators.min(0)]],
     stock: [0, [Validators.required, Validators.min(0)]],
-    enableLeaderboard: [true]
+    enableLeaderboard: [true],
+    trackStock: [true]
   });
+
+  /** Whether the form tracks stock; the stock field only shows then. */
+  readonly trackStock = toSignal(this.productForm.controls.trackStock.valueChanges, { initialValue: true });
 
   ngOnInit(): void {
     this.loadProducts();
@@ -170,7 +198,8 @@ export default class ProductsComponent implements OnInit {
       description: '',
       price: 0,
       stock: 0,
-      enableLeaderboard: true
+      enableLeaderboard: true,
+      trackStock: true
     });
     this.dialogVisible.set(true);
   }
@@ -183,7 +212,8 @@ export default class ProductsComponent implements OnInit {
       description: product.description ?? '',
       price: product.price,
       stock: product.stock,
-      enableLeaderboard: product.enableLeaderboard
+      enableLeaderboard: product.enableLeaderboard,
+      trackStock: product.trackStock !== false
     });
     this.dialogVisible.set(true);
   }

@@ -14,6 +14,7 @@ import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
 import { EditorModule } from 'primeng/editor';
 import { DatePickerModule } from 'primeng/datepicker';
+import { InputNumberModule } from 'primeng/inputnumber';
 import { EventService } from '../services/event.service';
 import { AuthService } from '../../../core/auth/auth.service';
 import { LanguageService } from '../../../core/services/language.service';
@@ -46,6 +47,7 @@ import {
     InputTextModule,
     EditorModule,
     DatePickerModule,
+    InputNumberModule,
     ProgressSpinnerModule,
     FileUploadModule,
     MultiSelect,
@@ -105,6 +107,35 @@ import {
                 appendTo="body"
                 class="w-full"
               ></p-datepicker>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="flex flex-col gap-2">
+              <label for="responseDeadline" class="font-bold">{{ ls.t().response_deadline }}</label>
+              <p-datepicker
+                inputId="responseDeadline"
+                formControlName="responseDeadline"
+                [maxDate]="$safeNavigationMigration(eventForm.get('endDateTime')?.value)"
+                [showTime]="true"
+                [showIcon]="true"
+                [showClear]="true"
+                appendTo="body"
+                class="w-full"
+              ></p-datepicker>
+              <small class="text-surface-500">{{ ls.t().response_deadline_hint }}</small>
+            </div>
+            <div class="flex flex-col gap-2">
+              <label for="maxAttendees" class="font-bold">{{ ls.t().max_attendees }}</label>
+              <p-input-number
+                inputId="maxAttendees"
+                formControlName="maxAttendees"
+                [min]="1"
+                [showButtons]="true"
+                [useGrouping]="false"
+                class="w-full"
+              ></p-input-number>
+              <small class="text-surface-500">{{ ls.t().max_attendees_hint }}</small>
             </div>
           </div>
 
@@ -256,6 +287,8 @@ export default class EventEditComponent implements OnInit {
       description: ['', Validators.required],
       startDateTime: [null, Validators.required],
       endDateTime: [null, Validators.required],
+      responseDeadline: [null],
+      maxAttendees: [null, Validators.min(1)],
       locationName: [null],
       latitude: [null],
       longitude: [null],
@@ -338,6 +371,8 @@ export default class EventEditComponent implements OnInit {
           description: event.description,
           startDateTime: new Date(event.startDateTime),
           endDateTime: new Date(event.endDateTime),
+          responseDeadline: event.responseDeadline ? new Date(event.responseDeadline) : null,
+          maxAttendees: event.maxAttendees ?? null,
           locationName: event.locationName,
           latitude: event.latitude,
           longitude: event.longitude,
@@ -392,6 +427,12 @@ export default class EventEditComponent implements OnInit {
     formData.append('Description', formValue.description);
     formData.append('StartDateTime', startIso);
     formData.append('EndDateTime', endIso);
+
+    // Left out means "no deadline" and "no limit".
+    if (formValue.responseDeadline) {
+      formData.append('ResponseDeadline', new Date(formValue.responseDeadline).toISOString());
+    }
+    if (formValue.maxAttendees) formData.append('MaxAttendees', String(formValue.maxAttendees));
 
     if (formValue.locationName) formData.append('LocationName', formValue.locationName);
     if (formValue.latitude) formData.append('Latitude', formValue.latitude.toString());

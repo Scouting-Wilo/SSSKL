@@ -20,6 +20,7 @@ import { ProgressSpinnerModule } from 'primeng/progressspinner';
 import { FormsModule } from '@angular/forms';
 import { AvatarModule } from 'primeng/avatar';
 import { ResolveApiUrlPipe } from '../../shared/pipes/resolve-api-url.pipe';
+import { CalendarFeedComponent } from './calendar-feed/calendar-feed.component';
 import { UserProfileDrawerService } from '../../core/services/user-profile-drawer.service';
 
 @Component({
@@ -37,6 +38,7 @@ import { UserProfileDrawerService } from '../../core/services/user-profile-drawe
     FormsModule,
     AvatarModule,
     ResolveApiUrlPipe,
+    CalendarFeedComponent,
   ],
   template: `
     <div class="flex flex-col gap-6">
@@ -47,7 +49,10 @@ import { UserProfileDrawerService } from '../../core/services/user-profile-drawe
           </h1>
           <p class="text-surface-500 m-0">{{ ls.t().no_events_desc }}</p>
         </div>
-        <div class="flex items-center gap-3">
+        <div class="flex flex-wrap items-center gap-3">
+          @if (authService.isAuthenticated()) {
+            <app-calendar-feed />
+          }
           <p-toggle-button
             [(ngModel)]="futureOnly"
             onLabel="Toekomstig"
@@ -237,7 +242,7 @@ import { UserProfileDrawerService } from '../../core/services/user-profile-drawe
 })
 export default class EventsComponent {
   private readonly eventService = inject(EventService);
-  private readonly authService = inject(AuthService);
+  readonly authService = inject(AuthService);
   drawerService = inject(UserProfileDrawerService);
   ls = inject(LanguageService);
 

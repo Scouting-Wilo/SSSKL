@@ -3,14 +3,14 @@ import { signal } from '@angular/core';
 import { of, throwError } from 'rxjs';
 import { MessageService } from 'primeng/api';
 import { vi } from 'vitest';
-import PosComponent from './pos.component';
+import PosComponent, { frequentFirst } from './pos.component';
 import { OrderService } from '../orders/services/order.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { AchievementPopupService } from '../achievements/services/achievement-popup.service';
 
 describe('PosComponent', () => {
   let component: PosComponent;
-  let orderService: { initialize: ReturnType<typeof vi.fn>; submit: ReturnType<typeof vi.fn> };
+  let orderService: { initialize: ReturnType<typeof vi.fn>; submit: ReturnType<typeof vi.fn>; undo: ReturnType<typeof vi.fn> };
   let messageService: { add: ReturnType<typeof vi.fn> };
   let currentUser: ReturnType<typeof signal<any>>;
 
@@ -47,6 +47,7 @@ describe('PosComponent', () => {
     orderService = {
       initialize: vi.fn(() => of({ products, users })),
       submit: vi.fn(() => of(void 0)),
+      undo: vi.fn(() => of(void 0)),
     };
     messageService = { add: vi.fn() };
     currentUser = signal<any>({ id: 'me', roles: ['User'] });
@@ -166,5 +167,88 @@ describe('PosComponent', () => {
     const el: HTMLElement = fixture.nativeElement;
     expect(el.querySelectorAll('.pos-pay')).toHaveLength(1);
     expect(el.querySelector('.pos-pay .order-btn')?.textContent).toContain('1.50');
+  });
+
+  describe('frequently ordered products', () => {
+    it('puts them first, in their order, and keeps the rest as sorted by the API', () => {
+      const list = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }] as any[];
+      expect(frequentFirst(list, ['c', 'x', 'a']).map(p => p.id)).toEqual(['c', 'a', 'b', 'd']);
+      expect(frequentFirst(list, []).map(p => p.id)).toEqual(['a', 'b', 'c', 'd']);
+    });
+
+    it('marks them with a star on the tile', () => {
+      orderService.initialize.mockReturnValue(of({ products, users, frequentProductIds: ['p2'] }));
+      const fixture = create({ render: true });
+      const el: HTMLElement = fixture.nativeElement;
+
+      expect(component.products().map(p => p.id)).toEqual(['p2', 'p1']);
+      const tiles = el.querySelectorAll('.product-tile');
+      expect(tiles[0].querySelector('.frequent-badge')).not.toBeNull();
+      expect(tiles[1].querySelector('.frequent-badge')).toBeNull();
+    });
+  });
+
+  describe('undo', () => {
+    afterEach(() => vi.useRealTimers());
+
+    it('offers undo after ordering and undoes the placed orders', () => {
+      vi.useFakeTimers();
+      orderService.submit.mockReturnValue(of({ orderIds: ['o1', 'o2'], undoUntil: new Date(Date.now() + 120_000).toISOString() }));
+      const fixture = create({ render: true });
+      component.toggleProduct('p1');
+      component.changeAmount(1);
+      component.submitOrder();
+      fixture.detectChanges();
+
+      expect(component.lastOrder()).toEqual({ orderIds: ['o1', 'o2'], label: '2× Biertje besteld' });
+      const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.undo-btn');
+      expect(button?.textContent).toContain('Ongedaan maken');
+
+      button!.click();
+
+      expect(orderService.undo).toHaveBeenCalledWith(['o1', 'o2']);
+      expect(component.lastOrder()).toBeNull();
+      expect(messageService.add).toHaveBeenCalledWith(expect.objectContaining({ detail: 'Bestelling ongedaan gemaakt' }));
+    });
+
+    it('hides the undo button after a few seconds', () => {
+      vi.useFakeTimers();
+      orderService.submit.mockReturnValue(of({ orderIds: ['o1'], undoUntil: new Date(Date.now() + 120_000).toISOString() }));
+      create();
+      component.toggleProduct('p1');
+      component.submitOrder();
+      expect(component.lastOrder()).not.toBeNull();
+
+      vi.advanceTimersByTime(10_001);
+
+      expect(component.lastOrder()).toBeNull();
+    });
+
+    it('offers no undo for an older API or an expired deadline', () => {
+      create();
+      component.toggleProduct('p1');
+      component.submitOrder();
+      expect(component.lastOrder()).toBeNull();
+
+      orderService.submit.mockReturnValue(of({ orderIds: ['o1'], undoUntil: new Date(Date.now() - 1000).toISOString() }));
+      component.toggleProduct('p1');
+      component.submitOrder();
+      expect(component.lastOrder()).toBeNull();
+    });
+
+    it('reports a failed undo', () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      orderService.submit.mockReturnValue(of({ orderIds: ['o1'], undoUntil: new Date(Date.now() + 120_000).toISOString() }));
+      orderService.undo.mockReturnValue(throwError(() => new Error('403')));
+      create();
+      component.toggleProduct('p1');
+      component.submitOrder();
+
+      component.undoLastOrder();
+
+      expect(component.lastOrder()).toBeNull();
+      expect(component.isUndoing()).toBe(false);
+      expect(messageService.add).toHaveBeenCalledWith(expect.objectContaining({ detail: 'Ongedaan maken mislukt' }));
+    });
   });
 });

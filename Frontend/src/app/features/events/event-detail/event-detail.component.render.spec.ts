@@ -2,7 +2,7 @@ import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { ActivatedRoute, provideRouter } from '@angular/router';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { MessageService } from 'primeng/api';
 import { vi } from 'vitest';
 import EventDetailComponent from './event-detail.component';
@@ -52,6 +52,7 @@ describe('EventDetailComponent (rendered)', () => {
       updateEventImage: vi.fn(() => of(void 0)),
       rsvp: vi.fn(() => of(void 0)),
       deleteEvent: vi.fn(() => of(void 0)),
+      calendarPath: (id: string) => `/api/v1/Events/${id}/calendar`,
     };
     TestBed.configureTestingModule({
       imports: [EventDetailComponent, NoopAnimationsModule],
@@ -180,6 +181,54 @@ describe('EventDetailComponent (rendered)', () => {
     fixture.detectChanges();
 
     expect(document.body.textContent).toContain('Geen afbeelding beschikbaar');
+  });
+
+  it('links the calendar download', () => {
+    create(evt());
+    const link = (fixture.nativeElement as HTMLElement).querySelector('a[download]');
+
+    expect(link?.getAttribute('href')).toBe('https://api/api/v1/Events/e1/calendar');
+    expect(link?.textContent).toContain('Agenda');
+  });
+
+  it('shows the capacity and deadline, and disables accepting when full', () => {
+    currentUser.set({ id: 'u2', roles: ['Leiding'] });
+    create(evt({ userResponse: null, maxAttendees: 6, isFull: true, responseDeadline: '2030-01-01T12:00:00Z', responsesClosed: false } as Partial<EventDto>));
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(text()).toContain('6 van 6 plekken bezet');
+    expect(text()).toContain('Vol');
+    expect(text()).toContain('Aanmelden kan tot');
+    expect(component.canAccept()).toBe(false);
+    expect(el.querySelector('p-button[icon="pi pi-check"] button')?.hasAttribute('disabled')).toBe(true);
+    expect(el.querySelector('p-button[icon="pi pi-times"] button')?.hasAttribute('disabled')).toBe(false);
+  });
+
+  it('keeps accepting possible for someone who already accepted a full event', () => {
+    create(evt({ maxAttendees: 6, isFull: true } as Partial<EventDto>));
+
+    expect(component.canAccept()).toBe(true);
+  });
+
+  it('closes responses after the deadline', () => {
+    create(evt({ responseDeadline: '2020-01-01T12:00:00Z', responsesClosed: true } as Partial<EventDto>));
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(text()).toContain('Aanmelden is gesloten');
+    expect(component.canAccept()).toBe(false);
+    expect(el.querySelector('p-button[icon="pi pi-times"] button')?.hasAttribute('disabled')).toBe(true);
+  });
+
+  it('reloads and warns when the RSVP is refused with 409', () => {
+    create(evt());
+    const messages = TestBed.inject(MessageService) as unknown as { add: ReturnType<typeof vi.fn> };
+    eventService.rsvp.mockReturnValue(throwError(() => ({ status: 409 })));
+    eventService.getEvent.mockClear();
+
+    component.rsvp('Accepted');
+
+    expect(eventService.getEvent).toHaveBeenCalledWith('e1');
+    expect(messages.add).toHaveBeenCalledWith(expect.objectContaining({ severity: 'warn' }));
   });
 
   it('shows a spinner while loading', () => {

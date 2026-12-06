@@ -163,6 +163,16 @@ import { ReactionListComponent } from '../../../shared/components/reaction-list/
                 severity="secondary"
                 (onClick)="share()"
               />
+              @if (event(); as e) {
+                <a
+                  class="p-button p-button-outlined p-button-secondary no-underline"
+                  [href]="eventService.calendarPath(e.id) | resolveApiUrl"
+                  download
+                >
+                  <i class="pi pi-calendar-plus" aria-hidden="true"></i>
+                  <span class="p-button-label">{{ ls.t().add_to_calendar }}</span>
+                </a>
+              }
               @if (canEdit()) {
                 <p-button
                   [label]="ls.t().edit"
@@ -306,6 +316,25 @@ import { ReactionListComponent } from '../../../shared/components/reaction-list/
                     <p class="text-surface-600 dark:text-surface-400 m-0">
                       Laat weten of je komt zodat we rekening kunnen houden met de planning.
                     </p>
+                    @if (event()?.maxAttendees; as max) {
+                      <p class="m-0 text-sm font-medium text-surface-700 dark:text-surface-200">
+                        <i class="pi pi-users mr-1" aria-hidden="true"></i>
+                        {{ ls.translate('spots_taken', { taken: event()?.acceptedUsers?.length ?? 0, max: max }) }}
+                        @if (event()?.isFull) {
+                          <p-tag severity="warn" [value]="ls.t().event_full" class="ml-2"></p-tag>
+                        }
+                      </p>
+                    }
+                    @if (event()?.responseDeadline; as deadline) {
+                      <p class="m-0 text-sm font-medium text-surface-700 dark:text-surface-200">
+                        <i class="pi pi-clock mr-1" aria-hidden="true"></i>
+                        @if (event()?.responsesClosed) {
+                          {{ ls.t().responses_closed }}
+                        } @else {
+                          {{ ls.translate('respond_before', { date: (deadline | date: 'EEEE d MMMM, HH:mm') ?? '' }) }}
+                        }
+                      </p>
+                    }
                   </div>
 
                   <div class="flex gap-3">
@@ -320,6 +349,7 @@ import { ReactionListComponent } from '../../../shared/components/reaction-list/
                           [outlined]="event()?.userResponse !== 'Accepted'"
                           (onClick)="rsvp('Accepted')"
                           [loading]="rsvpLoading()"
+                          [disabled]="!canAccept()"
                         />
                         <p-button
                           [label]="ls.t().decline"
@@ -328,6 +358,7 @@ import { ReactionListComponent } from '../../../shared/components/reaction-list/
                           [outlined]="event()?.userResponse !== 'Declined'"
                           (onClick)="rsvp('Declined')"
                           [loading]="rsvpLoading()"
+                          [disabled]="event()?.responsesClosed === true"
                         />
                       } @else {
                         <div
@@ -530,7 +561,7 @@ import { ReactionListComponent } from '../../../shared/components/reaction-list/
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export default class EventDetailComponent implements OnInit {
-  private readonly eventService = inject(EventService);
+  readonly eventService = inject(EventService);
   public readonly authService = inject(AuthService);
   private readonly activatedRoute = inject(ActivatedRoute);
   public readonly router = inject(Router);
@@ -605,6 +636,13 @@ export default class EventDetailComponent implements OnInit {
     if (!evt.requiredRoles || evt.requiredRoles.length === 0) return true;
 
     return evt.requiredRoles.some((role) => user.roles.includes(role));
+  });
+
+  /** Accepting is closed after the deadline and when full, unless you already accepted. */
+  canAccept = computed(() => {
+    const evt = this.event();
+    if (!evt || evt.responsesClosed) return false;
+    return !evt.isFull || evt.userResponse === EventResponseStatus.Accepted;
   });
 
   ngOnInit(): void {
@@ -832,8 +870,14 @@ export default class EventDetailComponent implements OnInit {
           detail: status === 'Accepted' ? 'Je bent aangemeld!' : 'Je bent afgemeld.',
         });
       },
-      error: () => {
+      error: (err: { status?: number }) => {
         this.rsvpLoading.set(false);
+        if (err?.status === 409) {
+          // Full or past the deadline since the page loaded: show the current state.
+          this.loadEvent(currentEvent.id);
+          this.messageService.add({ severity: 'warn', summary: 'Fout', detail: this.ls.t().rsvp_not_possible });
+          return;
+        }
         this.messageService.add({ severity: 'error', summary: 'Fout', detail: 'RSVP mislukt' });
       },
     });

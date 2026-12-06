@@ -41,6 +41,20 @@ export interface EventDto {
   requiredRoles?: string[];
   /** The creator first, then the co-organisers. Missing from older API versions. */
   organisers?: EventResponseUserDto[];
+  /** ISO date (UTC) after which nobody can respond; null: no deadline. */
+  responseDeadline?: string | null;
+  /** The most people that can attend; null: no limit. */
+  maxAttendees?: number | null;
+  /** The deadline has passed. */
+  responsesClosed?: boolean;
+  /** As many people accepted as maxAttendees allows; only declining is still possible. */
+  isFull?: boolean;
+}
+
+/** The signed-in user's personal calendar feed. */
+export interface CalendarFeedDto {
+  /** Path on the API, starting with /api/. */
+  path: string;
 }
 
 /** Whether the user organises the event: its creator or a co-organiser. */
