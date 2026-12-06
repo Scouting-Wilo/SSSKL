@@ -4,12 +4,12 @@ using SSSKL.Contracts.Repositories;
 
 namespace SSSKL.Application.Features.Products.Queries.GetProductById;
 
-internal sealed class GetProductByIdHandler(IProductRepository productRepository)
+internal sealed class GetProductByIdHandler(IProductRepository productRepository, IGlobalSettingRepository settingRepository)
     : IRequestHandler<GetProductByIdQuery, ProductDto>
 {
     public async Task<ProductDto> Handle(GetProductByIdQuery request, CancellationToken cancellationToken)
     {
         var product = await productRepository.GetById(request.Id);
-        return product.ToDto();
+        return product.ToDto(await LowStock.GetThreshold(settingRepository));
     }
 }

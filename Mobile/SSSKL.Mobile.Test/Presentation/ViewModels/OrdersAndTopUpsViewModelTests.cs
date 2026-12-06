@@ -169,4 +169,65 @@ public class OrdersAndTopUpsViewModelTests
         sut.HasLoadError.Should().BeFalse();
         sut.IsEmpty.Should().BeTrue();
     }
+
+    [TestMethod]
+    public async Task Orders_Load_BuildsTheSpendingChart()
+    {
+        // Arrange: the API returns the months oldest first, with empty months filled in.
+        ReturnOrders(0, [Order()], 1);
+        _api.GetMonthlySpendingAsync(OrdersViewModel.SpendingMonths, Arg.Any<CancellationToken>()).Returns(
+        [
+            new MonthlySpending { Year = 2026, Month = 10, Total = 0m },
+            new MonthlySpending
+            {
+                Year = 2026, Month = 11, Total = 4m, Amount = 3,
+                Products = [new ProductSpending("Bier", 2, 3m), new ProductSpending("Cola", 1, 1m)],
+            },
+            new MonthlySpending { Year = 2026, Month = 12, Total = 2m, Amount = 1, Products = [new ProductSpending("Bier", 1, 2m)] },
+        ]);
+        var sut = Orders();
+
+        // Act
+        await sut.LoadCommand.ExecuteAsync(null);
+
+        // Assert
+        sut.HasSpending.Should().BeTrue();
+        sut.SpendingYearText.Should().Be(Texts.MonthlySpendingYear("€ 6,00"));
+        sut.SpendingBars.Select(b => b.Label).Should().Equal("O", "N", "D");
+        sut.SpendingBars.Select(b => b.BarHeight).Should().Equal(2, SpendingBar.MaxHeight, SpendingBar.MaxHeight / 2);
+        sut.SpendingBars[0].DetailText.Should().Be(Texts.MonthlySpendingNone);
+        sut.SpendingBars[1].DetailText.Should().Be("2x Bier, 1x Cola");
+        sut.SpendingBars[1].Description.Should().Be("november 2026: € 4,00");
+        sut.SelectedBar.Should().Be(sut.SpendingBars[2]);
+
+        sut.SelectBarCommand.Execute(sut.SpendingBars[1]);
+        sut.SelectedBar.Should().Be(sut.SpendingBars[1]);
+    }
+
+    [TestMethod]
+    public async Task Orders_Load_HidesTheChartWithoutSpending()
+    {
+        ReturnOrders(0, [], 0);
+        _api.GetMonthlySpendingAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([new MonthlySpending { Year = 2026, Month = 12 }]);
+        var sut = Orders();
+
+        await sut.LoadCommand.ExecuteAsync(null);
+
+        sut.HasSpending.Should().BeFalse();
+    }
+
+    [TestMethod]
+    public async Task Orders_Load_KeepsTheListWhenTheChartFails()
+    {
+        ReturnOrders(0, [Order()], 1);
+        _api.GetMonthlySpendingAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).ThrowsAsync(new HttpRequestException("offline"));
+        var sut = Orders();
+
+        await sut.LoadCommand.ExecuteAsync(null);
+
+        sut.HasSpending.Should().BeFalse();
+        sut.HasLoadError.Should().BeFalse();
+        sut.Items.Should().ContainSingle();
+        await _dialogs.DidNotReceiveWithAnyArgs().AlertAsync(default!, default!);
+    }
 }

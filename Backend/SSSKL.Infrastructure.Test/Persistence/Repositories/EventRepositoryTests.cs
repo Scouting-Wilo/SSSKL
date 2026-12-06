@@ -170,6 +170,45 @@ public class EventRepositoryTests : RepositoryTest
     }
 
     [TestMethod]
+    public async Task Update_StoresDeadlineAndCapacity()
+    {
+        var e = new Event { Id = Guid.NewGuid(), Title = "Test", Description = "Desc", StartDateTime = DateTime.UtcNow, EndDateTime = DateTime.UtcNow.AddHours(1), CreatorId = TestUser.Id };
+        await _context.Event.AddAsync(e, TestContext.CancellationToken);
+        await _context.SaveChangesAsync(TestContext.CancellationToken);
+        var deadline = new DateTime(2030, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+
+        await _repository.Update(new Event { Id = e.Id, Title = "Test", Description = "Desc", StartDateTime = e.StartDateTime, EndDateTime = e.EndDateTime, CreatorId = TestUser.Id, ResponseDeadline = deadline, MaxAttendees = 12 });
+
+        var loaded = await _repository.GetById(e.Id);
+        loaded!.ResponseDeadline.Should().Be(deadline);
+        loaded.ResponseDeadline!.Value.Kind.Should().Be(DateTimeKind.Utc);
+        loaded.MaxAttendees.Should().Be(12);
+    }
+
+    [TestMethod]
+    public async Task GetForCalendar_ReturnsVisibleEventsEndingAfterTheDate_WithResponses()
+    {
+        var now = DateTime.UtcNow;
+        var role = new IdentityRole("Leiding") { NormalizedName = "LEIDING" };
+        await _context.Roles.AddAsync(role, TestContext.CancellationToken);
+        var old = new Event { Id = Guid.NewGuid(), Title = "Old", Description = "D", StartDateTime = now.AddDays(-60), EndDateTime = now.AddDays(-59), CreatorId = TestUser.Id };
+        var soon = new Event { Id = Guid.NewGuid(), Title = "Soon", Description = "D", StartDateTime = now.AddDays(2), EndDateTime = now.AddDays(2).AddHours(2), CreatorId = TestUser.Id };
+        var restricted = new Event { Id = Guid.NewGuid(), Title = "Restricted", Description = "D", StartDateTime = now.AddDays(1), EndDateTime = now.AddDays(1).AddHours(2), CreatorId = TestUser.Id, RequiredRoles = [role] };
+        soon.Responses.Add(new EventResponse { EventId = soon.Id, UserId = TestUser.Id, Status = EventResponseStatus.Accepted });
+        await _context.Event.AddRangeAsync([old, soon, restricted], TestContext.CancellationToken);
+        await _context.SaveChangesAsync(TestContext.CancellationToken);
+
+        var forUser = await _repository.GetForCalendar(now.AddDays(-30), ["User"], false);
+        var forLeiding = await _repository.GetForCalendar(now.AddDays(-30), ["Leiding"], false);
+        var forAdmin = await _repository.GetForCalendar(now.AddDays(-30), null, true);
+
+        forUser.Select(e => e.Title).Should().Equal("Soon");
+        forUser[0].Responses.Should().ContainSingle();
+        forLeiding.Select(e => e.Title).Should().Equal("Restricted", "Soon");
+        forAdmin.Select(e => e.Title).Should().Equal("Restricted", "Soon");
+    }
+
+    [TestMethod]
     public async Task Update_WhenEventIsAlreadyTracked_UpdatesWithoutConcurrencyFailure()
     {
         // Arrange

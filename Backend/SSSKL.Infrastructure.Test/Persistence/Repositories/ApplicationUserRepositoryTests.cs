@@ -36,6 +36,31 @@ public class ApplicationUserRepositoryTests : RepositoryTest
         CleanupUsersExceptTest().GetAwaiter().GetResult();
     }
     
+    #region Calendar feed token
+
+    [TestMethod]
+    public async Task CalendarFeedToken_IsStoredAndFound()
+    {
+        Assert.IsNull(await _sut.FindByCalendarFeedToken("tok-1"));
+
+        await _sut.SetCalendarFeedToken(TestUser.Id, "tok-1");
+
+        var found = await _sut.FindByCalendarFeedToken("tok-1");
+        Assert.IsNotNull(found);
+        Assert.AreEqual(TestUser.Id, found.Id);
+
+        await _sut.SetCalendarFeedToken(TestUser.Id, "tok-2");
+        Assert.IsNull(await _sut.FindByCalendarFeedToken("tok-1"));
+    }
+
+    [TestMethod]
+    public async Task SetCalendarFeedToken_UnknownUser_ThrowsNotFound()
+    {
+        await Assert.ThrowsAsync<NotFoundException>(() => _sut.SetCalendarFeedToken("nobody", "tok"));
+    }
+
+    #endregion
+
     #region GetById Tests
 
     [TestMethod]

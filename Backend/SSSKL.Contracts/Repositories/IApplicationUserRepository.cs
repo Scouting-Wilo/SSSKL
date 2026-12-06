@@ -19,4 +19,8 @@ public interface IApplicationUserRepository
     public Task<IList<string>> GetAllIds();
     public Task<ApplicationUser> GetByUsername(string username);
     public Task<IList<ApplicationUser>> GetAllForAdmin();
+    /// <summary>The user whose calendar feed has this token, or null.</summary>
+    public Task<ApplicationUser?> FindByCalendarFeedToken(string token);
+    /// <summary>Stores a new calendar feed token for the user; the old feed URL stops working.</summary>
+    public Task SetCalendarFeedToken(string userId, string token);
 }

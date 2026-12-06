@@ -72,7 +72,28 @@ public sealed partial class EventDetailViewModel(
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsAccepted), nameof(IsDeclined))]
+    [NotifyCanExecuteChangedFor(nameof(RsvpCommand))]
     public partial string? UserResponse { get; set; }
+
+    /// <summary>The deadline has passed: nobody can respond or change their response.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RsvpCommand))]
+    public partial bool ResponsesClosed { get; set; }
+
+    /// <summary>The event is full: only declining is possible (and accepting again for who already accepted).</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RsvpCommand))]
+    public partial bool IsFull { get; set; }
+
+    /// <summary>"3 van 10 plekken bezet", or null without a limit.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasCapacity))]
+    public partial string? CapacityText { get; set; }
+
+    /// <summary>"Aanmelden kan tot …" or "Aanmelden is gesloten"; null without a deadline.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasDeadline))]
+    public partial string? DeadlineText { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowsRsvpNoRole))]
@@ -121,6 +142,8 @@ public sealed partial class EventDetailViewModel(
     public partial bool IsNotFound { get; set; }
 
     public bool HasImage => ImageUrl is not null;
+    public bool HasCapacity => CapacityText is not null;
+    public bool HasDeadline => DeadlineText is not null;
     public bool HasLocation => LocationName is not null;
     public bool HasRequiredRoles => RequiredRolesText is not null;
     public bool HasDescription => DescriptionHtml is not null;
@@ -165,7 +188,9 @@ public sealed partial class EventDetailViewModel(
         }
     }
 
-    private bool CanRespond() => !IsResponding;
+    /// <summary>Like the API: nothing after the deadline, and no new acceptances when full.</summary>
+    private bool CanRespond(string? status) =>
+        !IsResponding && !ResponsesClosed && (status != EventResponse.Accepted || !IsFull || IsAccepted);
 
     [RelayCommand(CanExecute = nameof(CanRespond))]
     private async Task RsvpAsync(string status)
@@ -177,6 +202,13 @@ public sealed partial class EventDetailViewModel(
             await dialogs.ToastAsync(status == EventResponse.Accepted ? Texts.RsvpAccepted : Texts.RsvpDeclined);
             Apply(await api.GetEventAsync(_id), currentUser.User);
         }
+        catch (ApiException ex) when (ex.StatusCode == HttpStatusCode.Conflict)
+        {
+            // Full, or past the deadline, since the page loaded: show the current state.
+            logger.LogInformation("Responding to event {Id} was refused: full or closed", _id);
+            await dialogs.AlertAsync(Texts.Error, Texts.RsvpNotPossible);
+            await ReloadQuietlyAsync();
+        }
         catch (Exception ex) when (IsExpected(ex))
         {
             logger.LogWarning(ex, "Responding to event {Id} failed", _id);
@@ -187,6 +219,23 @@ public sealed partial class EventDetailViewModel(
             IsResponding = false;
         }
     }
+
+    private async Task ReloadQuietlyAsync()
+    {
+        try
+        {
+            Apply(await api.GetEventAsync(_id), currentUser.User);
+        }
+        catch (Exception ex) when (IsExpected(ex))
+        {
+            logger.LogWarning(ex, "Reloading event {Id} failed", _id);
+        }
+    }
+
+    /// <summary>Opens the event's .ics file: the phone offers to add it to the calendar.</summary>
+    [RelayCommand]
+    private Task AddToCalendarAsync() =>
+        launcher.OpenAsync(new Uri(endpoints.ResolveApiUrl($"/api/v1/Events/{_id}/calendar")!));
 
     [RelayCommand]
     private Task OpenMapsAsync() => _mapsUrl is null ? Task.CompletedTask : launcher.OpenAsync(_mapsUrl);
@@ -292,6 +341,12 @@ public sealed partial class EventDetailViewModel(
         RequiredRolesText = item.RequiredRoles.Count == 0 ? null : string.Join(", ", item.RequiredRoles);
         DescriptionHtml = string.IsNullOrWhiteSpace(item.Description) ? null : item.Description;
         UserResponse = item.UserResponse;
+        ResponsesClosed = item.ResponsesClosed;
+        IsFull = item.IsFull;
+        CapacityText = item.MaxAttendees is { } max ? Texts.SpotsTaken(item.AcceptedUsers.Count, max) : null;
+        DeadlineText = item.ResponseDeadline is not { } deadline ? null
+            : item.ResponsesClosed ? Texts.ResponsesClosed
+            : Texts.RespondBefore(LongDate(deadline));
 
         var isAdmin = me?.IsInRole(RoleNames.Admin) ?? false;
         var isMember = isAdmin || (me?.IsInRole(RoleNames.User) ?? false);

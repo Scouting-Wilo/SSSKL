@@ -9,6 +9,8 @@
              x:DataType="vm:EventDetailViewModel"
              Title="{Binding Title}">
     <ContentPage.ToolbarItems>
+        <ToolbarItem Text="{x:Static loc:Texts.AddToCalendar}" IconImageSource="ti_calendar_plus.png" Command="{Binding AddToCalendarCommand}"
+                     SemanticProperties.Description="{x:Static loc:Texts.AddToCalendar}" />
         <ToolbarItem Text="{x:Static loc:Texts.Share}" IconImageSource="ti_share.png" Command="{Binding ShareCommand}"
                      SemanticProperties.Description="{x:Static loc:Texts.Share}" />
     </ContentPage.ToolbarItems>
@@ -94,6 +96,21 @@
                                 <Label Text="{x:Static loc:Texts.AreYouComing}" FontSize="{StaticResource FontSizeTitle}" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2"
                                        TextColor="{AppThemeBinding Light={StaticResource HeadingLight}, Dark={StaticResource HeadingDark}}" />
                                 <Label Text="{x:Static loc:Texts.AreYouComingHint}" Style="{StaticResource Muted}" />
+                                <HorizontalStackLayout Spacing="8" IsVisible="{Binding HasCapacity}">
+                                    <controls:IconView Icon="{x:Static loc:Icons.Users}" Size="16" VerticalOptions="Center"
+                                                       Color="{AppThemeBinding Light={StaticResource Primary700}, Dark={StaticResource Primary300}}" />
+                                    <Label Text="{Binding CapacityText}" FontAttributes="Bold" VerticalOptions="Center" />
+                                    <Border IsVisible="{Binding IsFull}" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="8,2"
+                                            BackgroundColor="{AppThemeBinding Light=#FEF3C7, Dark=#451A03}" VerticalOptions="Center">
+                                        <Label Text="{x:Static loc:Texts.EventFull}" FontSize="{StaticResource FontSizeFootnote}" FontAttributes="Bold"
+                                               TextColor="{AppThemeBinding Light=#92400E, Dark=#FCD34D}" />
+                                    </Border>
+                                </HorizontalStackLayout>
+                                <HorizontalStackLayout Spacing="8" IsVisible="{Binding HasDeadline}">
+                                    <controls:IconView Icon="{x:Static loc:Icons.Calendar}" Size="16" VerticalOptions="Center"
+                                                       Color="{AppThemeBinding Light={StaticResource Primary700}, Dark={StaticResource Primary300}}" />
+                                    <Label Text="{Binding DeadlineText}" FontAttributes="Bold" VerticalOptions="Center" LineBreakMode="WordWrap" />
+                                </HorizontalStackLayout>
                                 <Grid ColumnDefinitions="*,*" ColumnSpacing="10" IsVisible="{Binding CanRsvp}">
                                     <Button Text="{x:Static loc:Texts.Accept}" Command="{Binding RsvpCommand}"
                                             CommandParameter="{x:Static models:EventResponse.Accepted}" Style="{StaticResource LinkButton}">

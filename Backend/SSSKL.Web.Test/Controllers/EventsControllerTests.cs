@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using System.Security.Claims;
 using FluentAssertions;
 using MediatR;
@@ -17,6 +18,9 @@ using SSSKL.Contracts.Dto.Api;
 using SSSKL.Contracts.Dto.Api.v1;
 using SSSKL.Domain.Entities;
 using SSSKL.Domain.Exceptions;
+using SSSKL.Application.Features.Events.Commands.ResetCalendarFeed;
+using SSSKL.Application.Features.Events.Queries.GetCalendarFeed;
+using SSSKL.Application.Features.Events.Queries.GetEventCalendar;
 using SSSKL.Web.Controllers.v1;
 
 namespace SSSKL.Web.Test.Controllers;
@@ -32,7 +36,7 @@ public class EventsControllerTests
     public void Init()
     {
         _sender = Substitute.For<ISender>();
-        _sut = new EventsController(_sender, Substitute.For<ILogger<EventsController>>());
+        _sut = new EventsController(_sender, Substitute.For<ILogger<EventsController>>(), new ConfigurationBuilder().Build());
 
         var user = new ClaimsPrincipal(new ClaimsIdentity(new Claim[]
         {
@@ -210,6 +214,51 @@ public class EventsControllerTests
         var act = () => _sut.Delete(Guid.NewGuid());
 
         await act.Should().ThrowAsync<NotFoundException>();
+    }
+
+    [TestMethod]
+    public async Task GetCalendar_ReturnsAnIcsFile()
+    {
+        var id = Guid.NewGuid();
+        _sender.Send(Arg.Is<GetEventCalendarQuery>(q => q.Id == id && q.WebsiteUrl == "https://ssskl.scoutingwilo.nl"), Arg.Any<CancellationToken>())
+            .Returns("BEGIN:VCALENDAR");
+
+        var result = await _sut.GetCalendar(id);
+
+        var file = result.Should().BeOfType<FileContentResult>().Subject;
+        file.ContentType.Should().StartWith("text/calendar");
+        file.FileDownloadName.Should().EndWith(".ics");
+    }
+
+    [TestMethod]
+    public async Task CalendarFeed_ReturnsThePath_AndResetAsksForANewToken()
+    {
+        _sender.Send(new GetCalendarFeedTokenCommand(_currentUserId), Arg.Any<CancellationToken>()).Returns("abc");
+        _sender.Send(new GetCalendarFeedTokenCommand(_currentUserId, true), Arg.Any<CancellationToken>()).Returns("def");
+
+        var feed = await _sut.GetCalendarFeed();
+        var reset = await _sut.ResetCalendarFeed();
+
+        feed.Result.Should().BeOfType<OkObjectResult>().Which.Value.As<CalendarFeedDto>().Path.Should().Be("/api/v1/events/calendar/abc.ics");
+        reset.Result.Should().BeOfType<OkObjectResult>().Which.Value.As<CalendarFeedDto>().Path.Should().Be("/api/v1/events/calendar/def.ics");
+    }
+
+    [TestMethod]
+    public async Task GetCalendarFeedFile_UnknownToken_ReturnsNotFound()
+    {
+        _sender.Send(Arg.Any<GetCalendarFeedQuery>(), Arg.Any<CancellationToken>()).Returns(default(string));
+
+        (await _sut.GetCalendarFeedFile("nope")).Should().BeOfType<NotFoundResult>();
+    }
+
+    [TestMethod]
+    public async Task GetCalendarFeedFile_ReturnsTheCalendar()
+    {
+        _sender.Send(Arg.Any<GetCalendarFeedQuery>(), Arg.Any<CancellationToken>()).Returns("BEGIN:VCALENDAR");
+
+        var result = await _sut.GetCalendarFeedFile("tok");
+
+        result.Should().BeOfType<ContentResult>().Which.Content.Should().Be("BEGIN:VCALENDAR");
     }
 
     [TestMethod]

@@ -143,7 +143,7 @@ public class OrderRepository(IDbContextFactory<ApplicationDbContext> dbContextFa
             foreach (var (productId, delta) in stockDeltas)
             {
                 await context.Product
-                    .Where(p => p.Id == productId)
+                    .Where(p => p.Id == productId && p.TrackStock)
                     .ExecuteUpdateAsync(s => s.SetProperty(p => p.Stock, p => p.Stock - delta));
             }
 
@@ -158,7 +158,7 @@ public class OrderRepository(IDbContextFactory<ApplicationDbContext> dbContextFa
         {
             o.User.Saldo -= o.Paid;
             o.User.LastOrdered = now;
-            if (o.Product != null) o.Product.Stock -= o.Amount;
+            if (o.Product is { TrackStock: true }) o.Product.Stock -= o.Amount;
         }
     }
 
@@ -182,6 +182,26 @@ public class OrderRepository(IDbContextFactory<ApplicationDbContext> dbContextFa
             .ToListAsync();
     }
 
+    public async Task<IList<Order>> GetByIds(IEnumerable<Guid> ids)
+    {
+        var idList = ids.Distinct().ToList();
+        await using var context = await dbContextFactory.CreateDbContextAsync();
+        return await context.Order
+            .Include(x => x.User)
+            .Where(x => idList.Contains(x.Id))
+            .ToListAsync();
+    }
+
+    public async Task<IList<Order>> GetPersonalSince(string userId, DateTime from)
+    {
+        await using var context = await dbContextFactory.CreateDbContextAsync();
+        return await context.Order
+            .AsNoTracking()
+            .Where(x => x.User.Id == userId && x.CreatedOn >= from)
+            .OrderBy(x => x.CreatedOn)
+            .ToListAsync();
+    }
+
     public async Task Delete(Guid id)
     {
         await using var strategyContext = await dbContextFactory.CreateDbContextAsync();
@@ -200,7 +220,7 @@ public class OrderRepository(IDbContextFactory<ApplicationDbContext> dbContextFa
                 .Where(u => u.Id == entry.User.Id)
                 .ExecuteUpdateAsync(s => s.SetProperty(u => u.Saldo, u => u.Saldo + entry.Paid));
             await context.Product
-                .Where(p => p.Name == entry.ProductNaam)
+                .Where(p => p.Name == entry.ProductNaam && p.TrackStock)
                 .ExecuteUpdateAsync(s => s.SetProperty(p => p.Stock, p => p.Stock + entry.Amount));
 
             context.Order.Remove(entry);

@@ -91,6 +91,19 @@ public class ProductRepositoryTests : RepositoryTest
     }
 
     [TestMethod]
+    public async Task GetAllAvailable_UntrackedProductWithoutStock_IsAvailable()
+    {
+        var p1 = NewProduct("name1", 1m, 0);
+        p1.TrackStock = false;
+        var p2 = NewProduct("name2", 1m, 0);
+        await SaveProducts(p1, p2);
+
+        var result = await _sut.GetAllAvailable();
+
+        result.Should().ContainSingle().Which.Name.Should().Be("name1");
+    }
+
+    [TestMethod]
     public async Task GetAllAvailable_WhenDbEmpty_ReturnNoProducts()
     {
         // Act

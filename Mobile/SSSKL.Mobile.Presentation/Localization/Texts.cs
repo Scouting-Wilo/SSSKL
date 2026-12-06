@@ -136,6 +136,18 @@ public static class Texts
     public static string RsvpDeclined => "Je bent afgemeld.";
     public static string RsvpFailed => "Aan- of afmelden mislukt.";
     public static string RsvpNoRole => "Je hebt niet de juiste rol om je aan te melden.";
+    public static string RsvpNotPossible => "Aanmelden is niet meer mogelijk: het evenement zit vol of de deadline is verstreken.";
+    public static string ResponsesClosed => "Aanmelden is gesloten";
+    public static string RespondBefore(string date) => $"Aanmelden kan tot {date}";
+    public static string SpotsTaken(int taken, int max) => $"{taken} van {max} plekken bezet";
+    public static string EventFull => "Vol";
+    public static string AddToCalendar => "Agenda";
+    public static string CalendarSubscribe => "Abonneren in agenda";
+    public static string CalendarSubscribeHint => "Alle evenementen in je agenda; nieuwe en gewijzigde komen er vanzelf bij.";
+    public static string CalendarOpenApp => "Agenda-app";
+    public static string CalendarGoogle => "Google Agenda";
+    public static string CalendarShareLink => "Link delen";
+    public static string CalendarShareText => "Mijn SSSKL-agenda (persoonlijke link, niet doorsturen)";
     public static string Organisers => "Organisatoren";
     public static string Attendees => "Deelnemers";
     public static string NoAttendees => "Nog geen aanmeldingen.";
@@ -205,6 +217,10 @@ public static class Texts
     public static string PosSelectHint => "Kies wat en voor wie";
     public static string Order => "Bestellen";
     public static string OrderPlaced => "Order geplaatst!";
+    public static string Undo => "Ongedaan maken";
+    public static string OrderUndone => "Bestelling ongedaan gemaakt";
+    public static string UndoFailed => "Ongedaan maken is mislukt. Je kunt de bestelling nog verwijderen bij Mijn bestellingen.";
+    public static string FrequentlyOrdered => "vaak besteld";
     /// <summary>Kassa's confirmation, e.g. "2× Bier, Cola · € 5,00".</summary>
     public static string OrderPlacedDetail(string products, int amount, string total) => $"{amount}× {products} · {total}";
     public static string NewSaldo(string saldo) => $"Je saldo is nu {saldo}";
@@ -265,6 +281,9 @@ public static class Texts
     public static string MySaldoPage => "Mijn saldo";
     public static string Notifications => "Notificaties";
     public static string Events => "Evenementen";
+    public static string MonthlySpending => "Uitgaven per maand";
+    public static string MonthlySpendingYear(string total) => $"Afgelopen jaar {total}";
+    public static string MonthlySpendingNone => "Geen bestellingen deze maand.";
     public static string Quotes => "Quotes";
     public static string Leaderboard => "Leaderboard";
     public static string SaldoList => "Saldolijst";

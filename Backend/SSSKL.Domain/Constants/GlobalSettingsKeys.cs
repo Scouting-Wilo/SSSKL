@@ -15,6 +15,9 @@ public static class GlobalSettingsKeys
     public const string TurnstileSecretKey = "TurnstileSecretKey";
     public const string TurnstileAllowedHostnames = "TurnstileAllowedHostnames";
 
+    /// <summary>Products with tracked stock at or below this number are low on stock (default 5).</summary>
+    public const string LowStockThreshold = "LowStockThreshold";
+
     /// <summary>
     /// Keys that are sensitive: they can be stored and used internally, but
     /// can only be retrieved by admins.

@@ -1,14 +1,19 @@
 using System.Net.Mime;
+using System.Text;
 using System.Security.Claims;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SSSKL.Application.Features.Events.Calendar;
 using SSSKL.Application.Features.Events.Commands.CreateEvent;
 using SSSKL.Application.Features.Events.Commands.DeleteEvent;
+using SSSKL.Application.Features.Events.Commands.ResetCalendarFeed;
 using SSSKL.Application.Features.Events.Commands.RespondToEvent;
 using SSSKL.Application.Features.Events.Commands.UpdateEvent;
 using SSSKL.Application.Features.Events.Commands.UpdateEventImage;
+using SSSKL.Application.Features.Events.Queries.GetCalendarFeed;
 using SSSKL.Application.Features.Events.Queries.GetEventById;
+using SSSKL.Application.Features.Events.Queries.GetEventCalendar;
 using SSSKL.Application.Features.Events.Queries.GetEvents;
 using SSSKL.Application.Util;
 using SSSKL.Contracts.Dto.Api;
@@ -20,7 +25,7 @@ namespace SSSKL.Web.Controllers.v1;
 [Authorize]
 [Route("v1/[controller]")]
 [ApiController]
-public class EventsController(ISender sender, ILogger<EventsController> logger) : ControllerBase
+public class EventsController(ISender sender, ILogger<EventsController> logger, IConfiguration configuration) : ControllerBase
 {
     private const string UnsupportedImageMessage = "Unsupported image content type. Only JPEG, PNG, WebP, HEIC, and HEIF are allowed.";
 
@@ -44,6 +49,64 @@ public class EventsController(ISender sender, ILogger<EventsController> logger) 
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         return Ok(await sender.Send(new GetEventByIdQuery(id, userId)));
+    }
+
+    // GET v1/events/{id}/calendar - the event as an .ics file, for "add to calendar"
+    [AllowAnonymous]
+    [HttpGet("{id:guid}/calendar")]
+    public async Task<IActionResult> GetCalendar(Guid id)
+    {
+        var ics = await sender.Send(new GetEventCalendarQuery(id, WebsiteUrl()));
+        return File(Encoding.UTF8.GetBytes(ics), IcsCalendar.ContentType, $"evenement-{id}.ics");
+    }
+
+    // GET v1/events/calendar/feed - the signed-in user's personal calendar feed (created on first use)
+    [HttpGet("calendar/feed")]
+    public async Task<ActionResult<CalendarFeedDto>> GetCalendarFeed()
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(userId)) return Unauthorized();
+
+        var token = await sender.Send(new GetCalendarFeedTokenCommand(userId));
+        return Ok(ToFeedDto(token));
+    }
+
+    // POST v1/events/calendar/feed/reset - replaces the feed URL; the old one stops working
+    [HttpPost("calendar/feed/reset")]
+    public async Task<ActionResult<CalendarFeedDto>> ResetCalendarFeed()
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(userId)) return Unauthorized();
+
+        var token = await sender.Send(new GetCalendarFeedTokenCommand(userId, Reset: true));
+        return Ok(ToFeedDto(token));
+    }
+
+    // GET v1/events/calendar/{token}.ics - the feed calendar apps subscribe to; the secret token is the authentication
+    [AllowAnonymous]
+    [HttpGet("calendar/{token}.ics")]
+    public async Task<IActionResult> GetCalendarFeedFile(string token)
+    {
+        var ics = await sender.Send(new GetCalendarFeedQuery(token, WebsiteUrl()));
+        if (ics == null) return NotFound();
+
+        Response.Headers.CacheControl = "private, max-age=900";
+        return Content(ics, IcsCalendar.ContentType);
+    }
+
+    private static CalendarFeedDto ToFeedDto(string token) => new()
+    {
+        Path = $"/api/v1/events/calendar/{Uri.EscapeDataString(token)}.ics"
+    };
+
+    private string WebsiteUrl()
+    {
+        var domain = (configuration["WEBSITE_DOMAIN"] ?? "ssskl.scoutingwilo.nl").Trim().TrimEnd('/');
+        if (domain.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || domain.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            return domain;
+        return domain.StartsWith("localhost", StringComparison.OrdinalIgnoreCase)
+            ? $"http://{domain}" // NOSONAR: only for a localhost dev domain; every other domain gets https
+            : $"https://{domain}";
     }
 
     [Authorize(Roles = "User,Admin")]

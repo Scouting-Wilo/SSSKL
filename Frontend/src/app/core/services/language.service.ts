@@ -377,6 +377,44 @@ export class LanguageService {
     'select_user_or_custom': 'Selecteer een gebruiker of typ een aangepaste naam...',
     'add_custom_name': 'Voeg "{name}" toe als aangepaste naam',
     'added_by': 'Toegevoegd door',
+    // Stock
+    'track_stock': 'Voorraad bijhouden',
+    'track_stock_hint': 'Uit: bestellingen tellen de voorraad niet af en het product blijft altijd bestelbaar.',
+    'stock_not_tracked': 'Niet bijgehouden',
+    'low_stock': 'Bijna op',
+    'out_of_stock': 'Op',
+    // POS
+    'undo': 'Ongedaan maken',
+    'order_placed_short': '{what} besteld',
+    'order_undone': 'Bestelling ongedaan gemaakt',
+    'undo_failed': 'Ongedaan maken mislukt',
+    'frequently_ordered': 'Vaak besteld',
+    // Calendar
+    'add_to_calendar': 'Agenda',
+    'calendar_subscribe': 'Abonneren in agenda',
+    'calendar_subscribe_hint': 'Voeg alle evenementen toe aan de agenda op je telefoon of computer. Nieuwe en gewijzigde evenementen komen er vanzelf bij.',
+    'calendar_feed_url': 'Agenda-link',
+    'calendar_open': 'Openen in agenda',
+    'calendar_new_link': 'Nieuwe link maken',
+    'calendar_private_hint': 'Deze link is persoonlijk. Deel hem niet; maak een nieuwe link als iemand anders hem heeft.',
+    'calendar_link_replaced': 'Er is een nieuwe agenda-link gemaakt. De oude werkt niet meer.',
+    'copy_link': 'Link kopiëren',
+    'link_copied': 'Link gekopieerd naar klembord',
+    'copy_failed': 'Kopiëren mislukt',
+    // RSVP limits
+    'response_deadline': 'Aanmelden kan tot',
+    'response_deadline_hint': 'Leeg laten: aanmelden kan tot het evenement voorbij is.',
+    'max_attendees': 'Maximum aantal deelnemers',
+    'max_attendees_hint': 'Leeg laten: geen maximum.',
+    'spots_taken': '{taken} van {max} plekken bezet',
+    'event_full': 'Vol',
+    'responses_closed': 'Aanmelden is gesloten',
+    'respond_before': 'Aanmelden kan tot {date}',
+    'rsvp_not_possible': 'Aanmelden is niet meer mogelijk: het evenement zit vol of de deadline is verstreken.',
+    // Monthly spending
+    'monthly_spending': 'Uitgaven per maand',
+    'monthly_spending_year_total': 'Afgelopen jaar',
+    'monthly_spending_none': 'Geen bestellingen deze maand.',
   };
 
   // Signal for getting translations

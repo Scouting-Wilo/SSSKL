@@ -18,4 +18,6 @@ public class Order : BaseModel
     [Column(TypeName = "decimal(18,2)")]
     [RegularExpression(@"^\d+.\d{0,2}$",ErrorMessage = "Betaald moet 2 cijfers achter de komma hebben")]
     public decimal Paid { get; set; }
+    /// <summary>The user (or kiosk account) that placed the order; null for orders from before this was recorded.</summary>
+    public string? PlacedById { get; set; }
 }

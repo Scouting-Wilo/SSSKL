@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { from, Observable, switchMap } from 'rxjs';
-import { EventDto, EventResponseStatus, PaginationObject } from '../../../core/models/event.model';
+import { CalendarFeedDto, EventDto, EventResponseStatus, PaginationObject } from '../../../core/models/event.model';
 import { fileToBase64 } from '../../../shared/utils/file-to-base64';
 
 @Injectable({
@@ -21,6 +21,11 @@ export class EventService {
     const params: any = { skip, take, futureOnly };
     if (requiredRole) params.requiredRole = requiredRole;
     return this.http.get<PaginationObject<EventDto>>(`${this.apiUrl}/public`, { params });
+  }
+
+  /** The API path of the event's .ics file ("add to calendar"); it needs no sign-in. */
+  calendarPath(id: string): string {
+    return `${this.apiUrl}/${id}/calendar`;
   }
 
   getEvent(id: string): Observable<EventDto> {
@@ -52,6 +57,16 @@ export class EventService {
 
   deleteEvent(id: string): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/${id}`);
+  }
+
+  /** The signed-in user's calendar feed (created on first use). */
+  getCalendarFeed(): Observable<CalendarFeedDto> {
+    return this.http.get<CalendarFeedDto>(`${this.apiUrl}/calendar/feed`);
+  }
+
+  /** Replaces the calendar feed URL; the old one stops working. */
+  resetCalendarFeed(): Observable<CalendarFeedDto> {
+    return this.http.post<CalendarFeedDto>(`${this.apiUrl}/calendar/feed/reset`, {});
   }
 
   rsvp(id: string, status: EventResponseStatus): Observable<void> {

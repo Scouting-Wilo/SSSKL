@@ -79,7 +79,7 @@ public class EventViewModelTests
         _api.GetEventsAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(new Page<EventItem> { Items = [Event()], TotalCount = 1 });
         await _currentUser.RefreshAsync(TestContext.CancellationToken);
-        var sut = new EventsViewModel(_api, _currentUser, _navigator, _dialogs, _endpoints, new FakeTimeProvider(Now), NullLogger<EventsViewModel>.Instance);
+        var sut = new EventsViewModel(_api, _currentUser, _navigator, _dialogs, _endpoints, new FakeTimeProvider(Now), _launcher, _share, NullLogger<EventsViewModel>.Instance);
 
         // Act
         await sut.LoadCommand.ExecuteAsync(null);
@@ -272,5 +272,105 @@ public class EventViewModelTests
         // Assert
         sut.IsNotFound.Should().BeTrue();
         await _dialogs.DidNotReceiveWithAnyArgs().AlertAsync(default!, default!);
+    }
+
+    [TestMethod]
+    public async Task Events_SubscribeCalendar_OffersTheCalendarApps()
+    {
+        _api.GetCalendarFeedAsync(Arg.Any<CancellationToken>()).Returns(new CalendarFeed("/api/v1/events/calendar/tok.ics"));
+        var sut = new EventsViewModel(_api, _currentUser, _navigator, _dialogs, _endpoints, new FakeTimeProvider(Now), _launcher, _share, NullLogger<EventsViewModel>.Instance);
+
+        _dialogs.ActionSheetAsync(Arg.Any<string?>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<string[]>()).Returns(Texts.CalendarOpenApp);
+        await sut.SubscribeCalendarCommand.ExecuteAsync(null);
+        _dialogs.ActionSheetAsync(Arg.Any<string?>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<string[]>()).Returns(Texts.CalendarGoogle);
+        await sut.SubscribeCalendarCommand.ExecuteAsync(null);
+        _dialogs.ActionSheetAsync(Arg.Any<string?>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<string[]>()).Returns(Texts.CalendarShareLink);
+        await sut.SubscribeCalendarCommand.ExecuteAsync(null);
+        _dialogs.ActionSheetAsync(Arg.Any<string?>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<string[]>()).Returns(default(string));
+        await sut.SubscribeCalendarCommand.ExecuteAsync(null);
+
+        var feed = _endpoints.ResolveApiUrl("/api/v1/events/calendar/tok.ics")!;
+        var webcal = "webcal" + feed[feed.IndexOf(':')..];
+        await _launcher.Received(1).OpenAsync(new Uri(webcal));
+        await _launcher.Received(1).OpenAsync(new Uri($"https://calendar.google.com/calendar/r?cid={Uri.EscapeDataString(webcal)}"));
+        await _share.Received(1).ShareAsync(Texts.CalendarSubscribe, Texts.CalendarShareText, new Uri(feed));
+    }
+
+    [TestMethod]
+    public async Task Events_SubscribeCalendar_ReportsALoadFailure()
+    {
+        _api.GetCalendarFeedAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new HttpRequestException("offline"));
+        var sut = new EventsViewModel(_api, _currentUser, _navigator, _dialogs, _endpoints, new FakeTimeProvider(Now), _launcher, _share, NullLogger<EventsViewModel>.Instance);
+
+        await sut.SubscribeCalendarCommand.ExecuteAsync(null);
+
+        await _dialogs.Received(1).AlertAsync(Texts.Error, Texts.LoadFailed);
+        await _dialogs.DidNotReceiveWithAnyArgs().ActionSheetAsync(default, default!, default, default!);
+    }
+
+    [TestMethod]
+    public void CalendarLinks_KeepANonDefaultPort()
+    {
+        CalendarLinks.Webcal(new Uri("http://localhost:5251/api/x.ics")).ToString().Should().Be("webcal://localhost:5251/api/x.ics");
+        CalendarLinks.Webcal(new Uri("https://api.example/api/x.ics")).ToString().Should().Be("webcal://api.example/api/x.ics");
+    }
+
+    [TestMethod]
+    public async Task Detail_FullEvent_OnlyLetsYouDecline()
+    {
+        SignIn();
+        await _currentUser.RefreshAsync(TestContext.CancellationToken);
+        _api.GetEventAsync(EventId, Arg.Any<CancellationToken>()).Returns(Event() with { UserResponse = null, MaxAttendees = 4, IsFull = true, ResponseDeadline = new DateTime(2026, 11, 18, 12, 0, 0, DateTimeKind.Utc) });
+        var sut = Detail();
+
+        await sut.LoadCommand.ExecuteAsync(null);
+
+        sut.CapacityText.Should().Be(Texts.SpotsTaken(4, 4));
+        sut.DeadlineText.Should().StartWith(Texts.RespondBefore("")).And.Contain("november");
+        sut.RsvpCommand.CanExecute(EventResponse.Accepted).Should().BeFalse();
+        sut.RsvpCommand.CanExecute(EventResponse.Declined).Should().BeTrue();
+    }
+
+    [TestMethod]
+    public async Task Detail_ClosedResponses_LetYouChangeNothing()
+    {
+        SignIn();
+        await _currentUser.RefreshAsync(TestContext.CancellationToken);
+        _api.GetEventAsync(EventId, Arg.Any<CancellationToken>()).Returns(Event() with { ResponseDeadline = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc), ResponsesClosed = true });
+        var sut = Detail();
+
+        await sut.LoadCommand.ExecuteAsync(null);
+
+        sut.DeadlineText.Should().Be(Texts.ResponsesClosed);
+        sut.HasCapacity.Should().BeFalse();
+        sut.RsvpCommand.CanExecute(EventResponse.Accepted).Should().BeFalse();
+        sut.RsvpCommand.CanExecute(EventResponse.Declined).Should().BeFalse();
+    }
+
+    [TestMethod]
+    public async Task Detail_RsvpRefusedWithConflict_ExplainsAndReloads()
+    {
+        SignIn();
+        await _currentUser.RefreshAsync(TestContext.CancellationToken);
+        _api.GetEventAsync(EventId, Arg.Any<CancellationToken>()).Returns(Event());
+        _api.RespondToEventAsync(EventId, EventResponse.Accepted, Arg.Any<CancellationToken>())
+            .ThrowsAsync(new ApiException(System.Net.HttpStatusCode.Conflict, "Conflict"));
+        var sut = Detail();
+        await sut.LoadCommand.ExecuteAsync(null);
+
+        await sut.RsvpCommand.ExecuteAsync(EventResponse.Accepted);
+
+        await _dialogs.Received(1).AlertAsync(Texts.Error, Texts.RsvpNotPossible);
+        await _api.Received(2).GetEventAsync(EventId, Arg.Any<CancellationToken>());
+    }
+
+    [TestMethod]
+    public async Task Detail_AddToCalendar_OpensTheIcsFile()
+    {
+        var sut = Detail();
+
+        await sut.AddToCalendarCommand.ExecuteAsync(null);
+
+        await _launcher.Received(1).OpenAsync(new Uri(_endpoints.ResolveApiUrl($"/api/v1/Events/{EventId}/calendar")!));
     }
 }

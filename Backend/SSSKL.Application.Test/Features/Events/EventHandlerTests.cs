@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Time.Testing;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using NSubstitute;
 using FluentAssertions;
@@ -5,6 +6,7 @@ using Microsoft.AspNetCore.Http;
 using System.Security.Claims;
 using System.IO;
 using System.Net.Mime;
+using SSSKL.Application.Features.Events;
 using SSSKL.Application.Features.Events.Commands.CreateEvent;
 using SSSKL.Application.Features.Events.Commands.DeleteEvent;
 using SSSKL.Application.Features.Events.Commands.RespondToEvent;
@@ -32,6 +34,7 @@ public class EventHandlerTests
     private IEventNotifier _eventNotifier = null!;
     private IRoleRepository _roleRepository = null!;
     private IApplicationUserRepository _userRepository = null!;
+    private FakeTimeProvider _timeProvider = null!;
 
     [TestInitialize]
     public void TestInitialize()
@@ -46,6 +49,7 @@ public class EventHandlerTests
         _blobStorageAgent = Substitute.For<IBlobStorageAgent>();
         _roleProvider = Substitute.For<IUserRoleProvider>();
         _eventNotifier = Substitute.For<IEventNotifier>();
+        _timeProvider = new FakeTimeProvider(new DateTimeOffset(2026, 6, 1, 12, 0, 0, TimeSpan.Zero));
 
 
         // CreateEvent reloads the event after adding it
@@ -78,7 +82,7 @@ public class EventHandlerTests
         new DeleteEventHandler(_eventRepository, _eventNotifier).Handle(new DeleteEventCommand(id, userId, isAdmin), CancellationToken.None);
 
     private Task RespondToEvent(Guid id, string userId, EventResponseStatus status) =>
-        new RespondToEventHandler(_eventRepository, _roleProvider).Handle(new RespondToEventCommand(id, userId, status), CancellationToken.None);
+        new RespondToEventHandler(_eventRepository, _roleProvider, _timeProvider).Handle(new RespondToEventCommand(id, userId, status), CancellationToken.None);
 
     [TestMethod]
     public async Task GetAllEvents_AsAdmin_ShouldCallRepositoryWithIsAdminTrue()
@@ -385,6 +389,97 @@ public class EventHandlerTests
 
         // Assert
         await _eventRepository.Received(1).AddResponse(Arg.Is<EventResponse>(r => r.EventId == id && r.UserId == userId && r.Status == EventResponseStatus.Accepted));
+    }
+
+    [TestMethod]
+    public async Task RespondToEvent_AfterDeadline_ShouldThrowConflict()
+    {
+        var id = Guid.NewGuid();
+        var e = new Event { Id = id, ResponseDeadline = _timeProvider.GetUtcNow().UtcDateTime.AddMinutes(-1) };
+        _eventRepository.GetById(id).Returns(e);
+
+        await this.Invoking(s => s.RespondToEvent(id, "user-id", EventResponseStatus.Declined)).Should().ThrowAsync<ConflictException>();
+        await _eventRepository.DidNotReceive().AddResponse(Arg.Any<EventResponse>());
+    }
+
+    [TestMethod]
+    public async Task RespondToEvent_BeforeDeadline_ShouldAddResponse()
+    {
+        var id = Guid.NewGuid();
+        var e = new Event { Id = id, ResponseDeadline = _timeProvider.GetUtcNow().UtcDateTime.AddMinutes(1) };
+        _eventRepository.GetById(id).Returns(e);
+        _eventRepository.GetResponse(id, "user-id").Returns(default(EventResponse)!);
+
+        await RespondToEvent(id, "user-id", EventResponseStatus.Accepted);
+
+        await _eventRepository.Received(1).AddResponse(Arg.Any<EventResponse>());
+    }
+
+    [TestMethod]
+    public async Task RespondToEvent_AcceptWhenFull_ShouldThrowConflict()
+    {
+        var id = Guid.NewGuid();
+        var e = new Event
+        {
+            Id = id,
+            MaxAttendees = 1,
+            Responses = [new EventResponse { EventId = id, UserId = "other", Status = EventResponseStatus.Accepted }]
+        };
+        _eventRepository.GetById(id).Returns(e);
+        _eventRepository.GetResponse(id, "user-id").Returns(default(EventResponse)!);
+
+        await this.Invoking(s => s.RespondToEvent(id, "user-id", EventResponseStatus.Accepted)).Should().ThrowAsync<ConflictException>();
+    }
+
+    [TestMethod]
+    public async Task RespondToEvent_DeclineWhenFull_ShouldAddResponse()
+    {
+        var id = Guid.NewGuid();
+        var e = new Event
+        {
+            Id = id,
+            MaxAttendees = 1,
+            Responses = [new EventResponse { EventId = id, UserId = "other", Status = EventResponseStatus.Accepted }]
+        };
+        _eventRepository.GetById(id).Returns(e);
+        _eventRepository.GetResponse(id, "user-id").Returns(default(EventResponse)!);
+
+        await RespondToEvent(id, "user-id", EventResponseStatus.Declined);
+
+        await _eventRepository.Received(1).AddResponse(Arg.Is<EventResponse>(r => r.Status == EventResponseStatus.Declined));
+    }
+
+    [TestMethod]
+    public async Task RespondToEvent_AcceptAgainWhenFull_ShouldKeepAcceptance()
+    {
+        var id = Guid.NewGuid();
+        var mine = new EventResponse { EventId = id, UserId = "user-id", Status = EventResponseStatus.Accepted };
+        var e = new Event { Id = id, MaxAttendees = 1, Responses = [mine] };
+        _eventRepository.GetById(id).Returns(e);
+        _eventRepository.GetResponse(id, "user-id").Returns(mine);
+
+        await RespondToEvent(id, "user-id", EventResponseStatus.Accepted);
+
+        await _eventRepository.Received(1).UpdateResponse(mine);
+    }
+
+    [TestMethod]
+    public void ToDto_MapsDeadlineAndCapacity()
+    {
+        var e = new Event
+        {
+            Id = Guid.NewGuid(),
+            ResponseDeadline = DateTime.UtcNow.AddDays(-1),
+            MaxAttendees = 1,
+            Responses = [new EventResponse { UserId = "a", Status = EventResponseStatus.Accepted }]
+        };
+
+        var dto = e.ToDto(null);
+
+        dto.ResponseDeadline.Should().Be(e.ResponseDeadline);
+        dto.MaxAttendees.Should().Be(1);
+        dto.ResponsesClosed.Should().BeTrue();
+        dto.IsFull.Should().BeTrue();
     }
 
     [TestMethod]

@@ -23,6 +23,8 @@ namespace SSSKL.Domain.Entities
         public UserImage? ProfileImage { get; set; }
         [PersonalData]
         public string? Description { get; set; }
+        /// <summary>Secret token in the user's calendar feed URL; null until they first ask for the feed.</summary>
+        public string? CalendarFeedToken { get; set; }
 
         
         public string FullName

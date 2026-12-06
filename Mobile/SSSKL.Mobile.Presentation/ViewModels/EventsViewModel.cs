@@ -61,6 +61,8 @@ public sealed partial class EventsViewModel(
     IUserDialogs dialogs,
     AppEndpoints endpoints,
     TimeProvider time,
+    IExternalLauncher launcher,
+    IShareService share,
     ILogger<EventsViewModel> logger) : PagedListViewModel<EventRow>(dialogs, logger)
 {
     [ObservableProperty]
@@ -103,4 +105,51 @@ public sealed partial class EventsViewModel(
 
     [RelayCommand]
     private Task NewEventAsync() => navigator.OpenWebAsync("events/new");
+
+    /// <summary>
+    /// Subscribes to your personal calendar feed: in the phone's calendar app (webcal://, iOS Agenda and most Android
+    /// calendar apps), in Google Calendar (its "add by URL" page), or by sharing the link.
+    /// </summary>
+    [RelayCommand]
+    private async Task SubscribeCalendarAsync()
+    {
+        CalendarFeed feed;
+        try
+        {
+            feed = await api.GetCalendarFeedAsync();
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        {
+            Logger.LogWarning(ex, "Loading the calendar feed failed");
+            await Dialogs.AlertAsync(Texts.Error, Texts.LoadFailed);
+            return;
+        }
+
+        var https = new Uri(endpoints.ResolveApiUrl(feed.Path)!);
+        var choice = await Dialogs.ActionSheetAsync(Texts.CalendarSubscribeHint, Texts.Cancel, null,
+            Texts.CalendarOpenApp, Texts.CalendarGoogle, Texts.CalendarShareLink);
+        if (choice == Texts.CalendarOpenApp)
+        {
+            await launcher.OpenAsync(CalendarLinks.Webcal(https));
+        }
+        else if (choice == Texts.CalendarGoogle)
+        {
+            await launcher.OpenAsync(CalendarLinks.GoogleCalendar(https));
+        }
+        else if (choice == Texts.CalendarShareLink)
+        {
+            await share.ShareAsync(Texts.CalendarSubscribe, Texts.CalendarShareText, https);
+        }
+    }
+}
+
+/// <summary>Links that subscribe a calendar app to a feed.</summary>
+public static class CalendarLinks
+{
+    /// <summary>The feed as webcal://, which calendar apps open as a subscription.</summary>
+    public static Uri Webcal(Uri feed) => new UriBuilder(feed) { Scheme = "webcal", Port = feed.IsDefaultPort ? -1 : feed.Port }.Uri;
+
+    /// <summary>Google Calendar's page that adds a calendar by URL (it wants the webcal form).</summary>
+    public static Uri GoogleCalendar(Uri feed) =>
+        new($"https://calendar.google.com/calendar/r?cid={Uri.EscapeDataString(Webcal(feed).ToString())}");
 }

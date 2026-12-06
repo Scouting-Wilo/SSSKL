@@ -55,6 +55,11 @@
                                             BackgroundColor="{StaticResource Primary500}" IsVisible="{Binding IsSelected}">
                                         <controls:IconView Icon="{x:Static loc:Icons.Check}" Size="13" Color="White" />
                                     </Border>
+                                    <!-- One of your most ordered products (they come first) -->
+                                    <controls:IconView Icon="{x:Static loc:Icons.Star}" Size="12" InputTransparent="True"
+                                                       HorizontalOptions="End" VerticalOptions="End" Margin="0,0,12,12"
+                                                       IsVisible="{Binding IsFrequent}"
+                                                       Color="{AppThemeBinding Light={StaticResource Primary700}, Dark={StaticResource Primary400}}" />
                                     </Grid>
                                 </controls:Pressable>
                             </DataTemplate>
@@ -177,21 +182,29 @@
                     <Grid.GestureRecognizers>
                         <TapGestureRecognizer Command="{Binding DismissOrderPlacedCommand}" />
                     </Grid.GestureRecognizers>
-                    <HorizontalStackLayout Spacing="14" HorizontalOptions="Center" VerticalOptions="Center">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14" HorizontalOptions="Center" VerticalOptions="Center">
                         <Border x:Name="OrderPlacedBadge" WidthRequest="52" HeightRequest="52" StrokeThickness="0" StrokeShape="RoundRectangle 26"
                                 VerticalOptions="Center"
                                 BackgroundColor="{AppThemeBinding Light={StaticResource Primary100}, Dark={StaticResource Primary900}}">
                             <controls:IconView Icon="{x:Static loc:Icons.Check}" Size="28"
                                                Color="{AppThemeBinding Light={StaticResource Primary700}, Dark={StaticResource Primary300}}" />
                         </Border>
-                        <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                        <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
                             <Label Text="{x:Static loc:Texts.OrderPlaced}" FontSize="{StaticResource FontSizeTitle}" FontAttributes="Bold"
                                    TextColor="{AppThemeBinding Light={StaticResource HeadingLight}, Dark={StaticResource HeadingDark}}" />
                             <Label Text="{Binding OrderPlacedDetail}" LineBreakMode="TailTruncation" MaximumWidthRequest="260" />
                             <Label Text="{Binding OrderPlacedSaldo}" Style="{StaticResource Muted}"
                                    IsVisible="{Binding OrderPlacedSaldo, Converter={StaticResource NotNull}}" />
                         </VerticalStackLayout>
-                    </HorizontalStackLayout>
+                        <!-- Undo the order just placed (for a few seconds) -->
+                        <Button Grid.Column="2" Text="{x:Static loc:Texts.Undo}" Command="{Binding UndoCommand}"
+                                IsVisible="{Binding CanUndo}" Style="{StaticResource SecondaryButton}" VerticalOptions="Center"
+                                SemanticProperties.Description="{x:Static loc:Texts.Undo}">
+                            <Button.Behaviors>
+                                <controls:PressScaleBehavior />
+                            </Button.Behaviors>
+                        </Button>
+                    </Grid>
                 </Grid>
             </Grid>
         </Border>

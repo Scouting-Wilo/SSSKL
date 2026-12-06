@@ -1,4 +1,5 @@
 using Android.App;
+using Android.Content;
 using Android.Content.PM;
 using Android.Content.Res;
 using Android.OS;
@@ -8,6 +9,11 @@ namespace SSSKL.Mobile;
 [Activity(Theme = "@style/Maui.SplashTheme", MainLauncher = true, LaunchMode = LaunchMode.SingleTop,
     ConfigurationChanges = ConfigChanges.ScreenSize | ConfigChanges.Orientation | ConfigChanges.UiMode |
                            ConfigChanges.ScreenLayout | ConfigChanges.SmallestScreenSize | ConfigChanges.Density)]
+// App Links: links to these pages of the site open in the app (Core's Navigation/AppLinks.HandledPrefixes;
+// the site vouches for the app in /.well-known/assetlinks.json with handle_all_urls).
+[IntentFilter([Intent.ActionView], Categories = [Intent.CategoryDefault, Intent.CategoryBrowsable], AutoVerify = true,
+    DataScheme = "https", DataHost = "ssskl.scoutingwilo.nl",
+    DataPathPrefixes = ["/events", "/quotes", "/achievements", "/leaderboard", "/stats", "/notifications", "/pos", "/orders/personal"])]
 public class MainActivity : MauiAppCompatActivity
 {
     protected override void OnCreate(Bundle? savedInstanceState)

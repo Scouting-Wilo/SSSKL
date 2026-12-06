@@ -8,6 +8,8 @@ public interface IEventRepository
     Task<IList<Event>> GetAll(int skip = 0, int take = 15, bool futureOnly = false, IList<string>? userRoles = null, bool isAdmin = false, string? requiredRole = null);
     Task<int> GetCount(bool futureOnly = false, IList<string>? userRoles = null, bool isAdmin = false, string? requiredRole = null);
     Task<Event?> GetById(Guid id);
+    /// <summary>The events that end at or after <paramref name="endsAfter"/> and the user may see, with their responses, by start.</summary>
+    Task<IList<Event>> GetForCalendar(DateTime endsAfter, IList<string>? userRoles, bool isAdmin);
     Task Add(Event entity);
     Task Update(Event entity);
     Task UpdateImage(Guid eventId, EventImage image);

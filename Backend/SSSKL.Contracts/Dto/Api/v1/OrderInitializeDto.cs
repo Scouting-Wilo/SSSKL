@@ -8,6 +8,8 @@ public class OrderInitializeProductDto
     public string Name { get; set; } = "";
     public int Stock { get; set; }
     public decimal Price { get; set; }
+    /// <summary>False: the stock isn't tracked and <see cref="Stock"/> means nothing.</summary>
+    public bool TrackStock { get; set; } = true;
 }
 
 public class OrderInitializeUserDto
@@ -26,4 +28,8 @@ public class OrderInitializeDto
     [Required]
     public int Amount { get; set; } = 1;
     public bool Split { get; set; } = false;
+    /// <summary>
+    /// The signed-in user's most ordered products among <see cref="Products"/>, most ordered first. Clients show these first.
+    /// </summary>
+    public IList<Guid> FrequentProductIds { get; set; } = new List<Guid>();
 }
