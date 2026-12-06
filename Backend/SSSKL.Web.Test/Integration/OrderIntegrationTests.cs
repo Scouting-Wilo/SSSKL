@@ -87,6 +87,70 @@ public class OrderIntegrationTests : IntegrationTestBase
     }
 
     [TestMethod]
+    public async Task Undo_OrderPlacedForOther_RefundsAndRestoresStock()
+    {
+        var product = await SeedProductAsync(price: 2.00m, stock: 5);
+        var (client, _) = await CreateAuthenticatedClientAsync(Roles.User, saldo: 10m);
+        var other = await CreateUserAsync(Roles.User, saldo: 10m);
+
+        var placed = await ReadJsonAsync<JsonElement>(await client.PostAsJsonAsync("/api/v1/order", Order(product.Id, [other.Id]), CT));
+        var ids = placed.GetProperty("orderIds").EnumerateArray().Select(e => e.GetGuid()).ToArray();
+        ids.Should().ContainSingle();
+        placed.GetProperty("undoUntil").GetDateTime().Should().BeAfter(DateTime.UtcNow);
+        (await GetSaldoAsync(other.Id)).Should().Be(8.00m);
+
+        var undo = await client.PostAsJsonAsync("/api/v1/order/undo", new { orderIds = ids }, CT);
+
+        undo.StatusCode.Should().Be(HttpStatusCode.NoContent, await Describe(undo));
+        (await GetSaldoAsync(other.Id)).Should().Be(10.00m);
+        (await GetStockAsync(product.Id)).Should().Be(5);
+    }
+
+    [TestMethod]
+    public async Task Undo_SomeoneElsesOrder_Returns403()
+    {
+        var product = await SeedProductAsync();
+        var (placer, _) = await CreateAuthenticatedClientAsync(Roles.User, saldo: 10m);
+        var (stranger, _) = await CreateAuthenticatedClientAsync(Roles.User, saldo: 10m);
+        var other = await CreateUserAsync(Roles.User, saldo: 10m);
+        var placed = await ReadJsonAsync<JsonElement>(await placer.PostAsJsonAsync("/api/v1/order", Order(product.Id, [other.Id]), CT));
+
+        var undo = await stranger.PostAsJsonAsync("/api/v1/order/undo", new { orderIds = placed.GetProperty("orderIds") }, CT);
+
+        undo.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [TestMethod]
+    public async Task MonthlySpending_ReturnsThisMonthsOrders()
+    {
+        var product = await SeedProductAsync(price: 1.25m);
+        var (client, user) = await CreateAuthenticatedClientAsync(Roles.User, saldo: 10m);
+        await client.PostAsJsonAsync("/api/v1/order", Order(product.Id, [user.Id], amount: 2), CT);
+
+        var months = await ReadJsonAsync<JsonElement>(await client.GetAsync("/api/v1/order/personal/monthly?months=2", CT));
+
+        months.GetArrayLength().Should().Be(2);
+        var current = months[1];
+        current.GetProperty("total").GetDecimal().Should().Be(2.50m);
+        current.GetProperty("products")[0].GetProperty("productName").GetString().Should().Be(product.Name);
+    }
+
+    [TestMethod]
+    public async Task Initialize_ListsFrequentProductsFirst()
+    {
+        var product = await SeedProductAsync();
+        var (client, user) = await CreateAuthenticatedClientAsync(Roles.User, saldo: 10m);
+        await client.PostAsJsonAsync("/api/v1/order", Order(product.Id, [user.Id]), CT);
+        await client.PostAsJsonAsync("/api/v1/order", Order(product.Id, [user.Id]), CT);
+
+        var init = await PollAsync(
+            async () => await ReadJsonAsync<JsonElement>(await client.GetAsync("/api/v1/order/initialize", CT)),
+            r => r.GetProperty("frequentProductIds").GetArrayLength() > 0);
+
+        init.GetProperty("frequentProductIds")[0].GetGuid().Should().Be(product.Id);
+    }
+
+    [TestMethod]
     public async Task Create_AsGuest_Returns403()
     {
         var product = await SeedProductAsync();

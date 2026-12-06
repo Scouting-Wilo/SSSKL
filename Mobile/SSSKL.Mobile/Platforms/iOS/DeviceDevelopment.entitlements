@@ -6,6 +6,7 @@
 	     gateway (the API's Push:Apns:UseSandbox must match). Keep it in step with Device.entitlements. -->
 	<key>com.apple.developer.associated-domains</key>
 	<array>
+		<string>applinks:ssskl.scoutingwilo.nl</string>
 		<string>webcredentials:ssskl.scoutingwilo.nl</string>
 	</array>
 	<key>aps-environment</key>

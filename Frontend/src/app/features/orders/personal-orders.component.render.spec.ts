@@ -18,7 +18,13 @@ describe('PersonalOrdersComponent (rendered, mobile layout)', () => {
       providers: [
         provideRouter([]),
         { provide: MessageService, useValue: { add: vi.fn() } },
-        { provide: OrderService, useValue: { getPersonalOrders: vi.fn(() => of({ items: [row], totalCount: 1 })) } },
+        {
+          provide: OrderService,
+          useValue: {
+            getPersonalOrders: vi.fn(() => of({ items: [row], totalCount: 1 })),
+            getMonthlySpending: vi.fn(() => of([])),
+          },
+        },
         { provide: AuthService, useValue: { refreshCurrentUser: vi.fn() } },
       ],
     }).compileComponents();

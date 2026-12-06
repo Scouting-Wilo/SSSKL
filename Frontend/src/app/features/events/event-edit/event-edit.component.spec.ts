@@ -131,6 +131,23 @@ describe('EventEditComponent', () => {
     expect(formData.get('OrganiserIds[1]')).toBeNull();
   });
 
+  it('sends the response deadline and attendee limit, and leaves them out when empty', () => {
+    create('e1');
+    component.eventForm.patchValue({ responseDeadline: new Date('2026-06-30T18:00:00Z'), maxAttendees: 20 });
+    component.onSubmit();
+
+    let formData: FormData = eventService.updateEvent.mock.calls[0][1];
+    expect(formData.get('ResponseDeadline')).toBe('2026-06-30T18:00:00.000Z');
+    expect(formData.get('MaxAttendees')).toBe('20');
+
+    component.eventForm.patchValue({ responseDeadline: null, maxAttendees: null });
+    component.onSubmit();
+
+    formData = eventService.updateEvent.mock.calls[1][1];
+    expect(formData.get('ResponseDeadline')).toBeNull();
+    expect(formData.get('MaxAttendees')).toBeNull();
+  });
+
   it('logs when the users cannot be loaded', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     userService.getUsers.mockReturnValue(throwError(() => new Error('x')));

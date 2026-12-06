@@ -110,6 +110,17 @@ public class PushWarningsTests
     }
 
     [TestMethod]
+    public async Task CheckStock_UntrackedProduct_SendsNothing()
+    {
+        _roles.GetUserIdsInRoles(Arg.Any<IEnumerable<string>>()).Returns(["admin"]);
+
+        await _sut.CheckStockAsync([new StockChange(new Product { Name = "Water", Stock = 0, TrackStock = false }, 6)]);
+
+        await _notifier.DidNotReceiveWithAnyArgs().NotifyManyAsync(default, default!, default!, default, default, default);
+        await _roles.DidNotReceiveWithAnyArgs().GetUserIdsInRoles(default!);
+    }
+
+    [TestMethod]
     [DataRow("5", 5)]
     [DataRow(" 2.5 ", 2.5)]
     [DataRow("2,5", 2.5)]

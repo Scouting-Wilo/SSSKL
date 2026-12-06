@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using SSSKL.Application.Behaviors;
 using SSSKL.Application.Events;
 using SSSKL.Application.Features.Orders.Export;
@@ -20,6 +21,8 @@ public static class ApplicationServiceCollectionExtensions
             cfg.AddOpenBehavior(typeof(LoggingBehavior<,>));
             cfg.NotificationPublisherType = typeof(ResilientNotificationPublisher);
         });
+
+        services.TryAddSingleton(TimeProvider.System);
 
         return services
             .AddSingleton<StatsRecalculationJob>()

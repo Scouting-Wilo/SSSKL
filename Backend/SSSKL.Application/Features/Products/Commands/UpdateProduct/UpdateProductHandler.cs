@@ -16,6 +16,8 @@ internal sealed class UpdateProductHandler(IProductRepository productRepository)
         existing.Price = dto.Price;
         existing.Stock = dto.Stock;
         existing.EnableLeaderboard = dto.EnableLeaderboard;
+        if (dto.TrackStock is { } trackStock)
+            existing.TrackStock = trackStock;
 
         await productRepository.Update(existing);
     }

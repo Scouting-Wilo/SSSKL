@@ -4,12 +4,13 @@ using SSSKL.Contracts.Repositories;
 
 namespace SSSKL.Application.Features.Products.Queries.GetAllProducts;
 
-internal sealed class GetAllProductsHandler(IProductRepository productRepository)
+internal sealed class GetAllProductsHandler(IProductRepository productRepository, IGlobalSettingRepository settingRepository)
     : IRequestHandler<GetAllProductsQuery, IReadOnlyList<ProductDto>>
 {
     public async Task<IReadOnlyList<ProductDto>> Handle(GetAllProductsQuery request, CancellationToken cancellationToken)
     {
+        var threshold = await LowStock.GetThreshold(settingRepository);
         var products = await productRepository.GetAll();
-        return products.Select(p => p.ToDto()).ToList();
+        return products.Select(p => p.ToDto(threshold)).ToList();
     }
 }

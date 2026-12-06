@@ -4,8 +4,10 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SSSKL.Application.Features.Orders.Commands.CreateOrder;
 using SSSKL.Application.Features.Orders.Commands.DeleteOrder;
+using SSSKL.Application.Features.Orders.Commands.UndoOrders;
 using SSSKL.Application.Features.Orders.Export;
 using SSSKL.Application.Features.Orders.Queries.GetLatestOrders;
+using SSSKL.Application.Features.Orders.Queries.GetMonthlySpending;
 using SSSKL.Application.Features.Orders.Queries.GetOrderById;
 using SSSKL.Application.Features.Orders.Queries.GetOrderInitialize;
 using SSSKL.Application.Features.Orders.Queries.GetOrders;
@@ -65,7 +67,18 @@ public class OrderController(ISender sender) : ControllerBase
     [HttpGet("initialize")]
     public async Task<IActionResult> GetOrderInitialize()
     {
-        return Ok(await sender.Send(new GetOrderInitializeQuery()));
+        return Ok(await sender.Send(new GetOrderInitializeQuery(GetUserId())));
+    }
+
+    // GET v1/order/personal/monthly - what the signed-in user spent per month, oldest first
+    [Authorize]
+    [HttpGet("personal/monthly")]
+    public async Task<ActionResult<IReadOnlyList<MonthlySpendingDto>>> GetMonthlySpending([FromQuery] int months = 12)
+    {
+        var userId = GetUserId();
+        if (string.IsNullOrWhiteSpace(userId)) return Unauthorized();
+
+        return Ok(await sender.Send(new GetMonthlySpendingQuery(userId, months)));
     }
 
     // POST v1/order
@@ -77,9 +90,24 @@ public class OrderController(ISender sender) : ControllerBase
     {
         if (bestelling == null) return BadRequest();
 
-        var actingUserId = User.IsInRole("Kiosk") ? null : GetUserId();
-        await sender.Send(new CreateOrderCommand(bestelling, actingUserId));
-        return Ok();
+        var userId = GetUserId();
+        var actingUserId = User.IsInRole("Kiosk") ? null : userId;
+        // The body is new; older app versions ignore it.
+        return Ok(await sender.Send(new CreateOrderCommand(bestelling, actingUserId, userId)));
+    }
+
+    // POST v1/order/undo - undoes orders that were just placed (see OrderPlacedDto.UndoUntil)
+    [Authorize(Roles = "User,Admin,Kiosk")]
+    [HttpPost("undo")]
+    public async Task<IActionResult> Undo([FromBody] OrderUndoDto? dto)
+    {
+        if (dto == null || dto.OrderIds.Count == 0) return BadRequest();
+
+        var userId = GetUserId();
+        if (string.IsNullOrWhiteSpace(userId)) return Unauthorized();
+
+        await sender.Send(new UndoOrdersCommand(dto.OrderIds, userId, User.IsInRole("Admin"), NotifyOthers: !User.IsInRole("Kiosk")));
+        return NoContent();
     }
 
     // POST v1/order/export/csv - starts a background job that exports all orders to CSV

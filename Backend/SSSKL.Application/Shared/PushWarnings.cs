@@ -1,6 +1,7 @@
 using System.Globalization;
 using SSSKL.Contracts.Repositories;
 using SSSKL.Domain.Constants;
+using SSSKL.Application.Features.Products;
 using SSSKL.Domain.Entities;
 
 namespace SSSKL.Application.Shared;
@@ -12,7 +13,6 @@ internal sealed class PushWarnings(
     IUserNotifier userNotifier) : IPushWarnings
 {
     internal static readonly TimeSpan NegativeReminderInterval = TimeSpan.FromDays(7);
-    internal const int DefaultLowStockThreshold = 5;
     private static readonly CultureInfo Dutch = CultureInfo.GetCultureInfo("nl-NL");
     private const string SaldoLink = "/orders/saldo";
 
@@ -58,9 +58,13 @@ internal sealed class PushWarnings(
 
     public async Task CheckStockAsync(IEnumerable<StockChange> changes)
     {
-        var threshold = await GetLowStockThreshold();
-        var low = changes
-            .Where(c => c.Before > threshold && c.Product.Stock <= threshold)
+        // Untracked products (Product.TrackStock off) never run low.
+        var tracked = changes.Where(c => c.Product.TrackStock).ToList();
+        if (tracked.Count == 0) return;
+
+        var threshold = await LowStock.GetThreshold(settings);
+        var low = tracked
+            .Where(c => c.Before > threshold && c.Product.IsLowStock(threshold))
             .Select(c => c.Product)
             .ToList();
         if (low.Count == 0) return;
@@ -84,14 +88,6 @@ internal sealed class PushWarnings(
     {
         var value = (await settings.GetByKey(GlobalSettingsKeys.LowBalanceThreshold))?.Value;
         return TryParseDecimal(value, out var threshold) ? threshold : GlobalSettingsKeys.DefaultLowBalanceThreshold;
-    }
-
-    private async Task<int> GetLowStockThreshold()
-    {
-        var value = (await settings.GetByKey(GlobalSettingsKeys.LowStockThreshold))?.Value;
-        return int.TryParse(value?.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var threshold)
-            ? threshold
-            : DefaultLowStockThreshold;
     }
 
     /// <summary>Accepts "5", "5.50" and "5,50".</summary>

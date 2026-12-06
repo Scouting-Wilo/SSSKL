@@ -69,6 +69,18 @@ namespace SSSKL.Infrastructure.Persistence
                 .HasIndex(p => p.Name)
                 .IsUnique();
             builder.Entity<Product>()
+                .Property(p => p.TrackStock)
+                .HasDefaultValue(true);
+            builder.Entity<Order>()
+                .Property(o => o.PlacedById)
+                .HasMaxLength(450);
+            builder.Entity<ApplicationUser>()
+                .Property(u => u.CalendarFeedToken)
+                .HasMaxLength(64);
+            builder.Entity<ApplicationUser>()
+                .HasIndex(u => u.CalendarFeedToken)
+                .IsUnique();
+            builder.Entity<Product>()
                 .Property(s => s.CreatedOn )
                 .HasDefaultValueSql("GETDATE()");
             
@@ -166,6 +178,9 @@ namespace SSSKL.Infrastructure.Persistence
             builder.Entity<Event>()
                 .Property(e => e.EndDateTime)
                 .HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+            builder.Entity<Event>()
+                .Property(e => e.ResponseDeadline)
+                .HasConversion(v => v, v => v.HasValue ? DateTime.SpecifyKind(v.Value, DateTimeKind.Utc) : v);
             builder.Entity<Event>()
                 .HasOne(e => e.Creator)
                 .WithMany()

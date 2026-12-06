@@ -17,11 +17,38 @@ public sealed class SssklApiClient(HttpClient httpClient) : ISssklApi
     public Task<OrderInitialize> GetOrderInitializeAsync(CancellationToken cancellationToken = default) =>
         GetAsync("api/v1/Order/initialize", ApiJsonContext.Default.OrderInitialize, cancellationToken);
 
-    public async Task SubmitOrderAsync(OrderSubmit order, CancellationToken cancellationToken = default)
+    public async Task<OrderPlaced?> SubmitOrderAsync(OrderSubmit order, CancellationToken cancellationToken = default)
     {
         using var response = await httpClient.PostAsJsonAsync("api/v1/Order", order, ApiJsonContext.Default.OrderSubmit, cancellationToken);
         await EnsureSuccessAsync(response, cancellationToken);
+        // Older APIs answer 200 without a body.
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        if (string.IsNullOrWhiteSpace(body))
+        {
+            return null;
+        }
+        try
+        {
+            return JsonSerializer.Deserialize(body, ApiJsonContext.Default.OrderPlaced);
+        }
+        catch (JsonException)
+        {
+            // The order went through; only the undo isn't possible.
+            return null;
+        }
     }
+
+    public async Task UndoOrdersAsync(IReadOnlyList<Guid> orderIds, CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.PostAsJsonAsync("api/v1/Order/undo", new OrderUndo(orderIds), ApiJsonContext.Default.OrderUndo, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<MonthlySpending>> GetMonthlySpendingAsync(int months, CancellationToken cancellationToken = default) =>
+        await GetAsync($"api/v1/Order/personal/monthly?months={months}", ApiJsonContext.Default.ListMonthlySpending, cancellationToken);
+
+    public Task<CalendarFeed> GetCalendarFeedAsync(CancellationToken cancellationToken = default) =>
+        GetAsync("api/v1/Events/calendar/feed", ApiJsonContext.Default.CalendarFeed, cancellationToken);
 
     public Task<UserStats> GetStatsAsync(string userId, CancellationToken cancellationToken = default) =>
         GetAsync($"api/v1/ApplicationUser/{Uri.EscapeDataString(userId)}/stats", ApiJsonContext.Default.UserStats, cancellationToken);

@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using SSSKL.Mobile.Core.Auth;
 using SSSKL.Mobile.Core.Configuration;
+using SSSKL.Mobile.Core.Navigation;
 using SSSKL.Mobile.Core.Popups;
 using SSSKL.Mobile.Core.Push;
 using SSSKL.Mobile.Core.Services;
@@ -25,6 +26,7 @@ public static class DependencyInjection
         services.AddSingleton<WhatsNewCoordinator>();
         services.AddSingleton<PushEvents>();
         services.AddSingleton<PushRegistration>();
+        services.AddSingleton<AppLinks>();
         return services;
     }
 }

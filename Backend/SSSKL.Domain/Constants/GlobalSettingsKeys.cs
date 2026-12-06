@@ -20,7 +20,7 @@ public static class GlobalSettingsKeys
     public const string LowBalanceThreshold = "LowBalanceThreshold";
     public const decimal DefaultLowBalanceThreshold = 5m;
 
-    /// <summary>Stock at or below which admins get a low-stock push. Default 5.</summary>
+    /// <summary>Products with tracked stock at or below this number are low on stock (default 5).</summary>
     public const string LowStockThreshold = "LowStockThreshold";
 
     /// <summary>

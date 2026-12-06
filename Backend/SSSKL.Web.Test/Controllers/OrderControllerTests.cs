@@ -7,8 +7,10 @@ using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using SSSKL.Application.Features.Orders.Commands.CreateOrder;
 using SSSKL.Application.Features.Orders.Commands.DeleteOrder;
+using SSSKL.Application.Features.Orders.Commands.UndoOrders;
 using SSSKL.Application.Features.Orders.Export;
 using SSSKL.Application.Features.Orders.Queries.GetLatestOrders;
+using SSSKL.Application.Features.Orders.Queries.GetMonthlySpending;
 using SSSKL.Application.Features.Orders.Queries.GetOrderById;
 using SSSKL.Application.Features.Orders.Queries.GetOrderInitialize;
 using SSSKL.Application.Features.Orders.Queries.GetOrders;
@@ -32,7 +34,7 @@ public class OrderControllerTests
         _sut = new OrderController(_sender);
     }
 
-    private void SetUserContext(string? userId, string? username, bool isAdmin)
+    private void SetUserContext(string? userId, string? username, bool isAdmin, IEnumerable<string>? roles = null)
     {
         var claims = new List<Claim>();
         if (!string.IsNullOrWhiteSpace(userId))
@@ -49,6 +51,7 @@ public class OrderControllerTests
         {
             claims.Add(new Claim(ClaimTypes.Role, "Admin"));
         }
+        claims.AddRange((roles ?? []).Select(r => new Claim(ClaimTypes.Role, r)));
         _sut.ControllerContext = new ControllerContext
         {
             HttpContext = new DefaultHttpContext
@@ -230,7 +233,9 @@ public class OrderControllerTests
     public async Task GetOrderInitialize_ReturnsOk()
     {
         var dto = new OrderInitializeDto { Products = [new OrderInitializeProductDto { Id = Guid.NewGuid(), Name = "P1" }] };
-        _sender.Send(Arg.Any<GetOrderInitializeQuery>(), Arg.Any<CancellationToken>()).Returns(dto);
+        var userId = Guid.NewGuid().ToString();
+        SetUserContext(userId, "user1", false);
+        _sender.Send(new GetOrderInitializeQuery(userId), Arg.Any<CancellationToken>()).Returns(dto);
 
         var result = await _sut.GetOrderInitialize();
 
@@ -244,10 +249,59 @@ public class OrderControllerTests
         var userId = Guid.NewGuid().ToString();
         SetUserContext(userId, "user1", false);
 
+        var placed = new OrderPlacedDto { OrderIds = [Guid.NewGuid()], UndoUntil = DateTime.UtcNow };
+        _sender.Send(new CreateOrderCommand(dto, userId, userId), Arg.Any<CancellationToken>()).Returns(placed);
+
         var result = await _sut.Create(dto);
 
-        result.Should().BeOfType<OkResult>();
-        await _sender.Received(1).Send(new CreateOrderCommand(dto, userId), Arg.Any<CancellationToken>());
+        result.Should().BeOfType<OkObjectResult>().Which.Value.Should().BeSameAs(placed);
+    }
+
+    [TestMethod]
+    public async Task Create_AsKiosk_RecordsTheKioskAsPlacer()
+    {
+        var dto = new OrderSubmitDto();
+        var kioskId = Guid.NewGuid().ToString();
+        SetUserContext(kioskId, "kiosk", false, roles: ["Kiosk"]);
+
+        await _sut.Create(dto);
+
+        await _sender.Received(1).Send(new CreateOrderCommand(dto, null, kioskId), Arg.Any<CancellationToken>());
+    }
+
+    [TestMethod]
+    public async Task Undo_SendsTheCommand()
+    {
+        var userId = Guid.NewGuid().ToString();
+        SetUserContext(userId, "user1", false);
+        var ids = new List<Guid> { Guid.NewGuid() };
+
+        var result = await _sut.Undo(new OrderUndoDto { OrderIds = ids });
+
+        result.Should().BeOfType<NoContentResult>();
+        await _sender.Received(1).Send(Arg.Is<UndoOrdersCommand>(c => c.OrderIds.SequenceEqual(ids) && c.UserId == userId && !c.IsAdmin && c.NotifyOthers), Arg.Any<CancellationToken>());
+    }
+
+    [TestMethod]
+    public async Task Undo_WithoutIds_ReturnsBadRequest()
+    {
+        SetUserContext(Guid.NewGuid().ToString(), "user1", false);
+
+        (await _sut.Undo(new OrderUndoDto())).Should().BeOfType<BadRequestResult>();
+        (await _sut.Undo(null)).Should().BeOfType<BadRequestResult>();
+    }
+
+    [TestMethod]
+    public async Task GetMonthlySpending_ReturnsTheQueryResult()
+    {
+        var userId = Guid.NewGuid().ToString();
+        SetUserContext(userId, "user1", false);
+        IReadOnlyList<MonthlySpendingDto> months = [new MonthlySpendingDto { Year = 2026, Month = 1 }];
+        _sender.Send(new GetMonthlySpendingQuery(userId, 6), Arg.Any<CancellationToken>()).Returns(months);
+
+        var result = await _sut.GetMonthlySpending(6);
+
+        result.Result.Should().BeOfType<OkObjectResult>().Which.Value.Should().BeSameAs(months);
     }
 
     [TestMethod]

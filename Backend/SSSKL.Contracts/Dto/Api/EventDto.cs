@@ -26,6 +26,18 @@ public class EventDto
 
     /// <summary>Everyone who organises the event: the creator first, then the co-organisers.</summary>
     public List<EventResponseUserDto> Organisers { get; set; } = new();
+
+    /// <summary>After this moment (UTC) nobody can respond or change their response; null: no deadline.</summary>
+    public DateTime? ResponseDeadline { get; set; }
+
+    /// <summary>The most people that can attend; null: no limit.</summary>
+    public int? MaxAttendees { get; set; }
+
+    /// <summary>The deadline has passed: responses can't be given or changed.</summary>
+    public bool ResponsesClosed { get; set; }
+
+    /// <summary>As many people accepted as <see cref="MaxAttendees"/> allows; only declining is still possible.</summary>
+    public bool IsFull { get; set; }
 }
 
 public class EventCreateDto
@@ -47,6 +59,12 @@ public class EventCreateDto
     /// update keeps the current organisers, so clients that don't know about organisers don't clear them.
     /// </summary>
     public IList<string>? OrganiserIds { get; set; }
+
+    /// <summary>After this moment nobody can respond; null: no deadline.</summary>
+    public DateTime? ResponseDeadline { get; set; }
+
+    /// <summary>The most people that can attend; null: no limit.</summary>
+    public int? MaxAttendees { get; set; }
 }
 
 public class EventResponseDto

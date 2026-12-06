@@ -19,9 +19,9 @@ internal sealed class CreateOrderHandler(
     IUserNotifier userNotifier,
     IDomainEventDispatcher eventDispatcher,
     IPushWarnings pushWarnings,
-    ILogger<CreateOrderHandler> logger) : IRequestHandler<CreateOrderCommand>
+    ILogger<CreateOrderHandler> logger) : IRequestHandler<CreateOrderCommand, OrderPlacedDto>
 {
-    public async Task Handle(CreateOrderCommand request, CancellationToken cancellationToken)
+    public async Task<OrderPlacedDto> Handle(CreateOrderCommand request, CancellationToken cancellationToken)
     {
         var order = request.Order ?? throw new ArgumentNullException(nameof(request), "Order is required");
 
@@ -41,6 +41,8 @@ internal sealed class CreateOrderHandler(
         var orders = products
             .SelectMany(p => GenerateUserOrders(users, p, order.Amount, order.Split))
             .ToList();
+        var placedById = request.PlacedById ?? request.ActingUserId;
+        foreach (var o in orders) o.PlacedById = placedById;
 
         // CreateRange updates the loaded users and products in memory; keep the values before for the warnings.
         var saldoBefore = users.ToDictionary(u => u.Id, u => u.Saldo);
@@ -69,6 +71,12 @@ internal sealed class CreateOrderHandler(
             users.Select(u => new BalanceChange(u.Id, saldoBefore[u.Id], u.Saldo))));
         await RunSideEffect("low stock warnings", () => pushWarnings.CheckStockAsync(
             products.Select(p => new StockChange(p, stockBefore[p.Id]))));
+
+        return new OrderPlacedDto
+        {
+            OrderIds = orders.Select(o => o.Id).ToList(),
+            UndoUntil = orders.Select(o => o.CreatedOn).DefaultIfEmpty(DateTime.UtcNow).Min() + OrderUndo.Window
+        };
     }
 
     private static List<Order> GenerateUserOrders(IList<ApplicationUser> userList, Product p, int amount, bool goingDutch)

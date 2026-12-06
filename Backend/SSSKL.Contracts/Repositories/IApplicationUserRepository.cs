@@ -24,4 +24,8 @@ public interface IApplicationUserRepository
     /// <summary>Users with a negative saldo whose last low-saldo push is older than <paramref name="notifiedBefore"/> (or never sent).</summary>
     public Task<IList<string>> GetIdsWithNegativeSaldoNotNotifiedSince(DateTime notifiedBefore);
     public Task SetLowBalanceNotifiedOn(IEnumerable<string> userIds, DateTime notifiedOn);
+    /// <summary>The user whose calendar feed has this token, or null.</summary>
+    public Task<ApplicationUser?> FindByCalendarFeedToken(string token);
+    /// <summary>Stores a new calendar feed token for the user; the old feed URL stops working.</summary>
+    public Task SetCalendarFeedToken(string userId, string token);
 }

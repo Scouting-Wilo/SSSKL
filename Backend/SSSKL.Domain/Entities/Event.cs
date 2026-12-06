@@ -31,6 +31,10 @@ public class Event : BaseModel
     public double? Latitude { get; set; }
 
     public double? Longitude { get; set; }
+    /// <summary>After this moment (UTC) nobody can respond or change their response; null: no deadline.</summary>
+    public DateTime? ResponseDeadline { get; set; }
+    /// <summary>The most people that can attend; null: no limit.</summary>
+    public int? MaxAttendees { get; set; }
 
     /// <summary>Co-organisers besides the creator; they can manage the event like the creator, except delete it.</summary>
     public ICollection<EventOrganiser> Organisers { get; set; } = new List<EventOrganiser>();
@@ -45,4 +49,10 @@ public class Event : BaseModel
     /// <summary>Whether the user is the creator or a co-organiser.</summary>
     public bool IsOrganiser(string userId) =>
         CreatorId == userId || Organisers.Any(o => o.UserId == userId);
+
+    public int AcceptedCount => Responses.Count(r => r.Status == EventResponseStatus.Accepted);
+
+    public bool IsResponseClosed(DateTime utcNow) => ResponseDeadline is { } deadline && utcNow > deadline;
+
+    public bool IsFull => MaxAttendees is { } max && AcceptedCount >= max;
 }

@@ -27,6 +27,21 @@ public class ApplicationUserRepository(
         return await context.Users.FindAsync(id);
     }
 
+    public async Task<ApplicationUser?> FindByCalendarFeedToken(string token)
+    {
+        await using var context = await dbContextFactory.CreateDbContextAsync();
+        return await context.Users.AsNoTracking().FirstOrDefaultAsync(u => u.CalendarFeedToken == token);
+    }
+
+    public async Task SetCalendarFeedToken(string userId, string token)
+    {
+        await using var context = await dbContextFactory.CreateDbContextAsync();
+        var updated = await context.Users
+            .Where(u => u.Id == userId)
+            .ExecuteUpdateAsync(s => s.SetProperty(u => u.CalendarFeedToken, token));
+        if (updated == 0) throw new NotFoundException("ApplicationUser not found");
+    }
+
     public async Task<IList<string>> GetAllIds()
     {
         await using var context = await dbContextFactory.CreateDbContextAsync();

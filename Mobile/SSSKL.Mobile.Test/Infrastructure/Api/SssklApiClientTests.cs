@@ -437,4 +437,81 @@ public class SssklApiClientTests
         handler.Requests[1].Request.Method.Should().Be(HttpMethod.Put);
         handler.Requests[1].Body.Should().Be("[{\"type\":\"Orders\",\"pushEnabled\":false}]");
     }
+
+    private static readonly OrderSubmit AnOrder = new([Guid.NewGuid()], [Guid.NewGuid()], 1, false);
+
+    [TestMethod]
+    [DataRow("")]
+    [DataRow("not json")]
+    public async Task SubmitOrderAsync_NoUsableBody_ReturnsNull(string body)
+    {
+        // Arrange: older APIs answer 200 without a body.
+        var handler = new StubHttpHandler((_, _) => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body) });
+
+        // Act
+        var result = await CreateSut(handler).SubmitOrderAsync(AnOrder, TestContext.CancellationToken);
+
+        // Assert
+        result.Should().BeNull();
+    }
+
+    [TestMethod]
+    public async Task SubmitOrderAsync_Placed_ReturnsTheUndoDetails()
+    {
+        // Arrange
+        var id = Guid.NewGuid();
+        var handler = new StubHttpHandler((_, _) => StubHttpHandler.Json($$"""{"orderIds":["{{id}}"],"undoUntil":"2026-12-06T20:02:00Z"}"""));
+
+        // Act
+        var result = await CreateSut(handler).SubmitOrderAsync(AnOrder, TestContext.CancellationToken);
+
+        // Assert
+        result!.OrderIds.Should().Equal(id);
+        result.UndoUntil.Should().Be(new DateTime(2026, 12, 6, 20, 2, 0, DateTimeKind.Utc));
+    }
+
+    [TestMethod]
+    public async Task UndoOrdersAsync_PostsTheIds()
+    {
+        // Arrange
+        var id = Guid.NewGuid();
+        var handler = new StubHttpHandler((_, _) => StubHttpHandler.Status(HttpStatusCode.NoContent));
+
+        // Act
+        await CreateSut(handler).UndoOrdersAsync([id], TestContext.CancellationToken);
+
+        // Assert
+        var (request, body) = handler.Requests.Single();
+        request.RequestUri.Should().Be("https://api.test/api/v1/Order/undo");
+        body.Should().Contain(id.ToString());
+    }
+
+    [TestMethod]
+    public async Task GetMonthlySpendingAsync_ReadsTheMonths()
+    {
+        // Arrange
+        var handler = new StubHttpHandler((_, _) => StubHttpHandler.Json(
+            """[{"year":2026,"month":12,"total":4.5,"amount":3,"products":[{"productName":"Bier","amount":3,"total":4.5}]}]"""));
+
+        // Act
+        var result = await CreateSut(handler).GetMonthlySpendingAsync(12, TestContext.CancellationToken);
+
+        // Assert
+        handler.Requests.Single().Request.RequestUri.Should().Be("https://api.test/api/v1/Order/personal/monthly?months=12");
+        result.Should().ContainSingle().Which.Products.Should().ContainSingle().Which.Should().Be(new ProductSpending("Bier", 3, 4.5m));
+    }
+
+    [TestMethod]
+    public async Task GetCalendarFeedAsync_ReadsThePath()
+    {
+        // Arrange
+        var handler = new StubHttpHandler((_, _) => StubHttpHandler.Json("""{"path":"/api/v1/Events/calendar/abc.ics"}"""));
+
+        // Act
+        var result = await CreateSut(handler).GetCalendarFeedAsync(TestContext.CancellationToken);
+
+        // Assert
+        handler.Requests.Single().Request.RequestUri.Should().Be("https://api.test/api/v1/Events/calendar/feed");
+        result.Path.Should().Be("/api/v1/Events/calendar/abc.ics");
+    }
 }

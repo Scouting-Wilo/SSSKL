@@ -11,11 +11,12 @@ import { AuthService } from '../../core/auth/auth.service';
 import { finalize } from 'rxjs';
 
 import { CardModule } from 'primeng/card';
+import { MonthlySpendingComponent } from './monthly-spending/monthly-spending.component';
 
 @Component({
   selector: 'app-personal-orders',
   standalone: true,
-  imports: [CommonModule, TableModule, ButtonModule, DatePipe, CurrencyPipe, ConfirmDialogModule, CardModule],
+  imports: [CommonModule, TableModule, ButtonModule, DatePipe, CurrencyPipe, ConfirmDialogModule, CardModule, MonthlySpendingComponent],
   providers: [ConfirmationService],
   template: `
     <p-confirm-dialog />
@@ -24,6 +25,8 @@ import { CardModule } from 'primeng/card';
       <h1 class="text-2xl font-bold m-0 text-surface-900 dark:text-surface-0">{{ ls.t().my_orders }}</h1>
       <p-button icon="pi pi-refresh" [rounded]="true" [text]="false" (onClick)="refreshTable()" [ariaLabel]="ls.t().refresh"></p-button>
     </div>
+
+    <app-monthly-spending class="block mb-4" />
 
     <p-card>
       <p-table class="responsive-stack-table"
@@ -88,6 +91,7 @@ export default class PersonalOrdersComponent {
   ls = inject(LanguageService);
 
   dt = viewChild<Table>('dt');
+  spending = viewChild(MonthlySpendingComponent);
 
   orders = signal<OrderDto[]>([]);
   totalRecords = signal<number>(0);
@@ -143,6 +147,7 @@ export default class PersonalOrdersComponent {
   }
 
   refreshTable() {
+    this.spending()?.load();
     const table = this.dt();
     if (table) {
       table.onLazyLoad.emit(table.createLazyLoadMetadata());

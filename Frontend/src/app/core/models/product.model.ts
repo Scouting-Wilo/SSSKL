@@ -5,6 +5,10 @@ export interface ProductDto {
   price: number;
   stock: number;
   enableLeaderboard: boolean;
+  /** False: orders don't count down the stock and the product is always available. Older APIs leave it out (tracked). */
+  trackStock?: boolean;
+  /** The stock is tracked and at or below the low-stock threshold. */
+  isLowStock?: boolean;
 }
 
 export interface ProductCreateDto {
@@ -13,6 +17,7 @@ export interface ProductCreateDto {
   price: number;
   stock: number;
   enableLeaderboard: boolean;
+  trackStock: boolean;
 }
 
 export interface ProductUpdateDto {
@@ -22,6 +27,7 @@ export interface ProductUpdateDto {
   price: number;
   stock: number;
   enableLeaderboard: boolean;
+  trackStock: boolean;
 }
 
 export interface PaginatedProducts {

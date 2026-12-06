@@ -60,7 +60,7 @@ public class ProductRepository(IDbContextFactory<ApplicationDbContext> dbContext
     {
         await using var context = await dbContextFactory.CreateDbContextAsync();
         var list = await context.Product
-            .Where(x => x.Stock > 0)
+            .Where(x => !x.TrackStock || x.Stock > 0)
             .OrderByDescending(x => x.Orders.Count)
             .ToListAsync();
         return list;

@@ -1,10 +1,11 @@
-import { Component, ChangeDetectionStrategy, DOCUMENT, ElementRef, inject, signal, computed, effect, viewChild, OnInit, LOCALE_ID } from '@angular/core';
+import { Component, ChangeDetectionStrategy, DOCUMENT, ElementRef, inject, signal, computed, effect, viewChild, OnDestroy, OnInit, LOCALE_ID } from '@angular/core';
 import { CurrencyPipe } from '@angular/common';
 import { MessageService } from 'primeng/api';
 import { SkeletonModule } from 'primeng/skeleton';
 import { OrderService } from '../orders/services/order.service';
 import { ApplicationUserDto } from '../../core/models/application-user.model';
 import { ProductDto } from '../../core/models/product.model';
+import { OrderPlacedDto } from '../../core/models/order.model';
 import { AuthService } from '../../core/auth/auth.service';
 import { LanguageService } from '../../core/services/language.service';
 import { AchievementPopupService } from '../achievements/services/achievement-popup.service';
@@ -14,6 +15,17 @@ import { ResolveApiUrlPipe } from '../../shared/pipes/resolve-api-url.pipe';
 const USER_SEARCH_THRESHOLD = 6;
 const MIN_AMOUNT = 1;
 const MAX_AMOUNT = 99;
+/** How long the undo button stays after ordering. */
+const UNDO_VISIBLE_MS = 10_000;
+/** Hide the undo button this long before the server's deadline, for slow connections. */
+const UNDO_SAFETY_MS = 15_000;
+
+/** The frequently ordered products first (in that order), then the rest as the API sorted them. */
+export function frequentFirst(products: ProductDto[], frequentIds: string[]): ProductDto[] {
+  const rank = new Map(frequentIds.map((id, i) => [id, i]));
+  const frequent = products.filter(p => rank.has(p.id)).sort((a, b) => rank.get(a.id)! - rank.get(b.id)!);
+  return [...frequent, ...products.filter(p => !rank.has(p.id))];
+}
 
 interface PosUser extends ApplicationUserDto {
   displayName: string;
@@ -61,6 +73,11 @@ function initialsOf(name: string): string {
                   [checked]="selectedProductIds().has(product.id)"
                   (change)="toggleProduct(product.id)" />
                 <span class="font-semibold leading-snug break-words hyphens-auto" lang="nl">{{ product.name }}</span>
+                @if (frequentIds().has(product.id)) {
+                  <span class="frequent-badge" [attr.title]="ls.t().frequently_ordered">
+                    <i class="pi pi-star-fill" aria-hidden="true"></i><span class="sr-only">{{ ls.t().frequently_ordered }}</span>
+                  </span>
+                }
                 <span class="text-sm tabular-nums text-surface-600 dark:text-surface-300">{{ product.price | currency:'EUR':'symbol':'1.2-2' }}</span>
                 <span class="check-badge" aria-hidden="true"><i class="pi pi-check"></i></span>
               </label>
@@ -165,6 +182,16 @@ function initialsOf(name: string): string {
             }
           </button>
 
+          @if (lastOrder(); as last) {
+            <div class="undo-bar mt-2.5" role="status">
+              <span class="text-sm font-medium min-w-0 truncate">{{ last.label }}</span>
+              <button type="button" class="undo-btn" [disabled]="isUndoing()" [attr.aria-busy]="isUndoing()" (click)="undoLastOrder()">
+                <i class="pi" [class.pi-spin]="isUndoing()" [class.pi-spinner]="isUndoing()" [class.pi-undo]="!isUndoing()" aria-hidden="true"></i>
+                {{ ls.t().undo }}
+              </button>
+            </div>
+          }
+
           @if (isGuest()) {
             <p class="mt-2 text-sm text-center text-surface-600 dark:text-surface-300">{{ ls.t().guest_cannot_order }}</p>
           }
@@ -231,6 +258,20 @@ function initialsOf(name: string): string {
       min-height: 4.5rem; padding: .75rem .875rem;
     }
     .product-tile:has(:checked) > span:first-of-type { padding-right: 1rem; }
+    .frequent-badge { position: absolute; left: .5rem; top: .375rem; font-size: .625rem; color: var(--pos-accent-text); }
+    .product-tile:has(.frequent-badge) { padding-top: 1.25rem; }
+    .undo-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: .75rem;
+      padding: .5rem .5rem .5rem .875rem; border-radius: .875rem;
+      background: var(--pos-muted-bg); color: var(--pos-muted-fg);
+    }
+    .undo-btn {
+      display: inline-flex; align-items: center; gap: .375rem; flex-shrink: 0;
+      min-height: 2.5rem; padding: 0 .875rem; border-radius: .625rem;
+      font-weight: 600; color: var(--pos-accent-text); background: var(--pos-btn-bg);
+    }
+    .undo-btn:focus-visible { outline: 2px solid var(--pos-accent); outline-offset: 2px; }
+    .undo-btn:disabled { opacity: .6; }
     .user-tile { display: flex; align-items: center; gap: .625rem; min-height: 3.5rem; padding: .5rem .75rem .5rem .5rem; }
 
     .check-badge, .avatar-check {
@@ -322,7 +363,7 @@ function initialsOf(name: string): string {
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export default class PosComponent implements OnInit {
+export default class PosComponent implements OnInit, OnDestroy {
   private readonly orderService = inject(OrderService);
   private readonly messageService = inject(MessageService);
   private readonly authService = inject(AuthService);
@@ -339,8 +380,15 @@ export default class PosComponent implements OnInit {
 
   readonly isLoading = signal(true);
   readonly isSubmitting = signal(false);
+  readonly isUndoing = signal(false);
+
+  /** The order that was just placed, while it can still be undone from here. */
+  readonly lastOrder = signal<{ orderIds: string[]; label: string } | null>(null);
+  private undoTimer: ReturnType<typeof setTimeout> | undefined;
 
   readonly products = signal<ProductDto[]>([]);
+  /** The signed-in user's most ordered products; they come first and get a star. */
+  readonly frequentIds = signal<ReadonlySet<string>>(new Set());
   readonly users = signal<ApplicationUserDto[]>([]);
 
   readonly selectedProducts = signal<string[]>([]);
@@ -440,7 +488,9 @@ export default class PosComponent implements OnInit {
   ngOnInit() {
     this.orderService.initialize().subscribe({
       next: (data) => {
-        this.products.set(data.products || []);
+        const frequent = data.frequentProductIds ?? [];
+        this.frequentIds.set(new Set(frequent));
+        this.products.set(frequentFirst(data.products ?? [], frequent));
         this.users.set(data.users || []);
         this.resetSelection();
         this.isLoading.set(false);
@@ -487,8 +537,9 @@ export default class PosComponent implements OnInit {
       amount: this.amount(),
       split: this.split() && this.selectedUsers().length > 1
     }).subscribe({
-      next: () => {
+      next: (placed) => {
         this.messageService.add({ severity: 'success', summary: this.ls.t().success, detail: this.ls.t().order_placed });
+        this.offerUndo(placed, this.orderLabel());
         this.authService.refreshCurrentUser();
         this.isSubmitting.set(false);
 
@@ -507,6 +558,60 @@ export default class PosComponent implements OnInit {
         console.error(err);
       }
     });
+  }
+
+  ngOnDestroy() {
+    clearTimeout(this.undoTimer);
+  }
+
+  undoLastOrder() {
+    const last = this.lastOrder();
+    if (!last || this.isUndoing()) {
+      return;
+    }
+    this.isUndoing.set(true);
+    this.orderService.undo(last.orderIds).subscribe({
+      next: () => {
+        this.clearUndo();
+        this.isUndoing.set(false);
+        this.messageService.add({ severity: 'success', summary: this.ls.t().success, detail: this.ls.t().order_undone });
+        this.authService.refreshCurrentUser();
+      },
+      error: (err) => {
+        this.clearUndo();
+        this.isUndoing.set(false);
+        this.messageService.add({ severity: 'error', summary: this.ls.t().error, detail: this.ls.t().undo_failed });
+        console.error(err);
+      }
+    });
+  }
+
+  /** "2× Bier voor Jan" style summary of the current selection, shown next to the undo button. */
+  private orderLabel(): string {
+    const ids = this.selectedProductIds();
+    const names = this.products().filter(p => ids.has(p.id)).map(p => p.name).join(', ');
+    const amount = this.amount();
+    return this.ls.translate('order_placed_short', { what: amount > 1 ? `${amount}× ${names}` : names });
+  }
+
+  /** Shows the undo button until a few seconds before the server stops accepting the undo. */
+  private offerUndo(placed: OrderPlacedDto | null, label: string) {
+    this.clearUndo();
+    if (!placed?.orderIds?.length) {
+      return;
+    }
+    const serverLeft = Date.parse(placed.undoUntil) - Date.now() - UNDO_SAFETY_MS;
+    const visibleFor = Math.min(UNDO_VISIBLE_MS, Number.isFinite(serverLeft) ? serverLeft : UNDO_VISIBLE_MS);
+    if (visibleFor <= 0) {
+      return;
+    }
+    this.lastOrder.set({ orderIds: placed.orderIds, label });
+    this.undoTimer = setTimeout(() => this.lastOrder.set(null), visibleFor);
+  }
+
+  private clearUndo() {
+    clearTimeout(this.undoTimer);
+    this.lastOrder.set(null);
   }
 
   /** Preselect yourself (not on a shared kiosk account). */

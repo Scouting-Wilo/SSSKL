@@ -17,7 +17,15 @@
 
                 <CollectionView.Header>
                     <VerticalStackLayout Padding="16,8,16,4" Spacing="12">
-                        <Label Text="{x:Static loc:Texts.EventsSubtitle}" Style="{StaticResource Muted}" />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <Label Text="{x:Static loc:Texts.EventsSubtitle}" Style="{StaticResource Muted}" VerticalOptions="Center" />
+                            <Button Grid.Column="1" Text="{x:Static loc:Texts.CalendarSubscribe}" Command="{Binding SubscribeCalendarCommand}"
+                                    Style="{StaticResource SecondaryButton}" VerticalOptions="Center">
+                                <Button.Behaviors>
+                                    <controls:PressScaleBehavior />
+                                </Button.Behaviors>
+                            </Button>
+                        </Grid>
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                             <!-- Upcoming or all -->
                             <controls:SegmentedControl SelectedValue="{Binding FutureOnly}" Command="{Binding SetFutureOnlyCommand}">

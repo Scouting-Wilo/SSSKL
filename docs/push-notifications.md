@@ -17,7 +17,7 @@ Every push is also an in-app notification (the Notificaties tab, `/notifications
 | `Reactions` | comments on your event, replies to your comment | `/events/<id>` |
 | `Quotes` | a new quote (when its author ticks "send notification") | `/quotes` |
 | `Achievements` | you earned an achievement | `/achievements` |
-| `LowStock` | admins: a product's stock reaches the threshold | `/admin/products` |
+| `LowStock` | admins: a product whose stock is tracked reaches the threshold | `/admin/products` |
 | `General` | admin messages, job results | as sent |
 
 Users turn push off per type (not `General`) in the settings: the website's settings page and the app's native settings (`GET/PUT /api/v1/notifications/preferences`). The in-app notification is still created.

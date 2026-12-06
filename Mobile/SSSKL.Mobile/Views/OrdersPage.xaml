@@ -15,7 +15,50 @@
                     <LinearItemsLayout Orientation="Vertical" ItemSpacing="8" />
                 </CollectionView.ItemsLayout>
                 <CollectionView.Header>
-                    <BoxView HeightRequest="8" Color="Transparent" />
+                    <VerticalStackLayout Padding="0,8,0,0">
+                        <!-- Monthly spending: a bar per month of the last year; tap a bar for its products -->
+                        <Border Style="{StaticResource Card}" Margin="16,0,16,8" Padding="14,12" IsVisible="{Binding HasSpending}">
+                            <VerticalStackLayout Spacing="8">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <Label Text="{x:Static loc:Texts.MonthlySpending}" FontAttributes="Bold" FontSize="{StaticResource FontSizeCallout}"
+                                           SemanticProperties.HeadingLevel="Level2"
+                                           TextColor="{AppThemeBinding Light={StaticResource HeadingLight}, Dark={StaticResource HeadingDark}}" />
+                                    <Label Grid.Column="1" Text="{Binding SpendingYearText}" Style="{StaticResource Muted}" FontSize="{StaticResource FontSizeFootnote}" VerticalOptions="Center" />
+                                </Grid>
+                                <FlexLayout BindableLayout.ItemsSource="{Binding SpendingBars}" JustifyContent="SpaceBetween" AlignItems="End"
+                                            HeightRequest="118">
+                                    <BindableLayout.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:SpendingBar">
+                                            <controls:Pressable SemanticProperties.Description="{Binding Description}"
+                                                                Command="{Binding SelectBarCommand, Source={RelativeSource AncestorType={x:Type vm:OrdersViewModel}}, x:DataType=vm:OrdersViewModel}"
+                                                                CommandParameter="{Binding .}">
+                                                <VerticalStackLayout Spacing="4" WidthRequest="20" VerticalOptions="End">
+                                                    <BoxView HeightRequest="{Binding BarHeight}" WidthRequest="14" CornerRadius="4" HorizontalOptions="Center"
+                                                             Color="{AppThemeBinding Light={StaticResource Primary500}, Dark={StaticResource Primary400}}" />
+                                                    <Label Text="{Binding Label}" Style="{StaticResource Muted}" FontSize="{StaticResource FontSizeCaption}" HorizontalTextAlignment="Center" />
+                                                </VerticalStackLayout>
+                                            </controls:Pressable>
+                                        </DataTemplate>
+                                    </BindableLayout.ItemTemplate>
+                                </FlexLayout>
+                                <!-- The selected month (x:DataType on the inner layout: BindingContext binds against the page's view model) -->
+                                <ContentView BindingContext="{Binding SelectedBar}">
+                                    <VerticalStackLayout Spacing="2" x:DataType="vm:SpendingBar">
+                                        <Label FontSize="{StaticResource FontSizeSubhead}">
+                                            <Label.FormattedText>
+                                                <FormattedString>
+                                                    <Span Text="{Binding MonthName}" FontAttributes="Bold" />
+                                                    <Span Text=": " />
+                                                    <Span Text="{Binding TotalText}" />
+                                                </FormattedString>
+                                            </Label.FormattedText>
+                                        </Label>
+                                        <Label Text="{Binding DetailText}" Style="{StaticResource Muted}" FontSize="{StaticResource FontSizeFootnote}" />
+                                    </VerticalStackLayout>
+                                </ContentView>
+                            </VerticalStackLayout>
+                        </Border>
+                    </VerticalStackLayout>
                 </CollectionView.Header>
                 <CollectionView.ItemTemplate>
                     <DataTemplate x:DataType="vm:OrderRow">

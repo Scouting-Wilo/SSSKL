@@ -8,7 +8,17 @@ public interface ISssklApi
 {
     Task<CurrentUser> GetMeAsync(CancellationToken cancellationToken = default);
     Task<OrderInitialize> GetOrderInitializeAsync(CancellationToken cancellationToken = default);
-    Task SubmitOrderAsync(OrderSubmit order, CancellationToken cancellationToken = default);
+    /// <summary>Places the order; returns what can be undone, or null from an API that doesn't say (older versions).</summary>
+    Task<OrderPlaced?> SubmitOrderAsync(OrderSubmit order, CancellationToken cancellationToken = default);
+
+    /// <summary>Undoes orders you just placed (see <see cref="OrderPlaced.UndoUntil"/>); the saldo is refunded.</summary>
+    Task UndoOrdersAsync(IReadOnlyList<Guid> orderIds, CancellationToken cancellationToken = default);
+
+    /// <summary>What you spent per month over the last <paramref name="months"/> months, oldest first.</summary>
+    Task<IReadOnlyList<MonthlySpending>> GetMonthlySpendingAsync(int months, CancellationToken cancellationToken = default);
+
+    /// <summary>Your personal calendar feed (created on first use).</summary>
+    Task<CalendarFeed> GetCalendarFeedAsync(CancellationToken cancellationToken = default);
     Task<UserStats> GetStatsAsync(string userId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<AchievementEntry>> GetAchievementEntriesAsync(string userId, CancellationToken cancellationToken = default);
 

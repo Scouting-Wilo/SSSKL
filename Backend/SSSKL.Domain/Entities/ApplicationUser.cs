@@ -25,6 +25,8 @@ namespace SSSKL.Domain.Entities
         public string? Description { get; set; }
         /// <summary>When the last low-saldo push was sent; the weekly reminder while negative counts from it.</summary>
         public DateTime? LowBalanceNotifiedOn { get; set; }
+        /// <summary>Secret token in the user's calendar feed URL; null until they first ask for the feed.</summary>
+        public string? CalendarFeedToken { get; set; }
 
         
         public string FullName
