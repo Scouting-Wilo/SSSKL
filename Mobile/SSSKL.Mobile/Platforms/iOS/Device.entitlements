@@ -12,5 +12,9 @@
 		<string>applinks:ssskl.scoutingwilo.nl</string>
 		<string>webcredentials:ssskl.scoutingwilo.nl</string>
 	</array>
+	<!-- Push (APNs, production gateway; Platforms/iOS/PushPlatform.ios.cs). The App ID needs the Push Notifications
+	     capability too. Non-Release builds use DeviceDevelopment.entitlements (development gateway). -->
+	<key>aps-environment</key>
+	<string>production</string>
 </dict>
 </plist>

@@ -18,6 +18,7 @@ import { ThemeService } from '../../core/services/theme.service';
 import { LanguageService } from '../../core/services/language.service';
 import { PushNotificationService } from '../../core/services/push-notification.service';
 import { ToggleSwitchModule } from 'primeng/toggleswitch';
+import { NotificationPreferencesComponent } from './notification-preferences.component';
 import * as QRCode from 'qrcode';
 
 import { CardModule } from 'primeng/card';
@@ -31,7 +32,7 @@ type SettingsTab = (typeof TABS)[number];
 @Component({
   selector: 'app-settings',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, FormsModule, ButtonModule, InputTextModule, TagModule, TabsModule, ConfirmDialogModule, SelectButtonModule, CardModule, DialogModule, FileUploadModule, ToggleSwitchModule],
+  imports: [CommonModule, ReactiveFormsModule, FormsModule, ButtonModule, InputTextModule, TagModule, TabsModule, ConfirmDialogModule, SelectButtonModule, CardModule, DialogModule, FileUploadModule, ToggleSwitchModule, NotificationPreferencesComponent],
   providers: [ConfirmationService],
   template: `
     <div class="max-w-3xl mx-auto">
@@ -120,6 +121,8 @@ type SettingsTab = (typeof TABS)[number];
                     </p-toggleswitch>
                   </div>
                 </div>
+
+                <app-notification-preferences />
                 }
 
                 <div class="p-4 bg-surface-50 dark:bg-surface-800/50 rounded-lg border border-surface-200 dark:border-surface-700">

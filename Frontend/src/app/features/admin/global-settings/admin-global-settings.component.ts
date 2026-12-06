@@ -169,6 +169,16 @@ import { finalize, forkJoin, of, catchError, map } from 'rxjs';
           </div>
         </p-card>
 
+        <!-- Push warnings -->
+        <p-card header="Pushmeldingen" subheader="Waarschuwingen die leden automatisch krijgen.">
+          <div class="flex flex-col gap-2">
+            <label for="lowBalanceThreshold" class="font-bold">{{ ls.t().low_balance_threshold }}</label>
+            <input pInputText id="lowBalanceThreshold" formControlName="lowBalanceThreshold" inputmode="decimal" placeholder="5,00"
+                   aria-describedby="lowBalanceThresholdHelp" class="w-full md:w-48" />
+            <small id="lowBalanceThresholdHelp" class="text-surface-500">{{ ls.t().low_balance_threshold_help }}</small>
+          </div>
+        </p-card>
+
         <!-- Quotes Feature Configuration -->
         <p-card header="Quotes Feature" subheader="Configureer wie de Quotes feature mag gebruiken.">
           <div class="flex flex-col gap-2">
@@ -239,7 +249,8 @@ export default class AdminGlobalSettingsComponent implements OnInit {
     turnstileEnabled: 'TurnstileEnabled',
     turnstileSiteKey: 'TurnstileSiteKey',
     turnstileSecretKey: 'TurnstileSecretKey',
-    turnstileAllowedHostnames: 'TurnstileAllowedHostnames'
+    turnstileAllowedHostnames: 'TurnstileAllowedHostnames',
+    lowBalanceThreshold: 'LowBalanceThreshold'
   } as const;
 
   private static readonly writeOnly = new Set<string>(['emailSmtpPassword', 'turnstileSecretKey']);
@@ -273,7 +284,8 @@ export default class AdminGlobalSettingsComponent implements OnInit {
     turnstileEnabled: [false],
     turnstileSiteKey: [''],
     turnstileSecretKey: [''],
-    turnstileAllowedHostnames: ['']
+    turnstileAllowedHostnames: [''],
+    lowBalanceThreshold: ['', Validators.pattern(/^\s*-?\d+([.,]\d{1,2})?\s*$/)]
   });
 
   availableRoles = signal<Role[]>([]);
@@ -311,7 +323,8 @@ export default class AdminGlobalSettingsComponent implements OnInit {
       turnstileSiteKey: get('TurnstileSiteKey'),
       // TurnstileSecretKey is write-only, like the SMTP password
       turnstileSecretExists: this.settingsService.settingExists('TurnstileSecretKey'),
-      turnstileHostnames: get('TurnstileAllowedHostnames')
+      turnstileHostnames: get('TurnstileAllowedHostnames'),
+      lowBalanceThreshold: get('LowBalanceThreshold')
     }).subscribe({
       next: (results) => {
         this.passwordIsSet.set(results.emailPassExists);
@@ -329,7 +342,8 @@ export default class AdminGlobalSettingsComponent implements OnInit {
           emailSenderName: results.emailFromName.value,
           turnstileEnabled: results.turnstileEnabled.value === 'true',
           turnstileSiteKey: results.turnstileSiteKey.value,
-          turnstileAllowedHostnames: results.turnstileHostnames.value
+          turnstileAllowedHostnames: results.turnstileHostnames.value,
+          lowBalanceThreshold: results.lowBalanceThreshold.value
         });
         this.globalSettingsForm.markAsPristine();
       },

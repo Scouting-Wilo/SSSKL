@@ -4,9 +4,13 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SSSKL.Application.Features.Notifications.Commands.MarkAllNotificationsRead;
 using SSSKL.Application.Features.Notifications.Commands.MarkNotificationRead;
+using SSSKL.Application.Features.Notifications.Commands.RegisterDevice;
+using SSSKL.Application.Features.Notifications.Commands.UnregisterDevice;
+using SSSKL.Application.Features.Notifications.Commands.UpdateNotificationPreferences;
 using SSSKL.Application.Features.Notifications.Commands.SendCustomNotification;
 using SSSKL.Application.Features.Notifications.Commands.SubscribePush;
 using SSSKL.Application.Features.Notifications.Commands.UnsubscribePush;
+using SSSKL.Application.Features.Notifications.Queries.GetNotificationPreferences;
 using SSSKL.Application.Features.Notifications.Queries.GetNotifications;
 using SSSKL.Application.Features.Notifications.Queries.GetUnreadNotificationCount;
 using SSSKL.Contracts.Dto;
@@ -95,5 +99,47 @@ public class NotificationsController(ISender sender, IConfiguration configuratio
 
         await sender.Send(new UnsubscribePushCommand(userId, dto.Endpoint));
         return Ok();
+    }
+
+    /// <summary>Registers the mobile app's push token (FCM or APNs) for the signed-in user.</summary>
+    [HttpPost("devices")]
+    public async Task<IActionResult> RegisterDevice(DevicePushTokenDto dto)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(userId)) return Unauthorized();
+
+        await sender.Send(new RegisterDeviceCommand(userId, dto));
+        return NoContent();
+    }
+
+    /// <summary>Stops pushes to the device (the app signs out).</summary>
+    [HttpPost("devices/unregister")]
+    public async Task<IActionResult> UnregisterDevice(DevicePushTokenDeleteDto dto)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(userId)) return Unauthorized();
+
+        await sender.Send(new UnregisterDeviceCommand(userId, dto.Token));
+        return NoContent();
+    }
+
+    /// <summary>The notification types the user can turn push off for, with their choice.</summary>
+    [HttpGet("preferences")]
+    public async Task<ActionResult<IList<NotificationPreferenceDto>>> GetPreferences()
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(userId)) return Unauthorized();
+
+        return Ok(await sender.Send(new GetNotificationPreferencesQuery(userId)));
+    }
+
+    /// <summary>Changes the given types; others keep their choice. Returns all preferences.</summary>
+    [HttpPut("preferences")]
+    public async Task<ActionResult<IList<NotificationPreferenceDto>>> UpdatePreferences(IList<NotificationPreferenceDto> preferences)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(userId)) return Unauthorized();
+
+        return Ok(await sender.Send(new UpdateNotificationPreferencesCommand(userId, preferences)));
     }
 }

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Device.entitlements for non-Release device builds: the same, but push goes through APNs' development
+	     gateway (the API's Push:Apns:UseSandbox must match). Keep it in step with Device.entitlements. -->
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>applinks:ssskl.scoutingwilo.nl</string>
+		<string>webcredentials:ssskl.scoutingwilo.nl</string>
+	</array>
+	<key>aps-environment</key>
+	<string>development</string>
+</dict>
+</plist>

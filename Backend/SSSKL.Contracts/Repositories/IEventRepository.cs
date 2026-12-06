@@ -18,4 +18,7 @@ public interface IEventRepository
     Task AddResponse(EventResponse response);
     Task UpdateResponse(EventResponse response);
     Task DeleteResponse(EventResponse response);
+    /// <summary>Events starting in [from, to) whose reminder hasn't been sent, with their responses and required roles.</summary>
+    Task<IList<Event>> GetDueForReminder(DateTime from, DateTime to);
+    Task MarkReminderSent(Guid eventId, DateTime sentOn);
 }

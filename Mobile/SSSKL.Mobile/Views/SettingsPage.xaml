@@ -73,6 +73,37 @@
                     </VerticalStackLayout>
                 </Border>
 
+                <!-- Push per notification type (the same choices as on the website) -->
+                <Label Text="{x:Static loc:Texts.SectionNotifications}" Style="{StaticResource GroupCaption}" SemanticProperties.HeadingLevel="Level2" />
+                <Border Style="{StaticResource Group}" Padding="16">
+                    <VerticalStackLayout Spacing="12">
+                        <Label Text="{x:Static loc:Texts.PushHint}" Style="{StaticResource Muted}" />
+                        <VerticalStackLayout Spacing="8" IsVisible="{Binding HasPushWarning}">
+                            <Label Text="{Binding PushWarning}" FontSize="{StaticResource FontSizeCallout}"
+                                   TextColor="{AppThemeBinding Light={StaticResource HeadingLight}, Dark={StaticResource HeadingDark}}" />
+                            <Button Text="{x:Static loc:Texts.PushOpenSettings}" Command="{Binding OpenSystemSettingsCommand}"
+                                    IsVisible="{Binding CanOpenSystemSettings}" HorizontalOptions="Start" />
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Spacing="14" BindableLayout.ItemsSource="{Binding NotificationToggles}">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="vm:NotificationToggleViewModel">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                        <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                                            <Label Text="{Binding Title}" FontSize="{StaticResource FontSizeCallout}"
+                                                   TextColor="{AppThemeBinding Light={StaticResource HeadingLight}, Dark={StaticResource HeadingDark}}" />
+                                            <Label Text="{Binding Description}" Style="{StaticResource Muted}" />
+                                        </VerticalStackLayout>
+                                        <Switch Grid.Column="1" VerticalOptions="Center" OnColor="{StaticResource Primary500}"
+                                                IsToggled="{Binding IsEnabled}"
+                                                SemanticProperties.Description="{Binding Title}"
+                                                SemanticProperties.Hint="{Binding Description}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+
                 <!-- Account: status here, changes on the SPA's settings tabs -->
                 <Label Text="{x:Static loc:Texts.SectionAccount}" Style="{StaticResource GroupCaption}" SemanticProperties.HeadingLevel="Level2" />
                 <Border Style="{StaticResource Group}">

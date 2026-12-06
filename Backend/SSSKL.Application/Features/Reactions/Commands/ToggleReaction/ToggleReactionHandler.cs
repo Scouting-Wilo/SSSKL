@@ -75,7 +75,8 @@ internal sealed class ToggleReactionHandler(
                 "Nieuwe reactie",
                 $"{actorName} heeft gereageerd op jouw evenement '{evt.Title}'.",
                 $"/events/{evt.Id}",
-                sendPush: true);
+                sendPush: true,
+                type: NotificationType.Reactions);
         }
     }
 
@@ -93,7 +94,8 @@ internal sealed class ToggleReactionHandler(
             "Nieuw antwoord",
             $"{actorName} heeft geantwoord op je reactie.",
             link,
-            sendPush: true);
+            sendPush: true,
+                type: NotificationType.Reactions);
     }
 
     private async Task<(Guid Id, ReactionTargetType Type)> FindRoot(Guid targetId, ReactionTargetType targetType)

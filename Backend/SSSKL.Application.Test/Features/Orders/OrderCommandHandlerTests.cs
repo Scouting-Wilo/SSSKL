@@ -26,6 +26,7 @@ public class OrderCommandHandlerTests
     private IUserNotifier _userNotifier = null!;
     private IDomainEventDispatcher _mockEventDispatcher = null!;
     private IUserStatRepository _mockUserStatRepository = null!;
+    private IPushWarnings _pushWarnings = null!;
     private CreateOrderHandler _createSut = null!;
     private DeleteOrderHandler _deleteSut = null!;
 
@@ -39,6 +40,7 @@ public class OrderCommandHandlerTests
         _userNotifier = Substitute.For<IUserNotifier>();
         _mockEventDispatcher = Substitute.For<IDomainEventDispatcher>();
         _mockUserStatRepository = Substitute.For<IUserStatRepository>();
+        _pushWarnings = Substitute.For<IPushWarnings>();
         _createSut = new CreateOrderHandler(
             _mockOrderRepository,
             _productRepository,
@@ -46,6 +48,7 @@ public class OrderCommandHandlerTests
             _purchaseNotifier,
             _userNotifier,
             _mockEventDispatcher,
+            _pushWarnings,
             NullLogger<CreateOrderHandler>.Instance);
         _deleteSut = new DeleteOrderHandler(_mockOrderRepository, _mockUserStatRepository);
     }
@@ -331,11 +334,12 @@ public class OrderCommandHandlerTests
             "Nieuwe bestelling!",
             Arg.Is<string>(s => s.Contains("Ricardo T") && s.Contains("Beer")),
             "/orders/personal",
-            sendPush: true);
+            sendPush: true,
+            type: NotificationType.Orders);
 
         // Acting user should NOT get a notification
         await _userNotifier.DidNotReceive().NotifyAsync(
-            actingUser.Id, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>());
+            actingUser.Id, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<NotificationType>());
     }
 
     [TestMethod]
@@ -365,7 +369,8 @@ public class OrderCommandHandlerTests
             "Nieuwe bestelling!",
             Arg.Is<string>(s => s.Contains("Iemand") && s.Contains("Cola")),
             "/orders/personal",
-            sendPush: true);
+            sendPush: true,
+            type: NotificationType.Orders);
     }
 
     [TestMethod]
@@ -391,9 +396,9 @@ public class OrderCommandHandlerTests
         await Create(dto, actingUser.Id);
 
         // Assert
-        await _userNotifier.Received(1).NotifyAsync(target1.Id, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), true);
-        await _userNotifier.Received(1).NotifyAsync(target2.Id, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), true);
-        await _userNotifier.DidNotReceive().NotifyAsync(actingUser.Id, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), true);
+        await _userNotifier.Received(1).NotifyAsync(target1.Id, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), true, NotificationType.Orders);
+        await _userNotifier.Received(1).NotifyAsync(target2.Id, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), true, NotificationType.Orders);
+        await _userNotifier.DidNotReceive().NotifyAsync(actingUser.Id, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), true, NotificationType.Orders);
     }
 
     #endregion

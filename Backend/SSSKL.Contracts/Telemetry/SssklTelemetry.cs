@@ -50,8 +50,11 @@ public static class SssklTelemetry
 
     /// <summary>Counts a sent web push notification.</summary>
     /// <param name="outcome">success, expired or failed</param>
-    public static void RecordPush(string outcome) =>
-        PushSent.Add(1, new KeyValuePair<string, object?>("outcome", outcome));
+    /// <param name="channel">web (browser push), android (FCM) or ios (APNs).</param>
+    public static void RecordPush(string outcome, string channel = "web", long count = 1) =>
+        PushSent.Add(count,
+            new KeyValuePair<string, object?>("outcome", outcome),
+            new KeyValuePair<string, object?>("channel", channel));
 
     public static void RecordSideEffectFailure(string source) =>
         SideEffectFailures.Add(1, new KeyValuePair<string, object?>("source", source));

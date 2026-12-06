@@ -98,7 +98,10 @@
        Sonar scan's Debug build) or for the simulator (CI's unsigned one) have no certificate. Not named
        Entitlements.plist: MAUI would pick that up for every build. -->
   <PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios' and $(RuntimeIdentifier.StartsWith('ios-'))">
-    <CodesignEntitlements>Platforms\iOS\Device.entitlements</CodesignEntitlements>
+    <!-- Both carry push (aps-environment): Release builds (TestFlight, App Store) use APNs' production gateway,
+         others the development one (the API's Push:Apns:UseSandbox must match). -->
+    <CodesignEntitlements Condition="'$(Configuration)' == 'Release'">Platforms\iOS\Device.entitlements</CodesignEntitlements>
+    <CodesignEntitlements Condition="'$(Configuration)' != 'Release'">Platforms\iOS\DeviceDevelopment.entitlements</CodesignEntitlements>
   </PropertyGroup>
 
   <!-- Apple's privacy manifest: required-reason APIs the .NET runtime uses and the data the app collects. -->
@@ -122,6 +125,14 @@
     <!-- Version pins for PlayServicesAuth's dependencies (see Directory.Packages.props). -->
     <PackageReference Include="Xamarin.AndroidX.Fragment.Ktx" />
     <PackageReference Include="Xamarin.AndroidX.Lifecycle.Common.Java8" />
+    <!-- Push (Firebase Cloud Messaging). -->
+    <PackageReference Include="Xamarin.Firebase.Messaging" />
+  </ItemGroup>
+
+  <!-- Firebase's config for push. Without the file the app builds and runs without push (PushPlatform.IsAvailable).
+       Release CI writes it from the GOOGLE_SERVICES_JSON secret (mobile-release.yml). -->
+  <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android' and Exists('Platforms\Android\google-services.json')">
+    <GoogleServicesJson Include="Platforms\Android\google-services.json" />
   </ItemGroup>
 
   <ItemGroup>

@@ -310,3 +310,15 @@ public static class RoleNames
     public const string Kiosk = "Kiosk";
     public const string Guest = "Guest";
 }
+
+/// <summary><c>POST notifications/devices</c>: the app's push token. Platform is "Android" or "Ios".</summary>
+public sealed record DeviceRegistration(string Token, string Platform);
+
+/// <summary><c>POST notifications/devices/unregister</c>.</summary>
+public sealed record DeviceUnregistration(string Token);
+
+/// <summary>
+/// Whether the user gets push messages of one type (<c>GET/PUT notifications/preferences</c>). The type is kept as
+/// the API's string, so a type a newer API adds still loads (it shows with its raw name).
+/// </summary>
+public sealed record NotificationPreference(string Type, bool PushEnabled);

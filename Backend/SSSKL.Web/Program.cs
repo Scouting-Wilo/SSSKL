@@ -115,6 +115,13 @@ builder.Services
     .AddSingleton<IPurchaseNotifier, PurchaseNotifier>()
     .AddSingleton<IEventNotifier, EventNotifier>();
 
+// Event reminders and the weekly negative-saldo push. Not in the test environments, whose tests send the
+// command themselves; Notifications:Scheduler:Enabled=false turns it off (e.g. on a second instance).
+if (!builder.Environment.IsTestLike() && builder.Configuration.GetValue("Notifications:Scheduler:Enabled", true))
+{
+    builder.Services.AddHostedService<ScheduledNotificationsService>();
+}
+
 var app = builder.Build();
 
 await app.InitializeDatabaseAsync();

@@ -5,6 +5,7 @@ using Microsoft.Maui.LifecycleEvents;
 using SSSKL.Mobile.Controls;
 using SSSKL.Mobile.Core.Auth;
 using SSSKL.Mobile.Core.Configuration;
+using SSSKL.Mobile.Core.Push;
 using SSSKL.Mobile.Core.Services;
 using SSSKL.Mobile.Core;
 using SSSKL.Mobile.Infrastructure;
@@ -104,6 +105,7 @@ public static class MauiProgram
         // Platform adapters for Core's ports.
         services.AddSingleton<ITokenStore, SecureTokenStore>();
         services.AddSingleton<IPasskeyAuthenticator, PasskeyAuthenticator>();
+        services.AddSingleton<IPushPlatform, PushPlatform>();
         services.AddSingleton<ISettingsStore, PreferencesSettingsStore>();
         services.AddSingleton<IThemeApplier, ThemeApplier>();
         services.AddSingleton<IPopupPresenter, PopupPresenter>();

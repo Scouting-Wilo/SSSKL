@@ -3,6 +3,7 @@ using SSSKL.Mobile.Core.Api;
 using SSSKL.Mobile.Core.Auth;
 using SSSKL.Mobile.Core.Navigation;
 using SSSKL.Mobile.Core.Popups;
+using SSSKL.Mobile.Core.Push;
 using SSSKL.Mobile.Core.Services;
 using SSSKL.Mobile.Domain.Auth;
 using SSSKL.Mobile.Presentation.Localization;
@@ -24,6 +25,8 @@ public sealed class AppNavigator(
     AchievementPopupCoordinator achievements,
     WhatsNewCoordinator whatsNew,
     NotificationInbox notifications,
+    PushRegistration push,
+    PushEvents pushEvents,
     AppLinks appLinks,
     IUserDialogs dialogs,
     ILogger<AppNavigator> logger) : IAppNavigator
@@ -52,6 +55,9 @@ public sealed class AppNavigator(
                 await ResetAsync();
                 await dialogs.AlertAsync(Texts.AppName, Texts.SessionExpired);
             });
+            // A tapped push opens its page once the tabs are up; signed out, it waits for the next sign-in.
+            pushEvents.Opened += (_, _) => MainThread.BeginInvokeOnMainThread(async () => await OpenPendingPushAsync());
+            pushEvents.Received += async (_, _) => await notifications.RefreshAsync();
         }
 
         var tokens = await session.GetTokensAsync();
@@ -263,6 +269,8 @@ public sealed class AppNavigator(
 
     private async Task ResetAsync()
     {
+        // While the session's tokens still work: stop pushes for this user to this device.
+        await push.UnregisterAsync();
         await session.SignOutAsync();
         currentUser.Clear();
         notifications.Clear();
@@ -331,6 +339,8 @@ public sealed class AppNavigator(
         }
         // Logs its own failures.
         await notifications.RefreshAsync();
+        // The app was opened by tapping a push.
+        await MainThread.InvokeOnMainThreadAsync(OpenPendingPushAsync);
         // The coordinators log expected failures themselves; anything else must not skip the achievement
         // check (unseen achievements are only shown from here and on resume).
         try
@@ -348,6 +358,21 @@ public sealed class AppNavigator(
         catch (Exception ex)
         {
             logger.LogError(ex, "Checking unseen achievements failed");
+        }
+        // Last, so the permission question doesn't cover the popups. Registers on every start: tokens rotate.
+        await push.RegisterAsync();
+    }
+
+    /// <summary>Opens the page of a tapped push, when signed in with the tabs showing. Main thread.</summary>
+    private async Task OpenPendingPushAsync()
+    {
+        if (_shell is null || !await session.IsSignedInAsync())
+        {
+            return;
+        }
+        if (pushEvents.TakePendingOpen() is { } url)
+        {
+            await OpenAsync(url);
         }
     }
 
