@@ -44,7 +44,7 @@ public class NativePushServiceTests
 
         await _sut.SendNotificationAsync("u1", "T", "B", "/x");
 
-        await _android.Received(1).SendAsync(Arg.Is<IReadOnlyList<string>>(t => t.SequenceEqual(new[] { "a1", "a2" })),
+        await _android.Received(1).SendAsync(Arg.Is<IReadOnlyList<string>>(t => t.Count == 2 && t[0] == "a1" && t[1] == "a2"),
             new NativePushMessage("T", "B", "/x"), Arg.Any<CancellationToken>());
         await _ios.Received(1).SendAsync(Arg.Is<IReadOnlyList<string>>(t => t.Single() == "i1"), Arg.Any<NativePushMessage>(), Arg.Any<CancellationToken>());
         await _tokens.Received(1).DeleteTokens(Arg.Is<IEnumerable<string>>(t => t.Single() == "a2"));

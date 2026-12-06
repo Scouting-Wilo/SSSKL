@@ -19,6 +19,8 @@ public class ApnsPushSenderTests
     private FakeTimeProvider _time = null!;
     private StubHandler _handler = null!;
 
+    public TestContext TestContext { get; set; } = null!;
+
     [TestInitialize]
     public void Init()
     {
@@ -64,10 +66,10 @@ public class ApnsPushSenderTests
         var jwt = sut.GetProviderToken();
         var parts = jwt.Split('.');
         parts.Should().HaveCount(3);
-        var header = JsonDocument.Parse(FromBase64Url(parts[0])).RootElement;
+        var header = JsonElement.Parse(FromBase64Url(parts[0]));
         header.GetProperty("alg").GetString().Should().Be("ES256");
         header.GetProperty("kid").GetString().Should().Be("KEY1234567");
-        var claims = JsonDocument.Parse(FromBase64Url(parts[1])).RootElement;
+        var claims = JsonElement.Parse(FromBase64Url(parts[1]));
         claims.GetProperty("iss").GetString().Should().Be("TEAM123456");
         claims.GetProperty("iat").GetInt64().Should().Be(_time.GetUtcNow().ToUnixTimeSeconds());
         _key.VerifyData(Encoding.ASCII.GetBytes($"{parts[0]}.{parts[1]}"), FromBase64Url(parts[2]), HashAlgorithmName.SHA256)
@@ -91,7 +93,7 @@ public class ApnsPushSenderTests
         };
         var sut = CreateSut();
 
-        var rejected = await sut.SendAsync(["ok", "gone", "bad", "busy"], new NativePushMessage("Titel", "Tekst", "/events/1"));
+        var rejected = await sut.SendAsync(["ok", "gone", "bad", "busy"], new NativePushMessage("Titel", "Tekst", "/events/1"), TestContext.CancellationToken);
 
         rejected.Should().BeEquivalentTo(["gone", "bad"]);
         _handler.Requests.Should().HaveCount(4);
@@ -100,7 +102,7 @@ public class ApnsPushSenderTests
         first.Headers["apns-topic"].Should().Be("nl.scoutingwilo.ssskl");
         first.Headers["apns-push-type"].Should().Be("alert");
         first.Authorization.Should().StartWith("bearer ");
-        var body = JsonDocument.Parse(first.Body).RootElement;
+        var body = JsonElement.Parse(first.Body);
         body.GetProperty("aps").GetProperty("alert").GetProperty("title").GetString().Should().Be("Titel");
         body.GetProperty("url").GetString().Should().Be("/events/1");
     }
@@ -110,10 +112,10 @@ public class ApnsPushSenderTests
     {
         var sut = CreateSut(sandbox: true);
 
-        await sut.SendAsync(["t"], new NativePushMessage("T", "B", null));
+        await sut.SendAsync(["t"], new NativePushMessage("T", "B", null), TestContext.CancellationToken);
 
         _handler.Requests.Single().Uri.Should().StartWith("https://api.sandbox.push.apple.com/3/device/");
-        JsonDocument.Parse(_handler.Requests.Single().Body).RootElement.TryGetProperty("url", out _).Should().BeFalse();
+        JsonElement.Parse(_handler.Requests.Single().Body).TryGetProperty("url", out _).Should().BeFalse();
     }
 
     private static byte[] FromBase64Url(string value)
