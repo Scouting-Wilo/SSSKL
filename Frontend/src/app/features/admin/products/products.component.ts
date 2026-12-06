@@ -119,7 +119,7 @@ import { LanguageService } from '../../../core/services/language.service';
         @if (trackStock()) {
           <div class="flex flex-col gap-2">
             <label for="stock">{{ ls.t().stock }}</label>
-            <p-input-number inputId="stock" formControlName="stock" class="w-full" [min]="0" [showButtons]="true"></p-input-number>
+            <p-input-number id="stock" formControlName="stock" class="w-full" [min]="0" [showButtons]="true"></p-input-number>
           </div>
         }
 
