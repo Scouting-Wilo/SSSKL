@@ -1,4 +1,63 @@
 {
+  "applinks": {
+    "details": [
+      {
+        "appIDs": [
+          "TEAMID.nl.scoutingwilo.ssskl"
+        ],
+        "components": [
+          {
+            "/": "/events"
+          },
+          {
+            "/": "/events/*"
+          },
+          {
+            "/": "/quotes"
+          },
+          {
+            "/": "/quotes/*"
+          },
+          {
+            "/": "/achievements"
+          },
+          {
+            "/": "/achievements/*"
+          },
+          {
+            "/": "/leaderboard"
+          },
+          {
+            "/": "/leaderboard/*"
+          },
+          {
+            "/": "/stats"
+          },
+          {
+            "/": "/stats/*"
+          },
+          {
+            "/": "/notifications"
+          },
+          {
+            "/": "/notifications/*"
+          },
+          {
+            "/": "/pos"
+          },
+          {
+            "/": "/pos/*"
+          },
+          {
+            "/": "/orders/personal"
+          },
+          {
+            "/": "/orders/personal/*"
+          }
+        ]
+      }
+    ]
+  },
   "webcredentials": {
     "apps": [
       "TEAMID.nl.scoutingwilo.ssskl"

@@ -24,6 +24,7 @@ public sealed class AppNavigator(
     AchievementPopupCoordinator achievements,
     WhatsNewCoordinator whatsNew,
     NotificationInbox notifications,
+    AppLinks appLinks,
     IUserDialogs dialogs,
     ILogger<AppNavigator> logger) : IAppNavigator
 {
@@ -87,6 +88,28 @@ public sealed class AppNavigator(
     public async Task SignOutAsync()
     {
         await ResetAsync();
+    }
+
+    /// <summary>
+    /// A universal link / App Link the system handed to the app (MauiProgram's lifecycle events). Opens it
+    /// now when signed in; otherwise it waits for the shell (start-up or sign-in, see <see cref="ShowMain"/>).
+    /// </summary>
+    public void OpenAppLink(Uri link)
+    {
+        if (appLinks.Offer(link))
+        {
+            MainThread.BeginInvokeOnMainThread(() => _ = OpenPendingLinkAsync());
+        }
+    }
+
+    private async Task OpenPendingLinkAsync()
+    {
+        if (_shell is null || Shell.Current != _shell || appLinks.TakePending() is not { } path)
+        {
+            return;
+        }
+        logger.LogInformation("Opening app link {Path}", path);
+        await OpenAsync(path);
     }
 
     public Task OpenAsync(string path) => NativeRoutes.Resolve(path) switch
@@ -271,6 +294,8 @@ public sealed class AppNavigator(
         ReleaseShell();
         _shell = services.GetRequiredService<AppShell>();
         SetRoot(_shell);
+        // After SetRoot (queued on the main thread), so the link is pushed on the new shell.
+        MainThread.BeginInvokeOnMainThread(() => _ = OpenPendingLinkAsync());
         _ = RunStartupChecksAsync();
     }
 

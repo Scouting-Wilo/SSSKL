@@ -26,9 +26,39 @@ public sealed record OrderInitialize
 {
     public IReadOnlyList<OrderProduct> Products { get; init; } = [];
     public IReadOnlyList<OrderUser> Users { get; init; } = [];
+    /// <summary>Your most ordered products, most ordered first; empty from older APIs.</summary>
+    public IReadOnlyList<Guid> FrequentProductIds { get; init; } = [];
 }
 
-public sealed record OrderProduct(Guid Id, string Name, int Stock, decimal Price);
+/// <param name="TrackStock">False: the stock isn't tracked (older APIs leave it out: tracked).</param>
+public sealed record OrderProduct(Guid Id, string Name, int Stock, decimal Price, bool TrackStock = true);
+
+/// <summary>The answer to <c>POST order</c> (OrderPlacedDto); older APIs send no body.</summary>
+public sealed record OrderPlaced
+{
+    public IReadOnlyList<Guid> OrderIds { get; init; } = [];
+    /// <summary>UTC; after this the orders can't be undone by whoever placed them.</summary>
+    public DateTime UndoUntil { get; init; }
+}
+
+/// <summary>The body of <c>POST order/undo</c>.</summary>
+public sealed record OrderUndo(IReadOnlyList<Guid> OrderIds);
+
+/// <summary>What you spent in one calendar month (MonthlySpendingDto).</summary>
+public sealed record MonthlySpending
+{
+    public int Year { get; init; }
+    /// <summary>1 to 12.</summary>
+    public int Month { get; init; }
+    public decimal Total { get; init; }
+    public int Amount { get; init; }
+    public IReadOnlyList<ProductSpending> Products { get; init; } = [];
+}
+
+public sealed record ProductSpending(string ProductName, int Amount, decimal Total);
+
+/// <summary>Your personal calendar feed (CalendarFeedDto).</summary>
+public sealed record CalendarFeed(string Path);
 
 public sealed record OrderUser(string Id, string FullName, string? ProfilePictureUrl);
 
@@ -162,6 +192,12 @@ public sealed record EventItem
     public double? Latitude { get; init; }
     public double? Longitude { get; init; }
     public IReadOnlyList<string> RequiredRoles { get; init; } = [];
+    /// <summary>UTC; after it nobody can respond. Null: no deadline (and from older APIs).</summary>
+    public DateTime? ResponseDeadline { get; init; }
+    /// <summary>The most people that can attend; null: no limit.</summary>
+    public int? MaxAttendees { get; init; }
+    public bool ResponsesClosed { get; init; }
+    public bool IsFull { get; init; }
 }
 
 public sealed record EventMember(string UserId, string UserName, string? ProfilePictureUrl);

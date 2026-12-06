@@ -8,11 +8,13 @@ namespace SSSKL.Mobile.Presentation.Localization;
 public static class Icons
 {
     public const string AdjustmentsHorizontal = "ti_adjustments_horizontal.png";
+    public const string ArrowBackUp = "ti_arrow_back_up.png";
     public const string Bell = "ti_bell.png";
     public const string BellOff = "ti_bell_off.png";
     public const string Box = "ti_box.png";
     public const string BrandGithub = "ti_brand_github.png";
     public const string Calendar = "ti_calendar.png";
+    public const string CalendarPlus = "ti_calendar_plus.png";
     public const string ChartBar = "ti_chart_bar.png";
     public const string ChartLine = "ti_chart_line.png";
     public const string Check = "ti_check.png";
@@ -44,6 +46,7 @@ public static class Icons
     public const string Share = "ti_share.png";
     public const string Shield = "ti_shield.png";
     public const string Speakerphone = "ti_speakerphone.png";
+    public const string Star = "ti_star.png";
     public const string Sun = "ti_sun.png";
     public const string Trash = "ti_trash.png";
     public const string Trophy = "ti_trophy.png";

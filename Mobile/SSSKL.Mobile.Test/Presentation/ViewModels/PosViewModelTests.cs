@@ -25,6 +25,7 @@ public class PosViewModelTests
     private readonly IUserDialogs _dialogs = Substitute.For<IUserDialogs>();
     private readonly IPopupPresenter _presenter = Substitute.For<IPopupPresenter>();
     private readonly IHaptics _haptics = Substitute.For<IHaptics>();
+    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 6, 1, 12, 0, 0, TimeSpan.Zero));
 
     private async Task<PosViewModel> CreateLoadedSutAsync(params string[] roles)
     {
@@ -43,7 +44,7 @@ public class PosViewModelTests
             _dialogs,
             _haptics,
             new AppEndpoints(new Uri("https://api.test"), new Uri("https://web.test")),
-            NullLogger<PosViewModel>.Instance);
+            _time, NullLogger<PosViewModel>.Instance);
         await sut.LoadAsync();
         return sut;
     }
@@ -218,7 +219,7 @@ public class PosViewModelTests
         // Arrange
         var sut = await CreateLoadedSutAsync();
         sut.ToggleProductCommand.Execute(sut.Products[0]);
-        _api.SubmitOrderAsync(default!, default).ReturnsForAnyArgs(Task.FromException(new ApiException(System.Net.HttpStatusCode.BadRequest, "Onvoldoende voorraad")));
+        _api.SubmitOrderAsync(default!, default).ReturnsForAnyArgs(Task.FromException<OrderPlaced?>(new ApiException(System.Net.HttpStatusCode.BadRequest, "Onvoldoende voorraad")));
 
         // Act
         await sut.SubmitCommand.ExecuteAsync(null);
@@ -270,7 +271,7 @@ public class PosViewModelTests
         _api.GetOrderInitializeAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new HttpRequestException("offline"));
         var sut = new PosViewModel(_api, new CurrentUserService(_api),
             new AchievementPopupCoordinator(_api, _presenter, new FakeTimeProvider(), NullLogger<AchievementPopupCoordinator>.Instance),
-            _dialogs, _haptics, new AppEndpoints(new Uri("https://api.test"), new Uri("https://web.test")), NullLogger<PosViewModel>.Instance);
+            _dialogs, _haptics, new AppEndpoints(new Uri("https://api.test"), new Uri("https://web.test")), _time, NullLogger<PosViewModel>.Instance);
 
         // Act
         await sut.LoadAsync();
@@ -317,7 +318,7 @@ public class PosViewModelTests
             _api.GetOrderInitializeAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new HttpRequestException("order offline"));
             var sut = new PosViewModel(_api, new CurrentUserService(_api),
                 new AchievementPopupCoordinator(_api, _presenter, new FakeTimeProvider(), NullLogger<AchievementPopupCoordinator>.Instance),
-                _dialogs, _haptics, new AppEndpoints(new Uri("https://api.test"), new Uri("https://web.test")), NullLogger<PosViewModel>.Instance);
+                _dialogs, _haptics, new AppEndpoints(new Uri("https://api.test"), new Uri("https://web.test")), _time, NullLogger<PosViewModel>.Instance);
 
             // Act
             await sut.LoadAsync();
@@ -342,5 +343,122 @@ public class PosViewModelTests
 
         sut.PriceText.Should().Be("€ 0,80");
         sut.Description.Should().Be("Cola, € 0,80");
+    }
+
+    [TestMethod]
+    public async Task LoadAsync_PutsFrequentProductsFirst()
+    {
+        _api.GetMeAsync().Returns(new CurrentUser { Id = MeId, FullName = "Ik Zelf", Roles = [RoleNames.User] });
+        _api.GetOrderInitializeAsync().Returns(new OrderInitialize
+        {
+            Products = [Beer, Cola],
+            Users = [new OrderUser(MeId, "Ik Zelf", null)],
+            FrequentProductIds = [Cola.Id]
+        });
+        var sut = new PosViewModel(_api, new CurrentUserService(_api),
+            new AchievementPopupCoordinator(_api, _presenter, new FakeTimeProvider(), NullLogger<AchievementPopupCoordinator>.Instance),
+            _dialogs, _haptics, new AppEndpoints(new Uri("https://api.test"), new Uri("https://web.test")), _time, NullLogger<PosViewModel>.Instance);
+
+        await sut.LoadAsync();
+
+        sut.Products.Select(p => p.Name).Should().Equal("Cola", "Bier");
+        sut.Products[0].IsFrequent.Should().BeTrue();
+        sut.Products[0].Description.Should().EndWith(Texts.FrequentlyOrdered);
+        sut.Products[1].IsFrequent.Should().BeFalse();
+    }
+
+    [TestMethod]
+    public void FrequentFirst_KeepsTheApiOrderForTheRest()
+    {
+        var a = new OrderProduct(Guid.NewGuid(), "A", 1, 1m);
+        var b = new OrderProduct(Guid.NewGuid(), "B", 1, 1m);
+        var c = new OrderProduct(Guid.NewGuid(), "C", 1, 1m);
+
+        PosViewModel.FrequentFirst([a, b, c], [c.Id, Guid.NewGuid(), a.Id]).Select(p => p.Name).Should().Equal("C", "A", "B");
+    }
+
+    [TestMethod]
+    public void ProductItem_UntrackedStockIsNeverOutOfStock()
+    {
+        new ProductItemViewModel(new OrderProduct(Guid.NewGuid(), "Water", 0, 0m, TrackStock: false)).IsOutOfStock.Should().BeFalse();
+        new ProductItemViewModel(new OrderProduct(Guid.NewGuid(), "Bier", 0, 1m)).IsOutOfStock.Should().BeTrue();
+    }
+
+    [TestMethod]
+    public async Task Undo_AfterOrdering_UndoesThePlacedOrders()
+    {
+        var sut = await CreateLoadedSutAsync();
+        var ids = new List<Guid> { Guid.NewGuid() };
+        _api.SubmitOrderAsync(default!, default).ReturnsForAnyArgs(new OrderPlaced { OrderIds = ids, UndoUntil = _time.GetUtcNow().UtcDateTime.AddMinutes(2) });
+        sut.ToggleProductCommand.Execute(sut.Products[0]);
+        await sut.SubmitCommand.ExecuteAsync(null);
+        sut.CanUndo.Should().BeTrue();
+        sut.UndoCommand.CanExecute(null).Should().BeTrue();
+
+        await sut.UndoCommand.ExecuteAsync(null);
+
+        await _api.Received(1).UndoOrdersAsync(Arg.Is<IReadOnlyList<Guid>>(x => x.SequenceEqual(ids)), Arg.Any<CancellationToken>());
+        sut.ShowOrderPlaced.Should().BeFalse();
+        sut.CanUndo.Should().BeFalse();
+        await _dialogs.Received(1).ToastAsync(Texts.OrderUndone);
+    }
+
+    [TestMethod]
+    public async Task Undo_IsOfferedForTenSecondsOnly()
+    {
+        var sut = await CreateLoadedSutAsync();
+        _api.SubmitOrderAsync(default!, default).ReturnsForAnyArgs(new OrderPlaced { OrderIds = [Guid.NewGuid()], UndoUntil = _time.GetUtcNow().UtcDateTime.AddMinutes(2) });
+        sut.ToggleProductCommand.Execute(sut.Products[0]);
+        await sut.SubmitCommand.ExecuteAsync(null);
+
+        _time.Advance(PosViewModel.OrderPlacedDuration);
+        sut.ShowOrderPlaced.Should().BeTrue("the confirmation stays longer while undo is possible");
+        _time.Advance(PosViewModel.UndoDuration);
+
+        await WaitUntilAsync(() => !sut.ShowOrderPlaced);
+        sut.CanUndo.Should().BeFalse();
+    }
+
+    [TestMethod]
+    public async Task Undo_NotOfferedByAnOlderApiOrPastTheDeadline()
+    {
+        var sut = await CreateLoadedSutAsync();
+        sut.ToggleProductCommand.Execute(sut.Products[0]);
+        await sut.SubmitCommand.ExecuteAsync(null);
+        sut.CanUndo.Should().BeFalse("the substitute answers null, like an API without the body");
+
+        _api.SubmitOrderAsync(default!, default).ReturnsForAnyArgs(new OrderPlaced { OrderIds = [Guid.NewGuid()], UndoUntil = _time.GetUtcNow().UtcDateTime.AddSeconds(5) });
+        sut.ToggleProductCommand.Execute(sut.Products[0]);
+        await sut.SubmitCommand.ExecuteAsync(null);
+        sut.CanUndo.Should().BeFalse();
+        _time.Advance(PosViewModel.OrderPlacedDuration);
+        await WaitUntilAsync(() => !sut.ShowOrderPlaced);
+    }
+
+    /// <summary>The hide runs as a continuation of a fake-time delay, possibly on another thread.</summary>
+    private static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        for (var i = 0; i < 100 && !condition(); i++)
+        {
+            await Task.Delay(10);
+        }
+        condition().Should().BeTrue();
+    }
+
+    [TestMethod]
+    public async Task Undo_Fails_ShowsAnAlert()
+    {
+        var sut = await CreateLoadedSutAsync();
+        _api.SubmitOrderAsync(default!, default).ReturnsForAnyArgs(new OrderPlaced { OrderIds = [Guid.NewGuid()], UndoUntil = _time.GetUtcNow().UtcDateTime.AddMinutes(2) });
+        _api.UndoOrdersAsync(default!, default).ReturnsForAnyArgs(Task.FromException(new ApiException(System.Net.HttpStatusCode.Forbidden, "Forbidden")));
+        sut.ToggleProductCommand.Execute(sut.Products[0]);
+        await sut.SubmitCommand.ExecuteAsync(null);
+
+        await sut.UndoCommand.ExecuteAsync(null);
+
+        await _dialogs.Received(1).AlertAsync(Texts.Error, Texts.UndoFailed);
+        sut.CanUndo.Should().BeFalse();
+        sut.IsUndoing.Should().BeFalse();
+        _haptics.Received(1).Error();
     }
 }

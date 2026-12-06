@@ -47,7 +47,7 @@ jobs:
           BEFORE: ${{ github.event.before }}
           BACKEND: '^(Backend/|SSSKL\.slnx$|Directory\.(Build|Packages)\.props$|\.config/|\.dockerignore$|\.github/workflows/(dotnet|version|changes)\.yml$)'
           FRONTEND: '^(Frontend/|\.dockerignore$|\.github/workflows/(frontend-ci|version|changes)\.yml$)'
-          MOBILE: '^(Mobile/|Directory\.(Build|Packages)\.props$|\.config/|\.github/workflows/(mobile|changes)\.yml$)'
+          MOBILE: '^(Mobile/|Frontend/public/\.well-known/|Directory\.(Build|Packages)\.props$|\.config/|\.github/workflows/(mobile|changes)\.yml$)'
         run: |
           everything() {
             echo "Building everything: $1" | tee -a "$GITHUB_STEP_SUMMARY"

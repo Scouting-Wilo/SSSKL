@@ -23,10 +23,17 @@ public sealed partial class PosViewModel(
     IUserDialogs dialogs,
     IHaptics haptics,
     AppEndpoints endpoints,
+    TimeProvider time,
     ILogger<PosViewModel> logger) : ObservableObject
 {
     /// <summary>How long the "order placed" confirmation stays in the pay panel.</summary>
     public static readonly TimeSpan OrderPlacedDuration = TimeSpan.FromSeconds(3);
+
+    /// <summary>How long it stays when the order can be undone from it.</summary>
+    public static readonly TimeSpan UndoDuration = TimeSpan.FromSeconds(10);
+
+    /// <summary>The undo button goes this long before the API stops accepting it, for slow connections.</summary>
+    public static readonly TimeSpan UndoSafetyMargin = TimeSpan.FromSeconds(15);
 
     public const int MinAmount = 1;
     public const int MaxAmount = 99;
@@ -34,6 +41,7 @@ public sealed partial class PosViewModel(
 
     private static readonly CultureInfo Dutch = CultureInfo.GetCultureInfo("nl-NL");
     private List<UserItemViewModel> _allUsers = [];
+    private IReadOnlyList<Guid> _undoOrderIds = [];
     private CancellationTokenSource? _orderPlacedTimer;
 
     public ObservableCollection<ProductItemViewModel> Products { get; } = [];
@@ -66,6 +74,15 @@ public sealed partial class PosViewModel(
     /// <summary>Your saldo after the order; null when it couldn't be refreshed or you didn't order for yourself.</summary>
     [ObservableProperty]
     public partial string? OrderPlacedSaldo { get; set; }
+
+    /// <summary>The confirmation offers "Ongedaan maken" for the order just placed.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(UndoCommand))]
+    public partial bool CanUndo { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(UndoCommand))]
+    public partial bool IsUndoing { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanSubmit))]
@@ -136,9 +153,9 @@ public sealed partial class PosViewModel(
             var me = currentUser.User?.Id;
 
             Products.Clear();
-            foreach (var product in data.Products)
+            foreach (var product in FrequentFirst(data.Products, data.FrequentProductIds))
             {
-                Products.Add(new ProductItemViewModel(product));
+                Products.Add(new ProductItemViewModel(product, data.FrequentProductIds.Contains(product.Id)));
             }
 
             // You come first: on a phone you mostly order for yourself.
@@ -234,7 +251,7 @@ public sealed partial class PosViewModel(
                 _allUsers.Where(u => u.IsSelected).Select(u => Guid.Parse(u.Id)).ToList(),
                 Amount,
                 Split && SelectedUserCount > 1);
-            await api.SubmitOrderAsync(order, CancellationToken.None);
+            var placed = await api.SubmitOrderAsync(order, CancellationToken.None);
             haptics.Success();
             var forYourself = _allUsers.Any(u => u.IsSelf && u.IsSelected);
             var detail = Texts.OrderPlacedDetail(
@@ -253,7 +270,7 @@ public sealed partial class PosViewModel(
 
             await Task.WhenAll(RefreshUserQuietlyAsync(), achievements.CheckAsync());
             ApplySaldo();
-            ShowOrderPlacedFor(detail, forYourself ? currentUser.User?.Saldo.ToString("C", Dutch) : null);
+            ShowOrderPlacedFor(detail, forYourself ? currentUser.User?.Saldo.ToString("C", Dutch) : null, placed);
         }
         catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException or FormatException)
         {
@@ -273,6 +290,51 @@ public sealed partial class PosViewModel(
     {
         StopOrderPlacedTimer();
         ShowOrderPlaced = false;
+        CanUndo = false;
+    }
+
+    private bool CanUndoNow() => CanUndo && !IsUndoing;
+
+    /// <summary>Undoes the order just placed: the saldo is refunded and the confirmation goes away.</summary>
+    [RelayCommand(CanExecute = nameof(CanUndoNow))]
+    private async Task UndoAsync()
+    {
+        var ids = _undoOrderIds;
+        if (ids.Count == 0)
+        {
+            return;
+        }
+        IsUndoing = true;
+        StopOrderPlacedTimer();
+        try
+        {
+            await api.UndoOrdersAsync(ids, CancellationToken.None);
+            haptics.Success();
+            DismissOrderPlaced();
+            await RefreshUserQuietlyAsync();
+            ApplySaldo();
+            await dialogs.ToastAsync(Texts.OrderUndone);
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            haptics.Error();
+            logger.LogWarning(ex, "Undoing the order failed");
+            DismissOrderPlaced();
+            await dialogs.AlertAsync(Texts.Error, Texts.UndoFailed);
+        }
+        finally
+        {
+            _undoOrderIds = [];
+            IsUndoing = false;
+        }
+    }
+
+    /// <summary>Your frequently ordered products first (in that order), then the rest as the API sorted them.</summary>
+    public static IEnumerable<OrderProduct> FrequentFirst(IReadOnlyList<OrderProduct> products, IReadOnlyList<Guid> frequentIds)
+    {
+        var rank = frequentIds.Select((id, i) => (id, i)).ToDictionary(x => x.id, x => x.i);
+        return products.Where(p => rank.ContainsKey(p.Id)).OrderBy(p => rank[p.Id])
+            .Concat(products.Where(p => !rank.ContainsKey(p.Id)));
     }
 
     private void StopOrderPlacedTimer()
@@ -283,23 +345,32 @@ public sealed partial class PosViewModel(
         _orderPlacedTimer = null;
     }
 
-    private void ShowOrderPlacedFor(string detail, string? saldo)
+    private void ShowOrderPlacedFor(string detail, string? saldo, OrderPlaced? placed)
     {
         OrderPlacedDetail = detail;
         OrderPlacedSaldo = saldo is null ? null : Texts.NewSaldo(saldo);
+
+        // Offer undo until shortly before the API's deadline, at most UndoDuration.
+        var undoLeft = placed is { OrderIds.Count: > 0 }
+            ? DateTime.SpecifyKind(placed.UndoUntil, DateTimeKind.Utc) - time.GetUtcNow().UtcDateTime - UndoSafetyMargin
+            : TimeSpan.Zero;
+        _undoOrderIds = undoLeft > TimeSpan.Zero ? placed!.OrderIds : [];
+        CanUndo = _undoOrderIds.Count > 0;
         ShowOrderPlaced = true;
 
         StopOrderPlacedTimer();
         var timer = _orderPlacedTimer = new CancellationTokenSource();
-        _ = HideOrderPlacedLaterAsync(timer.Token);
+        _ = HideOrderPlacedLaterAsync(CanUndo ? (undoLeft < UndoDuration ? undoLeft : UndoDuration) : OrderPlacedDuration, timer.Token);
     }
 
-    private async Task HideOrderPlacedLaterAsync(CancellationToken cancellation)
+    private async Task HideOrderPlacedLaterAsync(TimeSpan delay, CancellationToken cancellation)
     {
         try
         {
-            await Task.Delay(OrderPlacedDuration, cancellation);
+            await Task.Delay(delay, time, cancellation);
             ShowOrderPlaced = false;
+            CanUndo = false;
+            _undoOrderIds = [];
         }
         catch (OperationCanceledException)
         {

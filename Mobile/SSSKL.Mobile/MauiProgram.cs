@@ -1,6 +1,7 @@
 using System.Reflection;
 using CommunityToolkit.Maui;
 using Microsoft.Extensions.Logging;
+using Microsoft.Maui.LifecycleEvents;
 using SSSKL.Mobile.Controls;
 using SSSKL.Mobile.Core.Auth;
 using SSSKL.Mobile.Core.Configuration;
@@ -23,6 +24,29 @@ public static class MauiProgram
             .UseMauiCommunityToolkit()
             // Tapping the open tab again goes back to its root page (Controls/TabReselect).
             .ConfigureMauiHandlers(handlers => handlers.AddHandler<Shell, SssklShellRenderer>())
+            // Universal links / App Links to the site open the matching page (Core's Navigation/AppLinks).
+            .ConfigureLifecycleEvents(events =>
+            {
+#if ANDROID
+                events.AddAndroid(android => android
+                    .OnCreate((activity, _) => AppLinkReceiver.Receive(activity.Intent))
+                    .OnNewIntent((_, intent) => AppLinkReceiver.Receive(intent)));
+#elif IOS
+                events.AddiOS(ios => ios
+                    // A cold start: the link comes with the scene's connection options.
+                    .SceneWillConnect((_, _, options) =>
+                    {
+                        foreach (var activity in options.UserActivities)
+                        {
+                            if (activity is Foundation.NSUserActivity userActivity)
+                            {
+                                AppLinkReceiver.Receive(userActivity);
+                            }
+                        }
+                    })
+                    .SceneContinueUserActivity((_, activity) => AppLinkReceiver.Receive(activity)));
+#endif
+            })
             // Crashes, errors and traces to Sentry (project ssskl-mobile). The DSN is a public client key.
             // Also traces the API calls of IHttpClientFactory clients, continuing the trace into ssskl-api.
             .UseSentry(options =>
