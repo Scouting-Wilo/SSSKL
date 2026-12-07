@@ -112,11 +112,15 @@ jobs:
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
-          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
-            printf '%s' "$GOOGLE_SERVICES_JSON" > Mobile/SSSKL.Mobile/Platforms/Android/google-services.json
-          else
+          if [ -z "$GOOGLE_SERVICES_JSON" ]; then
             echo "::warning::Secret GOOGLE_SERVICES_JSON is not set: this build has no push notifications"
+            exit 0
           fi
+          file=Mobile/SSSKL.Mobile/Platforms/Android/google-services.json
+          printf '%s' "$GOOGLE_SERVICES_JSON" > "$file"
+          package=$(sed -n 's:.*<ApplicationId>\(.*\)</ApplicationId>.*:\1:p' Mobile/SSSKL.Mobile/SSSKL.Mobile.csproj)
+          jq -e --arg p "$package" '[.client[].client_info.android_client_info.package_name] | index($p) != null' "$file" > /dev/null \
+            || { echo "::error::GOOGLE_SERVICES_JSON is not valid JSON or has no Android app with package $package"; exit 1; }
 
       - name: Publish
         env:

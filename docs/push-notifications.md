@@ -33,7 +33,7 @@ Event reminders and the weekly saldo reminder are sent by `ScheduledNotification
 1. Create a Firebase project (console.firebase.google.com) and add an Android app with package `nl.scoutingwilo.ssskl`.
 2. Download its `google-services.json`:
    - for local builds, put it at `Mobile/SSSKL.Mobile/Platforms/Android/google-services.json` (gitignored);
-   - for releases, store its contents as the repository secret `GOOGLE_SERVICES_JSON` (the release workflow writes the file).
+   - for CI and releases, store its contents as the repository secret `GOOGLE_SERVICES_JSON`. `mobile.yml`'s Android build and the release workflow write the file and fail when it isn't valid JSON or has no Android app with the app's package name.
    Without the file the app builds and runs, just without push.
 3. In Firebase → Project settings → Service accounts, generate a private key (JSON). Set it on the API as `Push__Fcm__CredentialsJson` (the JSON itself; App Service setting) or point `Push:Fcm:CredentialsFile` at the file.
 
