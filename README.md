@@ -8,9 +8,12 @@
 
 SSSKL is a modern, full-stack management and Point of Sale (POS) system designed for clubs and organizations. It provides a seamless interface for managing products, users, events, and financial transactions, with a focus on ease of use and visual excellence.
 
-**Android app:** install it with Obtainium, which installs and updates it from the GitHub releases.
+**Android app:** install it from Google Play, or with Obtainium, which installs and updates it from the GitHub releases.
 
+<a href="https://play.google.com/store/apps/details?id=nl.scoutingwilo.ssskl"><img src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" alt="Get it on Google Play" height="54"></a>
 <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/Scouting-Wilo/SSSKL"><img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="54"></a>
+
+<sub>Google Play and the Google Play logo are trademarks of Google LLC.</sub>
 
 ---
 
