@@ -66,7 +66,7 @@ Settings → Environments. Restrict every environment to tags matching `v*` (*De
 | `android-internal` | Ricardo | `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` (the whole JSON file) |
 | `android-production` | Ricardo | `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` |
 
-Push notifications (optional, see [push-notifications.md](push-notifications.md)): repository secret `GOOGLE_SERVICES_JSON` (Firebase's `google-services.json`) turns push on in the Android build; without it the Android app ships without push. The iOS build always carries the push entitlement (see the App ID above).
+Push notifications (see [push-notifications.md](push-notifications.md)): repository secret `GOOGLE_SERVICES_JSON` (Firebase's `google-services.json`) is written into the Android build that goes to internal testing and production; the release fails without it. The iOS build always carries the push entitlement (see the App ID above).
 
 Optional repository variable: `ANDROID_PRODUCTION_ROLLOUT`, for example `0.2` for a staged rollout to 20% of users. Without it, the release goes to everyone. `SENTRY_AUTH_TOKEN` is already a repository secret.
 
