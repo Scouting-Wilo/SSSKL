@@ -341,6 +341,9 @@ public sealed class AppNavigator(
         await notifications.RefreshAsync();
         // The app was opened by tapping a push.
         await MainThread.InvokeOnMainThreadAsync(OpenPendingPushAsync);
+        // Asks for notification permission as soon as the tabs show (the system asks only once) and registers on
+        // every start: tokens rotate. Runs next to the popups, so neither waits for the other. Logs its own failures.
+        var pushRegistration = push.RegisterAsync();
         // The coordinators log expected failures themselves; anything else must not skip the achievement
         // check (unseen achievements are only shown from here and on resume).
         try
@@ -359,8 +362,7 @@ public sealed class AppNavigator(
         {
             logger.LogError(ex, "Checking unseen achievements failed");
         }
-        // Last, so the permission question doesn't cover the popups. Registers on every start: tokens rotate.
-        await push.RegisterAsync();
+        await pushRegistration;
     }
 
     /// <summary>Opens the page of a tapped push, when signed in with the tabs showing. Main thread.</summary>

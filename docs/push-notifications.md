@@ -22,6 +22,8 @@ Every push is also an in-app notification (the Notificaties tab, `/notifications
 
 Users turn push off per type (not `General`) in the settings: the website's settings page and the app's native settings (`GET/PUT /api/v1/notifications/preferences`). The in-app notification is still created.
 
+The app asks for notification permission as soon as the tabs show after sign-in (also in an Android build without Firebase, which then gets no token). Its settings page shows whether notifications are allowed on the phone, with a button that asks for permission while that hasn't happened and otherwise opens the phone's notification settings for the app; the status is checked again when the app comes back from there.
+
 Thresholds are global settings (admin → Globale instellingen): `LowBalanceThreshold` (euro, default 5), `SaldoReminderThreshold` (euro, default 0: the weekly reminder goes to everyone whose saldo stays below it, e.g. -20 for only large debts) and `LowStockThreshold` (default 5).
 
 Event reminders and the weekly saldo reminder are sent by `ScheduledNotificationsService` in the API every 10 minutes (`SendScheduledNotificationsCommand`). Each reminder is marked before it is sent (`Event.ReminderSentOn`, `ApplicationUser.LowBalanceNotifiedOn`), so it goes out once. With more than one API instance, turn the scheduler off on all but one: `Notifications__Scheduler__Enabled=false`.
@@ -31,7 +33,7 @@ Event reminders and the weekly saldo reminder are sent by `ScheduledNotification
 1. Create a Firebase project (console.firebase.google.com) and add an Android app with package `nl.scoutingwilo.ssskl`.
 2. Download its `google-services.json`:
    - for local builds, put it at `Mobile/SSSKL.Mobile/Platforms/Android/google-services.json` (gitignored);
-   - for releases, store its contents as the repository secret `GOOGLE_SERVICES_JSON` (the release workflow writes the file).
+   - for CI and releases, store its contents as the repository secret `GOOGLE_SERVICES_JSON`. `mobile.yml`'s Android build and the release workflow write the file and fail when it isn't valid JSON or has no Android app with the app's package name. The release workflow also fails without the secret, since its build goes to internal testing and production unchanged.
    Without the file the app builds and runs, just without push.
 3. In Firebase → Project settings → Service accounts, generate a private key (JSON). Set it on the API as `Push__Fcm__CredentialsJson` (the JSON itself; App Service setting) or point `Push:Fcm:CredentialsFile` at the file.
 

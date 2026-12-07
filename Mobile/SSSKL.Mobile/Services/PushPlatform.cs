@@ -24,8 +24,6 @@ public sealed partial class PushPlatform : IPushPlatform
 
     public event EventHandler<string>? TokenChanged;
 
-    public void OpenSystemSettings() => AppInfo.Current.ShowSettingsUI();
-
     /// <summary>Called by the platform's push service when it hands out a new token.</summary>
     internal static void OnTokenChanged(string token)
     {

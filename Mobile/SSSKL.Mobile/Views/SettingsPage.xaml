@@ -78,11 +78,15 @@
                 <Border Style="{StaticResource Group}" Padding="16">
                     <VerticalStackLayout Spacing="12">
                         <Label Text="{x:Static loc:Texts.PushHint}" Style="{StaticResource Muted}" />
-                        <VerticalStackLayout Spacing="8" IsVisible="{Binding HasPushWarning}">
-                            <Label Text="{Binding PushWarning}" FontSize="{StaticResource FontSizeCallout}"
-                                   TextColor="{AppThemeBinding Light={StaticResource HeadingLight}, Dark={StaticResource HeadingDark}}" />
-                            <Button Text="{x:Static loc:Texts.PushOpenSettings}" Command="{Binding OpenSystemSettingsCommand}"
-                                    IsVisible="{Binding CanOpenSystemSettings}" HorizontalOptions="Start" />
+                        <!-- The phone's permission, with a button to ask for it or to open the notification settings -->
+                        <VerticalStackLayout Spacing="8" IsVisible="{Binding HasPushStatus}">
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                                <controls:IconView Icon="{Binding PushIcon}" Size="20" VerticalOptions="Center" />
+                                <Label Grid.Column="1" Text="{Binding PushStatus}" FontSize="{StaticResource FontSizeCallout}" VerticalOptions="Center"
+                                       TextColor="{AppThemeBinding Light={StaticResource HeadingLight}, Dark={StaticResource HeadingDark}}" />
+                            </Grid>
+                            <Label Text="{x:Static loc:Texts.PushUnavailable}" Style="{StaticResource Muted}" IsVisible="{Binding PushUnavailable}" />
+                            <Button Text="{Binding PushActionText}" Command="{Binding PushActionCommand}" HorizontalOptions="Start" />
                         </VerticalStackLayout>
                         <VerticalStackLayout Spacing="14" BindableLayout.ItemsSource="{Binding NotificationToggles}">
                             <BindableLayout.ItemTemplate>

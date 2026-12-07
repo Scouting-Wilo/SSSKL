@@ -19,6 +19,22 @@ public partial class SettingsPage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        if (Window is { } window)
+        {
+            window.Resumed += OnResumed;
+        }
         await _viewModel.LoadAsync();
     }
+
+    protected override void OnDisappearing()
+    {
+        if (Window is { } window)
+        {
+            window.Resumed -= OnResumed;
+        }
+        base.OnDisappearing();
+    }
+
+    /// <summary>Back from the system settings: notifications may have been turned on or off there.</summary>
+    private async void OnResumed(object? sender, EventArgs e) => await _viewModel.RefreshPermissionAsync();
 }

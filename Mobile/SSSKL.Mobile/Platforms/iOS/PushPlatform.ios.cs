@@ -19,15 +19,16 @@ public sealed partial class PushPlatform
 
     public bool IsAvailable => true;
 
-    public async Task<string?> RegisterAsync(CancellationToken cancellationToken = default)
+    public async Task<bool> RequestPermissionAsync()
     {
+        // Shows the question only while the status is NotDetermined; otherwise it returns the earlier answer.
         var (granted, _) = await UNUserNotificationCenter.Current.RequestAuthorizationAsync(
             UNAuthorizationOptions.Alert | UNAuthorizationOptions.Sound | UNAuthorizationOptions.Badge);
-        if (!granted)
-        {
-            return null;
-        }
+        return granted;
+    }
 
+    public async Task<string?> GetTokenAsync(CancellationToken cancellationToken = default)
+    {
         var completion = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
         Interlocked.Exchange(ref _registration, completion)?.TrySetResult(null);
         await MainThread.InvokeOnMainThreadAsync(UIApplication.SharedApplication.RegisterForRemoteNotifications);
@@ -41,8 +42,18 @@ public sealed partial class PushPlatform
     public async Task<bool> AreNotificationsAllowedAsync()
     {
         var settings = await UNUserNotificationCenter.Current.GetNotificationSettingsAsync();
-        // NotDetermined: not asked yet; the app asks at the next start.
-        return settings.AuthorizationStatus is not UNAuthorizationStatus.Denied;
+        return settings.AuthorizationStatus is UNAuthorizationStatus.Authorized or UNAuthorizationStatus.Provisional
+            or UNAuthorizationStatus.Ephemeral;
+    }
+
+    /// <summary>The app's notification settings (iOS 16+), else its settings page.</summary>
+    public void OpenSystemSettings()
+    {
+        var url = OperatingSystem.IsIOSVersionAtLeast(16)
+            ? UIApplication.OpenNotificationSettingsUrl.ToString()
+            : UIApplication.OpenSettingsUrlString.ToString();
+        MainThread.BeginInvokeOnMainThread(() =>
+            UIApplication.SharedApplication.OpenUrl(new NSUrl(url), new UIApplicationOpenUrlOptions(), null));
     }
 
     /// <summary>From AppDelegate: APNs handed out the device token.</summary>
