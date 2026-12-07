@@ -22,6 +22,7 @@ public class SettingsViewModelTests
     private readonly ISettingsStore _store = Substitute.For<ISettingsStore>();
     private readonly IThemeApplier _applier = Substitute.For<IThemeApplier>();
     private readonly IPushPlatform _pushPlatform = Substitute.For<IPushPlatform>();
+    private readonly InMemorySettingsStore _settings = new();
 
     private static readonly CurrentUser Jan = new()
     {
@@ -45,7 +46,7 @@ public class SettingsViewModelTests
         _api, new CurrentUserService(_api), _dialogs, _navigator, new ThemePreference(_store, _applier),
         new PushRegistration(_pushPlatform, _api,
             new AuthSession(new InMemoryTokenStore(), Substitute.For<ITokenRefresher>(), NullLogger<AuthSession>.Instance),
-            new InMemorySettingsStore(), NullLogger<PushRegistration>.Instance),
+            _settings, NullLogger<PushRegistration>.Instance),
         NullLogger<SettingsViewModel>.Instance);
 
     [TestMethod]
@@ -57,7 +58,8 @@ public class SettingsViewModelTests
 
         sut.NotificationToggles.Select(t => (t.Type, t.IsEnabled)).Should().Equal(("Orders", true), ("Quotes", false));
         sut.NotificationToggles[0].Title.Should().Be("Bestellingen voor jou");
-        sut.HasPushWarning.Should().BeFalse();
+        sut.Permission.Should().Be(PushPermission.Allowed);
+        sut.PushStatus.Should().Be(Texts.PushAllowed);
 
         // A reload keeps the same switches.
         var first = sut.NotificationToggles[0];
@@ -100,8 +102,7 @@ public class SettingsViewModelTests
 
         await sut.LoadCommand.ExecuteAsync(null);
 
-        sut.PushWarning.Should().Be(Texts.PushUnavailable);
-        sut.CanOpenSystemSettings.Should().BeFalse();
+        sut.PushUnavailable.Should().BeTrue();
         sut.NotificationToggles.Should().HaveCount(2);
     }
 
@@ -109,14 +110,52 @@ public class SettingsViewModelTests
     public async Task LoadAsync_NotificationsBlocked_OffersTheSystemSettings()
     {
         _pushPlatform.AreNotificationsAllowedAsync().Returns(false);
+        _settings.Set(PushRegistration.PermissionAskedKey, "true");
         var sut = CreateSut();
 
         await sut.LoadCommand.ExecuteAsync(null);
-        sut.OpenSystemSettingsCommand.Execute(null);
+        await sut.PushActionCommand.ExecuteAsync(null);
 
-        sut.PushWarning.Should().Be(Texts.PushBlocked);
-        sut.CanOpenSystemSettings.Should().BeTrue();
+        sut.Permission.Should().Be(PushPermission.Blocked);
+        sut.PushStatus.Should().Be(Texts.PushBlocked);
+        sut.PushActionText.Should().Be(Texts.PushOpenSettings);
+        sut.PushIcon.Should().Be(Icons.BellOff);
         _pushPlatform.Received(1).OpenSystemSettings();
+    }
+
+    [TestMethod]
+    public async Task PushAction_NotAskedYet_AsksAndRegisters()
+    {
+        _pushPlatform.AreNotificationsAllowedAsync().Returns(false);
+        _pushPlatform.RequestPermissionAsync().Returns(true);
+        _pushPlatform.GetTokenAsync(Arg.Any<CancellationToken>()).Returns("tok");
+        var sut = CreateSut();
+        await sut.LoadCommand.ExecuteAsync(null);
+        sut.PushActionText.Should().Be(Texts.PushAllow);
+
+        _pushPlatform.AreNotificationsAllowedAsync().Returns(true);
+        await sut.PushActionCommand.ExecuteAsync(null);
+
+        sut.Permission.Should().Be(PushPermission.Allowed);
+        _pushPlatform.DidNotReceive().OpenSystemSettings();
+        await _api.Received(1).RegisterDeviceAsync(Arg.Is<DeviceRegistration>(d => d.Token == "tok"), Arg.Any<CancellationToken>());
+    }
+
+    [TestMethod]
+    public async Task RefreshPermission_TurnedOnInTheSystemSettings_RegistersTheToken()
+    {
+        _pushPlatform.AreNotificationsAllowedAsync().Returns(false);
+        _pushPlatform.RequestPermissionAsync().Returns(true);
+        _pushPlatform.GetTokenAsync(Arg.Any<CancellationToken>()).Returns("tok");
+        _settings.Set(PushRegistration.PermissionAskedKey, "true");
+        var sut = CreateSut();
+        await sut.LoadCommand.ExecuteAsync(null);
+
+        _pushPlatform.AreNotificationsAllowedAsync().Returns(true);
+        await sut.RefreshPermissionAsync();
+
+        sut.Permission.Should().Be(PushPermission.Allowed);
+        await _api.Received(1).RegisterDeviceAsync(Arg.Any<DeviceRegistration>(), Arg.Any<CancellationToken>());
     }
 
     [TestMethod]

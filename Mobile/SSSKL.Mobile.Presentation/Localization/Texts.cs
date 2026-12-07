@@ -318,7 +318,10 @@ public static class Texts
     public static string SectionNotifications => "Pushmeldingen";
     public static string PushHint => "Kies waarvoor je een pushmelding krijgt. In Notificaties zie je ze altijd.";
     public static string PushUnavailable => "Pushmeldingen werken nog niet in deze versie van de app.";
+    public static string PushAllowed => "Meldingen staan aan op deze telefoon.";
     public static string PushBlocked => "Meldingen staan uit in de instellingen van je telefoon.";
+    public static string PushNotAsked => "Je hebt nog geen toestemming gegeven voor meldingen.";
+    public static string PushAllow => "Meldingen toestaan";
     public static string PushOpenSettings => "Instellingen openen";
     public static string PushSaveFailed => "Je meldingsinstelling kon niet worden opgeslagen.";
 

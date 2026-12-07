@@ -26,7 +26,8 @@ public class PushRegistrationTests
     {
         _platform.Platform.Returns("Android");
         _platform.IsAvailable.Returns(true);
-        _platform.RegisterAsync(Arg.Any<CancellationToken>()).Returns("tok-1");
+        _platform.RequestPermissionAsync().Returns(true);
+        _platform.GetTokenAsync(Arg.Any<CancellationToken>()).Returns("tok-1");
         _tokens = new InMemoryTokenStore(new TokenSet("access", "refresh"));
     }
 
@@ -46,21 +47,38 @@ public class PushRegistrationTests
     [TestMethod]
     public async Task Register_PermissionRefused_SendsNothing()
     {
-        _platform.RegisterAsync(Arg.Any<CancellationToken>()).Returns(default(string));
+        _platform.RequestPermissionAsync().Returns(false);
 
         await CreateSut().RegisterAsync(TestContext.CancellationToken);
 
+        await _platform.DidNotReceiveWithAnyArgs().GetTokenAsync(default);
         await _api.DidNotReceiveWithAnyArgs().RegisterDeviceAsync(default!, default);
     }
 
     [TestMethod]
-    public async Task Register_NoPushInThisBuild_DoesNotAsk()
+    public async Task Register_NoPushInThisBuild_StillAsksButGetsNoToken()
     {
         _platform.IsAvailable.Returns(false);
 
         await CreateSut().RegisterAsync(TestContext.CancellationToken);
 
-        await _platform.DidNotReceiveWithAnyArgs().RegisterAsync(default);
+        await _platform.Received(1).RequestPermissionAsync();
+        await _platform.DidNotReceiveWithAnyArgs().GetTokenAsync(default);
+    }
+
+    [TestMethod]
+    public async Task GetPermission_NotAllowed_IsNotAskedUntilTheAppAsked()
+    {
+        _platform.AreNotificationsAllowedAsync().Returns(false);
+        _platform.RequestPermissionAsync().Returns(false);
+        var sut = CreateSut();
+
+        (await sut.GetPermissionAsync()).Should().Be(PushPermission.NotAsked);
+        (await sut.RequestPermissionAsync()).Should().Be(PushPermission.Blocked);
+        (await sut.GetPermissionAsync()).Should().Be(PushPermission.Blocked);
+
+        _platform.AreNotificationsAllowedAsync().Returns(true);
+        (await sut.GetPermissionAsync()).Should().Be(PushPermission.Allowed);
     }
 
     [TestMethod]

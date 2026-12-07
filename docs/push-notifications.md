@@ -22,6 +22,8 @@ Every push is also an in-app notification (the Notificaties tab, `/notifications
 
 Users turn push off per type (not `General`) in the settings: the website's settings page and the app's native settings (`GET/PUT /api/v1/notifications/preferences`). The in-app notification is still created.
 
+The app asks for notification permission as soon as the tabs show after sign-in (also in an Android build without Firebase, which then gets no token). Its settings page shows whether notifications are allowed on the phone, with a button that asks for permission while that hasn't happened and otherwise opens the phone's notification settings for the app; the status is checked again when the app comes back from there.
+
 Thresholds are global settings (admin → Globale instellingen): `LowBalanceThreshold` (euro, default 5), `SaldoReminderThreshold` (euro, default 0: the weekly reminder goes to everyone whose saldo stays below it, e.g. -20 for only large debts) and `LowStockThreshold` (default 5).
 
 Event reminders and the weekly saldo reminder are sent by `ScheduledNotificationsService` in the API every 10 minutes (`SendScheduledNotificationsCommand`). Each reminder is marked before it is sent (`Event.ReminderSentOn`, `ApplicationUser.LowBalanceNotifiedOn`), so it goes out once. With more than one API instance, turn the scheduler off on all but one: `Notifications__Scheduler__Enabled=false`.

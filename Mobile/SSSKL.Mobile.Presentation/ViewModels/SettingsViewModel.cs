@@ -85,16 +85,32 @@ public sealed partial class SettingsViewModel(
     /// <summary>A switch per notification type; empty until loaded (or when loading failed).</summary>
     public ObservableCollection<NotificationToggleViewModel> NotificationToggles { get; } = [];
 
-    /// <summary>Why pushes won't arrive (no push in this build, or blocked in the system settings); empty when they will.</summary>
+    /// <summary>Whether this phone lets the app show notifications; null until checked.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasPushWarning))]
-    public partial string PushWarning { get; set; } = "";
+    [NotifyPropertyChangedFor(nameof(PushStatus), nameof(PushAllowed), nameof(PushIcon), nameof(PushActionText), nameof(HasPushStatus))]
+    public partial PushPermission? Permission { get; set; }
 
-    public bool HasPushWarning => PushWarning.Length > 0;
+    public bool HasPushStatus => Permission is not null;
 
-    /// <summary>The warning is about the system settings, which the button opens.</summary>
+    public bool PushAllowed => Permission == PushPermission.Allowed;
+
+    public string PushIcon => PushAllowed ? Icons.Bell : Icons.BellOff;
+
+    /// <summary>The permission check shown above the switches.</summary>
+    public string PushStatus => Permission switch
+    {
+        PushPermission.Allowed => Texts.PushAllowed,
+        PushPermission.Blocked => Texts.PushBlocked,
+        PushPermission.NotAsked => Texts.PushNotAsked,
+        _ => ""
+    };
+
+    /// <summary>Asks for permission while that hasn't happened, else opens the phone's notification settings.</summary>
+    public string PushActionText => Permission == PushPermission.NotAsked ? Texts.PushAllow : Texts.PushOpenSettings;
+
+    /// <summary>This build can't get a push token (an Android build without Firebase), so pushes won't arrive.</summary>
     [ObservableProperty]
-    public partial bool CanOpenSystemSettings { get; set; }
+    public partial bool PushUnavailable { get; set; }
 
     public bool IsDirty =>
         Normalize(Name) != _saved.Name || Normalize(Surname) != _saved.Surname || Normalize(PhoneNumber) != _saved.Phone;
@@ -159,22 +175,43 @@ public sealed partial class SettingsViewModel(
     private Task OpenAsync(string path) => navigator.OpenAsync(path);
 
     [RelayCommand]
-    private void OpenSystemSettings() => push.OpenSystemSettings();
+    private async Task PushActionAsync()
+    {
+        if (Permission != PushPermission.NotAsked)
+        {
+            push.OpenSystemSettings();
+            return;
+        }
+        // Asks, and registers the token when allowed.
+        await push.RegisterAsync();
+        await RefreshPermissionAsync();
+    }
+
+    /// <summary>Re-checks the permission; the page calls it when the app comes back from the system settings.</summary>
+    public async Task RefreshPermissionAsync()
+    {
+        var before = Permission;
+        PushUnavailable = !push.IsAvailable;
+        try
+        {
+            Permission = await push.GetPermissionAsync();
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Checking the notification permission failed");
+            return;
+        }
+        // Turned on in the system settings: the token can be registered now.
+        if (before is PushPermission.Blocked && Permission == PushPermission.Allowed)
+        {
+            await push.RegisterAsync();
+        }
+    }
 
     /// <summary>Loads the switches and whether pushes can arrive. Failures leave the switches out.</summary>
     public async Task LoadPushAsync()
     {
-        if (!push.IsAvailable)
-        {
-            PushWarning = Texts.PushUnavailable;
-            CanOpenSystemSettings = false;
-        }
-        else
-        {
-            var allowed = await push.AreNotificationsAllowedAsync();
-            PushWarning = allowed ? "" : Texts.PushBlocked;
-            CanOpenSystemSettings = !allowed;
-        }
+        await RefreshPermissionAsync();
 
         try
         {

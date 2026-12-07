@@ -22,27 +22,38 @@ public sealed partial class PushPlatform
 
     public bool IsAvailable => FirebaseReady.Value;
 
-    public async Task<string?> RegisterAsync(CancellationToken cancellationToken = default)
+    public async Task<bool> RequestPermissionAsync()
     {
-        if (!IsAvailable)
-        {
-            return null;
-        }
         EnsureChannel();
-        // Android 13+ asks; older versions allow notifications unless the user turned them off.
-        if (OperatingSystem.IsAndroidVersionAtLeast(33))
+        // Android 13+ asks (until the user refused twice); older versions allow notifications unless the user
+        // turned them off in the settings.
+        if (OperatingSystem.IsAndroidVersionAtLeast(33) && !await AreNotificationsAllowedAsync())
         {
-            var status = await MainThread.InvokeOnMainThreadAsync(Permissions.RequestAsync<Permissions.PostNotifications>);
-            if (status != PermissionStatus.Granted)
-            {
-                return null;
-            }
+            await MainThread.InvokeOnMainThreadAsync(Permissions.RequestAsync<Permissions.PostNotifications>);
         }
-        return await GetTokenAsync(cancellationToken);
+        return await AreNotificationsAllowedAsync();
     }
+
+    public Task<string?> GetTokenAsync(CancellationToken cancellationToken = default) =>
+        IsAvailable ? GetFirebaseTokenAsync(cancellationToken) : Task.FromResult<string?>(null);
 
     public Task<bool> AreNotificationsAllowedAsync() =>
         Task.FromResult(NotificationManagerCompat.From(MauiPlatform.AppContext)?.AreNotificationsEnabled() ?? false);
+
+    /// <summary>The app's notification settings (Android 8+), else its app info page.</summary>
+    public void OpenSystemSettings()
+    {
+        var context = MauiPlatform.AppContext;
+        if (!OperatingSystem.IsAndroidVersionAtLeast(26))
+        {
+            AppInfo.Current.ShowSettingsUI();
+            return;
+        }
+        var intent = new Intent(Android.Provider.Settings.ActionAppNotificationSettings);
+        intent.PutExtra(Android.Provider.Settings.ExtraAppPackage, context.PackageName);
+        intent.AddFlags(ActivityFlags.NewTask);
+        context.StartActivity(intent);
+    }
 
     private static bool InitializeFirebase()
     {
@@ -59,7 +70,7 @@ public sealed partial class PushPlatform
         }
     }
 
-    private static async Task<string?> GetTokenAsync(CancellationToken cancellationToken)
+    private static async Task<string?> GetFirebaseTokenAsync(CancellationToken cancellationToken)
     {
         var completion = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
         // The binding marks GetToken (and OnNewToken below) deprecated, but they are FCM's current API: there is no replacement.

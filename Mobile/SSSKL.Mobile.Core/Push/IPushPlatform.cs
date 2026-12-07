@@ -7,21 +7,24 @@ public interface IPushPlatform
     string Platform { get; }
 
     /// <summary>
-    /// False when this build can't receive push: an Android build without google-services.json, or an iOS
-    /// build without the push entitlement (while the Apple Developer account isn't there).
+    /// False when this build can't get a push token: an Android build without google-services.json. The app still
+    /// asks for notification permission, so the question isn't skipped in such builds.
     /// </summary>
     bool IsAvailable { get; }
 
     /// <summary>
-    /// Asks for permission to show notifications (once; the system remembers the answer) and returns the
-    /// device's push token, or null when it was refused or the push service couldn't be reached.
+    /// Asks for permission to show notifications (the system shows its question only while it hasn't been
+    /// answered) and returns whether notifications are allowed now.
     /// </summary>
-    Task<string?> RegisterAsync(CancellationToken cancellationToken = default);
+    Task<bool> RequestPermissionAsync();
+
+    /// <summary>The device's push token, or null when the push service couldn't be reached. Needs permission first.</summary>
+    Task<string?> GetTokenAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Whether the user allows the app's notifications in the system settings.</summary>
     Task<bool> AreNotificationsAllowedAsync();
 
-    /// <summary>Opens the app's page in the system settings, where notifications can be turned on.</summary>
+    /// <summary>Opens the app's notification settings in the system settings.</summary>
     void OpenSystemSettings();
 
     /// <summary>The push service replaced the token (it can rotate at any time).</summary>

@@ -7,13 +7,15 @@ using SSSKL.Mobile.Domain.Models;
 namespace SSSKL.Mobile.Core.Push;
 
 /// <summary>
-/// Keeps the API's copy of this device's push token in step with the signed-in user: registers it after
-/// sign-in and on every start (tokens rotate), re-registers a rotated token, and removes it on sign-out.
-/// Failures are logged; push is never worth an error message. Singleton.
+/// Asks for notification permission and keeps the API's copy of this device's push token in step with the
+/// signed-in user: registers it after sign-in and on every start (tokens rotate), re-registers a rotated token,
+/// and removes it on sign-out. Failures are logged; push is never worth an error message. Singleton.
 /// </summary>
 public sealed class PushRegistration
 {
     internal const string TokenKey = "push.token";
+    /// <summary>Set once the app has asked for permission: after that, "not allowed" means blocked.</summary>
+    internal const string PermissionAskedKey = "push.permissionAsked";
     private static readonly TimeSpan UnregisterTimeout = TimeSpan.FromSeconds(5);
 
     private readonly IPushPlatform _platform;
@@ -34,21 +36,39 @@ public sealed class PushRegistration
 
     public bool IsAvailable => _platform.IsAvailable;
 
-    /// <summary>Whether the system lets the app show notifications (false when this build has no push).</summary>
-    public async Task<bool> AreNotificationsAllowedAsync() => _platform.IsAvailable && await _platform.AreNotificationsAllowedAsync();
+    /// <summary>Whether the app may show notifications, and whether it has asked yet.</summary>
+    public async Task<PushPermission> GetPermissionAsync()
+    {
+        if (await _platform.AreNotificationsAllowedAsync())
+        {
+            return PushPermission.Allowed;
+        }
+        return _settings.Get(PermissionAskedKey) is null ? PushPermission.NotAsked : PushPermission.Blocked;
+    }
 
+    /// <summary>Shows the system's permission question (only while it is unanswered) and returns the outcome.</summary>
+    public async Task<PushPermission> RequestPermissionAsync()
+    {
+        _settings.Set(PermissionAskedKey, "true");
+        return await _platform.RequestPermissionAsync() ? PushPermission.Allowed : PushPermission.Blocked;
+    }
+
+    /// <summary>Opens the app's notification settings in the system settings.</summary>
     public void OpenSystemSettings() => _platform.OpenSystemSettings();
 
-    /// <summary>Asks for permission if needed and registers the token. Call when signed in.</summary>
+    /// <summary>
+    /// Asks for permission if needed and registers the token. Call when signed in. Asks even when this build
+    /// can't get a token, so the question comes at the first start either way.
+    /// </summary>
     public async Task RegisterAsync(CancellationToken cancellationToken = default)
     {
-        if (!_platform.IsAvailable)
-        {
-            return;
-        }
         try
         {
-            var token = await _platform.RegisterAsync(cancellationToken);
+            if (await RequestPermissionAsync() != PushPermission.Allowed || !_platform.IsAvailable)
+            {
+                return;
+            }
+            var token = await _platform.GetTokenAsync(cancellationToken);
             if (string.IsNullOrEmpty(token))
             {
                 return;
