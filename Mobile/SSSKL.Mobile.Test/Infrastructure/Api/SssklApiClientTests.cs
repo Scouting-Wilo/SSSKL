@@ -180,6 +180,71 @@ public class SssklApiClientTests
     }
 
     [TestMethod]
+    public async Task SubmitOrderAsync_SendsTheIdempotencyKey()
+    {
+        // Arrange
+        var handler = new StubHttpHandler((_, _) => StubHttpHandler.Json("""{"orderIds":[],"undoUntil":"2026-11-11T09:30:00Z"}"""));
+        var order = new OrderSubmit([Guid.NewGuid()], [Guid.NewGuid()], 1, false);
+
+        // Act
+        await CreateSut(handler).SubmitOrderAsync(order, "key-1", TestContext.CancellationToken);
+
+        // Assert
+        var (request, body) = handler.Requests.Single();
+        request.Headers.GetValues("Idempotency-Key").Should().Equal("key-1");
+        body.Should().Contain("\"amount\":1");
+    }
+
+    [TestMethod]
+    public async Task ProblemDetail_IsTheErrorMessage()
+    {
+        // Arrange: the API puts a message for the user in "detail" (e.g. a 409).
+        var handler = new StubHttpHandler((_, _) => StubHttpHandler.Json(
+            """{"title":"Conflict","status":409,"detail":"Onvoldoende saldo: Jan zou onder het minimum komen."}""", HttpStatusCode.Conflict));
+        var order = new OrderSubmit([Guid.NewGuid()], [Guid.NewGuid()], 1, false);
+
+        // Act
+        var act = () => CreateSut(handler).SubmitOrderAsync(order, null, TestContext.CancellationToken);
+
+        // Assert
+        var error = (await act.Should().ThrowAsync<ApiException>()).Which;
+        error.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        error.Message.Should().Be("Onvoldoende saldo: Jan zou onder het minimum komen.");
+        handler.Requests.Single().Request.Headers.Contains("Idempotency-Key").Should().BeFalse();
+    }
+
+    [TestMethod]
+    public async Task RequestOrderCorrectionAsync_PostsTheReason()
+    {
+        // Arrange
+        var id = Guid.NewGuid();
+        var handler = new StubHttpHandler((_, _) => StubHttpHandler.Json("{}"));
+
+        // Act
+        await CreateSut(handler).RequestOrderCorrectionAsync(id, "Niet besteld", TestContext.CancellationToken);
+
+        // Assert
+        var (request, body) = handler.Requests.Single();
+        request.Method.Should().Be(HttpMethod.Post);
+        request.RequestUri.Should().Be($"https://api.test/api/v1/Order/{id}/correction");
+        body.Should().Be("""{"reason":"Niet besteld"}""");
+    }
+
+    [TestMethod]
+    public async Task GetPersonalOrdersAsync_ReadsCanDeleteAndTheCorrectionStatus()
+    {
+        // Arrange
+        var handler = new StubHttpHandler((_, _) => StubHttpHandler.Json(
+            """{"items":[{"id":"6f9619ff-8b86-d011-b42d-00cf4fc964ff","productName":"Bier","amount":1,"paid":2,"createdOn":"2026-11-11T09:30:00","canDelete":false,"correctionStatus":"Pending"}],"totalCount":1}"""));
+
+        // Act
+        var page = await CreateSut(handler).GetPersonalOrdersAsync(0, 20, TestContext.CancellationToken);
+
+        // Assert
+        page.Items.Single().Should().Match<OrderItem>(o => o.CanDelete == false && o.CorrectionStatus == "Pending");
+    }
+
+    [TestMethod]
     public async Task MarkNotificationReadAsync_PostsToTheNotification()
     {
         // Arrange
@@ -449,7 +514,7 @@ public class SssklApiClientTests
         var handler = new StubHttpHandler((_, _) => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body) });
 
         // Act
-        var result = await CreateSut(handler).SubmitOrderAsync(AnOrder, TestContext.CancellationToken);
+        var result = await CreateSut(handler).SubmitOrderAsync(AnOrder, cancellationToken: TestContext.CancellationToken);
 
         // Assert
         result.Should().BeNull();
@@ -463,7 +528,7 @@ public class SssklApiClientTests
         var handler = new StubHttpHandler((_, _) => StubHttpHandler.Json($$"""{"orderIds":["{{id}}"],"undoUntil":"2026-12-06T20:02:00Z"}"""));
 
         // Act
-        var result = await CreateSut(handler).SubmitOrderAsync(AnOrder, TestContext.CancellationToken);
+        var result = await CreateSut(handler).SubmitOrderAsync(AnOrder, cancellationToken: TestContext.CancellationToken);
 
         // Assert
         result!.OrderIds.Should().Equal(id);

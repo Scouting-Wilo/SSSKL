@@ -9,7 +9,8 @@ public interface ISssklApi
     Task<CurrentUser> GetMeAsync(CancellationToken cancellationToken = default);
     Task<OrderInitialize> GetOrderInitializeAsync(CancellationToken cancellationToken = default);
     /// <summary>Places the order; returns what can be undone, or null from an API that doesn't say (older versions).</summary>
-    Task<OrderPlaced?> SubmitOrderAsync(OrderSubmit order, CancellationToken cancellationToken = default);
+    /// <param name="idempotencyKey">Sent as Idempotency-Key: the same key again returns the first result instead of charging twice.</param>
+    Task<OrderPlaced?> SubmitOrderAsync(OrderSubmit order, string? idempotencyKey = null, CancellationToken cancellationToken = default);
 
     /// <summary>Undoes orders you just placed (see <see cref="OrderPlaced.UndoUntil"/>); the saldo is refunded.</summary>
     Task UndoOrdersAsync(IReadOnlyList<Guid> orderIds, CancellationToken cancellationToken = default);
@@ -66,6 +67,9 @@ public interface ISssklApi
 
     /// <summary>Deletes one of your own orders (admins: any order); the saldo is refunded.</summary>
     Task DeleteOrderAsync(Guid id, CancellationToken cancellationToken = default);
+
+    /// <summary>Asks an admin to take back one of your orders that you can no longer delete yourself.</summary>
+    Task RequestOrderCorrectionAsync(Guid orderId, string reason, CancellationToken cancellationToken = default);
 
     Task<Page<TopUpItem>> GetPersonalTopUpsAsync(int skip, int take, CancellationToken cancellationToken = default);
 

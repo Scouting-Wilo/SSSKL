@@ -391,6 +391,46 @@ traces
 | order by timestamp desc
 ```
 
+### Security alert emails that failed
+
+Members get an email when their password, email address, 2FA or passkeys change. A failure doesn't fail the change itself.
+
+```kusto
+traces
+| where timestamp > ago(7d)
+| where message startswith "Sending the" and message has "security alert failed"
+| project timestamp, Alert = tostring(customDimensions.Alert), message
+| order by timestamp desc
+```
+
+### Orders: retried requests and refusals
+
+A repeated `Idempotency-Key` returns the first result instead of charging again; a 409 on `POST /api/v1/order` is
+usually the minimum saldo (`MinimumSaldo` global setting).
+
+```kusto
+union
+    (traces
+     | where message == "Order request repeated with the same idempotency key; returning the first result"
+     | summarize Count = count() by Kind = "retried", bin(timestamp, 1d)),
+    (requests
+     | where name has "POST" and url has "/api/v1/order" and resultCode == "409"
+     | summarize Count = count() by Kind = "refused (409)", bin(timestamp, 1d))
+| order by timestamp desc
+```
+
+### Order correction requests
+
+```kusto
+requests
+| where timestamp > ago(30d)
+| where url matches regex @"/api/v1/order/[0-9a-fA-F-]+/correction$" or url has "/api/v1/order/corrections/"
+| extend Action = case(url endswith "/correction", "requested", url endswith "/approve", "approved", url endswith "/reject", "rejected", "other")
+| where Action != "other"
+| summarize Count = count() by Action, bin(timestamp, 1d)
+| order by timestamp desc
+```
+
 ---
 
 ## Dependencies

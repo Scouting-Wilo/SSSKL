@@ -3,6 +3,10 @@ import { CommonModule, CurrencyPipe, DatePipe } from '@angular/common';
 import { TableModule, TableLazyLoadEvent, Table } from 'primeng/table';
 import { ButtonModule } from 'primeng/button';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
+import { DialogModule } from 'primeng/dialog';
+import { TagModule } from 'primeng/tag';
+import { TextareaModule } from 'primeng/textarea';
+import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { OrderService } from './services/order.service';
 import { OrderDto } from '../../core/models/order.model';
@@ -16,7 +20,8 @@ import { MonthlySpendingComponent } from './monthly-spending/monthly-spending.co
 @Component({
   selector: 'app-personal-orders',
   standalone: true,
-  imports: [CommonModule, TableModule, ButtonModule, DatePipe, CurrencyPipe, ConfirmDialogModule, CardModule, MonthlySpendingComponent],
+  imports: [CommonModule, TableModule, ButtonModule, DatePipe, CurrencyPipe, ConfirmDialogModule, CardModule, MonthlySpendingComponent,
+    DialogModule, TagModule, TextareaModule, ReactiveFormsModule],
   providers: [ConfirmationService],
   template: `
     <p-confirm-dialog />
@@ -60,15 +65,33 @@ import { MonthlySpendingComponent } from './monthly-spending/monthly-spending.co
             <td [attr.data-label]="ls.t().amount">{{ order.amount }}x</td>
             <td class="font-medium text-primary" [attr.data-label]="ls.t().price">{{ order.paid | currency: 'EUR' }}</td>
             <td [attr.data-label]="ls.t().actions">
-              <p-button
-                icon="pi pi-trash"
-                [rounded]="true"
-                [text]="true"
-                severity="danger"
-                [loading]="deletingOrderId() === order.id"
-                (onClick)="onDeleteClick(order)"
-                [ariaLabel]="ls.t().delete"
-              />
+              @if (order.correctionStatus === 'Pending') {
+                <p-tag severity="info" icon="pi pi-clock" [value]="ls.t().correction_pending" />
+              } @else if (order.canDelete !== false) {
+                <p-button
+                  icon="pi pi-trash"
+                  [rounded]="true"
+                  [text]="true"
+                  severity="danger"
+                  [loading]="deletingOrderId() === order.id"
+                  (onClick)="onDeleteClick(order)"
+                  [ariaLabel]="ls.t().delete"
+                />
+              } @else {
+                <div class="flex flex-wrap items-center gap-2">
+                  @if (order.correctionStatus === 'Rejected') {
+                    <p-tag severity="secondary" [value]="ls.t().correction_rejected" />
+                  }
+                  <p-button
+                    icon="pi pi-flag"
+                    [label]="ls.t().order_wrong"
+                    [text]="true"
+                    size="small"
+                    (onClick)="openCorrection(order)"
+                    [ariaLabel]="ls.translate('order_wrong_aria', { product: order.productName })"
+                  />
+                </div>
+              }
             </td>
           </tr>
         </ng-template>
@@ -79,6 +102,25 @@ import { MonthlySpendingComponent } from './monthly-spending/monthly-spending.co
         </ng-template>
       </p-table>
     </p-card>
+
+    <p-dialog [header]="ls.t().correction_title" [modal]="true" [visible]="!!correctionOrder()" (visibleChange)="!$event && closeCorrection()"
+      [style]="{ width: '32rem' }" [breakpoints]="{ '640px': '95vw' }" [draggable]="false">
+      @if (correctionOrder(); as order) {
+        <p class="mt-0 text-surface-600 dark:text-surface-300">{{ ls.t().correction_intro }}</p>
+        <p class="font-medium">{{ ls.translate('correction_order', { amount: order.amount, product: order.productName, date: (order.createdOn | date: 'dd-MM-yyyy HH:mm') ?? '' }) }}</p>
+        <label for="correction-reason" class="block mb-2 font-medium">{{ ls.t().correction_reason }}</label>
+        <textarea pTextarea id="correction-reason" [formControl]="correctionReason" [rows]="4" [autoResize]="true" maxlength="500"
+          class="w-full" [attr.aria-invalid]="correctionReason.invalid && correctionReason.touched"
+          aria-describedby="correction-reason-error"></textarea>
+        @if (correctionReason.invalid && correctionReason.touched) {
+          <small id="correction-reason-error" class="text-red-600 dark:text-red-400">{{ ls.t().correction_reason_required }}</small>
+        }
+      }
+      <ng-template #footer>
+        <p-button [label]="ls.t().cancel" [text]="true" (onClick)="closeCorrection()" />
+        <p-button [label]="ls.t().correction_send" icon="pi pi-send" [loading]="sendingCorrection()" (onClick)="sendCorrection()" />
+      </ng-template>
+    </p-dialog>
   `,
   styles: ``,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -97,6 +139,48 @@ export default class PersonalOrdersComponent {
   totalRecords = signal<number>(0);
   loading = signal<boolean>(false);
   deletingOrderId = signal<string | null>(null);
+
+  /** The order the "Klopt niet" dialog is open for. */
+  correctionOrder = signal<OrderDto | null>(null);
+  sendingCorrection = signal(false);
+  readonly correctionReason = new FormControl('', {
+    nonNullable: true,
+    validators: [Validators.required, Validators.maxLength(500), Validators.pattern(/\S/)]
+  });
+
+  openCorrection(order: OrderDto) {
+    this.correctionReason.reset('');
+    this.correctionOrder.set(order);
+  }
+
+  closeCorrection() {
+    this.correctionOrder.set(null);
+  }
+
+  sendCorrection() {
+    const order = this.correctionOrder();
+    if (!order) return;
+    if (this.correctionReason.invalid) {
+      this.correctionReason.markAsTouched();
+      return;
+    }
+
+    this.sendingCorrection.set(true);
+    this.orderService.requestCorrection(order.id, this.correctionReason.value.trim())
+      .pipe(finalize(() => this.sendingCorrection.set(false)))
+      .subscribe({
+        next: () => {
+          this.messageService.add({ severity: 'success', summary: this.ls.t().success, detail: this.ls.t().correction_sent });
+          this.orders.update(list => list.map(o => o.id === order.id ? { ...o, correctionStatus: 'Pending' } : o));
+          this.closeCorrection();
+        },
+        error: (err) => {
+          console.error('Failed to request a correction', err);
+          const detail = err?.status === 409 && typeof err.error?.detail === 'string' ? err.error.detail : this.ls.t().error;
+          this.messageService.add({ severity: 'error', summary: this.ls.t().error, detail });
+        }
+      });
+  }
 
   loadOrders(event: TableLazyLoadEvent) {
     this.loading.set(true);

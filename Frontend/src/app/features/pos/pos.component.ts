@@ -1,5 +1,6 @@
 import { Component, ChangeDetectionStrategy, DOCUMENT, ElementRef, inject, signal, computed, effect, viewChild, OnDestroy, OnInit, LOCALE_ID } from '@angular/core';
 import { CurrencyPipe } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { MessageService } from 'primeng/api';
 import { SkeletonModule } from 'primeng/skeleton';
 import { OrderService } from '../orders/services/order.service';
@@ -10,6 +11,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { LanguageService } from '../../core/services/language.service';
 import { AchievementPopupService } from '../achievements/services/achievement-popup.service';
 import { ResolveApiUrlPipe } from '../../shared/pipes/resolve-api-url.pipe';
+import { newRequestId } from '../../shared/utils/request-id';
 
 /** Show the people search field once the list no longer fits comfortably on a phone screen. */
 const USER_SEARCH_THRESHOLD = 6;
@@ -380,6 +382,11 @@ export default class PosComponent implements OnInit, OnDestroy {
 
   readonly isLoading = signal(true);
   readonly isSubmitting = signal(false);
+  /**
+   * The Idempotency-Key of an order that may or may not have arrived (no answer, or a server error). Sending the
+   * same order again reuses it, so the API charges once; any other order gets a new key.
+   */
+  private pendingRequest: { fingerprint: string; key: string } | null = null;
   readonly isUndoing = signal(false);
 
   /** The order that was just placed, while it can still be undone from here. */
@@ -531,13 +538,20 @@ export default class PosComponent implements OnInit, OnDestroy {
 
     this.isSubmitting.set(true);
 
-    this.orderService.submit({
+    const order = {
       products: this.selectedProducts(),
       users: this.selectedUsers(),
       amount: this.amount(),
       split: this.split() && this.selectedUsers().length > 1
-    }).subscribe({
+    };
+    const fingerprint = JSON.stringify([[...order.products].sort(), [...order.users].sort(), order.amount, order.split]);
+    if (this.pendingRequest?.fingerprint !== fingerprint) {
+      this.pendingRequest = { fingerprint, key: newRequestId() };
+    }
+
+    this.orderService.submit(order, this.pendingRequest.key).subscribe({
       next: (placed) => {
+        this.pendingRequest = null;
         this.messageService.add({ severity: 'success', summary: this.ls.t().success, detail: this.ls.t().order_placed });
         this.offerUndo(placed, this.orderLabel());
         this.authService.refreshCurrentUser();
@@ -552,8 +566,13 @@ export default class PosComponent implements OnInit, OnDestroy {
         this.split.set(false);
         this.userQuery.set('');
       },
-      error: (err) => {
-        this.messageService.add({ severity: 'error', summary: this.ls.t().error, detail: this.ls.t().order_failed });
+      error: (err: HttpErrorResponse) => {
+        // Only a lost or failed answer may have been placed after all; a refusal (4xx) wasn't.
+        if (err.status > 0 && err.status < 500) {
+          this.pendingRequest = null;
+        }
+        const detail = err.status === 409 && typeof err.error?.detail === 'string' ? err.error.detail : this.ls.t().order_failed;
+        this.messageService.add({ severity: 'error', summary: this.ls.t().error, detail });
         this.isSubmitting.set(false);
         console.error(err);
       }

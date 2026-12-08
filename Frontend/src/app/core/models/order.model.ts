@@ -42,6 +42,36 @@ export interface OrderDto {
   amount: number;
   paid: number;
   profilePictureUrl?: string;
+  /** Personal orders only: whether you can still delete it yourself; otherwise ask for a correction. Older APIs leave it out. */
+  canDelete?: boolean | null;
+  /** Personal orders only: the latest correction request for this order. */
+  correctionStatus?: OrderCorrectionStatus | null;
+}
+
+export type OrderCorrectionStatus = 'Pending' | 'Approved' | 'Rejected';
+
+/** A member's request to take back an order, as admins see it. */
+export interface OrderCorrectionDto {
+  id: string;
+  createdOn: string;
+  /** Null once the order is deleted. */
+  orderId?: string | null;
+  orderCreatedOn: string;
+  productName: string;
+  amount: number;
+  paid: number;
+  userId: string;
+  userFullName: string;
+  reason: string;
+  status: OrderCorrectionStatus;
+  handledOn?: string | null;
+  handledByFullName?: string | null;
+  adminNote?: string | null;
+}
+
+export interface PaginatedOrderCorrections {
+  items: OrderCorrectionDto[];
+  totalCount: number;
 }
 
 export interface PaginatedOrders {

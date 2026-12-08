@@ -11,7 +11,13 @@ public interface IOrderRepository
     public Task<IList<Order>> GetPersonal(string username, int skip, int take);
     public Task<IList<Order>> GetPersonal(string username);
     public Task<IEnumerable<Order>> GetLatest(int take = 10);
-    public Task CreateRange(IEnumerable<Order> orders);
+    /// <summary>
+    /// Saves the orders and lowers saldo and tracked stock, in one transaction. Returns false, and saves nothing,
+    /// when <see cref="OrderCreateOptions.RequestKey"/> was already stored (a concurrent retry of the same request).
+    /// </summary>
+    public Task<bool> CreateRange(IEnumerable<Order> orders, OrderCreateOptions? options = null);
+    /// <summary>A stored idempotency key, or null.</summary>
+    public Task<OrderRequestKey?> GetRequestKey(string key);
     public Task<Order> GetById(Guid id);
     public Task Delete(Guid id);
     /// <summary>The orders with these ids, with their user; unknown ids are left out.</summary>

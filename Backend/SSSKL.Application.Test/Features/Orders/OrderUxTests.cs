@@ -28,6 +28,7 @@ public class OrderUxTests
     private IUserStatRepository _userStats = null!;
     private IApplicationUserRepository _users = null!;
     private IUserNotifier _notifier = null!;
+    private IGlobalSettingRepository _settings = null!;
 
     [TestInitialize]
     public void Init()
@@ -37,10 +38,11 @@ public class OrderUxTests
         _userStats = Substitute.For<IUserStatRepository>();
         _users = Substitute.For<IApplicationUserRepository>();
         _notifier = Substitute.For<IUserNotifier>();
+        _settings = Substitute.For<IGlobalSettingRepository>();
     }
 
     private Task Undo(IList<Guid> ids, string userId, bool isAdmin = false, bool notifyOthers = true) =>
-        new UndoOrdersHandler(_orders, _userStats, _users, _notifier, _time, NullLogger<UndoOrdersHandler>.Instance)
+        new UndoOrdersHandler(_orders, _userStats, _users, _notifier, _settings, _time, NullLogger<UndoOrdersHandler>.Instance)
             .Handle(new UndoOrdersCommand(ids, userId, isAdmin, notifyOthers), CancellationToken.None);
 
     private static Order OrderFor(string userId, string? placedById, DateTime createdOn) => new()
@@ -68,9 +70,10 @@ public class OrderUxTests
         products.GetByIds(Arg.Any<IEnumerable<Guid>>()).Returns(new List<Product> { product });
         users.GetByIds(Arg.Any<IEnumerable<string>>()).Returns(new List<ApplicationUser> { a, b });
         IList<Order>? created = null;
-        await orders.CreateRange(Arg.Do<IEnumerable<Order>>(o => created = o.ToList()));
+        await orders.CreateRange(Arg.Do<IEnumerable<Order>>(o => created = o.ToList()), Arg.Any<OrderCreateOptions?>());
         var sut = new CreateOrderHandler(orders, products, users, Substitute.For<IPurchaseNotifier>(), Substitute.For<IUserNotifier>(),
-            Substitute.For<IDomainEventDispatcher>(), Substitute.For<IPushWarnings>(), NullLogger<CreateOrderHandler>.Instance);
+            Substitute.For<IDomainEventDispatcher>(), Substitute.For<IPushWarnings>(), Substitute.For<IGlobalSettingRepository>(),
+            NullLogger<CreateOrderHandler>.Instance);
         var dto = new OrderSubmitDto { Products = [product.Id], Users = [Guid.NewGuid(), Guid.NewGuid()], Amount = 1 };
 
         var result = await sut.Handle(new CreateOrderCommand(dto, null, "kiosk-id"), CancellationToken.None);
@@ -89,14 +92,21 @@ public class OrderUxTests
     {
         var placedForOther = OrderFor("other", "me", Now.AddSeconds(-30));
         var tooOld = OrderFor("other", "me", Now - OrderUndo.Window - TimeSpan.FromSeconds(1));
-        var own = OrderFor("me", null, Now.AddDays(-10));
+        var own = OrderFor("me", null, Now.AddHours(-10));
+        var ownOld = OrderFor("me", null, Now.AddDays(-2));
         var someoneElses = OrderFor("other", "third", Now);
+        var day = TimeSpan.FromHours(24);
 
-        OrderUndo.CanUndo(placedForOther, "me", false, Now).Should().BeTrue();
-        OrderUndo.CanUndo(tooOld, "me", false, Now).Should().BeFalse();
-        OrderUndo.CanUndo(own, "me", false, Now).Should().BeTrue();
-        OrderUndo.CanUndo(someoneElses, "me", false, Now).Should().BeFalse();
-        OrderUndo.CanUndo(someoneElses, "admin", true, Now).Should().BeTrue();
+        OrderUndo.CanUndo(placedForOther, "me", false, Now, day).Should().BeTrue();
+        OrderUndo.CanUndo(tooOld, "me", false, Now, day).Should().BeFalse();
+        OrderUndo.CanUndo(own, "me", false, Now, day).Should().BeTrue();
+        OrderUndo.CanUndo(ownOld, "me", false, Now, day).Should().BeFalse();
+        OrderUndo.CanUndo(ownOld, "admin", true, Now, day).Should().BeTrue();
+        OrderUndo.CanUndo(someoneElses, "me", false, Now, day).Should().BeFalse();
+        OrderUndo.CanUndo(someoneElses, "admin", true, Now, day).Should().BeTrue();
+        // With no self-delete window, your own order still has the short undo.
+        OrderUndo.CanUndo(OrderFor("me", "me", Now.AddSeconds(-30)), "me", false, Now, TimeSpan.Zero).Should().BeTrue();
+        OrderUndo.CanUndo(own, "me", false, Now, TimeSpan.Zero).Should().BeFalse();
     }
 
     [TestMethod]

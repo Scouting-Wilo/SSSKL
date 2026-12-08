@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
+using SSSKL.Contracts.Services;
 using SSSKL.Domain.Constants;
 using SSSKL.Web.Test.Integration.Infrastructure;
 using SSSKL.Web.Test.Integration.Infrastructure.Fakes;
@@ -129,6 +130,7 @@ public class IdentityIntegrationTests : IntegrationTestBase
 
         var reset = await client.PostAsJsonAsync("/api/v1/identity/resetPassword", new { email = user.Email, resetCode, newPassword = NewPassword }, CT);
         reset.StatusCode.Should().Be(HttpStatusCode.OK, await Describe(reset));
+        Factory.Emails.LastFor(user.Email!, nameof(SecurityAlert.PasswordReset)).Should().NotBeNull("the owner hears about a reset");
 
         (await LoginRequestAsync(user.UserName!, Password)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         (await LoginRequestAsync(user.UserName!, NewPassword)).StatusCode.Should().Be(HttpStatusCode.OK);
@@ -186,6 +188,32 @@ public class IdentityIntegrationTests : IntegrationTestBase
 
         logout.StatusCode.Should().Be(HttpStatusCode.OK);
         (await client.GetAsync("/api/v1/applicationuser/me", CT)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [TestMethod]
+    public async Task ChangePassword_EmailsASecurityAlert()
+    {
+        var user = await CreateUserAsync(Roles.User);
+        var client = await LoginAsync(user);
+
+        var response = await client.PostAsJsonAsync("/api/v1/identity/manage/info",
+            new { oldPassword = Password, newPassword = NewPassword }, CT);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await Describe(response));
+        Factory.Emails.LastFor(user.Email!, nameof(SecurityAlert.PasswordChanged)).Should().NotBeNull();
+    }
+
+    [TestMethod]
+    public async Task WrongOldPassword_SendsNoSecurityAlert()
+    {
+        var user = await CreateUserAsync(Roles.User);
+        var client = await LoginAsync(user);
+
+        var response = await client.PostAsJsonAsync("/api/v1/identity/manage/info",
+            new { oldPassword = "Wr0ng-P@ssword!", newPassword = NewPassword }, CT);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        Factory.Emails.LastFor(user.Email!, nameof(SecurityAlert.PasswordChanged)).Should().BeNull();
     }
 
     [TestMethod]

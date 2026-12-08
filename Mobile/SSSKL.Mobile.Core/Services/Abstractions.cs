@@ -63,6 +63,8 @@ public interface IUserDialogs
     Task<bool> ConfirmAsync(string title, string message, string accept, string cancel);
     /// <summary>An action sheet; returns the chosen button's text, or null when cancelled.</summary>
     Task<string?> ActionSheetAsync(string? title, string cancel, string? destruction, params string[] buttons);
+    /// <summary>Asks for a line of text; returns null when cancelled.</summary>
+    Task<string?> PromptAsync(string title, string message, string accept, string cancel, string placeholder, int maxLength);
 }
 
 /// <summary>The system share sheet (MAUI Share in the app).</summary>

@@ -27,6 +27,7 @@ public class OrderCommandHandlerTests
     private IDomainEventDispatcher _mockEventDispatcher = null!;
     private IUserStatRepository _mockUserStatRepository = null!;
     private IPushWarnings _pushWarnings = null!;
+    private IGlobalSettingRepository _settings = null!;
     private CreateOrderHandler _createSut = null!;
     private DeleteOrderHandler _deleteSut = null!;
 
@@ -41,6 +42,7 @@ public class OrderCommandHandlerTests
         _mockEventDispatcher = Substitute.For<IDomainEventDispatcher>();
         _mockUserStatRepository = Substitute.For<IUserStatRepository>();
         _pushWarnings = Substitute.For<IPushWarnings>();
+        _settings = Substitute.For<IGlobalSettingRepository>();
         _createSut = new CreateOrderHandler(
             _mockOrderRepository,
             _productRepository,
@@ -49,8 +51,9 @@ public class OrderCommandHandlerTests
             _userNotifier,
             _mockEventDispatcher,
             _pushWarnings,
+            _settings,
             NullLogger<CreateOrderHandler>.Instance);
-        _deleteSut = new DeleteOrderHandler(_mockOrderRepository, _mockUserStatRepository);
+        _deleteSut = new DeleteOrderHandler(_mockOrderRepository, _mockUserStatRepository, _settings, TimeProvider.System);
     }
 
     private Task Create(OrderSubmitDto dto, string? actingUserId) =>
@@ -174,7 +177,7 @@ public class OrderCommandHandlerTests
         await _mockOrderRepository.Received(1).CreateRange(Arg.Is<IEnumerable<Order>>(
             orders => orders.Count() == 1 &&
                       orders.First().ProductNaam == product.Name &&
-                      orders.First().Paid == product.Price));
+                      orders.First().Paid == product.Price), Arg.Any<OrderCreateOptions?>());
         await _purchaseNotifier.Received(1).NotifyUserPurchaseAsync(Arg.Any<UserPurchaseEvent>());
         await _mockEventDispatcher.Received(1).DispatchAsync(Arg.Any<OrderPlacedEvent>());
     }
@@ -206,7 +209,7 @@ public class OrderCommandHandlerTests
 
         // Assert
         await act.Should().NotThrowAsync();
-        await _mockOrderRepository.Received(1).CreateRange(Arg.Any<IEnumerable<Order>>());
+        await _mockOrderRepository.Received(1).CreateRange(Arg.Any<IEnumerable<Order>>(), Arg.Any<OrderCreateOptions?>());
         await _mockEventDispatcher.Received(2).DispatchAsync(Arg.Any<OrderPlacedEvent>());
     }
 
@@ -232,7 +235,7 @@ public class OrderCommandHandlerTests
         // Assert
         // Decimal.Round(9.99 / 2, 2, ToPositiveInfinity) = 5.00
         await _mockOrderRepository.Received(1).CreateRange(Arg.Is<IEnumerable<Order>>(
-            orders => orders.Count() == 2 && orders.All(o => o.Paid == 5.00m)));
+            orders => orders.Count() == 2 && orders.All(o => o.Paid == 5.00m)), Arg.Any<OrderCreateOptions?>());
     }
 
     [TestMethod]
@@ -256,7 +259,7 @@ public class OrderCommandHandlerTests
 
         // Assert
         await _mockOrderRepository.Received(1).CreateRange(Arg.Is<IEnumerable<Order>>(
-            orders => orders.Count() == 2 && orders.All(o => o.Paid == 2.50m)));
+            orders => orders.Count() == 2 && orders.All(o => o.Paid == 2.50m)), Arg.Any<OrderCreateOptions?>());
         await _purchaseNotifier.Received(2).NotifyUserPurchaseAsync(Arg.Any<UserPurchaseEvent>());
         await _mockEventDispatcher.Received(2).DispatchAsync(Arg.Any<OrderPlacedEvent>());
     }
@@ -278,7 +281,7 @@ public class OrderCommandHandlerTests
 
         // Assert
         await act.Should().ThrowAsync<NotFoundException>().WithMessage("Product not found");
-        await _mockOrderRepository.DidNotReceiveWithAnyArgs().CreateRange(null!);
+        await _mockOrderRepository.DidNotReceiveWithAnyArgs().CreateRange(null!, null);
     }
 
     [TestMethod]
@@ -300,7 +303,7 @@ public class OrderCommandHandlerTests
 
         // Assert
         await act.Should().ThrowAsync<NotFoundException>().WithMessage("ApplicationUser not found");
-        await _mockOrderRepository.DidNotReceiveWithAnyArgs().CreateRange(null!);
+        await _mockOrderRepository.DidNotReceiveWithAnyArgs().CreateRange(null!, null);
     }
 
     [TestMethod]

@@ -32,6 +32,8 @@ namespace SSSKL.Infrastructure.Persistence
         public DbSet<Quote> Quote { get; set; } = default!;
         public DbSet<QuoteAuthor> QuoteAuthor { get; set; } = default!;
         public DbSet<QuoteVote> QuoteVote { get; set; } = default!;
+        public DbSet<OrderCorrection> OrderCorrection { get; set; } = default!;
+        public DbSet<OrderRequestKey> OrderRequestKey { get; set; } = default!;
 
         protected override void OnModelCreating(ModelBuilder builder)
         {
@@ -323,6 +325,44 @@ namespace SSSKL.Infrastructure.Persistence
                     .WithMany()
                     .HasForeignKey(t => t.UserId)
                     .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            builder.Entity<OrderCorrection>(entity =>
+            {
+                entity.Property(c => c.UserId).IsRequired();
+                entity.Property(c => c.Reason).HasMaxLength(500).IsRequired();
+                entity.Property(c => c.AdminNote).HasMaxLength(500);
+                entity.Property(c => c.Paid).HasColumnType("decimal(18,2)");
+                entity.Property(c => c.CreatedOn)
+                    .HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+                entity.HasIndex(c => new { c.Status, c.CreatedOn });
+                entity.HasIndex(c => c.OrderId);
+                // Deleting the order (approval, or an admin by hand) keeps the request as history:
+                // OrderRepository.Delete clears OrderId first. Not SET NULL in the database, because SQL Server
+                // refuses it next to the cascade from users to orders and to these requests.
+                entity.HasOne(c => c.Order)
+                    .WithMany()
+                    .HasForeignKey(c => c.OrderId)
+                    .OnDelete(DeleteBehavior.ClientSetNull);
+                entity.HasOne(c => c.User)
+                    .WithMany()
+                    .HasForeignKey(c => c.UserId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                // SQL Server refuses a second cascade path to the users table.
+                entity.HasOne(c => c.HandledBy)
+                    .WithMany()
+                    .HasForeignKey(c => c.HandledById)
+                    .OnDelete(DeleteBehavior.NoAction);
+            });
+
+            builder.Entity<OrderRequestKey>(entity =>
+            {
+                entity.HasKey(k => k.Key);
+                // A user id (36) plus the client's key (at most 100, checked by the controller).
+                entity.Property(k => k.Key).HasMaxLength(200);
+                entity.Property(k => k.RequestHash).HasMaxLength(64).IsRequired();
+                entity.Property(k => k.Result).IsRequired();
+                entity.HasIndex(k => k.CreatedOn);
             });
 
             builder.Entity<NotificationPreference>(entity =>

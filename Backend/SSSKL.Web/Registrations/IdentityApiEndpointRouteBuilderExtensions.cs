@@ -21,6 +21,7 @@ using Microsoft.OpenApi;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Configuration;
+using SSSKL.Contracts.Services;
 using SSSKL.Domain.Constants;
 using SSSKL.Domain.Entities;
 
@@ -217,11 +218,18 @@ public static class IdentityApiEndpointRouteBuilderExtensions
             {
                 // As with Identity UI, email and user name are one and the same. So when we update the email,
                 // we need to update the user name.
+                var previousEmail = user.Email;
                 result = await userManager.ChangeEmailAsync(user, changedEmail, code);
 
                 if (result.Succeeded)
                 {
                     result = await userManager.SetUserNameAsync(user, changedEmail);
+                }
+
+                if (result.Succeeded && !string.Equals(previousEmail, changedEmail, StringComparison.OrdinalIgnoreCase))
+                {
+                    // To the old address: that's where the real owner reads mail if someone else changed it.
+                    await SecurityAlerts.SendAsync(sp, user, SecurityAlert.EmailChanged, previousEmail);
                 }
             }
 
@@ -307,6 +315,7 @@ public static class IdentityApiEndpointRouteBuilderExtensions
                 return CreateValidationProblem(result);
             }
 
+            await SecurityAlerts.SendAsync(sp, user, SecurityAlert.PasswordReset);
             return TypedResults.Ok();
         });
 
@@ -321,6 +330,8 @@ public static class IdentityApiEndpointRouteBuilderExtensions
             {
                 return TypedResults.NotFound();
             }
+
+            var wasEnabled = await userManager.GetTwoFactorEnabledAsync(user);
 
             if (tfaRequest.Enable == true)
             {
@@ -366,6 +377,16 @@ public static class IdentityApiEndpointRouteBuilderExtensions
                 await signInManager.ForgetTwoFactorClientAsync();
             }
 
+            var isEnabled = await userManager.GetTwoFactorEnabledAsync(user);
+            if (isEnabled != wasEnabled)
+            {
+                await SecurityAlerts.SendAsync(sp, user, isEnabled ? SecurityAlert.TwoFactorEnabled : SecurityAlert.TwoFactorDisabled);
+            }
+            else if (tfaRequest.ResetRecoveryCodes && recoveryCodes is not null)
+            {
+                await SecurityAlerts.SendAsync(sp, user, SecurityAlert.RecoveryCodesReset);
+            }
+
             var key = await userManager.GetAuthenticatorKeyAsync(user);
             if (string.IsNullOrEmpty(key))
             {
@@ -383,7 +404,7 @@ public static class IdentityApiEndpointRouteBuilderExtensions
                 SharedKey = key,
                 RecoveryCodes = recoveryCodes,
                 RecoveryCodesLeft = recoveryCodes?.Length ?? await userManager.CountRecoveryCodesAsync(user),
-                IsTwoFactorEnabled = await userManager.GetTwoFactorEnabledAsync(user),
+                IsTwoFactorEnabled = isEnabled,
                 IsMachineRemembered = await signInManager.IsTwoFactorClientRememberedAsync(user),
             });
         });
@@ -427,6 +448,8 @@ public static class IdentityApiEndpointRouteBuilderExtensions
                 {
                     return CreateValidationProblem(changePasswordResult);
                 }
+
+                await SecurityAlerts.SendAsync(sp, user, SecurityAlert.PasswordChanged);
             }
 
             if (!string.IsNullOrEmpty(infoRequest.NewEmail))
@@ -508,8 +531,9 @@ public static class IdentityApiEndpointRouteBuilderExtensions
              var passkeyResult = await signInManager.PerformPasskeyAttestationAsync(credentialJson);
              if (passkeyResult.Passkey is null)
              {
-                 // Log for debugging (will show in terminal)
-                 Console.WriteLine($"Passkey attestation failed for user {user.UserName}. Error: {passkeyResult.Failure?.Message}. Payload: {credentialJson}");
+                 // No user name or payload in the log: both are personal data, and the failure says what went wrong.
+                 sp.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(IdentityApiEndpointRouteBuilderExtensions))
+                     .LogWarning("Passkey attestation failed: {Failure}", passkeyResult.Failure?.Message);
                  return TypedResults.Problem(passkeyResult.Failure?.Message ?? "Passkey attestation failed.", statusCode: StatusCodes.Status400BadRequest);
              }
 
@@ -524,6 +548,7 @@ public static class IdentityApiEndpointRouteBuilderExtensions
                  return CreateValidationProblem(result);
              }
 
+             await SecurityAlerts.SendAsync(sp, user, SecurityAlert.PasskeyAdded);
              return TypedResults.Ok();
          }).RequireAuthorization();
 
@@ -611,6 +636,7 @@ public static class IdentityApiEndpointRouteBuilderExtensions
                  return TypedResults.NotFound();
              }
 
+             await SecurityAlerts.SendAsync(sp, user, SecurityAlert.PasskeyRemoved);
              return TypedResults.NoContent();
          });
 

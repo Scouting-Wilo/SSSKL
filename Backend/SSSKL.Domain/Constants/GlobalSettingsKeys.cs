@@ -27,6 +27,20 @@ public static class GlobalSettingsKeys
     /// <summary>Products with tracked stock at or below this number are low on stock (default 5).</summary>
     public const string LowStockThreshold = "LowStockThreshold";
 
+    // Orders. Public: the POS and the orders page show them.
+    /// <summary>
+    /// Lowest saldo (euro, may be negative) an order may leave a member with; orders that would go below it are refused.
+    /// Empty means no limit.
+    /// </summary>
+    public const string MinimumSaldo = "MinimumSaldo";
+
+    /// <summary>
+    /// How many hours members can delete their own orders themselves (default <see cref="DefaultOrderSelfDeleteHours"/>).
+    /// After that they ask an admin for a correction. 0 leaves only the short undo right after ordering.
+    /// </summary>
+    public const string OrderSelfDeleteHours = "OrderSelfDeleteHours";
+    public const int DefaultOrderSelfDeleteHours = 24;
+
     /// <summary>
     /// Keys that are sensitive: they can be stored and used internally, but
     /// can only be retrieved by admins.

@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using System.Net;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
@@ -231,6 +232,12 @@ public sealed partial class PosViewModel(
 
     partial void OnUserQueryChanged(string value) => ApplyUserFilter();
 
+    /// <summary>
+    /// The Idempotency-Key of an order that may or may not have arrived (no answer, or a server error). Sending the
+    /// same order again reuses it, so the API charges once; any other order gets a new key.
+    /// </summary>
+    private (string Fingerprint, string Key)? _pendingRequest;
+
     [RelayCommand]
     private async Task SubmitAsync()
     {
@@ -251,7 +258,18 @@ public sealed partial class PosViewModel(
                 _allUsers.Where(u => u.IsSelected).Select(u => Guid.Parse(u.Id)).ToList(),
                 Amount,
                 Split && SelectedUserCount > 1);
-            var placed = await api.SubmitOrderAsync(order, CancellationToken.None);
+            var fingerprint = string.Join('|',
+                string.Join(',', order.Products.Order()),
+                string.Join(',', order.Users.Order()),
+                order.Amount,
+                order.Split);
+            if (_pendingRequest?.Fingerprint != fingerprint)
+            {
+                _pendingRequest = (fingerprint, Guid.NewGuid().ToString());
+            }
+
+            var placed = await api.SubmitOrderAsync(order, _pendingRequest.Value.Key, CancellationToken.None);
+            _pendingRequest = null;
             haptics.Success();
             var forYourself = _allUsers.Any(u => u.IsSelf && u.IsSelected);
             var detail = Texts.OrderPlacedDetail(
@@ -274,6 +292,11 @@ public sealed partial class PosViewModel(
         }
         catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException or FormatException)
         {
+            // Only a lost or failed answer may have been placed after all; a refusal (4xx) wasn't.
+            if (ex is ApiException { StatusCode: < HttpStatusCode.InternalServerError })
+            {
+                _pendingRequest = null;
+            }
             haptics.Error();
             logger.LogWarning(ex, "Submitting order failed");
             await dialogs.AlertAsync(Texts.OrderFailed, ex is ApiException api ? api.Message : Texts.OrderFailed);
