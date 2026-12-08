@@ -16,6 +16,9 @@ using SSSKL.Application.Features.Users.Queries.GetUsers;
 using SSSKL.Application.Features.Users.Stats;
 using SSSKL.Application.Util;
 using SSSKL.Contracts.Dto.Api.v1;
+using SSSKL.Web.Registrations;
+
+
 
 namespace SSSKL.Web.Controllers.v1;
 
@@ -61,12 +64,14 @@ public class ApplicationUserController(ISender sender, ILogger<ApplicationUserCo
 
     // GET v1/applicationuser/me
     [HttpGet("me")]
-    public async Task<ActionResult<ApplicationUserDetailedDto>> GetCurrent()
+    public async Task<ActionResult<ApplicationUserDetailedDto>> GetCurrent([FromServices] AdminSecondFactor secondFactor)
     {
         var username = User.Identity?.Name;
         if (string.IsNullOrWhiteSpace(username)) return Unauthorized();
 
-        return Ok(await sender.Send(new GetUserDetailsQuery(UserReference.ByUsername(username))));
+        var user = await sender.Send(new GetUserDetailsQuery(UserReference.ByUsername(username)));
+        user.SecondFactorRequired = await secondFactor.IsMissingAsync(User);
+        return Ok(user);
     }
 
     // POST v1/applicationuser/me/personaldata - download personal data annotated with [PersonalData]
