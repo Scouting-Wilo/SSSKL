@@ -4,6 +4,7 @@
 
 ### Added
 
+- Security headers: a full Content-Security-Policy in report-only mode (reports go to Sentry) next to the enforced `frame-ancestors`/`object-src`/`base-uri`, and a Permissions-Policy, on Static Web Apps and in the Docker image. See `docs/security-headers.md`.
 - Audit log for money and admin actions (top-ups, order deletes and corrections, users, products, settings, roles, notifications, achievement awards): who did it, when, and the values before and after. Admins read it at Administratie → Auditlog, filtered by kind, user and period (`GET /api/v1/audit`).
 - Order corrections: members can no longer delete their own orders after a configurable window (`OrderSelfDeleteHours`, default 24 hours); after that they send a "Klopt niet" request that an admin approves (the order is refunded) or rejects, on the admin orders page and in the app.
 - Credit limit: the `MinimumSaldo` global setting refuses orders (409) that would take a member below it; empty means no limit.
