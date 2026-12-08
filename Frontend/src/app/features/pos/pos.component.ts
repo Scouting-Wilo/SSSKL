@@ -544,7 +544,7 @@ export default class PosComponent implements OnInit, OnDestroy {
       amount: this.amount(),
       split: this.split() && this.selectedUsers().length > 1
     };
-    const fingerprint = JSON.stringify([[...order.products].sort(), [...order.users].sort(), order.amount, order.split]);
+    const fingerprint = JSON.stringify([[...order.products].sort((a, b) => a.localeCompare(b)), [...order.users].sort((a, b) => a.localeCompare(b)), order.amount, order.split]);
     if (this.pendingRequest?.fingerprint !== fingerprint) {
       this.pendingRequest = { fingerprint, key: newRequestId() };
     }
