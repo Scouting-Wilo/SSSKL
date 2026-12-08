@@ -19,10 +19,11 @@ internal static class SecurityAlerts
         {
             await sp.GetRequiredService<ISecurityAlertSender>().SendSecurityAlertAsync(user, to, alert);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            // Which alert stays out of the log: it says what happened to the account (CodeQL flags it as private).
             sp.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(SecurityAlerts))
-                .LogError(ex, "Sending the {Alert} security alert failed", alert);
+                .LogError(ex, "Sending a security alert email failed");
         }
     }
 }
