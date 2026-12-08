@@ -88,7 +88,7 @@ public class OrdersAndTopUpsViewModelTests
     {
         // Arrange
         ReturnOrders(0, [Order() with { CanDelete = false }], 1);
-        _dialogs.PromptAsync(default!, default!, default!, default!, default!, default).ReturnsForAnyArgs((string?)null);
+        _dialogs.PromptAsync(default!, default!, default!, default!, default!, default).ReturnsForAnyArgs(Task.FromResult<string?>(null));
         var sut = Orders();
         await sut.LoadCommand.ExecuteAsync(null);
 
