@@ -29,10 +29,11 @@ import { EmbeddedService } from '../../core/services/embedded.service';
 const TABS = ['profile', 'security', 'twofactor', 'personaldata'] as const;
 type SettingsTab = (typeof TABS)[number];
 
+import { DevicesCardComponent } from './devices-card.component';
 @Component({
   selector: 'app-settings',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, FormsModule, ButtonModule, InputTextModule, TagModule, TabsModule, ConfirmDialogModule, SelectButtonModule, CardModule, DialogModule, FileUploadModule, ToggleSwitchModule, NotificationPreferencesComponent],
+  imports: [CommonModule, ReactiveFormsModule, FormsModule, ButtonModule, InputTextModule, TagModule, TabsModule, ConfirmDialogModule, SelectButtonModule, CardModule, DialogModule, FileUploadModule, ToggleSwitchModule, NotificationPreferencesComponent, DevicesCardComponent],
   providers: [ConfirmationService],
   template: `
     <div class="max-w-3xl mx-auto">
@@ -261,6 +262,8 @@ type SettingsTab = (typeof TABS)[number];
                       ></p-button>
                     </div>
                  </div>
+
+                 <app-devices-card />
                </div>
             </p-tabpanel>
 

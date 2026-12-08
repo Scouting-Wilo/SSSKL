@@ -8,6 +8,7 @@ using SSSKL.Application.Features.Users;
 using SSSKL.Application.Features.Users.Commands.DeleteProfilePicture;
 using SSSKL.Application.Features.Users.Commands.DeleteUser;
 using SSSKL.Application.Features.Users.Commands.UpdateProfilePicture;
+using SSSKL.Application.Features.Users.Commands.SignOutEverywhere;
 using SSSKL.Application.Features.Users.Commands.UpdateUser;
 using SSSKL.Application.Features.Users.Queries.GetPersonalData;
 using SSSKL.Application.Features.Users.Queries.GetUserDetails;
@@ -72,6 +73,17 @@ public class ApplicationUserController(ISender sender, ILogger<ApplicationUserCo
         var user = await sender.Send(new GetUserDetailsQuery(UserReference.ByUsername(username)));
         user.SecondFactorRequired = await secondFactor.IsMissingAsync(User);
         return Ok(user);
+    }
+
+    // POST v1/applicationuser/me/sign-out-everywhere - ends every session of the current user, this one included
+    [HttpPost("me/sign-out-everywhere")]
+    public async Task<IActionResult> SignOutEverywhere()
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId)) return Unauthorized();
+
+        await sender.Send(new SignOutEverywhereCommand(userId));
+        return NoContent();
     }
 
     // POST v1/applicationuser/me/personaldata - download personal data annotated with [PersonalData]

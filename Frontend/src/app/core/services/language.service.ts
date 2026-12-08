@@ -462,6 +462,20 @@ export class LanguageService {
     'monthly_spending_year_total': 'Afgelopen jaar',
     'monthly_spending_none': 'Geen bestellingen deze maand.',
 
+    // Devices and sessions
+    'devices_title': 'Apparaten',
+    'devices_description': 'Apparaten die je meldingen krijgen: de app en browsers waarin je meldingen hebt aangezet.',
+    'devices_app': 'SSSKL-app',
+    'devices_browser': 'browser',
+    'devices_last_seen': 'Laatst gezien',
+    'devices_remove': 'Apparaat verwijderen',
+    'devices_none': 'Geen apparaten met meldingen.',
+    'sign_out_everywhere': 'Overal uitloggen',
+    'sign_out_everywhere_description': 'Log uit op alle apparaten, ook deze. Handig als je een telefoon kwijt bent. Andere apparaten zijn binnen een uur uitgelogd en krijgen geen meldingen meer.',
+    'sign_out_everywhere_confirm': 'Weet je zeker dat je op alle apparaten wilt uitloggen? Je moet daarna overal opnieuw inloggen.',
+    'sign_out_everywhere_done': 'Je bent op alle apparaten uitgelogd.',
+    'sign_out_everywhere_failed': 'Uitloggen op alle apparaten is mislukt.',
+
     // Admin second factor
     'second_factor_required_title': 'Beveilig je beheerdersaccount',
     'second_factor_required_message': 'Beheerpagina\'s werken pas als je tweestapsverificatie of een passkey hebt ingesteld.',

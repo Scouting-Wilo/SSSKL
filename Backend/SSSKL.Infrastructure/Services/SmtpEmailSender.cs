@@ -59,6 +59,7 @@ public partial class SmtpEmailSender : IEmailSender<ApplicationUser>, ISecurityA
         SecurityAlert.RecoveryCodesReset => ("Nieuwe herstelcodes", "Er zijn zojuist nieuwe herstelcodes voor tweestapsverificatie van je SSSKL-account aangemaakt. De oude werken niet meer."),
         SecurityAlert.PasskeyAdded => ("Passkey toegevoegd", "Er is zojuist een passkey toegevoegd aan je SSSKL-account."),
         SecurityAlert.PasskeyRemoved => ("Passkey verwijderd", "Er is zojuist een passkey verwijderd van je SSSKL-account."),
+        SecurityAlert.SignedOutEverywhere => ("Overal uitgelogd", "Je SSSKL-account is zojuist op alle apparaten uitgelogd. Log opnieuw in op de apparaten die je wilt blijven gebruiken."),
         _ => ("Wijziging in je account", "Er is zojuist iets gewijzigd aan hoe je inlogt op SSSKL.")
     };
 

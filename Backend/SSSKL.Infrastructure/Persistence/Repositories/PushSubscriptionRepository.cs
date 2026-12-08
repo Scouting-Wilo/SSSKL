@@ -24,6 +24,15 @@ public class PushSubscriptionRepository(ApplicationDbContext dbContext) : IPushS
         await dbContext.SaveChangesAsync();
     }
 
+    public async Task<IList<PushSubscription>> GetForUser(string userId) =>
+        await dbContext.PushSubscription.AsNoTracking().Where(s => s.UserId == userId).ToListAsync();
+
+    public async Task<bool> DeleteById(string userId, Guid id) =>
+        await dbContext.PushSubscription.Where(s => s.UserId == userId && s.Id == id).ExecuteDeleteAsync() > 0;
+
+    public Task DeleteAllForUser(string userId) =>
+        dbContext.PushSubscription.Where(s => s.UserId == userId).ExecuteDeleteAsync();
+
     public async Task Delete(string userId, string endpoint)
     {
         var subscription = await dbContext.PushSubscription

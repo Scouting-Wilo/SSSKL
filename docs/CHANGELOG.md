@@ -4,6 +4,8 @@
 
 ### Added
 
+- "Overal uitloggen" (Instellingen → Accountbeveiliging): a new security stamp ends every session (refresh tokens at once, access tokens within the hour), forgets all push devices and emails a security alert (`POST /api/v1/applicationuser/me/sign-out-everywhere`).
+- Device list on the same tab: the app installs and browsers that get your notifications, each removable (`GET`/`DELETE /api/v1/notifications/devices`).
 - Admins need two-factor authentication or a passkey: until they set one up, admin endpoints answer 403 (`code: admin_second_factor_required`) and the SPA shows a banner with links to set it up. Member endpoints keep working. `Security:RequireAdminSecondFactor=false` turns it off.
 - Security headers: a full Content-Security-Policy in report-only mode (reports go to Sentry) next to the enforced `frame-ancestors`/`object-src`/`base-uri`, and a Permissions-Policy, on Static Web Apps and in the Docker image. See `docs/security-headers.md`.
 - Audit log for money and admin actions (top-ups, order deletes and corrections, users, products, settings, roles, notifications, achievement awards): who did it, when, and the values before and after. Admins read it at Administratie → Auditlog, filtered by kind, user and period (`GET /api/v1/audit`).
