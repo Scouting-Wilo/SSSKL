@@ -17,6 +17,7 @@ describe('PersonalOrdersComponent corrections (rendered)', () => {
   const old: OrderDto = { ...base, id: 'old', productName: 'Bier', userFullName: '', canDelete: false };
   const pending: OrderDto = { ...base, id: 'pending', productName: 'Fris', userFullName: '', canDelete: false, correctionStatus: 'Pending' };
   const legacy: OrderDto = { ...base, id: 'legacy', productName: 'Chips', userFullName: '' };
+  const rejected: OrderDto = { ...base, id: 'rejected', productName: 'Wijn', userFullName: '', canDelete: false, correctionStatus: 'Rejected' };
 
   let orderService: { getPersonalOrders: ReturnType<typeof vi.fn>; getMonthlySpending: ReturnType<typeof vi.fn>; requestCorrection: ReturnType<typeof vi.fn> };
   let messageService: { add: ReturnType<typeof vi.fn> };
@@ -43,7 +44,7 @@ describe('PersonalOrdersComponent corrections (rendered)', () => {
 
   beforeEach(() => {
     orderService = {
-      getPersonalOrders: vi.fn(() => of({ items: [recent, old, pending, legacy], totalCount: 4 })),
+      getPersonalOrders: vi.fn(() => of({ items: [recent, old, pending, legacy, rejected], totalCount: 5 })),
       getMonthlySpending: vi.fn(() => of([])),
       requestCorrection: vi.fn(() => of({ id: 'c1', status: 'Pending' })),
     };
@@ -105,5 +106,48 @@ describe('PersonalOrdersComponent corrections (rendered)', () => {
       severity: 'error', detail: 'Voor deze bestelling loopt al een correctieverzoek.'
     }));
     expect(component.correctionOrder()).not.toBeNull();
+  });
+
+  it('shows a rejected request and still offers "Klopt niet"', async () => {
+    const fixture = await render();
+    const t = TestBed.inject(LanguageService).t();
+    const wine = row(fixture.nativeElement, 'Wijn');
+
+    expect(wine.textContent).toContain(t.correction_rejected);
+    expect(wine.textContent).toContain(t.order_wrong);
+  });
+
+  it('opens the dialog from the row and shows the validation message', async () => {
+    const fixture = await render();
+    const t = TestBed.inject(LanguageService).t();
+    const button = Array.from(row(fixture.nativeElement, 'Bier').querySelectorAll('button'))
+      .find(b => b.textContent?.includes(t.order_wrong)) as HTMLButtonElement;
+
+    button.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.componentInstance.correctionReason.markAsTouched();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.correctionOrder()?.id).toBe('old');
+    expect(document.body.textContent).toContain(t.correction_reason_required);
+
+    fixture.componentInstance.closeCorrection();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.correctionOrder()).toBeNull();
+  });
+
+  it('shows a general error for other failures', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    orderService.requestCorrection.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    const fixture = await render();
+    const component = fixture.componentInstance;
+    const t = TestBed.inject(LanguageService).t();
+
+    component.openCorrection(old);
+    component.correctionReason.setValue('Niet besteld');
+    component.sendCorrection();
+
+    expect(messageService.add).toHaveBeenCalledWith(expect.objectContaining({ severity: 'error', detail: t.error }));
   });
 });
