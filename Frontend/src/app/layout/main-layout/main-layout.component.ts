@@ -8,10 +8,11 @@ import { ConfirmationService } from 'primeng/api';
 import { Toast } from 'primeng/toast';
 import { ConfirmDialog } from 'primeng/confirmdialog';
 import { EmbeddedService } from '../../core/services/embedded.service';
+import { SecondFactorBannerComponent } from '../../shared/components/second-factor-banner/second-factor-banner.component';
 
 @Component({
   selector: 'app-main-layout',
-  imports: [RouterOutlet, SidebarComponent, HeaderComponent, Toast, ConfirmDialog],
+  imports: [RouterOutlet, SidebarComponent, HeaderComponent, Toast, ConfirmDialog, SecondFactorBannerComponent],
   template: `
     <div class="layout-container bg-surface-50 dark:bg-surface-950" [class.embedded]="embedded">
       <p-toast [position]="embedded ? 'bottom-center' : 'bottom-left'" />
@@ -25,6 +26,7 @@ import { EmbeddedService } from '../../core/services/embedded.service';
           <app-header [isSidebarOpen]="isSidebarOpen()" (menuToggled)="toggleSidebar()" />
         }
         <main class="content-area">
+          <app-second-factor-banner />
           <router-outlet />
         </main>
       </div>

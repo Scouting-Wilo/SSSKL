@@ -462,6 +462,12 @@ export class LanguageService {
     'monthly_spending_year_total': 'Afgelopen jaar',
     'monthly_spending_none': 'Geen bestellingen deze maand.',
 
+    // Admin second factor
+    'second_factor_required_title': 'Beveilig je beheerdersaccount',
+    'second_factor_required_message': 'Beheerpagina\'s werken pas als je tweestapsverificatie of een passkey hebt ingesteld.',
+    'second_factor_setup_passkey': 'Passkey toevoegen',
+    'second_factor_setup_2fa': 'Tweestapsverificatie instellen',
+
     // Audit log
     'audit_log': 'Auditlog',
     'audit_log_description': 'Wie wat deed met saldo, bestellingen, gebruikers en instellingen.',
