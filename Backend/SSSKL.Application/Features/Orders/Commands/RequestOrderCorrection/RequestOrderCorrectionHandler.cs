@@ -53,7 +53,7 @@ internal sealed class RequestOrderCorrectionHandler(
             await userNotifier.NotifyManyAsync(
                 adminIds,
                 "Correctieverzoek",
-                $"{order.User.FullName} vraagt om {order.Amount} × {order.ProductNaam} terug te draaien: {reason}",
+                $"{order.User?.FullName ?? "Een lid"} vraagt om {order.Amount} × {order.ProductNaam} terug te draaien: {reason}",
                 "/admin/orders",
                 sendPush: true);
         }

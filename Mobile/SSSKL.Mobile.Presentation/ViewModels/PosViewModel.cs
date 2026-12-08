@@ -263,12 +263,12 @@ public sealed partial class PosViewModel(
                 string.Join(',', order.Users.Order()),
                 order.Amount,
                 order.Split);
-            if (_pendingRequest?.Fingerprint != fingerprint)
-            {
-                _pendingRequest = (fingerprint, Guid.NewGuid().ToString());
-            }
+            var pending = _pendingRequest is { } previous && previous.Fingerprint == fingerprint
+                ? previous
+                : (Fingerprint: fingerprint, Key: Guid.NewGuid().ToString());
+            _pendingRequest = pending;
 
-            var placed = await api.SubmitOrderAsync(order, _pendingRequest.Value.Key, CancellationToken.None);
+            var placed = await api.SubmitOrderAsync(order, pending.Key, CancellationToken.None);
             _pendingRequest = null;
             haptics.Success();
             var forYourself = _allUsers.Any(u => u.IsSelf && u.IsSelected);
