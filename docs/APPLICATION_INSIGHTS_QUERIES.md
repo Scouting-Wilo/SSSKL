@@ -393,13 +393,15 @@ traces
 
 ### Security alert emails that failed
 
-Members get an email when their password, email address, 2FA or passkeys change. A failure doesn't fail the change itself.
+Members get an email when their password, email address, 2FA or passkeys change. A failure doesn't fail the change
+itself. Which alert it was isn't logged (it says what happened to the account); the request name shows the endpoint.
 
 ```kusto
 traces
 | where timestamp > ago(7d)
-| where message startswith "Sending the" and message has "security alert failed"
-| project timestamp, Alert = tostring(customDimensions.Alert), message
+| where message == "Sending a security alert email failed"
+| join kind=leftouter (requests | project operation_Id, Endpoint = name) on operation_Id
+| project timestamp, Endpoint, operation_Id
 | order by timestamp desc
 ```
 
