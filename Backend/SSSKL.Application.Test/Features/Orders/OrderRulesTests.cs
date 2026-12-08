@@ -189,7 +189,7 @@ public class OrderRulesTests
 
     #region Self-delete window
 
-    private DeleteOrderHandler DeleteHandler() => new(_orders, _userStats, _settings, _time);
+    private DeleteOrderHandler DeleteHandler() => new(_orders, _userStats, _settings, _time, Substitute.For<IAuditLog>());
 
     [TestMethod]
     public async Task DeleteOrder_OwnOrderWithinTheWindow_Deletes()
@@ -272,7 +272,7 @@ public class OrderRulesTests
         new(_orders, _corrections, _roles, _notifier, NullLogger<RequestOrderCorrectionHandler>.Instance);
 
     private ResolveOrderCorrectionHandler ResolveHandler() =>
-        new(_corrections, _orders, _userStats, _notifier, _time, NullLogger<ResolveOrderCorrectionHandler>.Instance);
+        new(_corrections, _orders, _userStats, _notifier, _time, Substitute.For<IAuditLog>(), NullLogger<ResolveOrderCorrectionHandler>.Instance);
 
     [TestMethod]
     public async Task RequestCorrection_OwnOrder_SavesACopyAndNotifiesAdmins()

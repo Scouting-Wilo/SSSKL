@@ -9,6 +9,7 @@ using SSSKL.Application.Features.Products.Queries.GetAllProducts;
 using SSSKL.Application.Features.Products.Queries.GetAvailableProducts;
 using SSSKL.Application.Features.Products.Queries.GetProductById;
 using SSSKL.Application.Features.Products.Queries.GetProducts;
+using SSSKL.Application.Shared;
 using SSSKL.Contracts.Dto.Api.v1;
 using SSSKL.Contracts.Repositories;
 using SSSKL.Domain.Entities;
@@ -212,7 +213,7 @@ public class ProductHandlerTests
     {
         // Arrange
         var dto = new ProductCreateDto { Name = "New Product", Description = null, Price = 15.75m, Stock = 4, EnableLeaderboard = true };
-        var sut = new CreateProductHandler(_mockRepository);
+        var sut = new CreateProductHandler(_mockRepository, Substitute.For<IAuditLog>());
 
         // Act
         var result = await sut.Handle(new CreateProductCommand(dto), CancellationToken.None);
@@ -230,7 +231,7 @@ public class ProductHandlerTests
         // Arrange
         var dto = new ProductCreateDto { Name = "New Product", Price = 15.75m, Stock = 1 };
         _mockRepository.Create(Arg.Any<Product>()).Throws(new InvalidOperationException("Duplicate product name"));
-        var sut = new CreateProductHandler(_mockRepository);
+        var sut = new CreateProductHandler(_mockRepository, Substitute.For<IAuditLog>());
 
         // Act
         Func<Task> action = () => sut.Handle(new CreateProductCommand(dto), CancellationToken.None);
@@ -251,7 +252,7 @@ public class ProductHandlerTests
         var existing = CreateProduct(id, "Old", 1m);
         _mockRepository.GetById(id).Returns(existing);
         var dto = new ProductUpdateDto { Id = id, Name = "Updated Product", Description = "New", Price = 25.99m, Stock = 7, EnableLeaderboard = true };
-        var sut = new UpdateProductHandler(_mockRepository);
+        var sut = new UpdateProductHandler(_mockRepository, Substitute.For<IAuditLog>());
 
         // Act
         await sut.Handle(new UpdateProductCommand(id, dto), CancellationToken.None);
@@ -272,7 +273,7 @@ public class ProductHandlerTests
         var id = Guid.NewGuid();
         _mockRepository.GetById(id).Throws(new NotFoundException("Product not found"));
         var dto = new ProductUpdateDto { Id = id, Name = "Non-existent Product", Price = 15.75m, Stock = 1 };
-        var sut = new UpdateProductHandler(_mockRepository);
+        var sut = new UpdateProductHandler(_mockRepository, Substitute.For<IAuditLog>());
 
         // Act
         Func<Task> action = () => sut.Handle(new UpdateProductCommand(id, dto), CancellationToken.None);
@@ -290,7 +291,7 @@ public class ProductHandlerTests
         _mockRepository.GetById(id).Returns(CreateProduct(id, "Conflicting Product", 15.75m));
         _mockRepository.Update(Arg.Any<Product>()).Throws(new InvalidOperationException("Concurrency conflict occurred"));
         var dto = new ProductUpdateDto { Id = id, Name = "Conflicting Product", Price = 15.75m, Stock = 1 };
-        var sut = new UpdateProductHandler(_mockRepository);
+        var sut = new UpdateProductHandler(_mockRepository, Substitute.For<IAuditLog>());
 
         // Act
         Func<Task> action = () => sut.Handle(new UpdateProductCommand(id, dto), CancellationToken.None);
@@ -309,7 +310,7 @@ public class ProductHandlerTests
         // Arrange
         var productId = Guid.NewGuid();
         _mockRepository.GetById(productId).Returns(CreateProduct(productId, "P", 1m));
-        var sut = new DeleteProductHandler(_mockRepository);
+        var sut = new DeleteProductHandler(_mockRepository, Substitute.For<IAuditLog>());
 
         // Act
         await sut.Handle(new DeleteProductCommand(productId), CancellationToken.None);
@@ -324,7 +325,7 @@ public class ProductHandlerTests
         // Arrange
         var productId = Guid.NewGuid();
         _mockRepository.GetById(productId).Throws(new NotFoundException("Product not found"));
-        var sut = new DeleteProductHandler(_mockRepository);
+        var sut = new DeleteProductHandler(_mockRepository, Substitute.For<IAuditLog>());
 
         // Act
         Func<Task> action = () => sut.Handle(new DeleteProductCommand(productId), CancellationToken.None);
@@ -341,7 +342,7 @@ public class ProductHandlerTests
         var productId = Guid.NewGuid();
         _mockRepository.GetById(productId).Returns(CreateProduct(productId, "P", 1m));
         _mockRepository.Delete(productId).Throws(new ArgumentException("Invalid product ID"));
-        var sut = new DeleteProductHandler(_mockRepository);
+        var sut = new DeleteProductHandler(_mockRepository, Substitute.For<IAuditLog>());
 
         // Act
         Func<Task> action = () => sut.Handle(new DeleteProductCommand(productId), CancellationToken.None);
@@ -405,7 +406,7 @@ public class ProductHandlerTests
     [TestMethod]
     public async Task CreateProduct_TrackStockDefaultsToTrue_AndCanBeTurnedOff()
     {
-        var sut = new CreateProductHandler(_mockRepository);
+        var sut = new CreateProductHandler(_mockRepository, Substitute.For<IAuditLog>());
 
         var tracked = await sut.Handle(new CreateProductCommand(new ProductCreateDto { Name = "A", Price = 1m, Stock = 1 }), CancellationToken.None);
         var untracked = await sut.Handle(new CreateProductCommand(new ProductCreateDto { Name = "B", Price = 1m, Stock = 0, TrackStock = false }), CancellationToken.None);
@@ -421,7 +422,7 @@ public class ProductHandlerTests
         var existing = CreateProduct(id, "A", 1m);
         existing.TrackStock = false;
         _mockRepository.GetById(id).Returns(existing);
-        var sut = new UpdateProductHandler(_mockRepository);
+        var sut = new UpdateProductHandler(_mockRepository, Substitute.For<IAuditLog>());
 
         await sut.Handle(new UpdateProductCommand(id, new ProductUpdateDto { Id = id, Name = "A", Price = 2m, Stock = 0 }), CancellationToken.None);
         existing.TrackStock.Should().BeFalse();

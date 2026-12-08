@@ -31,6 +31,7 @@ public static class ApplicationServiceCollectionExtensions
             .AddTransient<IAchievementAwarder, AchievementAwarder>()
             .AddTransient<IPushWarnings, PushWarnings>()
             .AddTransient<IUserRoleProvider, UserRoleProvider>()
+            .AddTransient<IAuditLog, AuditLog>()
             .AddTransient<QuoteAccess>()
             .AddScoped<IDomainEventDispatcher, DomainEventDispatcher>();
     }

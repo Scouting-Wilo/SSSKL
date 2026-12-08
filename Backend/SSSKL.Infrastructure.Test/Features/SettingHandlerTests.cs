@@ -4,6 +4,7 @@ using NSubstitute;
 using SSSKL.Application.Features.Settings.Commands.UpdateGlobalSetting;
 using SSSKL.Application.Features.Settings.Queries.GetGlobalSetting;
 using SSSKL.Application.Features.Settings.Queries.GetTurnstileConfig;
+using SSSKL.Application.Shared;
 using SSSKL.Contracts.Services;
 using SSSKL.Domain.Constants;
 using SSSKL.Domain.Entities;
@@ -47,7 +48,7 @@ public class SettingHandlerTests
         new GetGlobalSettingHandler(_repository).Handle(new GetGlobalSettingQuery(key, isAdmin), CancellationToken.None);
 
     private Task Update(string key, string value) =>
-        new UpdateGlobalSettingHandler(_repository).Handle(new UpdateGlobalSettingCommand(key, value), CancellationToken.None);
+        new UpdateGlobalSettingHandler(_repository, Substitute.For<IAuditLog>()).Handle(new UpdateGlobalSettingCommand(key, value), CancellationToken.None);
 
     [TestMethod]
     public async Task GetSetting_WhenExists_ReturnsSetting()

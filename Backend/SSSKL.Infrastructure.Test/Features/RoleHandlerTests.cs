@@ -8,6 +8,7 @@ using SSSKL.Application.Features.RoleManagement.Commands.CreateRole;
 using SSSKL.Application.Features.RoleManagement.Commands.DeleteRole;
 using SSSKL.Application.Features.RoleManagement.Commands.UpdateRole;
 using SSSKL.Application.Features.RoleManagement.Queries.GetRoles;
+using SSSKL.Application.Shared;
 using SSSKL.Domain.Constants;
 using SSSKL.Domain.Exceptions;
 using SSSKL.Infrastructure.Persistence;
@@ -65,7 +66,7 @@ public class RoleHandlerTests
     [TestMethod]
     public async Task CreateRole_WithValidName_CreatesRole()
     {
-        var result = await new CreateRoleHandler(_roleManager).Handle(new CreateRoleCommand("NewRole"), CancellationToken.None);
+        var result = await new CreateRoleHandler(_roleManager, Substitute.For<IAuditLog>()).Handle(new CreateRoleCommand("NewRole"), CancellationToken.None);
 
         result.Succeeded.Should().BeTrue();
         result.Role!.Name.Should().Be("NewRole");
@@ -77,7 +78,7 @@ public class RoleHandlerTests
     {
         await _roleManager.CreateAsync(new IdentityRole("ExistingRole"));
 
-        var act = () => new CreateRoleHandler(_roleManager).Handle(new CreateRoleCommand("ExistingRole"), CancellationToken.None);
+        var act = () => new CreateRoleHandler(_roleManager, Substitute.For<IAuditLog>()).Handle(new CreateRoleCommand("ExistingRole"), CancellationToken.None);
 
         await act.Should().ThrowAsync<ConflictException>();
     }
@@ -88,7 +89,7 @@ public class RoleHandlerTests
         var role = new IdentityRole("OldName");
         await _roleManager.CreateAsync(role);
 
-        var result = await new UpdateRoleHandler(_roleManager).Handle(new UpdateRoleCommand(role.Id, "NewName"), CancellationToken.None);
+        var result = await new UpdateRoleHandler(_roleManager, Substitute.For<IAuditLog>()).Handle(new UpdateRoleCommand(role.Id, "NewName"), CancellationToken.None);
 
         result.Role!.Name.Should().Be("NewName");
         (await _roleManager.FindByIdAsync(role.Id))!.Name.Should().Be("NewName");
@@ -101,7 +102,7 @@ public class RoleHandlerTests
         await _roleManager.CreateAsync(role);
         await _roleManager.CreateAsync(new IdentityRole("B"));
 
-        var act = () => new UpdateRoleHandler(_roleManager).Handle(new UpdateRoleCommand(role.Id, "B"), CancellationToken.None);
+        var act = () => new UpdateRoleHandler(_roleManager, Substitute.For<IAuditLog>()).Handle(new UpdateRoleCommand(role.Id, "B"), CancellationToken.None);
 
         await act.Should().ThrowAsync<ConflictException>();
     }
@@ -112,7 +113,7 @@ public class RoleHandlerTests
         var role = new IdentityRole(Roles.Admin);
         await _roleManager.CreateAsync(role);
 
-        var act = () => new UpdateRoleHandler(_roleManager).Handle(new UpdateRoleCommand(role.Id, "NewName"), CancellationToken.None);
+        var act = () => new UpdateRoleHandler(_roleManager, Substitute.For<IAuditLog>()).Handle(new UpdateRoleCommand(role.Id, "NewName"), CancellationToken.None);
 
         await act.Should().ThrowAsync<UnauthorizedAccessException>();
     }
@@ -123,7 +124,7 @@ public class RoleHandlerTests
         var role = new IdentityRole("ToDelete");
         await _roleManager.CreateAsync(role);
 
-        var result = await new DeleteRoleHandler(_roleManager).Handle(new DeleteRoleCommand(role.Id), CancellationToken.None);
+        var result = await new DeleteRoleHandler(_roleManager, Substitute.For<IAuditLog>()).Handle(new DeleteRoleCommand(role.Id), CancellationToken.None);
 
         result.Succeeded.Should().BeTrue();
         (await _roleManager.FindByIdAsync(role.Id)).Should().BeNull();
@@ -135,7 +136,7 @@ public class RoleHandlerTests
         var role = new IdentityRole(Roles.Admin);
         await _roleManager.CreateAsync(role);
 
-        var act = () => new DeleteRoleHandler(_roleManager).Handle(new DeleteRoleCommand(role.Id), CancellationToken.None);
+        var act = () => new DeleteRoleHandler(_roleManager, Substitute.For<IAuditLog>()).Handle(new DeleteRoleCommand(role.Id), CancellationToken.None);
 
         await act.Should().ThrowAsync<UnauthorizedAccessException>();
     }
@@ -143,7 +144,7 @@ public class RoleHandlerTests
     [TestMethod]
     public async Task DeleteRole_NonExistent_ThrowsNotFound()
     {
-        var act = () => new DeleteRoleHandler(_roleManager).Handle(new DeleteRoleCommand(Guid.NewGuid().ToString()), CancellationToken.None);
+        var act = () => new DeleteRoleHandler(_roleManager, Substitute.For<IAuditLog>()).Handle(new DeleteRoleCommand(Guid.NewGuid().ToString()), CancellationToken.None);
 
         await act.Should().ThrowAsync<NotFoundException>();
     }

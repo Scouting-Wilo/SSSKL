@@ -1,6 +1,6 @@
-using Microsoft.VisualStudio.TestTools.UnitTesting;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
 using NSubstitute;
 using SSSKL.Application.Features.Notifications.Commands.MarkAllNotificationsRead;
 using SSSKL.Application.Features.Notifications.Commands.MarkNotificationRead;
@@ -72,7 +72,7 @@ public class NotificationHandlerTests : RepositoryTest
         _userNotifier.NotifyAsync(userId, title, message, linkUri, sendPush);
 
     private Task CreateCustomNotificationAsync(CreateCustomNotificationDto dto) =>
-        new SendCustomNotificationHandler(_userNotifier).Handle(new SendCustomNotificationCommand(dto), CancellationToken.None);
+        new SendCustomNotificationHandler(_userNotifier, Substitute.For<IAuditLog>()).Handle(new SendCustomNotificationCommand(dto), CancellationToken.None);
 
     [TestCleanup]
     public void TestCleanup()

@@ -34,6 +34,7 @@ namespace SSSKL.Infrastructure.Persistence
         public DbSet<QuoteVote> QuoteVote { get; set; } = default!;
         public DbSet<OrderCorrection> OrderCorrection { get; set; } = default!;
         public DbSet<OrderRequestKey> OrderRequestKey { get; set; } = default!;
+        public DbSet<AuditEntry> AuditEntry { get; set; } = default!;
 
         protected override void OnModelCreating(ModelBuilder builder)
         {
@@ -363,6 +364,28 @@ namespace SSSKL.Infrastructure.Persistence
                 entity.Property(k => k.RequestHash).HasMaxLength(64).IsRequired();
                 entity.Property(k => k.Result).IsRequired();
                 entity.HasIndex(k => k.CreatedOn);
+            });
+
+            // No foreign keys: entries outlive the users and records they name.
+            builder.Entity<AuditEntry>(entity =>
+            {
+                entity.Property(e => e.ActorId).HasMaxLength(450);
+                entity.Property(e => e.ActorName).HasMaxLength(256);
+                entity.Property(e => e.Action).HasMaxLength(64).IsRequired();
+                entity.Property(e => e.TargetType).HasMaxLength(64).IsRequired();
+                entity.Property(e => e.TargetId).HasMaxLength(450);
+                entity.Property(e => e.TargetName).HasMaxLength(256);
+                entity.Property(e => e.TargetUserId).HasMaxLength(450);
+                entity.Property(e => e.TargetUserName).HasMaxLength(256);
+                entity.Property(e => e.Amount).HasColumnType("decimal(18,2)");
+                entity.Property(e => e.Before).HasMaxLength(4000);
+                entity.Property(e => e.After).HasMaxLength(4000);
+                entity.Property(e => e.CreatedOn)
+                    .HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+                entity.HasIndex(e => e.CreatedOn);
+                entity.HasIndex(e => new { e.Action, e.CreatedOn });
+                entity.HasIndex(e => new { e.TargetUserId, e.CreatedOn });
+                entity.HasIndex(e => new { e.ActorId, e.CreatedOn });
             });
 
             builder.Entity<NotificationPreference>(entity =>
