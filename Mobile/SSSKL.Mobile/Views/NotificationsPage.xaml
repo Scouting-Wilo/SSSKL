@@ -12,7 +12,7 @@
 
     <Grid>
         <RefreshView IsRefreshing="{Binding IsRefreshing}" Command="{Binding LoadCommand}">
-            <CollectionView ItemsSource="{Binding Items}" SelectionMode="None"
+            <CollectionView controls:ListAnimation.Rows="True" ItemsSource="{Binding Items}" SelectionMode="None"
                             RemainingItemsThreshold="5" RemainingItemsThresholdReachedCommand="{Binding LoadMoreCommand}">
                 <CollectionView.ItemsLayout>
                     <LinearItemsLayout Orientation="Vertical" ItemSpacing="8" />
@@ -32,7 +32,7 @@
 
                 <CollectionView.ItemTemplate>
                     <DataTemplate x:DataType="vm:NotificationItemViewModel">
-                        <controls:Pressable Padding="16,0" SemanticProperties.Description="{Binding Description}"
+                        <controls:Pressable controls:ListAnimation.Row="True" Padding="16,0" SemanticProperties.Description="{Binding Description}"
                                             Command="{Binding OpenCommand, Source={RelativeSource AncestorType={x:Type vm:NotificationsViewModel}}, x:DataType=vm:NotificationsViewModel}"
                                             CommandParameter="{Binding .}">
                             <Border Style="{StaticResource Card}" Padding="14">
