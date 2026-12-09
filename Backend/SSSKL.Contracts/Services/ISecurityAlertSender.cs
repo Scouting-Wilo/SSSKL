@@ -21,5 +21,6 @@ public enum SecurityAlert
     TwoFactorDisabled,
     RecoveryCodesReset,
     PasskeyAdded,
-    PasskeyRemoved
+    PasskeyRemoved,
+    SignedOutEverywhere
 }

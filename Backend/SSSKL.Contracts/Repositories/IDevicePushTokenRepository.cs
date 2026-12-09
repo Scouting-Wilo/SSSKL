@@ -12,6 +12,11 @@ public interface IDevicePushTokenRepository
 
     Task<IList<DevicePushToken>> GetForUser(string userId);
 
+    /// <summary>Removes one of the user's tokens; false when the user has none with that id.</summary>
+    Task<bool> DeleteById(string userId, Guid id);
+
+    Task DeleteAllForUser(string userId);
+
     /// <summary>Removes tokens the push service rejected (uninstalled app, expired token).</summary>
     Task DeleteTokens(IEnumerable<string> tokens);
 }
