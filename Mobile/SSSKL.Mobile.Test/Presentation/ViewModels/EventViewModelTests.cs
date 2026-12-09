@@ -296,8 +296,7 @@ public class EventViewModelTests
         // Arrange
         SignIn();
         _api.GetEventAsync(EventId, Arg.Any<CancellationToken>()).Returns(Event());
-        _maps.OpenAsync(Arg.Any<MapPlace>(), false).Returns(false);
-        _maps.OpenAsync(Arg.Any<MapPlace>(), true).Returns<bool>(_ => throw new InvalidOperationException("no maps app"));
+        _maps.OpenAsync(Arg.Any<MapPlace>(), Arg.Any<bool>()).Returns(false);
         var sut = Detail();
         await sut.LoadCommand.ExecuteAsync(null);
 

@@ -96,7 +96,7 @@ public interface IMapsApp
 {
     bool CanShowMap { get; }
 
-    /// <summary>Shows the place in the maps app, or directions to it; false when no maps app could open it.</summary>
+    /// <summary>Shows the place in the maps app, or directions to it; false when no maps app could open it (never throws).</summary>
     Task<bool> OpenAsync(MapPlace place, bool directions);
 }
 

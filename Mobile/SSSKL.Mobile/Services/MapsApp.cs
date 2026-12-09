@@ -11,15 +11,25 @@ public sealed class MapsApp : IMapsApp
 {
     public bool CanShowMap { get; } = OperatingSystem.IsIOS() || HasAndroidKey();
 
-    public Task<bool> OpenAsync(MapPlace place, bool directions) =>
-        MainThread.InvokeOnMainThreadAsync(() => Map.Default.TryOpenAsync(
-            place.Latitude,
-            place.Longitude,
-            new MapLaunchOptions
-            {
-                Name = place.Name ?? string.Empty,
-                NavigationMode = directions ? NavigationMode.Default : NavigationMode.None
-            }));
+    public async Task<bool> OpenAsync(MapPlace place, bool directions)
+    {
+        try
+        {
+            return await MainThread.InvokeOnMainThreadAsync(() => Map.Default.TryOpenAsync(
+                place.Latitude,
+                place.Longitude,
+                new MapLaunchOptions
+                {
+                    Name = place.Name ?? string.Empty,
+                    NavigationMode = directions ? NavigationMode.Default : NavigationMode.None
+                }));
+        }
+        catch (FeatureNotSupportedException)
+        {
+            // No maps app for this request (e.g. directions without Google Maps): the caller opens the browser.
+            return false;
+        }
+    }
 
     private static bool HasAndroidKey() =>
         typeof(MapsApp).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()

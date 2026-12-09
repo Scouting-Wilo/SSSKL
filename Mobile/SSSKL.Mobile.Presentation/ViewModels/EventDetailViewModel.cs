@@ -257,20 +257,9 @@ public sealed partial class EventDetailViewModel(
 
     private async Task OpenPlaceAsync(bool directions, Uri? fallback)
     {
-        if (_place is { } place)
+        if (_place is { } place && await maps.OpenAsync(place, directions))
         {
-            try
-            {
-                if (await maps.OpenAsync(place, directions))
-                {
-                    return;
-                }
-            }
-            catch (Exception ex)
-            {
-                // The platform maps API (Presentation can't name MAUI's exception types): use the browser instead.
-                logger.LogWarning(ex, "Opening event {Id} in the maps app failed", _id);
-            }
+            return;
         }
         if (fallback is not null)
         {
