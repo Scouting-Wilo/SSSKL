@@ -9,7 +9,8 @@ namespace SSSKL.Web.Registrations;
 /// <summary>
 /// Turns exceptions that escape controllers into RFC 7807 problem responses. Known domain exceptions
 /// map to 4xx; anything else is logged and returned as a generic 500 that carries the trace id
-/// (never the exception message) so it can be found in Application Insights.
+/// (never the exception message) so it can be found in Application Insights. A <see cref="ConflictException"/>'s
+/// message is written for the user (e.g. "Onvoldoende saldo ...") and is returned as the problem's detail.
 /// </summary>
 public sealed partial class GlobalExceptionHandler(
     IProblemDetailsService problemDetailsService,
@@ -50,7 +51,12 @@ public sealed partial class GlobalExceptionHandler(
         }
 
         httpContext.Response.StatusCode = status;
-        var problem = new ProblemDetails { Status = status, Title = title };
+        var problem = new ProblemDetails
+        {
+            Status = status,
+            Title = title,
+            Detail = exception is ConflictException ? exception.Message : null
+        };
         problem.Extensions["traceId"] = Activity.Current?.Id ?? httpContext.TraceIdentifier;
 
         return await problemDetailsService.TryWriteAsync(new ProblemDetailsContext

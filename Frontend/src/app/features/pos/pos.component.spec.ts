@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { of, throwError } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
 import { MessageService } from 'primeng/api';
 import { vi } from 'vitest';
 import PosComponent, { frequentFirst } from './pos.component';
@@ -141,7 +142,7 @@ describe('PosComponent', () => {
 
     component.submitOrder();
 
-    expect(orderService.submit).toHaveBeenCalledWith({ products: ['p1'], users: ['me', 'u1'], amount: 3, split: true });
+    expect(orderService.submit).toHaveBeenCalledWith({ products: ['p1'], users: ['me', 'u1'], amount: 3, split: true }, expect.any(String));
     expect(component.selectedProducts()).toEqual([]);
     expect(component.selectedUsers()).toEqual(['me']);
     expect(component.amount()).toBe(1);
@@ -158,6 +159,60 @@ describe('PosComponent', () => {
     expect(component.selectedProducts()).toEqual(['p1']);
     expect(component.isSubmitting()).toBe(false);
     expect(messageService.add).toHaveBeenCalledWith(expect.objectContaining({ severity: 'error' }));
+  });
+
+  describe('idempotency key', () => {
+    const keyOfCall = (n: number) => orderService.submit.mock.calls[n][1] as string;
+
+    beforeEach(() => vi.spyOn(console, 'error').mockImplementation(() => {}));
+
+    it('sends the same key again when the same order is retried after a lost answer', () => {
+      orderService.submit.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 0 })));
+      create();
+      component.toggleProduct('p1');
+      component.submitOrder();
+      component.submitOrder();
+
+      expect(orderService.submit).toHaveBeenCalledTimes(2);
+      expect(keyOfCall(1)).toBe(keyOfCall(0));
+    });
+
+    it('uses a new key once the order changes', () => {
+      orderService.submit.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })));
+      create();
+      component.toggleProduct('p1');
+      component.submitOrder();
+      component.changeAmount(1);
+      component.submitOrder();
+
+      expect(keyOfCall(1)).not.toBe(keyOfCall(0));
+    });
+
+    it('uses a new key after a refusal or a success', () => {
+      orderService.submit.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 400 })));
+      create();
+      component.toggleProduct('p1');
+      component.submitOrder();
+      component.submitOrder();
+      component.toggleProduct('p1');
+      component.submitOrder();
+
+      expect(new Set([keyOfCall(0), keyOfCall(1), keyOfCall(2)]).size).toBe(3);
+    });
+  });
+
+  it('shows the reason when the API refuses the order (e.g. not enough saldo)', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    orderService.submit.mockReturnValue(throwError(() => new HttpErrorResponse({
+      status: 409, error: { detail: 'Onvoldoende saldo: Ricardo zou onder het minimum komen.' }
+    })));
+    create();
+    component.toggleProduct('p1');
+    component.submitOrder();
+
+    expect(messageService.add).toHaveBeenCalledWith(expect.objectContaining({
+      severity: 'error', detail: 'Onvoldoende saldo: Ricardo zou onder het minimum komen.'
+    }));
   });
 
   it('renders one pay section with the total in the order button', () => {

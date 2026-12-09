@@ -139,7 +139,14 @@ public sealed record OrderItem
     public string ProductName { get; init; } = "";
     public int Amount { get; init; }
     public decimal Paid { get; init; }
+    /// <summary>Whether you can still delete it yourself; null from older APIs (then you always could).</summary>
+    public bool? CanDelete { get; init; }
+    /// <summary>The latest correction request: "Pending", "Rejected" or null.</summary>
+    public string? CorrectionStatus { get; init; }
 }
+
+/// <summary>The body of <c>POST v1/order/{id}/correction</c>.</summary>
+public sealed record OrderCorrectionRequest(string Reason);
 
 /// <summary>One of your top-ups (TopUpDto). <see cref="CreatedOn"/> is UTC.</summary>
 public sealed record TopUpItem

@@ -185,6 +185,24 @@ import { finalize, forkJoin, of, catchError, map } from 'rxjs';
           </div>
         </p-card>
 
+        <!-- Order rules -->
+        <p-card header="Bestellingen" subheader="Regels voor bestellen en verwijderen.">
+          <div class="flex flex-col gap-2">
+            <label for="minimumSaldo" class="font-bold">{{ ls.t().minimum_saldo }}</label>
+            <input pInputText id="minimumSaldo" formControlName="minimumSaldo" inputmode="decimal" placeholder="-10,00"
+                   aria-describedby="minimumSaldoHelp" class="w-full md:w-48"
+                   [attr.aria-invalid]="globalSettingsForm.controls.minimumSaldo.invalid" />
+            <small id="minimumSaldoHelp" class="text-surface-500">{{ ls.t().minimum_saldo_help }}</small>
+          </div>
+          <div class="flex flex-col gap-2 mt-4">
+            <label for="orderSelfDeleteHours" class="font-bold">{{ ls.t().order_self_delete_hours }}</label>
+            <input pInputText id="orderSelfDeleteHours" formControlName="orderSelfDeleteHours" inputmode="numeric" placeholder="24"
+                   aria-describedby="orderSelfDeleteHoursHelp" class="w-full md:w-48"
+                   [attr.aria-invalid]="globalSettingsForm.controls.orderSelfDeleteHours.invalid" />
+            <small id="orderSelfDeleteHoursHelp" class="text-surface-500">{{ ls.t().order_self_delete_hours_help }}</small>
+          </div>
+        </p-card>
+
         <!-- Quotes Feature Configuration -->
         <p-card header="Quotes Feature" subheader="Configureer wie de Quotes feature mag gebruiken.">
           <div class="flex flex-col gap-2">
@@ -257,11 +275,16 @@ export default class AdminGlobalSettingsComponent implements OnInit {
     turnstileSecretKey: 'TurnstileSecretKey',
     turnstileAllowedHostnames: 'TurnstileAllowedHostnames',
     lowBalanceThreshold: 'LowBalanceThreshold',
-    saldoReminderThreshold: 'SaldoReminderThreshold'
+    saldoReminderThreshold: 'SaldoReminderThreshold',
+    minimumSaldo: 'MinimumSaldo',
+    orderSelfDeleteHours: 'OrderSelfDeleteHours'
   } as const;
 
   /** Euro amounts such as "5", "-20" or "2,50". */
   private static readonly moneyPattern = /^\s*-?\d+([.,]\d{1,2})?\s*$/;
+
+  /** Whole hours such as "0" or "24". */
+  private static readonly hoursPattern = /^\s*\d{1,4}\s*$/;
 
   private static readonly writeOnly = new Set<string>(['emailSmtpPassword', 'turnstileSecretKey']);
 
@@ -296,7 +319,9 @@ export default class AdminGlobalSettingsComponent implements OnInit {
     turnstileSecretKey: [''],
     turnstileAllowedHostnames: [''],
     lowBalanceThreshold: ['', Validators.pattern(AdminGlobalSettingsComponent.moneyPattern)],
-    saldoReminderThreshold: ['', Validators.pattern(AdminGlobalSettingsComponent.moneyPattern)]
+    saldoReminderThreshold: ['', Validators.pattern(AdminGlobalSettingsComponent.moneyPattern)],
+    minimumSaldo: ['', Validators.pattern(AdminGlobalSettingsComponent.moneyPattern)],
+    orderSelfDeleteHours: ['', Validators.pattern(AdminGlobalSettingsComponent.hoursPattern)]
   });
 
   availableRoles = signal<Role[]>([]);
@@ -336,7 +361,9 @@ export default class AdminGlobalSettingsComponent implements OnInit {
       turnstileSecretExists: this.settingsService.settingExists('TurnstileSecretKey'),
       turnstileHostnames: get('TurnstileAllowedHostnames'),
       lowBalanceThreshold: get('LowBalanceThreshold'),
-      saldoReminderThreshold: get('SaldoReminderThreshold')
+      saldoReminderThreshold: get('SaldoReminderThreshold'),
+      minimumSaldo: get('MinimumSaldo'),
+      orderSelfDeleteHours: get('OrderSelfDeleteHours')
     }).subscribe({
       next: (results) => {
         this.passwordIsSet.set(results.emailPassExists);
@@ -356,7 +383,9 @@ export default class AdminGlobalSettingsComponent implements OnInit {
           turnstileSiteKey: results.turnstileSiteKey.value,
           turnstileAllowedHostnames: results.turnstileHostnames.value,
           lowBalanceThreshold: results.lowBalanceThreshold.value,
-          saldoReminderThreshold: results.saldoReminderThreshold.value
+          saldoReminderThreshold: results.saldoReminderThreshold.value,
+          minimumSaldo: results.minimumSaldo.value,
+          orderSelfDeleteHours: results.orderSelfDeleteHours.value
         });
         this.globalSettingsForm.markAsPristine();
       },

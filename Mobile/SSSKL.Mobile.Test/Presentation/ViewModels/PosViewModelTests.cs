@@ -186,7 +186,7 @@ public class PosViewModelTests
         await _api.Received(1).SubmitOrderAsync(Arg.Is<OrderSubmit>(o =>
             o.Products.SequenceEqual(new[] { Cola.Id }) &&
             o.Users.SequenceEqual(new[] { Guid.Parse(MeId) }) &&
-            o.Amount == 2 && !o.Split), Arg.Any<CancellationToken>());
+            o.Amount == 2 && !o.Split), Arg.Is<string?>(k => !string.IsNullOrEmpty(k)), Arg.Any<CancellationToken>());
         _haptics.Received(1).Success();
         sut.ShowOrderPlaced.Should().BeTrue();
         sut.OrderPlacedDetail.Should().Be("2× Cola · € 1,60");
@@ -211,6 +211,52 @@ public class PosViewModelTests
         sut.CanSubmit.Should().BeFalse();
         await _api.DidNotReceiveWithAnyArgs().SubmitOrderAsync(default!, default);
         await _dialogs.Received(1).AlertAsync(Texts.Error, Texts.GuestCannotOrder);
+    }
+
+    private string?[] SentKeys() => _api.ReceivedCalls()
+        .Where(c => c.GetMethodInfo().Name == nameof(ISssklApi.SubmitOrderAsync))
+        .Select(c => (string?)c.GetArguments()[1])
+        .ToArray();
+
+    [TestMethod]
+    public async Task SubmitAsync_RetryAfterALostAnswer_SendsTheSameKey()
+    {
+        // Arrange: the first answer never arrives, the retry goes through.
+        var sut = await CreateLoadedSutAsync();
+        sut.ToggleProductCommand.Execute(sut.Products[0]);
+        _api.SubmitOrderAsync(default!, default, default).ReturnsForAnyArgs(
+            _ => Task.FromException<OrderPlaced?>(new HttpRequestException("offline")),
+            _ => Task.FromResult<OrderPlaced?>(null));
+
+        // Act
+        await sut.SubmitCommand.ExecuteAsync(null);
+        await sut.SubmitCommand.ExecuteAsync(null);
+
+        // Assert
+        var keys = SentKeys();
+        keys.Should().HaveCount(2);
+        keys[1].Should().Be(keys[0]);
+    }
+
+    [TestMethod]
+    public async Task SubmitAsync_ChangedOrderOrRefusal_GetsANewKey()
+    {
+        // Arrange
+        var sut = await CreateLoadedSutAsync();
+        sut.ToggleProductCommand.Execute(sut.Products[0]);
+        _api.SubmitOrderAsync(default!, default, default).ReturnsForAnyArgs(
+            _ => Task.FromException<OrderPlaced?>(new ApiException(System.Net.HttpStatusCode.ServiceUnavailable, "down")),
+            _ => Task.FromException<OrderPlaced?>(new ApiException(System.Net.HttpStatusCode.Conflict, "Onvoldoende saldo")),
+            _ => Task.FromResult<OrderPlaced?>(null));
+
+        // Act: a 503, then the same order with another amount (409), then the same again.
+        await sut.SubmitCommand.ExecuteAsync(null);
+        sut.Amount = 2;
+        await sut.SubmitCommand.ExecuteAsync(null);
+        await sut.SubmitCommand.ExecuteAsync(null);
+
+        // Assert
+        SentKeys().Distinct().Should().HaveCount(3);
     }
 
     [TestMethod]

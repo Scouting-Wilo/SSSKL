@@ -4,13 +4,14 @@ using MailKit.Security;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using MimeKit;
+using SSSKL.Contracts.Services;
 using SSSKL.Domain.Constants;
 using SSSKL.Domain.Entities;
 using SSSKL.Infrastructure.Persistence;
 
 namespace SSSKL.Infrastructure.Services;
 
-public partial class SmtpEmailSender : IEmailSender<ApplicationUser>
+public partial class SmtpEmailSender : IEmailSender<ApplicationUser>, ISecurityAlertSender
 {
     private readonly IDbContextFactory<ApplicationDbContext> _contextFactory;
     private readonly ILogger<SmtpEmailSender> _logger;
@@ -38,6 +39,28 @@ public partial class SmtpEmailSender : IEmailSender<ApplicationUser>
             GetHtmlTemplate("Verificatiecode",
                 $"Gebruik de onderstaande code om je wachtwoord te herstellen. Deze code is beperkt geldig.<br/><br/><div style='font-size: 24px; font-weight: bold; letter-spacing: 5px; color: #2563eb;'>{resetCode}</div>",
                 null, null));
+
+    public async Task SendSecurityAlertAsync(ApplicationUser user, string email, SecurityAlert alert)
+    {
+        var (subject, what) = DescribeAlert(alert);
+        var message = $"{what} Was jij dit? Dan hoef je niets te doen.<br/><br/>" +
+                      "Was jij dit niet? Herstel dan meteen je wachtwoord via \"Wachtwoord vergeten\" op de inlogpagina, " +
+                      "controleer je passkeys en tweestapsverificatie, en laat het een beheerder weten.";
+        await SendEmailAsync(email, subject, GetHtmlTemplate(subject, message));
+    }
+
+    internal static (string Subject, string What) DescribeAlert(SecurityAlert alert) => alert switch
+    {
+        SecurityAlert.PasswordChanged => ("Je wachtwoord is gewijzigd", "Het wachtwoord van je SSSKL-account is zojuist gewijzigd."),
+        SecurityAlert.PasswordReset => ("Je wachtwoord is hersteld", "Het wachtwoord van je SSSKL-account is zojuist opnieuw ingesteld via een herstellink."),
+        SecurityAlert.EmailChanged => ("Je e-mailadres is gewijzigd", "Het e-mailadres van je SSSKL-account is zojuist gewijzigd. Je ontvangt deze melding op je oude adres."),
+        SecurityAlert.TwoFactorEnabled => ("Tweestapsverificatie aangezet", "Tweestapsverificatie is zojuist aangezet voor je SSSKL-account."),
+        SecurityAlert.TwoFactorDisabled => ("Tweestapsverificatie uitgezet", "Tweestapsverificatie is zojuist uitgezet voor je SSSKL-account."),
+        SecurityAlert.RecoveryCodesReset => ("Nieuwe herstelcodes", "Er zijn zojuist nieuwe herstelcodes voor tweestapsverificatie van je SSSKL-account aangemaakt. De oude werken niet meer."),
+        SecurityAlert.PasskeyAdded => ("Passkey toegevoegd", "Er is zojuist een passkey toegevoegd aan je SSSKL-account."),
+        SecurityAlert.PasskeyRemoved => ("Passkey verwijderd", "Er is zojuist een passkey verwijderd van je SSSKL-account."),
+        _ => ("Wijziging in je account", "Er is zojuist iets gewijzigd aan hoe je inlogt op SSSKL.")
+    };
 
     private static string GetHtmlTemplate(string title, string message, string? buttonUrl = null, string? buttonText = null)
     {

@@ -11,6 +11,7 @@ internal sealed class UndoOrdersHandler(
     IUserStatRepository userStatRepository,
     IApplicationUserRepository applicationUserRepository,
     IUserNotifier userNotifier,
+    IGlobalSettingRepository settings,
     TimeProvider timeProvider,
     ILogger<UndoOrdersHandler> logger) : IRequestHandler<UndoOrdersCommand>
 {
@@ -25,7 +26,8 @@ internal sealed class UndoOrdersHandler(
             throw new NotFoundException("Order not found");
 
         var now = timeProvider.GetUtcNow().UtcDateTime;
-        if (orders.Any(o => !OrderUndo.CanUndo(o, request.UserId, request.IsAdmin, now)))
+        var selfDeleteWindow = request.IsAdmin ? TimeSpan.Zero : await OrderSettings.GetSelfDeleteWindow(settings);
+        if (orders.Any(o => !OrderUndo.CanUndo(o, request.UserId, request.IsAdmin, now, selfDeleteWindow)))
             throw new UnauthorizedAccessException("These orders can no longer be undone");
 
         foreach (var order in orders)

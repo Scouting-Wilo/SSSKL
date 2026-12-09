@@ -40,6 +40,7 @@ public static class InfrastructureServiceCollectionExtensions
             .AddRepositories()
             // Implement a proper IEmailSender using SMTP
             .AddTransient<IEmailSender<ApplicationUser>, SmtpEmailSender>()
+            .AddTransient<ISecurityAlertSender, SmtpEmailSender>()
             .AddTransient<IWebPushService, WebPushService>()
             .AddHttpClient()
             .AddTurnstile()
@@ -146,6 +147,7 @@ public static class InfrastructureServiceCollectionExtensions
             .AddTransient<IApplicationUserRepository, ApplicationUserRepository>()
             .AddTransient<IOldUserMigrationRepository, OldUserMigrationRepository>()
             .AddTransient<IOrderRepository, OrderRepository>()
+            .AddTransient<IOrderCorrectionRepository, OrderCorrectionRepository>()
             .AddTransient<IProductRepository, ProductRepository>()
             .AddTransient<ITopUpRepository, TopUpRepository>()
             .AddTransient<IAnnouncementRepository, AnnouncementRepository>()
