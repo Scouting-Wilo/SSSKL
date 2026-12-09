@@ -16,6 +16,8 @@ namespace SSSKL.Mobile.Test.Presentation.ViewModels;
 [TestClass]
 public class PosViewModelTests
 {
+    public TestContext TestContext { get; set; } = null!;
+
     private static readonly string MeId = Guid.NewGuid().ToString();
     private static readonly string OtherId = Guid.NewGuid().ToString();
     private static readonly OrderProduct Beer = new(Guid.NewGuid(), "Bier", 10, 1.00m);
@@ -521,7 +523,7 @@ public class PosViewModelTests
         _time.Advance(PosViewModel.KioskResetAfter - TimeSpan.FromSeconds(1));
         sut.NoteActivity();
         _time.Advance(PosViewModel.KioskResetAfter - TimeSpan.FromSeconds(1));
-        await Task.Delay(50);
+        await Task.Delay(50, TestContext.CancellationToken);
 
         // Assert
         sut.SelectedProductCount.Should().Be(1);
@@ -556,7 +558,7 @@ public class PosViewModelTests
         // Act
         sut.Deactivate();
         _time.Advance(PosViewModel.KioskScreensaverAfter);
-        await Task.Delay(50);
+        await Task.Delay(50, TestContext.CancellationToken);
 
         // Assert
         sut.SelectedProductCount.Should().Be(1);
@@ -573,7 +575,7 @@ public class PosViewModelTests
 
         // Act
         _time.Advance(PosViewModel.KioskScreensaverAfter);
-        await Task.Delay(50);
+        await Task.Delay(50, TestContext.CancellationToken);
 
         // Assert
         sut.IsKiosk.Should().BeFalse();

@@ -31,7 +31,6 @@ public sealed class ScreensaverPage : ContentPage
         On<iOS>().SetModalPresentationStyle(UIModalPresentationStyle.FullScreen);
         On<iOS>().SetPrefersHomeIndicatorAutoHidden(true);
         On<iOS>().SetPrefersStatusBarHidden(StatusBarHiddenMode.True);
-        On<iOS>().SetUseSafeArea(false);
 
         var webView = new SssklWebView
         {
