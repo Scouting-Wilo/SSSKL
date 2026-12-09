@@ -167,6 +167,7 @@ public sealed class AppNavigator(
         { Page: NativePage.About } route => PushAsync<AboutPage>(route),
         { Page: NativePage.Events } route => PushAsync<EventsPage>(route),
         { Page: NativePage.EventDetail } route => PushAsync<EventDetailPage>(route),
+        { Page: NativePage.EventEdit } route => PushAsync<EventEditPage>(route),
         { Page: NativePage.Quotes } route => PushAsync<QuotesPage>(route),
         { Page: NativePage.QuoteDetail } route => PushAsync<QuoteDetailPage>(route),
         { Page: NativePage.Chooser } route => PushAsync<ChooserPage>(route),

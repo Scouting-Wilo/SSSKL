@@ -15,6 +15,7 @@ using SSSKL.Application.Features.Events.Queries.GetCalendarFeed;
 using SSSKL.Application.Features.Events.Queries.GetEventById;
 using SSSKL.Application.Features.Events.Queries.GetEventCalendar;
 using SSSKL.Application.Features.Events.Queries.GetEvents;
+using SSSKL.Application.Features.Events.Queries.SearchPlaces;
 using SSSKL.Application.Util;
 using SSSKL.Contracts.Dto.Api;
 using SSSKL.Contracts.Dto.Api.v1;
@@ -53,6 +54,14 @@ public class EventsController(ISender sender, ILogger<EventsController> logger, 
 
     // GET v1/events/{id}/calendar - the event as an .ics file, for "add to calendar"
     [AllowAnonymous]
+    /// <summary>The event form's location search: places matching a name or address (at least 3 characters).</summary>
+    [Authorize(Roles = "User,Admin")]
+    [HttpGet("places")]
+    public async Task<ActionResult<IReadOnlyList<PlaceDto>>> SearchPlaces([FromQuery] string? query, CancellationToken cancellationToken)
+    {
+        return Ok(await sender.Send(new SearchPlacesQuery(query), cancellationToken));
+    }
+
     [HttpGet("{id:guid}/calendar")]
     public async Task<IActionResult> GetCalendar(Guid id)
     {

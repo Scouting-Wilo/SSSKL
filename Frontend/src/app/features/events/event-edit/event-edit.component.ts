@@ -435,8 +435,10 @@ export default class EventEditComponent implements OnInit {
     if (formValue.maxAttendees) formData.append('MaxAttendees', String(formValue.maxAttendees));
 
     if (formValue.locationName) formData.append('LocationName', formValue.locationName);
-    if (formValue.latitude) formData.append('Latitude', formValue.latitude.toString());
-    if (formValue.longitude) formData.append('Longitude', formValue.longitude.toString());
+    if (formValue.latitude != null && formValue.longitude != null) {
+      formData.append('Latitude', formValue.latitude.toString());
+      formData.append('Longitude', formValue.longitude.toString());
+    }
 
     if (formValue.requiredRoles && formValue.requiredRoles.length > 0) {
       formValue.requiredRoles.forEach((role: string, index: number) => {

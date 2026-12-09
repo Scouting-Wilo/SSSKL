@@ -77,13 +77,14 @@ public class NativeRoutesTests
 
         NativeRoutes.Resolve("/events").Should().Be(new NativeRoute(NativePage.Events));
         NativeRoutes.Resolve($"/events/{id}").Should().Be(new NativeRoute(NativePage.EventDetail, id));
+        NativeRoutes.Resolve("/events/new").Should().Be(new NativeRoute(NativePage.EventEdit));
+        NativeRoutes.Resolve($"/events/{id}/edit").Should().Be(new NativeRoute(NativePage.EventEdit, id));
         NativeRoutes.Resolve("/quotes").Should().Be(new NativeRoute(NativePage.Quotes));
         NativeRoutes.Resolve($"/quotes/{id}").Should().Be(new NativeRoute(NativePage.QuoteDetail, id));
     }
 
     [TestMethod]
-    [DataRow("/events/new")]
-    [DataRow("/events/6f9619ff-8b86-d011-b42d-00cf4fc964ff/edit")]
+    [DataRow("/events/not-a-guid/edit")]
     [DataRow("/quotes?new=1")]
     [DataRow("/quotes?new")]
     [DataRow("/quotes?edit=6f9619ff-8b86-d011-b42d-00cf4fc964ff")]

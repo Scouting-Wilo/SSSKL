@@ -37,7 +37,7 @@ const CSV_EXPORT_POLL_INTERVAL_MS = 3000;
       </div>
     </div>
     <p-confirm-dialog></p-confirm-dialog>
-    <app-order-corrections (resolved)="onCorrectionResolved()" />
+    <app-order-corrections class="block mb-4" (resolved)="onCorrectionResolved()" />
     <p-card>
       <p-table class="responsive-stack-table" 
         stripedRows

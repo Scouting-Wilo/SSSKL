@@ -23,6 +23,8 @@ public static class MauiProgram
         builder
             .UseMauiApp<App>()
             .UseMauiCommunityToolkit()
+            // Event maps (Controls/PlaceMapView).
+            .UseMauiMaps()
             // Tapping the open tab again goes back to its root page (Controls/TabReselect).
             .ConfigureMauiHandlers(handlers => handlers.AddHandler<Shell, SssklShellRenderer>())
             // Universal links / App Links to the site open the matching page (Core's Navigation/AppLinks).
@@ -114,6 +116,7 @@ public static class MauiProgram
         services.AddSingleton<IPhotoPicker, MediaPhotoPicker>();
         services.AddSingleton<IShareService, ShareService>();
         services.AddSingleton<IExternalLauncher, ExternalLauncher>();
+        services.AddSingleton<IMapsApp, MapsApp>();
         services.AddSingleton<IWebDataCleaner, WebDataCleaner>();
         services.AddSingleton<AppNavigator>();
         services.AddSingleton<IAppNavigator>(sp => sp.GetRequiredService<AppNavigator>());
@@ -137,6 +140,7 @@ public static class MauiProgram
         services.AddTransient<AboutPage>();
         services.AddTransient<EventsPage>();
         services.AddTransient<EventDetailPage>();
+        services.AddTransient<EventEditPage>();
         services.AddTransient<QuotesPage>();
         services.AddTransient<QuoteDetailPage>();
         services.AddTransient<ChooserPage>();

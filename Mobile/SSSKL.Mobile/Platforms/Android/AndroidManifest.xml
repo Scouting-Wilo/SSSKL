@@ -8,6 +8,8 @@
 		<meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="ssskl_default" />
 		<meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_notification" />
 		<meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/notification_color" />
+		<!-- Google Maps SDK key for the event maps, from -p:SssklGoogleMapsAndroidKey (empty: no maps, see Services/MapsApp). -->
+		<meta-data android:name="com.google.android.geo.API_KEY" android:value="${googleMapsApiKey}" />
 	</application>
 	<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 	<uses-permission android:name="android.permission.INTERNET" />
@@ -24,6 +26,15 @@
 		<intent>
 			<action android:name="android.intent.action.VIEW" />
 			<data android:scheme="https" />
+		</intent>
+		<!-- Maps apps, for "Bekijk op kaart" (geo:) and "Route plannen" (google.navigation:), MAUI's Map.TryOpenAsync. -->
+		<intent>
+			<action android:name="android.intent.action.VIEW" />
+			<data android:scheme="geo" />
+		</intent>
+		<intent>
+			<action android:name="android.intent.action.VIEW" />
+			<data android:scheme="google.navigation" />
 		</intent>
 	</queries>
 </manifest>

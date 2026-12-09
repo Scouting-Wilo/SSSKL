@@ -52,7 +52,7 @@ internal static class EventTime
 
 /// <summary>
 /// Events (SPA events): upcoming events, or all of them, a page at a time. Members (User, Admin) can add
-/// one; the form is the SPA's (events/new) in the WebView.
+/// one in the native form (events/new).
 /// </summary>
 public sealed partial class EventsViewModel(
     ISssklApi api,
@@ -104,7 +104,7 @@ public sealed partial class EventsViewModel(
     private Task OpenAsync(EventRow row) => navigator.OpenAsync($"events/{row.Id}");
 
     [RelayCommand]
-    private Task NewEventAsync() => navigator.OpenWebAsync("events/new");
+    private Task NewEventAsync() => navigator.OpenAsync("events/new");
 
     /// <summary>
     /// Subscribes to your personal calendar feed: in the phone's calendar app (webcal://, iOS Agenda and most Android

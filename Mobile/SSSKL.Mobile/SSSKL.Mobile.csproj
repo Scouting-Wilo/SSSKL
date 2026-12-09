@@ -115,6 +115,8 @@
     <PackageReference Include="Microsoft.Extensions.Http" />
     <PackageReference Include="Microsoft.Extensions.Logging.Debug" />
     <PackageReference Include="Microsoft.Maui.Controls" />
+    <!-- Event maps: MapKit on iOS, the Google Maps SDK on Android (needs SssklGoogleMapsAndroidKey, below). -->
+    <PackageReference Include="Microsoft.Maui.Controls.Maps" />
     <PackageReference Include="Sentry.Maui" />
   </ItemGroup>
   <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
@@ -127,6 +129,20 @@
     <PackageReference Include="Xamarin.AndroidX.Lifecycle.Common.Java8" />
     <!-- Push (Firebase Cloud Messaging). -->
     <PackageReference Include="Xamarin.Firebase.Messaging" />
+  </ItemGroup>
+
+  <!-- Google Maps SDK key for Android's event maps: -p:SssklGoogleMapsAndroidKey=... (release CI passes the
+       GOOGLE_MAPS_ANDROID_API_KEY secret). It goes into AndroidManifest.xml (${googleMapsApiKey}) and, as assembly
+       metadata, tells Services/MapsApp that Android can show maps. Without it Android builds still open the maps
+       app and directions, but show no map (the SDK crashes without a key). iOS uses MapKit and needs no key. -->
+  <PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
+    <AndroidManifestPlaceholders>googleMapsApiKey=$(SssklGoogleMapsAndroidKey)</AndroidManifestPlaceholders>
+  </PropertyGroup>
+  <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android' and '$(SssklGoogleMapsAndroidKey)' != ''">
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>SssklGoogleMaps</_Parameter1>
+      <_Parameter2>true</_Parameter2>
+    </AssemblyAttribute>
   </ItemGroup>
 
   <!-- Firebase's config for push. Without the file the app builds and runs without push (PushPlatform.IsAvailable).

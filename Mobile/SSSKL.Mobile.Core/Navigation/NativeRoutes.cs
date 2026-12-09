@@ -22,6 +22,8 @@ public enum NativePage
     About,
     Events,
     EventDetail,
+    /// <summary>The event form: a new event (no id) or an existing one.</summary>
+    EventEdit,
     Quotes,
     QuoteDetail,
     Chooser
@@ -65,9 +67,11 @@ public static class NativeRoutes
             ["achievements"] => new NativeRoute(NativePage.Achievements, UserId: userId),
             ["achievements", var id] when Guid.TryParse(id, out _) => new NativeRoute(NativePage.AchievementDetail, id),
             ["about"] => new NativeRoute(NativePage.About),
-            // The create/edit forms (events/new, events/{id}/edit, quotes?new / ?edit=) stay in the SPA.
+            // The quote form (quotes?new / ?edit=) stays in the SPA.
             ["events"] => new NativeRoute(NativePage.Events),
+            ["events", "new"] => new NativeRoute(NativePage.EventEdit),
             ["events", var id] when Guid.TryParse(id, out _) => new NativeRoute(NativePage.EventDetail, id),
+            ["events", var id, "edit"] when Guid.TryParse(id, out _) => new NativeRoute(NativePage.EventEdit, id),
             ["quotes"] when QueryValue(query, "new") is null && QueryValue(query, "edit") is null => new NativeRoute(NativePage.Quotes),
             ["quotes", var id] when Guid.TryParse(id, out _) => new NativeRoute(NativePage.QuoteDetail, id),
             // Not an SPA route: the app's own finger chooser ("Vingeren").

@@ -579,4 +579,84 @@ public class SssklApiClientTests
         handler.Requests.Single().Request.RequestUri.Should().Be("https://api.test/api/v1/Events/calendar/feed");
         result.Path.Should().Be("/api/v1/Events/calendar/abc.ics");
     }
+
+    [TestMethod]
+    public async Task CreateEventAsync_PostsTheFormAndReturnsTheEvent()
+    {
+        // Arrange
+        var id = Guid.NewGuid();
+        var handler = new StubHttpHandler((_, _) => StubHttpHandler.Json($$"""{"id":"{{id}}","title":"Kamp"}""", HttpStatusCode.Created));
+        var save = new EventSave
+        {
+            Title = "Kamp", Description = "<p>Leuk</p>",
+            StartDateTime = new DateTime(2026, 11, 18, 19, 0, 0, DateTimeKind.Utc), EndDateTime = new DateTime(2026, 11, 18, 22, 0, 0, DateTimeKind.Utc),
+            MaxAttendees = 12, LocationName = "Clubhuis", Latitude = 52.0907, Longitude = 5.1214,
+            RequiredRoles = ["Leiding"], OrganiserIds = ["me", "co"]
+        };
+
+        // Act
+        var created = await CreateSut(handler).CreateEventAsync(save, TestContext.CancellationToken);
+
+        // Assert
+        created.Id.Should().Be(id);
+        var (request, body) = handler.Requests.Single();
+        request.Method.Should().Be(HttpMethod.Post);
+        request.RequestUri.Should().Be("https://api.test/api/v1/Events");
+        request.Content!.Headers.ContentType!.MediaType.Should().Be("multipart/form-data");
+        body.Should().Contain("name=Title").And.Contain("Kamp")
+            .And.Contain("2026-11-18T19:00:00.000Z").And.Contain("name=MaxAttendees").And.Contain("12")
+            .And.Contain("52.0907").And.Contain("5.1214")
+            .And.Contain("name=\"RequiredRoles[0]\"").And.Contain("name=\"OrganiserIds[1]\"")
+            .And.NotContain("ResponseDeadline");
+    }
+
+    [TestMethod]
+    public async Task UpdateEventAsync_PutsTheForm()
+    {
+        // Arrange
+        var id = Guid.NewGuid();
+        var handler = new StubHttpHandler((_, _) => StubHttpHandler.Status(HttpStatusCode.NoContent));
+        var save = new EventSave
+        {
+            Title = "Kamp", Description = "<p>Leuk</p>",
+            StartDateTime = new DateTime(2026, 11, 18, 19, 0, 0, DateTimeKind.Utc), EndDateTime = new DateTime(2026, 11, 18, 22, 0, 0, DateTimeKind.Utc),
+            ResponseDeadline = new DateTime(2026, 11, 17, 12, 0, 0, DateTimeKind.Utc)
+        };
+
+        // Act
+        await CreateSut(handler).UpdateEventAsync(id, save, TestContext.CancellationToken);
+
+        // Assert
+        var (request, body) = handler.Requests.Single();
+        request.Method.Should().Be(HttpMethod.Put);
+        request.RequestUri.Should().Be($"https://api.test/api/v1/Events/{id}");
+        body.Should().Contain("2026-11-17T12:00:00.000Z").And.NotContain("LocationName").And.NotContain("Latitude");
+    }
+
+    [TestMethod]
+    public async Task SearchPlacesAsync_EscapesTheQuery()
+    {
+        // Arrange
+        var handler = new StubHttpHandler((_, _) => StubHttpHandler.Json("""[{"name":"Clubhuis","address":"Utrecht","latitude":52.1,"longitude":5.1}]"""));
+
+        // Act
+        var places = await CreateSut(handler).SearchPlacesAsync("De Wilo & co", TestContext.CancellationToken);
+
+        // Assert
+        places.Should().Equal(new PlaceResult("Clubhuis", "Utrecht", 52.1, 5.1));
+        handler.Requests.Single().Request.RequestUri!.AbsoluteUri.Should().Be("https://api.test/api/v1/Events/places?query=De%20Wilo%20%26%20co");
+    }
+
+    [TestMethod]
+    public async Task GetRolesAsync_ReadsTheRoles()
+    {
+        // Arrange
+        var handler = new StubHttpHandler((_, _) => StubHttpHandler.Json("""[{"id":"1","name":"Leiding"}]"""));
+
+        // Act
+        var roles = await CreateSut(handler).GetRolesAsync(TestContext.CancellationToken);
+
+        // Assert
+        roles.Should().Equal(new RoleItem("1", "Leiding"));
+    }
 }

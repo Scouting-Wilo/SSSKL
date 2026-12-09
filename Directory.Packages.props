@@ -77,6 +77,7 @@
     <PackageVersion Include="Microsoft.Extensions.Logging.Debug" Version="11.0.0" />
     <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Maui.Controls" Version="11.0.10" />
+    <PackageVersion Include="Microsoft.Maui.Controls.Maps" Version="11.0.10" />
     <PackageVersion Include="Xamarin.AndroidX.Credentials" Version="1.6.0.1" />
     <PackageVersion Include="Xamarin.AndroidX.Credentials.PlayServicesAuth" Version="1.6.0.2" />
     <!-- Transitive pins for PlayServicesAuth: its Play services dependencies bring older fragment-ktx and

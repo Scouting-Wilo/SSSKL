@@ -45,6 +45,7 @@ public static class InfrastructureServiceCollectionExtensions
             .AddTransient<IWebPushService, WebPushService>()
             .AddHttpClient()
             .AddTurnstile()
+            .AddPlaceSearch()
             .AddNativePush();
 
         return builder;
@@ -131,6 +132,19 @@ public static class InfrastructureServiceCollectionExtensions
     {
         services.AddOptions<TurnstileOptions>().BindConfiguration(TurnstileOptions.SectionName);
         services.AddHttpClient<ITurnstileService, TurnstileService>(client => client.Timeout = TimeSpan.FromSeconds(10));
+        return services;
+    }
+
+    /// <summary>The event form's location search (Google Places API (New); section Places).</summary>
+    private static IServiceCollection AddPlaceSearch(this IServiceCollection services)
+    {
+        services.AddOptions<PlaceSearchOptions>()
+            .BindConfiguration(PlaceSearchOptions.SectionName)
+            .Configure<IConfiguration>((options, configuration) =>
+            {
+                if (configuration["WEBSITE_DOMAIN"] is { Length: > 0 } domain) options.WebsiteDomain = domain;
+            });
+        services.AddHttpClient<IPlaceSearch, GooglePlaceSearch>(client => client.Timeout = TimeSpan.FromSeconds(10));
         return services;
     }
 

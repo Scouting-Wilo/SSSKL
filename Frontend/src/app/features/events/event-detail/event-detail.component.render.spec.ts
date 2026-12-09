@@ -96,6 +96,23 @@ describe('EventDetailComponent (rendered)', () => {
     expect(el.querySelector('.rich-text-content')?.innerHTML).toContain('kamp');
   });
 
+  it('links directions to the coordinates, or to the location name without them', () => {
+    create(evt());
+    const route = () =>
+      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>('a')).find((a) =>
+        a.textContent?.includes('Route plannen'),
+      );
+    expect(route()?.getAttribute('href')).toBe('https://www.google.com/maps/dir/?api=1&destination=52.1%2C5.1');
+
+    component.event.set(evt({ latitude: undefined, longitude: undefined, locationName: 'Clubhuis Wilo' } as Partial<EventDto>));
+    fixture.detectChanges();
+    expect(route()?.getAttribute('href')).toBe('https://www.google.com/maps/dir/?api=1&destination=Clubhuis%20Wilo');
+
+    component.event.set(evt({ locationName: undefined } as Partial<EventDto>));
+    fixture.detectChanges();
+    expect(route()).toBeUndefined();
+  });
+
   it('opens the profile drawer from attendee avatars and names', () => {
     create(evt());
     const el = fixture.nativeElement as HTMLElement;

@@ -27,6 +27,7 @@ public class EventViewModelTests
     private readonly IPhotoPicker _photoPicker = Substitute.For<IPhotoPicker>();
     private readonly IShareService _share = Substitute.For<IShareService>();
     private readonly IExternalLauncher _launcher = Substitute.For<IExternalLauncher>();
+    private readonly IMapsApp _maps = Substitute.For<IMapsApp>();
     private readonly AppEndpoints _endpoints = new(new Uri("https://api.test"), new Uri("https://web.test"));
     private CurrentUserService _currentUser = null!;
 
@@ -49,7 +50,7 @@ public class EventViewModelTests
     private EventDetailViewModel Detail()
     {
         var comments = new CommentsViewModel(_api, _currentUser, _navigator, _dialogs, _endpoints, NullLogger<CommentsViewModel>.Instance);
-        var sut = new EventDetailViewModel(_api, _currentUser, _navigator, _dialogs, _photoPicker, _share, _launcher, _endpoints,
+        var sut = new EventDetailViewModel(_api, _currentUser, _navigator, _dialogs, _photoPicker, _share, _launcher, _maps, _endpoints,
             new FakeTimeProvider(Now), comments, NullLogger<EventDetailViewModel>.Instance);
         sut.Initialize(EventId);
         return sut;
@@ -92,7 +93,7 @@ public class EventViewModelTests
         sut.CanCreate.Should().BeTrue();
 
         await sut.NewEventCommand.ExecuteAsync(null);
-        await _navigator.Received(1).OpenWebAsync("events/new");
+        await _navigator.Received(1).OpenAsync("events/new");
     }
 
     [TestMethod]
@@ -122,6 +123,18 @@ public class EventViewModelTests
     [TestMethod]
     public void MapsUrl_ScalesMangledCoordinatesBackLikeTheSpa() =>
         EventDetailViewModel.MapsUrl(Event())!.ToString().Should().Be("https://www.google.com/maps/search/?api=1&query=52.1234,5.1");
+
+    [TestMethod]
+    public void PlaceOf_NeedsValidCoordinates()
+    {
+        EventDetailViewModel.PlaceOf(Event() with { Longitude = null }).Should().BeNull();
+        EventDetailViewModel.PlaceOf(Event() with { Latitude = 95 }).Should().BeNull("latitudes stop at 90");
+        EventDetailViewModel.PlaceOf(Event() with { LocationName = " " }).Should().Be(new MapPlace(52.1234, 5.1, null));
+    }
+
+    [TestMethod]
+    public void DirectionsUrl_WithoutALocation_IsNull() =>
+        EventDetailViewModel.DirectionsUrl(Event() with { Latitude = null, LocationName = null }).Should().BeNull();
 
     [TestMethod]
     public void MapsUrl_WithoutCoordinates_SearchesTheName() =>
@@ -179,7 +192,7 @@ public class EventViewModelTests
         await sut.DeleteCommand.ExecuteAsync(null);
 
         // Assert
-        await _navigator.Received(1).OpenWebAsync($"events/{EventId}/edit");
+        await _navigator.Received(1).OpenAsync($"events/{EventId}/edit");
         await _api.Received(1).DeleteEventAsync(EventId, Arg.Any<CancellationToken>());
         await _navigator.Received(1).CloseAsync();
     }
@@ -251,11 +264,89 @@ public class EventViewModelTests
 
         // Act
         await sut.ShareCommand.ExecuteAsync(null);
-        await sut.OpenMapsCommand.ExecuteAsync(null);
 
         // Assert
         await _share.Received(1).ShareAsync("Kamp", Texts.ShareEventText("Kamp"), new Uri($"https://web.test/events/{EventId}"));
-        await _launcher.Received(1).OpenAsync(Arg.Is<Uri>(u => u.ToString().Contains("52.1234")));
+    }
+
+    [TestMethod]
+    public async Task Maps_OpenThePlaceAndDirectionsInTheMapsApp()
+    {
+        // Arrange
+        SignIn();
+        _api.GetEventAsync(EventId, Arg.Any<CancellationToken>()).Returns(Event());
+        _maps.OpenAsync(Arg.Any<MapPlace>(), Arg.Any<bool>()).Returns(true);
+        var sut = Detail();
+        await sut.LoadCommand.ExecuteAsync(null);
+
+        // Act
+        await sut.OpenMapsCommand.ExecuteAsync(null);
+        await sut.DirectionsCommand.ExecuteAsync(null);
+
+        // Assert
+        var place = new MapPlace(52.1234, 5.1, "Clubhuis");
+        await _maps.Received(1).OpenAsync(place, false);
+        await _maps.Received(1).OpenAsync(place, true);
+        await _launcher.DidNotReceiveWithAnyArgs().OpenAsync(default!);
+    }
+
+    [TestMethod]
+    public async Task Maps_WithoutAMapsApp_FallBackToGoogleMaps()
+    {
+        // Arrange
+        SignIn();
+        _api.GetEventAsync(EventId, Arg.Any<CancellationToken>()).Returns(Event());
+        _maps.OpenAsync(Arg.Any<MapPlace>(), Arg.Any<bool>()).Returns(false);
+        var sut = Detail();
+        await sut.LoadCommand.ExecuteAsync(null);
+
+        // Act
+        await sut.OpenMapsCommand.ExecuteAsync(null);
+        await sut.DirectionsCommand.ExecuteAsync(null);
+
+        // Assert
+        await _launcher.Received(1).OpenAsync(new Uri("https://www.google.com/maps/search/?api=1&query=52.1234,5.1"));
+        await _launcher.Received(1).OpenAsync(new Uri("https://www.google.com/maps/dir/?api=1&destination=52.1234%2C5.1"));
+    }
+
+    [TestMethod]
+    public async Task Maps_WithOnlyAName_SearchGoogleMaps()
+    {
+        // Arrange
+        SignIn();
+        _maps.CanShowMap.Returns(true);
+        _api.GetEventAsync(EventId, Arg.Any<CancellationToken>()).Returns(Event() with { Latitude = null, LocationName = "Het Clubhuis" });
+        var sut = Detail();
+        await sut.LoadCommand.ExecuteAsync(null);
+
+        // Act
+        await sut.DirectionsCommand.ExecuteAsync(null);
+
+        // Assert
+        sut.ShowsMap.Should().BeFalse();
+        sut.CanOpenMaps.Should().BeTrue();
+        await _maps.DidNotReceiveWithAnyArgs().OpenAsync(default!, default);
+        await _launcher.Received(1).OpenAsync(new Uri("https://www.google.com/maps/dir/?api=1&destination=Het%20Clubhuis"));
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task Map_ShowsThePlace_OnlyWhereThePhoneCanShowMaps(bool canShowMap)
+    {
+        // Arrange
+        SignIn();
+        _maps.CanShowMap.Returns(canShowMap);
+        _api.GetEventAsync(EventId, Arg.Any<CancellationToken>()).Returns(Event());
+        var sut = Detail();
+
+        // Act
+        await sut.LoadCommand.ExecuteAsync(null);
+
+        // Assert
+        sut.ShowsMap.Should().Be(canShowMap);
+        sut.Place.Should().Be(canShowMap ? new MapPlace(52.1234, 5.1, "Clubhuis") : null);
+        sut.MapDescription.Should().Be("Kaart van Clubhuis");
     }
 
     [TestMethod]

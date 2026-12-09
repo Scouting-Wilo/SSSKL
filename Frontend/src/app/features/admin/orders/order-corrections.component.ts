@@ -16,7 +16,7 @@ import { LanguageService } from '../../../core/services/language.service';
   selector: 'app-order-corrections',
   imports: [CurrencyPipe, DatePipe, FormsModule, ButtonModule, CardModule, InputTextModule],
   template: `
-    <p-card styleClass="mb-4">
+    <p-card>
       <h2 class="text-lg font-semibold mt-0 mb-3 flex items-center gap-2">
         <i class="pi pi-flag" aria-hidden="true"></i>{{ ls.t().corrections }}
         @if (corrections().length > 0) {
