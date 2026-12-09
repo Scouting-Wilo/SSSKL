@@ -32,13 +32,13 @@ public class PosViewModelTests
 
     private async Task<PosViewModel> CreateLoadedSutAsync(params string[] roles)
     {
-        _api.GetMeAsync().Returns(new CurrentUser { Id = MeId, FullName = "Ik Zelf", Saldo = -2.50m, Roles = roles.Length == 0 ? [RoleNames.User] : roles });
-        _api.GetOrderInitializeAsync().Returns(new OrderInitialize
+        _api.GetMeAsync(Arg.Any<CancellationToken>()).Returns(new CurrentUser { Id = MeId, FullName = "Ik Zelf", Saldo = -2.50m, Roles = roles.Length == 0 ? [RoleNames.User] : roles });
+        _api.GetOrderInitializeAsync(Arg.Any<CancellationToken>()).Returns(new OrderInitialize
         {
             Products = [Beer, Cola],
             Users = [new OrderUser(OtherId, "Ander Persoon", "/api/v1/blob/profilepicture/image/1"), new OrderUser(MeId, "Ik Zelf", null)]
         });
-        _api.GetUnseenAchievementsAsync().Returns([]);
+        _api.GetUnseenAchievementsAsync(Arg.Any<CancellationToken>()).Returns([]);
 
         var sut = new PosViewModel(
             _api,
@@ -397,8 +397,8 @@ public class PosViewModelTests
     [TestMethod]
     public async Task LoadAsync_PutsFrequentProductsFirst()
     {
-        _api.GetMeAsync().Returns(new CurrentUser { Id = MeId, FullName = "Ik Zelf", Roles = [RoleNames.User] });
-        _api.GetOrderInitializeAsync().Returns(new OrderInitialize
+        _api.GetMeAsync(Arg.Any<CancellationToken>()).Returns(new CurrentUser { Id = MeId, FullName = "Ik Zelf", Roles = [RoleNames.User] });
+        _api.GetOrderInitializeAsync(Arg.Any<CancellationToken>()).Returns(new OrderInitialize
         {
             Products = [Beer, Cola],
             Users = [new OrderUser(MeId, "Ik Zelf", null)],
