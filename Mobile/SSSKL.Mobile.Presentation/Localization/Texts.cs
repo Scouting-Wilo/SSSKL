@@ -307,6 +307,7 @@ public static class Texts
     public static string AdminAnnouncements => "Mededelingen";
     public static string AdminSendNotification => "Notificatie verzenden";
     public static string AdminGlobalSettings => "Globale instellingen";
+    public static string AdminAuditLog => "Auditlog";
     public static string ViewProfile => "Bekijk je profiel";
 
     // Vingeren (finger chooser)
