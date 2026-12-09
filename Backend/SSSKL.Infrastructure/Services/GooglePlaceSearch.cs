@@ -1,12 +1,10 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
 using SSSKL.Contracts.Dto.Api;
 using SSSKL.Contracts.Services;
-using SSSKL.Infrastructure.Persistence;
 
 namespace SSSKL.Infrastructure.Services;
 
@@ -45,7 +43,7 @@ public sealed class PlaceSearchOptions
 /// </summary>
 public sealed class GooglePlaceSearch(
     HttpClient httpClient,
-    IDbContextFactory<ApplicationDbContext> dbContextFactory,
+    IGlobalSettingsCache globalSettings,
     IMemoryCache cache,
     IOptions<PlaceSearchOptions> options,
     ILogger<GooglePlaceSearch> logger) : IPlaceSearch
@@ -58,9 +56,7 @@ public sealed class GooglePlaceSearch(
     /// <summary>The Global Setting with the site's (browser) Maps key.</summary>
     public const string SiteKeySetting = "GoogleMapsApiKey";
 
-    private const string SiteKeyCacheKey = "places:site-key";
     private static readonly TimeSpan CacheDuration = TimeSpan.FromDays(1);
-    private static readonly TimeSpan SiteKeyCacheDuration = TimeSpan.FromMinutes(5);
 
     public async Task<IReadOnlyList<PlaceDto>> SearchAsync(string query, int limit, CancellationToken cancellationToken = default)
     {
@@ -120,18 +116,8 @@ public sealed class GooglePlaceSearch(
 
     private async Task<string?> GetSiteKeyAsync(CancellationToken cancellationToken)
     {
-        if (cache.TryGetValue(SiteKeyCacheKey, out string? cached))
-        {
-            return cached;
-        }
-        await using var context = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        var value = await context.GlobalSetting
-            .Where(s => s.Key == SiteKeySetting)
-            .Select(s => s.Value)
-            .FirstOrDefaultAsync(cancellationToken);
-        var key = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-        cache.Set(SiteKeyCacheKey, key, SiteKeyCacheDuration);
-        return key;
+        var value = (await globalSettings.GetAsync(SiteKeySetting, cancellationToken))?.Value;
+        return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
     }
 
     /// <summary><c>https://domain/</c>; plain http only for a localhost development domain.</summary>
