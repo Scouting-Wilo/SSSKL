@@ -41,9 +41,9 @@ public sealed class GlobalSettingsCache(
     {
         var settings = await GetSnapshotAsync(cancellationToken);
         var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var key in keys)
+        foreach (var key in keys.Where(settings.ContainsKey))
         {
-            if (settings.TryGetValue(key, out var setting)) values[key] = setting.Value;
+            values[key] = settings[key].Value;
         }
         return values;
     }
