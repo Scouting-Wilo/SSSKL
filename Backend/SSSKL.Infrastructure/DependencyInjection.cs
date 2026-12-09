@@ -37,6 +37,7 @@ public static class InfrastructureServiceCollectionExtensions
         }
 
         builder.Services
+            .AddGlobalSettingsCache()
             .AddRepositories()
             // Implement a proper IEmailSender using SMTP
             .AddTransient<IEmailSender<ApplicationUser>, SmtpEmailSender>()
@@ -115,6 +116,15 @@ public static class InfrastructureServiceCollectionExtensions
 
         // Only check blob storage once we know a BlobServiceClient is registered
         builder.Services.AddHealthChecks().AddCheck<BlobStorageHealthCheck>("blob-storage", tags: ["ready"]);
+    }
+
+    /// <summary>The settings table is read on most requests, so all settings are kept in memory (see GlobalSettingsCache).</summary>
+    private static IServiceCollection AddGlobalSettingsCache(this IServiceCollection services)
+    {
+        services.AddOptions<GlobalSettingsCacheOptions>().BindConfiguration(GlobalSettingsCacheOptions.SectionName);
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddSingleton<IGlobalSettingsCache, GlobalSettingsCache>();
+        return services;
     }
 
     private static IServiceCollection AddTurnstile(this IServiceCollection services)

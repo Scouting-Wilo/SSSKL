@@ -1,7 +1,6 @@
 using System.Net;
 using System.Text;
 using FluentAssertions;
-using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using SSSKL.Contracts.Services;
@@ -88,8 +87,7 @@ public class TurnstileServiceTests : RepositoryTest
 
     private TurnstileService Create(HttpMessageHandler handler) =>
         new(Track(new HttpClient(handler)),
-            new MockDbContextFactory(GetOptions()),
-            Track(new MemoryCache(new MemoryCacheOptions())),
+            Track(TestGlobalSettingsCache.Create(GetOptions())),
             Options.Create(new TurnstileOptions { AllowedHostnames = ["ssskl.scoutingwilo.nl"] }),
             NullLogger<TurnstileService>.Instance);
 

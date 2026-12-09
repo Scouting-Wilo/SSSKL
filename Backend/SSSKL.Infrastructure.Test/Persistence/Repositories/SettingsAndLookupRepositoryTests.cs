@@ -34,8 +34,10 @@ public class SettingsAndLookupRepositoryTests : RepositoryTest
     [TestMethod]
     public async Task GlobalSettingRepository_Upsert_CreatesThenUpdates()
     {
-        var sut = new GlobalSettingRepository(_context);
+        using var cache = TestGlobalSettingsCache.Create(GetOptions());
+        var sut = new GlobalSettingRepository(_context, cache);
 
+        // The first read caches the (empty) table; each write must clear it
         (await sut.GetByKey("Key")).Should().BeNull();
 
         await sut.Upsert("Key", "first");

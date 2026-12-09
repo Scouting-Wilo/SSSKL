@@ -1,12 +1,8 @@
 using System.Net.Http.Json;
 using System.Text.Json.Serialization;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
 using SSSKL.Contracts.Services;
 using SSSKL.Domain.Constants;
-using SSSKL.Domain.Entities;
-using SSSKL.Infrastructure.Persistence;
 
 namespace SSSKL.Infrastructure.Services;
 
@@ -16,17 +12,11 @@ namespace SSSKL.Infrastructure.Services;
 /// </summary>
 public class TurnstileService(
     HttpClient httpClient,
-    IDbContextFactory<ApplicationDbContext> dbContextFactory,
-    IMemoryCache cache,
+    IGlobalSettingsCache globalSettings,
     IOptions<TurnstileOptions> options,
     ILogger<TurnstileService> logger) : ITurnstileService
 {
     public const string SiteverifyUrl = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
-
-    // Settings are edited in Global Settings; a short cache keeps login traffic off the settings table
-    // while letting an admin's change apply within half a minute.
-    private const string CacheKey = "turnstile-settings";
-    private static readonly TimeSpan CacheDuration = TimeSpan.FromSeconds(30);
 
     // Tokens are at most 2048 characters per Cloudflare's documentation
     private const int MaxTokenLength = 2048;
@@ -116,12 +106,10 @@ public class TurnstileService(
 
     private async Task<TurnstileSettings> GetSettingsAsync(CancellationToken cancellationToken)
     {
-        if (cache.TryGetValue(CacheKey, out TurnstileSettings? cached) && cached is not null) return cached;
-
-        await using var context = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        var values = await context.GlobalSetting
-            .Where(s => SettingKeys.Contains(s.Key))
-            .ToDictionaryAsync(s => s.Key, s => s.Value.Trim(), cancellationToken);
+        // Settings are edited in Global Settings and read from the shared in-memory cache, which keeps
+        // login traffic off the settings table
+        var values = (await globalSettings.GetValuesAsync(SettingKeys, cancellationToken))
+            .ToDictionary(pair => pair.Key, pair => pair.Value.Trim());
 
         var siteKey = values.GetValueOrDefault(GlobalSettingsKeys.TurnstileSiteKey);
         var secretKey = values.GetValueOrDefault(GlobalSettingsKeys.TurnstileSecretKey);
@@ -129,14 +117,11 @@ public class TurnstileService(
         var hostnames = values.GetValueOrDefault(GlobalSettingsKeys.TurnstileAllowedHostnames)?
             .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
-        var settings = new TurnstileSettings(
+        return new TurnstileSettings(
             Enabled: switchedOn && !string.IsNullOrEmpty(siteKey) && !string.IsNullOrEmpty(secretKey),
             SiteKey: siteKey,
             SecretKey: secretKey,
             AllowedHostnames: hostnames is { Length: > 0 } ? hostnames : options.Value.AllowedHostnames);
-
-        cache.Set(CacheKey, settings, CacheDuration);
-        return settings;
     }
 
     private sealed record TurnstileSettings(bool Enabled, string? SiteKey, string? SecretKey, string[] AllowedHostnames);

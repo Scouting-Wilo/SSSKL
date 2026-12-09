@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using SSSKL.Contracts.Services;
 using SSSKL.Domain.Constants;
 using SSSKL.Domain.Entities;
 using SSSKL.Infrastructure.Persistence;
@@ -110,8 +111,9 @@ public abstract class IntegrationTestBase
             return product;
         });
 
-    protected Task SeedGlobalSettingAsync(string key, string value) =>
-        WithDbAsync(async db =>
+    protected async Task SeedGlobalSettingAsync(string key, string value)
+    {
+        await WithDbAsync(async db =>
         {
             var existing = await db.GlobalSetting.SingleOrDefaultAsync(s => s.Key == key, CT);
             if (existing is null)
@@ -121,6 +123,9 @@ public abstract class IntegrationTestBase
             await db.SaveChangesAsync(CT);
             return true;
         });
+        // Written past the repository, so clear the in-memory settings cache like Upsert does
+        Factory.Services.GetRequiredService<IGlobalSettingsCache>().Invalidate();
+    }
 
     protected async Task<T> WithDbAsync<T>(Func<ApplicationDbContext, Task<T>> action)
     {
