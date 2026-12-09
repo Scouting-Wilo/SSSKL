@@ -1,10 +1,12 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
 using SSSKL.Contracts.Dto.Api;
 using SSSKL.Contracts.Services;
+using SSSKL.Infrastructure.Persistence;
 
 namespace SSSKL.Infrastructure.Services;
 
@@ -14,11 +16,18 @@ public sealed class PlaceSearchOptions
     public const string SectionName = "Places";
 
     /// <summary>
-    /// A server-side Google key with Places API (New) enabled (App Service setting <c>Places__GoogleApiKey</c>).
-    /// Not the site's browser key (<c>GoogleMapsApiKey</c>), which is restricted to the site's referrer. Without
-    /// it the search finds nothing, and the form only takes a typed location name.
+    /// Optional: a server-side Google key with Places API (New) enabled (App Service setting
+    /// <c>Places__GoogleApiKey</c>). Without it the search uses the site's own key, Global Setting
+    /// <c>GoogleMapsApiKey</c>, which the SPA's maps already use; without either it finds nothing, and the forms only
+    /// take a typed location name.
     /// </summary>
     public string? GoogleApiKey { get; set; }
+
+    /// <summary>
+    /// The site's address, sent as the Referer with the site's key, which Google usually restricts to the site's
+    /// referrers (config <c>WEBSITE_DOMAIN</c>).
+    /// </summary>
+    public string WebsiteDomain { get; set; } = "ssskl.scoutingwilo.nl";
 
     /// <summary>Results near this point rank higher: the middle of the Netherlands.</summary>
     public double BiasLatitude { get; set; } = 52.2;
@@ -36,6 +45,7 @@ public sealed class PlaceSearchOptions
 /// </summary>
 public sealed class GooglePlaceSearch(
     HttpClient httpClient,
+    IDbContextFactory<ApplicationDbContext> dbContextFactory,
     IMemoryCache cache,
     IOptions<PlaceSearchOptions> options,
     ILogger<GooglePlaceSearch> logger) : IPlaceSearch
@@ -45,14 +55,21 @@ public sealed class GooglePlaceSearch(
     // Only what the form shows: the fields decide the price (Text Search Pro).
     private const string FieldMask = "places.displayName,places.formattedAddress,places.location";
 
+    /// <summary>The Global Setting with the site's (browser) Maps key.</summary>
+    public const string SiteKeySetting = "GoogleMapsApiKey";
+
+    private const string SiteKeyCacheKey = "places:site-key";
     private static readonly TimeSpan CacheDuration = TimeSpan.FromDays(1);
+    private static readonly TimeSpan SiteKeyCacheDuration = TimeSpan.FromMinutes(5);
 
     public async Task<IReadOnlyList<PlaceDto>> SearchAsync(string query, int limit, CancellationToken cancellationToken = default)
     {
         var settings = options.Value;
-        if (string.IsNullOrWhiteSpace(settings.GoogleApiKey))
+        var serverKey = settings.GoogleApiKey?.Trim();
+        var apiKey = string.IsNullOrEmpty(serverKey) ? await GetSiteKeyAsync(cancellationToken) : serverKey;
+        if (string.IsNullOrEmpty(apiKey))
         {
-            logger.LogWarning("Place search skipped: Places:GoogleApiKey is not set");
+            logger.LogWarning("Place search skipped: neither Places:GoogleApiKey nor the GoogleMapsApiKey setting is set");
             return [];
         }
 
@@ -72,8 +89,13 @@ public sealed class GooglePlaceSearch(
         {
             Content = JsonContent.Create(body)
         };
-        request.Headers.Add("X-Goog-Api-Key", settings.GoogleApiKey);
+        request.Headers.Add("X-Goog-Api-Key", apiKey);
         request.Headers.Add("X-Goog-FieldMask", FieldMask);
+        if (string.IsNullOrEmpty(serverKey))
+        {
+            // The site's key is restricted to the site's referrers: ask on the site's behalf.
+            request.Headers.Referrer = SiteUri(settings.WebsiteDomain);
+        }
         try
         {
             using var response = await httpClient.SendAsync(request, cancellationToken);
@@ -94,6 +116,33 @@ public sealed class GooglePlaceSearch(
             logger.LogWarning(ex, "Place search failed");
             return [];
         }
+    }
+
+    private async Task<string?> GetSiteKeyAsync(CancellationToken cancellationToken)
+    {
+        if (cache.TryGetValue(SiteKeyCacheKey, out string? cached))
+        {
+            return cached;
+        }
+        await using var context = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        var value = await context.GlobalSetting
+            .Where(s => s.Key == SiteKeySetting)
+            .Select(s => s.Value)
+            .FirstOrDefaultAsync(cancellationToken);
+        var key = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        cache.Set(SiteKeyCacheKey, key, SiteKeyCacheDuration);
+        return key;
+    }
+
+    /// <summary><c>https://domain/</c>; plain http only for a localhost development domain.</summary>
+    internal static Uri SiteUri(string domain)
+    {
+        var value = domain.Trim().TrimEnd('/');
+        if (value.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || value.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+        {
+            return new Uri(value + "/");
+        }
+        return new Uri((value.StartsWith("localhost", StringComparison.OrdinalIgnoreCase) ? "http://" : "https://") + value + "/"); // NOSONAR: http only for localhost
     }
 
     internal static IReadOnlyList<PlaceDto> ToPlaces(TextSearchResponse? response)

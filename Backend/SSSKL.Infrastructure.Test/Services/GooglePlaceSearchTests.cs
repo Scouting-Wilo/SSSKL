@@ -5,13 +5,29 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using SSSKL.Contracts.Dto.Api;
+using SSSKL.Domain.Entities;
+using SSSKL.Infrastructure.Persistence;
 using SSSKL.Infrastructure.Services;
+using SSSKL.Infrastructure.Test.Util;
 
 namespace SSSKL.Infrastructure.Test.Services;
 
 [TestClass]
-public class GooglePlaceSearchTests
+public class GooglePlaceSearchTests : RepositoryTest
 {
+    [TestInitialize]
+    public void TestInitialize() => InitializeDatabase();
+
+    [TestCleanup]
+    public void TestCleanup() => CleanupDatabase();
+
+    private void SetSiteKey(string value)
+    {
+        using var context = new ApplicationDbContext(GetOptions());
+        context.GlobalSetting.Add(new GlobalSetting { Key = GooglePlaceSearch.SiteKeySetting, Value = value, UpdatedOn = DateTime.UtcNow });
+        context.SaveChanges();
+    }
+
     private const string Response = """
         {"places":[
           {"displayName":{"text":"Scoutinggebouw De Wilo","languageCode":"nl"},"formattedAddress":"Hoofdstraat 1, 3500 AA Utrecht, Nederland",
@@ -43,8 +59,8 @@ public class GooglePlaceSearchTests
             _bodies.Add(await request.Content!.ReadAsStringAsync());
             return new HttpResponseMessage(_status) { Content = new StringContent(_body, Encoding.UTF8, "application/json") };
         });
-        return new GooglePlaceSearch(new HttpClient(handler), new MemoryCache(new MemoryCacheOptions()),
-            Options.Create(new PlaceSearchOptions { GoogleApiKey = apiKey }), NullLogger<GooglePlaceSearch>.Instance);
+        return new GooglePlaceSearch(new HttpClient(handler), new MockDbContextFactory(GetOptions()), new MemoryCache(new MemoryCacheOptions()),
+            Options.Create(new PlaceSearchOptions { GoogleApiKey = apiKey, WebsiteDomain = "ssskl.test" }), NullLogger<GooglePlaceSearch>.Instance);
     }
 
     [TestMethod]
@@ -88,6 +104,43 @@ public class GooglePlaceSearchTests
         again.Should().HaveCount(2);
         _requests.Should().ContainSingle();
     }
+
+    [TestMethod]
+    public async Task SearchAsync_WithoutServerKey_UsesTheSiteKeyAsTheSite()
+    {
+        // Arrange
+        SetSiteKey(" browser-key ");
+
+        // Act
+        await Sut(apiKey: null).SearchAsync("wilo", 6);
+
+        // Assert
+        var request = _requests.Should().ContainSingle().Subject;
+        request.Headers.GetValues("X-Goog-Api-Key").Should().Equal("browser-key");
+        request.Headers.Referrer.Should().Be(new Uri("https://ssskl.test/"));
+    }
+
+    [TestMethod]
+    public async Task SearchAsync_WithServerKey_SendsNoReferrer()
+    {
+        // Arrange
+        SetSiteKey("browser-key");
+
+        // Act
+        await Sut().SearchAsync("wilo", 6);
+
+        // Assert
+        var request = _requests.Should().ContainSingle().Subject;
+        request.Headers.GetValues("X-Goog-Api-Key").Should().Equal("server-key");
+        request.Headers.Referrer.Should().BeNull();
+    }
+
+    [TestMethod]
+    [DataRow("ssskl.scoutingwilo.nl", "https://ssskl.scoutingwilo.nl/")]
+    [DataRow("localhost:4200/", "http://localhost:4200/")]
+    [DataRow("https://example.test", "https://example.test/")]
+    public void SiteUri_MakesAnAddress(string domain, string expected) =>
+        GooglePlaceSearch.SiteUri(domain).Should().Be(new Uri(expected));
 
     [TestMethod]
     public async Task SearchAsync_WithoutKey_CallsNothing()
