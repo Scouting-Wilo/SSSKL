@@ -170,8 +170,7 @@ public sealed partial class OrdersViewModel(
         try
         {
             await api.DeleteOrderAsync(order.Id);
-            Items.Remove(order);
-            NotifyEmptyChanged();
+            await RemoveItemAsync(order);
             await Dialogs.ToastAsync(Texts.OrderDeleted);
         }
         catch (Exception ex) when (IsExpected(ex))

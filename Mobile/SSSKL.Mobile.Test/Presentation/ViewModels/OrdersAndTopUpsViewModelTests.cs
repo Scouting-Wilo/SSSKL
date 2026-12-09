@@ -119,6 +119,50 @@ public class OrdersAndTopUpsViewModelTests
     }
 
     [TestMethod]
+    public async Task Orders_Delete_RunsTheRemovalAnimationBeforeRemovingTheRow()
+    {
+        // Arrange
+        var order = Order();
+        ReturnOrders(0, [order], 1);
+        _dialogs.ConfirmAsync(default!, default!, default!, default!).ReturnsForAnyArgs(true);
+        var sut = Orders();
+        await sut.LoadCommand.ExecuteAsync(null);
+        int? countWhileAnimating = null;
+        sut.BeforeRemove = row =>
+        {
+            countWhileAnimating = sut.Items.Count;
+            return Task.CompletedTask;
+        };
+
+        // Act
+        await sut.DeleteCommand.ExecuteAsync(sut.Items[0]);
+
+        // Assert: the row was still there while it animated, then removed.
+        await _api.Received(1).DeleteOrderAsync(order.Id, Arg.Any<CancellationToken>());
+        countWhileAnimating.Should().Be(1);
+        sut.Items.Should().BeEmpty();
+        sut.IsEmpty.Should().BeTrue();
+    }
+
+    [TestMethod]
+    public async Task Orders_Delete_AnimationFails_StillRemovesTheRow()
+    {
+        // Arrange
+        ReturnOrders(0, [Order()], 1);
+        _dialogs.ConfirmAsync(default!, default!, default!, default!).ReturnsForAnyArgs(true);
+        var sut = Orders();
+        await sut.LoadCommand.ExecuteAsync(null);
+        sut.BeforeRemove = _ => Task.FromException(new InvalidOperationException("no handler"));
+
+        // Act
+        await sut.DeleteCommand.ExecuteAsync(sut.Items[0]);
+
+        // Assert
+        sut.Items.Should().BeEmpty();
+        await _dialogs.Received(1).ToastAsync(Texts.OrderDeleted);
+    }
+
+    [TestMethod]
     public async Task Orders_LoadMore_AppendsUntilTheTotal()
     {
         // Arrange

@@ -45,6 +45,12 @@ public abstract partial class PagedListViewModel<TItem>(IUserDialogs dialogs, IL
     /// <summary>Shows the empty state; not before the first load finished.</summary>
     public bool IsEmpty => HasLoaded && !IsLoading && Items.Count == 0;
 
+    /// <summary>
+    /// Set by the page to animate a row out before <see cref="RemoveItemAsync"/> takes it from the list (the view
+    /// model has no access to the row's view).
+    /// </summary>
+    public Func<TItem, Task>? BeforeRemove { get; set; }
+
     protected IUserDialogs Dialogs => dialogs;
     protected ILogger Logger => logger;
 
@@ -117,6 +123,25 @@ public abstract partial class PagedListViewModel<TItem>(IUserDialogs dialogs, IL
     protected virtual Task OnLoadedAsync() => Task.CompletedTask;
 
     protected void NotifyEmptyChanged() => OnPropertyChanged(nameof(IsEmpty));
+
+    /// <summary>Removes a row after the page's removal animation (if any) has run.</summary>
+    protected async Task RemoveItemAsync(TItem item)
+    {
+        if (BeforeRemove is { } animate)
+        {
+            try
+            {
+                await animate(item);
+            }
+            catch (Exception ex)
+            {
+                // A failed animation must not keep a deleted row in the list.
+                logger.LogDebug(ex, "Removal animation failed");
+            }
+        }
+        Items.Remove(item);
+        NotifyEmptyChanged();
+    }
 
     protected static bool IsExpected(Exception ex) =>
         ex is ApiException or HttpRequestException or TaskCanceledException or System.Text.Json.JsonException;

@@ -6,6 +6,7 @@
              xmlns:vm="clr-namespace:SSSKL.Mobile.Presentation.ViewModels;assembly=SSSKL.Mobile.Presentation"
              xmlns:chooser="clr-namespace:SSSKL.Mobile.Domain.Chooser;assembly=SSSKL.Mobile.Domain"
              xmlns:loc="clr-namespace:SSSKL.Mobile.Presentation.Localization;assembly=SSSKL.Mobile.Presentation"
+             controls:ReadableWidth.Maximum="0"
              x:Class="SSSKL.Mobile.Views.ChooserPage"
              x:DataType="vm:ChooserViewModel"
              Shell.TabBarIsVisible="False"

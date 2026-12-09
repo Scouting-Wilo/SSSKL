@@ -46,6 +46,22 @@ platform :ios do
       submission_information: { add_id_info_uses_idfa: false }
     )
   end
+
+  desc "Listing: upload the screenshots in fastlane/screenshots/nl-NL to the version being prepared (by hand, after"
+  desc "screenshots/screenshots.sh --platform ios --fastlane)"
+  lane :listing_screenshots do
+    asc_key
+    upload_to_app_store(
+      skip_binary_upload: true,
+      skip_metadata: true,
+      skip_app_version_update: true,
+      screenshots_path: "fastlane/screenshots",
+      overwrite_screenshots: true,  # replace the set, so a removed screen disappears from the listing too
+      submit_for_review: false,
+      force: true,
+      run_precheck_before_submit: false
+    )
+  end
 end
 
 platform :android do
@@ -93,6 +109,21 @@ platform :android do
       skip_upload_changelogs: true,
       skip_upload_images: true,
       skip_upload_screenshots: true
+    )
+  end
+
+  desc "Listing: upload the store graphics (images/featureGraphic.png, icon.png) and phone screenshots"
+  desc "(images/phoneScreenshots, from screenshots/screenshots.sh --fastlane) under fastlane/metadata/android/nl-NL"
+  lane :listing_images do
+    upload_to_play_store(
+      json_key_data: ENV.fetch("GOOGLE_PLAY_SERVICE_ACCOUNT_JSON"),
+      metadata_path: "fastlane/metadata/android",
+      skip_upload_aab: true,
+      skip_upload_apk: true,
+      skip_upload_metadata: true,   # the listing texts are maintained in Play Console
+      skip_upload_changelogs: true,
+      skip_upload_images: false,
+      skip_upload_screenshots: false
     )
   end
 end
