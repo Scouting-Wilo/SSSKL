@@ -7,7 +7,9 @@ import {
   OnDestroy,
 } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
+import { WakeLockService } from '../../../core/services/wake-lock.service';
+import { LanguageService } from '../../../core/services/language.service';
 import { TableModule } from 'primeng/table';
 import { LeaderboardService } from '../services/leaderboard.service';
 import { ProductService } from '../../pos/services/product.service';
@@ -88,6 +90,7 @@ import { AutoScrollDirective } from '../../../shared/directives/auto-scroll.dire
   host: {
     class: 'block w-full h-screen overflow-hidden bg-[#0a0a0c]',
     style: 'position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 50;',
+    '(document:keydown)': 'onKioskKey()',
   },
   template: `
     <div
@@ -757,6 +760,22 @@ import { AutoScrollDirective } from '../../../shared/directives/auto-scroll.dire
         </div>
       </div>
     }
+
+    @if (kioskMode()) {
+      <!-- Screensaver of a kiosk POS: any tap (or key) goes back to ordering. -->
+      <button
+        type="button"
+        class="kiosk-return fixed inset-0 z-[200] w-full h-full cursor-pointer bg-transparent border-0 p-0"
+        (click)="returnToPos()"
+      >
+        <span
+          class="absolute bottom-8 left-1/2 -translate-x-1/2 inline-flex items-center gap-3 px-6 py-3 rounded-full bg-black/70 text-white text-2xl font-semibold shadow-lg backdrop-blur"
+        >
+          <i class="pi pi-shopping-cart text-2xl" aria-hidden="true"></i>
+          {{ ls.t().kiosk_tap_to_order }}
+        </span>
+      </button>
+    }
   `,
   styles: [
     `
@@ -1001,6 +1020,13 @@ export class LiveDisplayComponent implements OnInit, OnDestroy {
   private publicService = inject(PublicService);
   private datePipe = inject(DatePipe);
   private urlService = inject(UrlService);
+  private router = inject(Router);
+  private wakeLock = inject(WakeLockService);
+  readonly ls = inject(LanguageService);
+  private releaseWakeLock: (() => void) | null = null;
+
+  /** Opened as the screensaver of a kiosk POS (?kiosk=1): a tap anywhere returns to the POS. */
+  readonly kioskMode = signal(false);
 
   productId = signal<string | null>(null);
   product = signal<ProductDto | null>(null);
@@ -1048,6 +1074,9 @@ export class LiveDisplayComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit() {
+    // A display hangs on a wall or stands on the bar: keep its screen on.
+    this.releaseWakeLock = this.wakeLock.acquire();
+    this.kioskMode.set(this.route.snapshot.queryParamMap.get('kiosk') === '1');
     const id = this.route.snapshot.paramMap.get('id');
     if (id) {
       this.productId.set(id);
@@ -1101,7 +1130,20 @@ export class LiveDisplayComponent implements OnInit, OnDestroy {
     }
   }
 
+  /** Back to ordering, from the kiosk screensaver. */
+  returnToPos() {
+    void this.router.navigateByUrl('/pos');
+  }
+
+  /** Any key also wakes the kiosk screensaver (a barcode scanner or keyboard on the tablet). */
+  onKioskKey() {
+    if (this.kioskMode()) {
+      this.returnToPos();
+    }
+  }
+
   ngOnDestroy() {
+    this.releaseWakeLock?.();
     if (this.hubConnection) {
       this.hubConnection.stop().catch((err) => console.error('SignalR stop failed', err));
     }

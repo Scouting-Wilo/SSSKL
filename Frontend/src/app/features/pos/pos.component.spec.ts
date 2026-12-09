@@ -4,7 +4,9 @@ import { of, throwError } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MessageService } from 'primeng/api';
 import { vi } from 'vitest';
-import PosComponent, { frequentFirst } from './pos.component';
+import { Router } from '@angular/router';
+import PosComponent, { frequentFirst, KIOSK_RESET_MS, KIOSK_SCREENSAVER_MS } from './pos.component';
+import { WakeLockService } from '../../core/services/wake-lock.service';
 import { OrderService } from '../orders/services/order.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { AchievementPopupService } from '../achievements/services/achievement-popup.service';
@@ -304,6 +306,88 @@ describe('PosComponent', () => {
       expect(component.lastOrder()).toBeNull();
       expect(component.isUndoing()).toBe(false);
       expect(messageService.add).toHaveBeenCalledWith(expect.objectContaining({ detail: 'Ongedaan maken mislukt' }));
+    });
+  });
+
+  describe('kiosk', () => {
+    let navigate: ReturnType<typeof vi.fn>;
+    let release: ReturnType<typeof vi.fn>;
+    let acquire: ReturnType<typeof vi.fn>;
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      currentUser.set({ id: 'kiosk', roles: ['Kiosk'] });
+      navigate = vi.fn(() => Promise.resolve(true));
+      release = vi.fn();
+      acquire = vi.fn(() => release);
+      TestBed.configureTestingModule({
+        providers: [
+          { provide: Router, useValue: { navigate } },
+          { provide: WakeLockService, useValue: { acquire } },
+        ],
+      });
+    });
+
+    afterEach(() => vi.useRealTimers());
+
+    function selectSomething() {
+      component.toggleProduct('p1');
+      component.toggleUser('u1');
+      component.changeAmount(2);
+      component.userQuery.set('ali');
+    }
+
+    it('clears the selection for the next person after a minute without a touch', () => {
+      create();
+      selectSomething();
+
+      vi.advanceTimersByTime(KIOSK_RESET_MS);
+
+      expect(component.selectedProducts()).toEqual([]);
+      expect(component.selectedUsers()).toEqual([]);
+      expect(component.amount()).toBe(1);
+      expect(component.userQuery()).toBe('');
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('restarts the idle time on every touch', () => {
+      create();
+      selectSomething();
+
+      vi.advanceTimersByTime(KIOSK_RESET_MS - 1000);
+      component.noteActivity();
+      vi.advanceTimersByTime(KIOSK_RESET_MS - 1000);
+
+      expect(component.selectedProducts()).toEqual(['p1']);
+    });
+
+    it('shows the live display as a screensaver after two minutes', () => {
+      create();
+
+      vi.advanceTimersByTime(KIOSK_SCREENSAVER_MS);
+
+      expect(navigate).toHaveBeenCalledWith(['/leaderboard/livedisplay'], { queryParams: { kiosk: 1 } });
+    });
+
+    it('keeps the screen on while the POS is open', () => {
+      const fixture = create();
+      expect(acquire).toHaveBeenCalledTimes(1);
+
+      fixture.destroy();
+
+      expect(release).toHaveBeenCalled();
+    });
+
+    it('does nothing for a member account', () => {
+      currentUser.set({ id: 'me', roles: ['User'] });
+      create();
+      component.toggleProduct('p1');
+
+      vi.advanceTimersByTime(KIOSK_SCREENSAVER_MS);
+
+      expect(component.selectedProducts()).toEqual(['p1']);
+      expect(navigate).not.toHaveBeenCalled();
+      expect(acquire).not.toHaveBeenCalled();
     });
   });
 });

@@ -121,6 +121,7 @@ public static class MauiProgram
 
         // Pages.
         services.AddTransient<PosPage>();
+        services.AddTransient<ScreensaverPage>();
         services.AddTransient<ProfilePage>();
         services.AddTransient<MorePage>();
         services.AddTransient<SettingsPage>();

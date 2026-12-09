@@ -25,6 +25,7 @@ public class PosViewModelTests
     private readonly IUserDialogs _dialogs = Substitute.For<IUserDialogs>();
     private readonly IPopupPresenter _presenter = Substitute.For<IPopupPresenter>();
     private readonly IHaptics _haptics = Substitute.For<IHaptics>();
+    private readonly IAppNavigator _navigator = Substitute.For<IAppNavigator>();
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 6, 1, 12, 0, 0, TimeSpan.Zero));
 
     private async Task<PosViewModel> CreateLoadedSutAsync(params string[] roles)
@@ -44,7 +45,7 @@ public class PosViewModelTests
             _dialogs,
             _haptics,
             new AppEndpoints(new Uri("https://api.test"), new Uri("https://web.test")),
-            _time, NullLogger<PosViewModel>.Instance);
+            _time, _navigator, NullLogger<PosViewModel>.Instance);
         await sut.LoadAsync();
         return sut;
     }
@@ -317,7 +318,7 @@ public class PosViewModelTests
         _api.GetOrderInitializeAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new HttpRequestException("offline"));
         var sut = new PosViewModel(_api, new CurrentUserService(_api),
             new AchievementPopupCoordinator(_api, _presenter, new FakeTimeProvider(), NullLogger<AchievementPopupCoordinator>.Instance),
-            _dialogs, _haptics, new AppEndpoints(new Uri("https://api.test"), new Uri("https://web.test")), _time, NullLogger<PosViewModel>.Instance);
+            _dialogs, _haptics, new AppEndpoints(new Uri("https://api.test"), new Uri("https://web.test")), _time, _navigator, NullLogger<PosViewModel>.Instance);
 
         // Act
         await sut.LoadAsync();
@@ -364,7 +365,7 @@ public class PosViewModelTests
             _api.GetOrderInitializeAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new HttpRequestException("order offline"));
             var sut = new PosViewModel(_api, new CurrentUserService(_api),
                 new AchievementPopupCoordinator(_api, _presenter, new FakeTimeProvider(), NullLogger<AchievementPopupCoordinator>.Instance),
-                _dialogs, _haptics, new AppEndpoints(new Uri("https://api.test"), new Uri("https://web.test")), _time, NullLogger<PosViewModel>.Instance);
+                _dialogs, _haptics, new AppEndpoints(new Uri("https://api.test"), new Uri("https://web.test")), _time, _navigator, NullLogger<PosViewModel>.Instance);
 
             // Act
             await sut.LoadAsync();
@@ -403,7 +404,7 @@ public class PosViewModelTests
         });
         var sut = new PosViewModel(_api, new CurrentUserService(_api),
             new AchievementPopupCoordinator(_api, _presenter, new FakeTimeProvider(), NullLogger<AchievementPopupCoordinator>.Instance),
-            _dialogs, _haptics, new AppEndpoints(new Uri("https://api.test"), new Uri("https://web.test")), _time, NullLogger<PosViewModel>.Instance);
+            _dialogs, _haptics, new AppEndpoints(new Uri("https://api.test"), new Uri("https://web.test")), _time, _navigator, NullLogger<PosViewModel>.Instance);
 
         await sut.LoadAsync();
 
@@ -479,6 +480,105 @@ public class PosViewModelTests
         sut.CanUndo.Should().BeFalse();
         _time.Advance(PosViewModel.OrderPlacedDuration);
         await WaitUntilAsync(() => !sut.ShowOrderPlaced);
+    }
+
+    [TestMethod]
+    public async Task Kiosk_AfterAMinuteWithoutATouch_ClearsTheSelectionForTheNextPerson()
+    {
+        // Arrange
+        var sut = await CreateLoadedSutAsync(RoleNames.Kiosk);
+        sut.Activate();
+        var reset = false;
+        sut.ResetForNextPerson += (_, _) => reset = true;
+        sut.ToggleProductCommand.Execute(sut.Products[0]);
+        sut.ToggleUserCommand.Execute(sut.VisibleUsers[0]);
+        sut.Amount = 3;
+        sut.UserQuery = "Ander";
+
+        // Act
+        _time.Advance(PosViewModel.KioskResetAfter);
+
+        // Assert
+        await WaitUntilAsync(() => reset);
+        sut.SelectedProductCount.Should().Be(0);
+        sut.Products.Should().OnlyContain(p => !p.IsSelected);
+        sut.SelectedUserCount.Should().Be(0);
+        sut.Amount.Should().Be(PosViewModel.MinAmount);
+        sut.UserQuery.Should().BeEmpty();
+        sut.VisibleUsers.Should().HaveCount(2);
+        await _navigator.DidNotReceive().ShowScreensaverAsync();
+    }
+
+    [TestMethod]
+    public async Task Kiosk_ATouchRestartsTheIdleTime()
+    {
+        // Arrange
+        var sut = await CreateLoadedSutAsync(RoleNames.Kiosk);
+        sut.Activate();
+        sut.ToggleProductCommand.Execute(sut.Products[0]);
+
+        // Act
+        _time.Advance(PosViewModel.KioskResetAfter - TimeSpan.FromSeconds(1));
+        sut.NoteActivity();
+        _time.Advance(PosViewModel.KioskResetAfter - TimeSpan.FromSeconds(1));
+        await Task.Delay(50);
+
+        // Assert
+        sut.SelectedProductCount.Should().Be(1);
+    }
+
+    [TestMethod]
+    public async Task Kiosk_AfterTwoMinutesWithoutATouch_ShowsTheScreensaver()
+    {
+        // Arrange
+        var sut = await CreateLoadedSutAsync(RoleNames.Kiosk);
+        sut.Activate();
+
+        // Act: the second delay starts once the reset ran, so keep the clock moving until it fires.
+        await WaitUntilAsync(() =>
+        {
+            _time.Advance(TimeSpan.FromSeconds(10));
+            return _navigator.ReceivedCalls().Any(c => c.GetMethodInfo().Name == nameof(IAppNavigator.ShowScreensaverAsync));
+        });
+
+        // Assert
+        _time.GetUtcNow().Should().BeOnOrAfter(new DateTimeOffset(2026, 6, 1, 12, 0, 0, TimeSpan.Zero) + PosViewModel.KioskScreensaverAfter);
+    }
+
+    [TestMethod]
+    public async Task Kiosk_OffScreen_KeepsTheSelection()
+    {
+        // Arrange
+        var sut = await CreateLoadedSutAsync(RoleNames.Kiosk);
+        sut.Activate();
+        sut.ToggleProductCommand.Execute(sut.Products[0]);
+
+        // Act
+        sut.Deactivate();
+        _time.Advance(PosViewModel.KioskScreensaverAfter);
+        await Task.Delay(50);
+
+        // Assert
+        sut.SelectedProductCount.Should().Be(1);
+        await _navigator.DidNotReceive().ShowScreensaverAsync();
+    }
+
+    [TestMethod]
+    public async Task Member_NeverResetsOrShowsTheScreensaver()
+    {
+        // Arrange
+        var sut = await CreateLoadedSutAsync();
+        sut.Activate();
+        sut.ToggleProductCommand.Execute(sut.Products[0]);
+
+        // Act
+        _time.Advance(PosViewModel.KioskScreensaverAfter);
+        await Task.Delay(50);
+
+        // Assert
+        sut.IsKiosk.Should().BeFalse();
+        sut.SelectedProductCount.Should().Be(1);
+        await _navigator.DidNotReceive().ShowScreensaverAsync();
     }
 
     /// <summary>The hide runs as a continuation of a fake-time delay, possibly on another thread.</summary>
