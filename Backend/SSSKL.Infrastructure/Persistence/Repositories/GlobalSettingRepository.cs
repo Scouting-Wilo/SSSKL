@@ -1,15 +1,14 @@
 using Microsoft.EntityFrameworkCore;
 using SSSKL.Contracts.Repositories;
+using SSSKL.Contracts.Services;
 using SSSKL.Domain.Entities;
 
 namespace SSSKL.Infrastructure.Persistence.Repositories;
 
-public class GlobalSettingRepository(ApplicationDbContext dbContext) : IGlobalSettingRepository
+/// <summary>Reads go through the in-memory <see cref="IGlobalSettingsCache"/>; a write clears it.</summary>
+public class GlobalSettingRepository(ApplicationDbContext dbContext, IGlobalSettingsCache cache) : IGlobalSettingRepository
 {
-    public async Task<GlobalSetting?> GetByKey(string key)
-    {
-        return await dbContext.GlobalSetting.FirstOrDefaultAsync(s => s.Key == key);
-    }
+    public Task<GlobalSetting?> GetByKey(string key) => cache.GetAsync(key);
 
     public async Task Upsert(string key, string value)
     {
@@ -32,5 +31,6 @@ public class GlobalSettingRepository(ApplicationDbContext dbContext) : IGlobalSe
         }
 
         await dbContext.SaveChangesAsync();
+        cache.Invalidate();
     }
 }

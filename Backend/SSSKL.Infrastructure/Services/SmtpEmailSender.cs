@@ -2,23 +2,21 @@ using MailKit;
 using MailKit.Net.Smtp;
 using MailKit.Security;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
 using MimeKit;
 using SSSKL.Contracts.Services;
 using SSSKL.Domain.Constants;
 using SSSKL.Domain.Entities;
-using SSSKL.Infrastructure.Persistence;
 
 namespace SSSKL.Infrastructure.Services;
 
 public partial class SmtpEmailSender : IEmailSender<ApplicationUser>, ISecurityAlertSender
 {
-    private readonly IDbContextFactory<ApplicationDbContext> _contextFactory;
+    private readonly IGlobalSettingsCache _globalSettings;
     private readonly ILogger<SmtpEmailSender> _logger;
 
-    public SmtpEmailSender(IDbContextFactory<ApplicationDbContext> contextFactory, ILogger<SmtpEmailSender> logger)
+    public SmtpEmailSender(IGlobalSettingsCache globalSettings, ILogger<SmtpEmailSender> logger)
     {
-        _contextFactory = contextFactory;
+        _globalSettings = globalSettings;
         _logger = logger;
     }
 
@@ -105,10 +103,7 @@ public partial class SmtpEmailSender : IEmailSender<ApplicationUser>, ISecurityA
     {
         try
         {
-            using var context = await _contextFactory.CreateDbContextAsync();
-            var settings = await context.GlobalSetting
-                .Where(s => GlobalSettingsKeys.SensitiveKeys.Contains(s.Key))
-                .ToDictionaryAsync(s => s.Key, s => s.Value);
+            var settings = await _globalSettings.GetValuesAsync(GlobalSettingsKeys.SensitiveKeys);
 
             if (!settings.TryGetValue(GlobalSettingsKeys.EmailSmtpServer, out var smtpServer) ||
                 !settings.TryGetValue(GlobalSettingsKeys.EmailSmtpPort, out var smtpPortStr) ||

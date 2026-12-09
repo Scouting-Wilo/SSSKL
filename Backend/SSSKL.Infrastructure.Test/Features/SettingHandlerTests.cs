@@ -10,6 +10,8 @@ using SSSKL.Domain.Constants;
 using SSSKL.Domain.Entities;
 using SSSKL.Infrastructure.Persistence;
 using SSSKL.Infrastructure.Persistence.Repositories;
+using SSSKL.Infrastructure.Services;
+using SSSKL.Infrastructure.Test.Util;
 
 namespace SSSKL.Infrastructure.Test.Features;
 
@@ -25,6 +27,7 @@ public class SettingHandlerTests
         + @"Test<img src=""test.png"" style=""margin: 10px""></div>";
 
     private ApplicationDbContext _context = null!;
+    private GlobalSettingsCache _cache = null!;
     private GlobalSettingRepository _repository = null!;
 
     [TestInitialize]
@@ -34,7 +37,8 @@ public class SettingHandlerTests
             .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
             .Options;
         _context = new ApplicationDbContext(options);
-        _repository = new GlobalSettingRepository(_context);
+        _cache = TestGlobalSettingsCache.Create(options);
+        _repository = new GlobalSettingRepository(_context, _cache);
     }
 
     [TestCleanup]
@@ -42,6 +46,7 @@ public class SettingHandlerTests
     {
         _context.Database.EnsureDeleted();
         _context.Dispose();
+        _cache.Dispose();
     }
 
     private Task<Contracts.Dto.Api.v1.GlobalSettingDto?> Get(string key, bool isAdmin = false) =>
