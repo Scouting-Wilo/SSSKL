@@ -25,11 +25,13 @@ public class GooglePlaceSearchTests : RepositoryTest
     {
         _http?.Dispose();
         _cache?.Dispose();
+        _settings?.Dispose();
         CleanupDatabase();
     }
 
     private HttpClient? _http;
     private MemoryCache? _cache;
+    private GlobalSettingsCache? _settings;
 
     private void SetSiteKey(string value)
     {
@@ -71,9 +73,11 @@ public class GooglePlaceSearchTests : RepositoryTest
         });
         _http?.Dispose();
         _cache?.Dispose();
+        _settings?.Dispose();
         _http = new HttpClient(handler);
         _cache = new MemoryCache(new MemoryCacheOptions());
-        return new GooglePlaceSearch(_http, new MockDbContextFactory(GetOptions()), _cache,
+        _settings = TestGlobalSettingsCache.Create(GetOptions());
+        return new GooglePlaceSearch(_http, _settings, _cache,
             Options.Create(new PlaceSearchOptions { GoogleApiKey = apiKey, WebsiteDomain = "ssskl.test" }), NullLogger<GooglePlaceSearch>.Instance);
     }
 
