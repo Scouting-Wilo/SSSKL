@@ -109,6 +109,24 @@ describe('AdminGlobalSettingsComponent', () => {
     expect(settingsService.updateSetting).toHaveBeenCalledWith('SaldoReminderThreshold', { value: '-20' });
   });
 
+  it('saves the order rules: a negative minimum saldo and whole hours', () => {
+    const component = create();
+    const { minimumSaldo, orderSelfDeleteHours } = component.globalSettingsForm.controls;
+    minimumSaldo.setValue('tien');
+    orderSelfDeleteHours.setValue('1,5');
+    expect(minimumSaldo.valid).toBe(false);
+    expect(orderSelfDeleteHours.valid).toBe(false);
+
+    minimumSaldo.setValue('-10,50');
+    orderSelfDeleteHours.setValue('48');
+    minimumSaldo.markAsDirty();
+    orderSelfDeleteHours.markAsDirty();
+    component.save();
+
+    expect(settingsService.updateSetting).toHaveBeenCalledWith('MinimumSaldo', { value: '-10,50' });
+    expect(settingsService.updateSetting).toHaveBeenCalledWith('OrderSelfDeleteHours', { value: '48' });
+  });
+
   it('keeps stored secrets when their field is left empty', () => {
     const component = create();
     const c = component.globalSettingsForm.controls;

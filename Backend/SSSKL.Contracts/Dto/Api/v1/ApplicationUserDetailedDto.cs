@@ -28,5 +28,11 @@ public class ApplicationUserDetailedDto
 
     // Roles assigned to the user
     public IList<string> Roles { get; set; } = new List<string>();
+
+    /// <summary>
+    /// Only on <c>GET v1/applicationuser/me</c>: true for an admin who must set up 2FA or a passkey before admin
+    /// endpoints work again. Null elsewhere.
+    /// </summary>
+    public bool? SecondFactorRequired { get; set; }
 }
 

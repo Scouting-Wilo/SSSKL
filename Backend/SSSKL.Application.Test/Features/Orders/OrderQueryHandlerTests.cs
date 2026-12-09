@@ -182,7 +182,7 @@ public class OrderQueryHandlerTests
         // Arrange
         _mockOrderRepository.GetPersonal("testuser", 0, 10).Returns(new List<Order>());
         _mockOrderRepository.GetPersonalCount("testuser").Returns(0);
-        var sut = new GetPersonalOrdersHandler(_mockOrderRepository);
+        var sut = new GetPersonalOrdersHandler(_mockOrderRepository, Substitute.For<IOrderCorrectionRepository>(), Substitute.For<IGlobalSettingRepository>(), TimeProvider.System);
 
         // Act
         var result = await sut.Handle(new GetPersonalOrdersQuery("testuser", 0, 10), CancellationToken.None);

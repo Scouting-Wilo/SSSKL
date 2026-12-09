@@ -30,6 +30,11 @@ export const roleGuard: CanActivateFn = (route, state) => {
             const hasRole = requiredRoles.some(role => userRoles.includes(role));
 
             if (hasRole) {
+                // Admin pages refuse admins without 2FA or a passkey (unless another listed role lets them in).
+                const onlyAsAdmin = !requiredRoles.some(role => role !== 'Admin' && userRoles.includes(role));
+                if (onlyAsAdmin && currentUser.secondFactorRequired) {
+                    return router.createUrlTree(['/settings'], { queryParams: { tab: 'security' } });
+                }
                 return true;
             }
 

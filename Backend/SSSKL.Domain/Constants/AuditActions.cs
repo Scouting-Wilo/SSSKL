@@ -1,0 +1,42 @@
+namespace SSSKL.Domain.Constants;
+
+/// <summary>
+/// The actions in the audit log. The part before the dot is the category the admin page filters on.
+/// Stored as text: rename one only with a data migration.
+/// </summary>
+public static class AuditActions
+{
+    public const string TopUpCreated = "TopUp.Created";
+    public const string TopUpDeleted = "TopUp.Deleted";
+
+    public const string OrderDeleted = "Order.Deleted";
+    public const string OrderUndone = "Order.Undone";
+    public const string OrderCorrectionApproved = "Order.CorrectionApproved";
+    public const string OrderCorrectionRejected = "Order.CorrectionRejected";
+
+    public const string UserUpdated = "User.Updated";
+    public const string UserDeleted = "User.Deleted";
+
+    public const string ProductCreated = "Product.Created";
+    public const string ProductUpdated = "Product.Updated";
+    public const string ProductDeleted = "Product.Deleted";
+
+    public const string SettingUpdated = "Setting.Updated";
+
+    public const string RoleCreated = "Role.Created";
+    public const string RoleUpdated = "Role.Updated";
+    public const string RoleDeleted = "Role.Deleted";
+
+    public const string NotificationSent = "Notification.Sent";
+    public const string AchievementAwarded = "Achievement.Awarded";
+
+    /// <summary>The categories, in the order the admin page lists them.</summary>
+    public static readonly IReadOnlyList<string> Categories =
+        ["TopUp", "Order", "User", "Product", "Setting", "Role", "Notification", "Achievement"];
+
+    public static string CategoryOf(string action)
+    {
+        var dot = action.IndexOf('.');
+        return dot < 0 ? action : action[..dot];
+    }
+}

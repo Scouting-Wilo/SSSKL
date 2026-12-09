@@ -4,15 +4,19 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SSSKL.Application.Features.Orders.Commands.CreateOrder;
 using SSSKL.Application.Features.Orders.Commands.DeleteOrder;
+using SSSKL.Application.Features.Orders.Commands.RequestOrderCorrection;
+using SSSKL.Application.Features.Orders.Commands.ResolveOrderCorrection;
 using SSSKL.Application.Features.Orders.Commands.UndoOrders;
 using SSSKL.Application.Features.Orders.Export;
 using SSSKL.Application.Features.Orders.Queries.GetLatestOrders;
 using SSSKL.Application.Features.Orders.Queries.GetMonthlySpending;
+using SSSKL.Application.Features.Orders.Queries.GetOrderCorrections;
 using SSSKL.Application.Features.Orders.Queries.GetOrderById;
 using SSSKL.Application.Features.Orders.Queries.GetOrderInitialize;
 using SSSKL.Application.Features.Orders.Queries.GetOrders;
 using SSSKL.Application.Features.Orders.Queries.GetPersonalOrders;
 using SSSKL.Contracts.Dto.Api.v1;
+using SSSKL.Domain.Entities;
 
 namespace SSSKL.Web.Controllers.v1;
 
@@ -21,6 +25,9 @@ namespace SSSKL.Web.Controllers.v1;
 [ApiController]
 public class OrderController(ISender sender) : ControllerBase
 {
+    /// <summary>Longest <c>Idempotency-Key</c> accepted; clients send a UUID.</summary>
+    private const int MaxIdempotencyKeyLength = 100;
+
     // GET v1/order
     [Authorize(Roles = "Admin")]
     [HttpGet]
@@ -86,14 +93,20 @@ public class OrderController(ISender sender) : ControllerBase
     // "someone ordered for you" notifications.
     [Authorize(Roles = "User,Admin,Kiosk")]
     [HttpPost]
-    public async Task<IActionResult> Create([FromBody] OrderSubmitDto? bestelling)
+    // An optional Idempotency-Key header makes a retry of the same request return the first result instead of
+    // charging again (e.g. when the connection dropped before the answer arrived).
+    public async Task<IActionResult> Create(
+        [FromBody] OrderSubmitDto? bestelling,
+        [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey = null)
     {
         if (bestelling == null) return BadRequest();
+        if (idempotencyKey?.Length > MaxIdempotencyKeyLength)
+            return BadRequest($"Idempotency-Key may be at most {MaxIdempotencyKeyLength} characters.");
 
         var userId = GetUserId();
         var actingUserId = User.IsInRole("Kiosk") ? null : userId;
         // The body is new; older app versions ignore it.
-        return Ok(await sender.Send(new CreateOrderCommand(bestelling, actingUserId, userId)));
+        return Ok(await sender.Send(new CreateOrderCommand(bestelling, actingUserId, userId, idempotencyKey)));
     }
 
     // POST v1/order/undo - undoes orders that were just placed (see OrderPlacedDto.UndoUntil)
@@ -107,6 +120,46 @@ public class OrderController(ISender sender) : ControllerBase
         if (string.IsNullOrWhiteSpace(userId)) return Unauthorized();
 
         await sender.Send(new UndoOrdersCommand(dto.OrderIds, userId, User.IsInRole("Admin"), NotifyOthers: !User.IsInRole("Kiosk")));
+        return NoContent();
+    }
+
+    // POST v1/order/{id}/correction - ask an admin to take back one of your own orders
+    [Authorize]
+    [HttpPost("{id:guid}/correction")]
+    public async Task<IActionResult> RequestCorrection(Guid id, [FromBody] OrderCorrectionRequestDto? dto)
+    {
+        var userId = GetUserId();
+        if (string.IsNullOrWhiteSpace(userId)) return Unauthorized();
+
+        return Ok(await sender.Send(new RequestOrderCorrectionCommand(id, userId, dto?.Reason ?? string.Empty)));
+    }
+
+    // GET v1/order/corrections?status=Pending - correction requests, newest first
+    [Authorize(Roles = "Admin")]
+    [HttpGet("corrections")]
+    public async Task<IActionResult> GetCorrections([FromQuery] OrderCorrectionStatus? status = null, [FromQuery] int skip = 0, [FromQuery] int take = 15)
+    {
+        return Ok(await sender.Send(new GetOrderCorrectionsQuery(status, skip, take)));
+    }
+
+    // POST v1/order/corrections/{id}/approve - deletes and refunds the order
+    [Authorize(Roles = "Admin")]
+    [HttpPost("corrections/{id:guid}/approve")]
+    public Task<IActionResult> ApproveCorrection(Guid id, [FromBody] OrderCorrectionResolveDto? dto) =>
+        ResolveCorrection(id, approve: true, dto?.Note);
+
+    // POST v1/order/corrections/{id}/reject
+    [Authorize(Roles = "Admin")]
+    [HttpPost("corrections/{id:guid}/reject")]
+    public Task<IActionResult> RejectCorrection(Guid id, [FromBody] OrderCorrectionResolveDto? dto) =>
+        ResolveCorrection(id, approve: false, dto?.Note);
+
+    private async Task<IActionResult> ResolveCorrection(Guid id, bool approve, string? note)
+    {
+        var adminId = GetUserId();
+        if (string.IsNullOrWhiteSpace(adminId)) return Unauthorized();
+
+        await sender.Send(new ResolveOrderCorrectionCommand(id, adminId, approve, note));
         return NoContent();
     }
 

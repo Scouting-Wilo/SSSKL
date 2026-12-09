@@ -391,6 +391,60 @@ traces
 | order by timestamp desc
 ```
 
+### Security alert emails that failed
+
+Members get an email when their password, email address, 2FA or passkeys change. A failure doesn't fail the change
+itself. Which alert it was isn't logged (it says what happened to the account); the request name shows the endpoint.
+
+```kusto
+traces
+| where timestamp > ago(7d)
+| where message == "Sending a security alert email failed"
+| join kind=leftouter (requests | project operation_Id, Endpoint = name) on operation_Id
+| project timestamp, Endpoint, operation_Id
+| order by timestamp desc
+```
+
+### Orders: retried requests and refusals
+
+A repeated `Idempotency-Key` returns the first result instead of charging again; a 409 on `POST /api/v1/order` is
+usually the minimum saldo (`MinimumSaldo` global setting).
+
+```kusto
+union
+    (traces
+     | where message == "Order request repeated with the same idempotency key; returning the first result"
+     | summarize Count = count() by Kind = "retried", bin(timestamp, 1d)),
+    (requests
+     | where name has "POST" and url has "/api/v1/order" and resultCode == "409"
+     | summarize Count = count() by Kind = "refused (409)", bin(timestamp, 1d))
+| order by timestamp desc
+```
+
+### Audit entries that failed to save
+
+Admin actions are recorded best effort: the action succeeds even if its audit entry can't be written. Alert on any.
+
+```kusto
+traces
+| where timestamp > ago(7d)
+| where message startswith "Writing the audit entry"
+| project timestamp, AuditAction = tostring(customDimensions.AuditAction), operation_Id
+| order by timestamp desc
+```
+
+### Order correction requests
+
+```kusto
+requests
+| where timestamp > ago(30d)
+| where url matches regex @"/api/v1/order/[0-9a-fA-F-]+/correction$" or url has "/api/v1/order/corrections/"
+| extend Action = case(url endswith "/correction", "requested", url endswith "/approve", "approved", url endswith "/reject", "rejected", "other")
+| where Action != "other"
+| summarize Count = count() by Action, bin(timestamp, 1d)
+| order by timestamp desc
+```
+
 ---
 
 ## Dependencies

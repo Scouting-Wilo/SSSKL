@@ -9,7 +9,7 @@
              Title="{x:Static loc:Texts.MyOrders}">
     <Grid>
         <RefreshView IsRefreshing="{Binding IsRefreshing}" Command="{Binding LoadCommand}">
-            <CollectionView ItemsSource="{Binding Items}" SelectionMode="None"
+            <CollectionView controls:ListAnimation.Rows="True" ItemsSource="{Binding Items}" SelectionMode="None"
                             RemainingItemsThreshold="5" RemainingItemsThresholdReachedCommand="{Binding LoadMoreCommand}">
                 <CollectionView.ItemsLayout>
                     <LinearItemsLayout Orientation="Vertical" ItemSpacing="8" />
@@ -62,7 +62,7 @@
                 </CollectionView.Header>
                 <CollectionView.ItemTemplate>
                     <DataTemplate x:DataType="vm:OrderRow">
-                        <Border Style="{StaticResource Card}" Margin="16,0" Padding="14,10"
+                        <Border controls:ListAnimation.Row="True" Style="{StaticResource Card}" Margin="16,0" Padding="14,10"
                                 SemanticProperties.Description="{Binding Description}">
                             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
                                 <VerticalStackLayout Spacing="2" VerticalOptions="Center">
@@ -75,7 +75,8 @@
                                            TextColor="{AppThemeBinding Light={StaticResource Primary700}, Dark={StaticResource Primary400}}" />
                                     <Label Text="{Binding AmountText}" Style="{StaticResource Muted}" FontSize="{StaticResource FontSizeFootnote}" HorizontalTextAlignment="End" />
                                 </VerticalStackLayout>
-                                <controls:Pressable Grid.Column="2" VerticalOptions="Center"
+                                <!-- Recent: delete. Older: ask an admin for a correction ("Klopt niet"). Waiting: say so. -->
+                                <controls:Pressable Grid.Column="2" VerticalOptions="Center" IsVisible="{Binding CanDelete}"
                                                     SemanticProperties.Description="{x:Static loc:Texts.Delete}"
                                                     Command="{Binding DeleteCommand, Source={RelativeSource AncestorType={x:Type vm:OrdersViewModel}}, x:DataType=vm:OrdersViewModel}"
                                                     CommandParameter="{Binding .}">
@@ -85,6 +86,20 @@
                                                            Color="{AppThemeBinding Light={StaticResource Danger}, Dark={StaticResource DangerDark}}" />
                                     </Border>
                                 </controls:Pressable>
+                                <controls:Pressable Grid.Column="2" VerticalOptions="Center" IsVisible="{Binding CanRequestCorrection}"
+                                                    SemanticProperties.Description="{Binding WrongDescription}"
+                                                    Command="{Binding RequestCorrectionCommand, Source={RelativeSource AncestorType={x:Type vm:OrdersViewModel}}, x:DataType=vm:OrdersViewModel}"
+                                                    CommandParameter="{Binding .}">
+                                    <Border WidthRequest="40" HeightRequest="40" StrokeThickness="0" StrokeShape="RoundRectangle 20"
+                                            BackgroundColor="{AppThemeBinding Light={StaticResource SunkenLight}, Dark={StaticResource SunkenDark}}">
+                                        <controls:IconView Icon="{x:Static loc:Icons.Message}" Size="20"
+                                                           Color="{AppThemeBinding Light={StaticResource MutedLight}, Dark={StaticResource MutedDark}}" />
+                                    </Border>
+                                </controls:Pressable>
+                                <Label Grid.Column="2" VerticalOptions="Center" IsVisible="{Binding CorrectionPending}"
+                                       Text="{x:Static loc:Texts.CorrectionPending}" Style="{StaticResource Muted}"
+                                       FontSize="{StaticResource FontSizeFootnote}" MaximumWidthRequest="96" LineBreakMode="WordWrap"
+                                       HorizontalTextAlignment="End" />
                             </Grid>
                         </Border>
                     </DataTemplate>

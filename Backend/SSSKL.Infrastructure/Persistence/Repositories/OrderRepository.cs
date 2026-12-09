@@ -107,10 +107,21 @@ public class OrderRepository(IDbContextFactory<ApplicationDbContext> dbContextFa
     }
     
 
-    public async Task CreateRange(IEnumerable<Order> orders)
+    /// <summary>Request keys are only needed for retries, which come within seconds; older ones are removed.</summary>
+    internal static readonly TimeSpan RequestKeyLifetime = TimeSpan.FromDays(2);
+
+    public async Task<OrderRequestKey?> GetRequestKey(string key)
+    {
+        await using var context = await dbContextFactory.CreateDbContextAsync();
+        return await context.OrderRequestKey.AsNoTracking().SingleOrDefaultAsync(k => k.Key == key);
+    }
+
+    public async Task<bool> CreateRange(IEnumerable<Order> orders, OrderCreateOptions? options = null)
     {
         var orderList = orders.ToList();
-        if (orderList.Count == 0) return;
+        if (orderList.Count == 0) return true;
+        var minimumSaldo = options?.MinimumSaldo;
+        var requestKey = options?.RequestKey;
 
         var now = DateTime.Now;
         var saldoDeltas = orderList
@@ -125,20 +136,44 @@ public class OrderRepository(IDbContextFactory<ApplicationDbContext> dbContextFa
 
         await using var strategyContext = await dbContextFactory.CreateDbContextAsync();
         var strategy = strategyContext.Database.CreateExecutionStrategy();
-        await strategy.ExecuteAsync(async () =>
+        var created = await strategy.ExecuteAsync(async () =>
         {
             await using var context = await dbContextFactory.CreateDbContextAsync();
             await using var transaction = await context.Database.BeginTransactionAsync();
 
+            if (requestKey != null)
+            {
+                // Inserted first: a concurrent request with the same key waits on this row's lock and then fails
+                // on the primary key, so only one of them places the orders.
+                if (await context.OrderRequestKey.AnyAsync(k => k.Key == requestKey.Key))
+                    return false;
+                var cutoff = now.ToUniversalTime() - RequestKeyLifetime;
+                await context.OrderRequestKey.Where(k => k.CreatedOn < cutoff).ExecuteDeleteAsync();
+                context.OrderRequestKey.Add(requestKey);
+                try
+                {
+                    await context.SaveChangesAsync();
+                }
+                catch (DbUpdateException)
+                {
+                    return false;
+                }
+            }
+
             // Saldo and stock are adjusted with atomic UPDATE ... SET x = x - delta statements so
-            // concurrent orders for the same user or product can't overwrite each other.
+            // concurrent orders for the same user or product can't overwrite each other. With a minimum saldo the
+            // update only matches while the result stays at or above it, so two orders at once can't both pass.
             foreach (var (userId, delta) in saldoDeltas)
             {
-                await context.Users
-                    .Where(u => u.Id == userId)
-                    .ExecuteUpdateAsync(s => s
-                        .SetProperty(u => u.Saldo, u => u.Saldo - delta)
-                        .SetProperty(u => u.LastOrdered, now));
+                var query = context.Users.Where(u => u.Id == userId);
+                if (minimumSaldo is { } minimum)
+                    query = query.Where(u => u.Saldo - delta >= minimum);
+
+                var updated = await query.ExecuteUpdateAsync(s => s
+                    .SetProperty(u => u.Saldo, u => u.Saldo - delta)
+                    .SetProperty(u => u.LastOrdered, now));
+                if (updated == 0 && minimumSaldo != null)
+                    throw new ConflictException("Onvoldoende saldo voor deze bestelling.");
             }
             foreach (var (productId, delta) in stockDeltas)
             {
@@ -151,7 +186,9 @@ public class OrderRepository(IDbContextFactory<ApplicationDbContext> dbContextFa
             context.Order.AddRange(orderList);
             await context.SaveChangesAsync();
             await transaction.CommitAsync();
+            return true;
         });
+        if (!created) return false;
 
         // Keep the in-memory entities in line with what was written
         foreach (var o in orderList)
@@ -160,6 +197,7 @@ public class OrderRepository(IDbContextFactory<ApplicationDbContext> dbContextFa
             o.User.LastOrdered = now;
             if (o.Product is { TrackStock: true }) o.Product.Stock -= o.Amount;
         }
+        return true;
     }
 
     public async Task<IList<OrderAggregate>> GetAmountAggregates(Guid productId, DateTime from, DateTime? to = null, IEnumerable<string>? userIds = null)
@@ -215,6 +253,11 @@ public class OrderRepository(IDbContextFactory<ApplicationDbContext> dbContextFa
                 .Include(x => x.User)
                 .SingleOrDefaultAsync(x => x.Id == id);
             if (entry == null) throw new NotFoundException("Order Not Found");
+
+            // Correction requests stay as history without the order.
+            await context.OrderCorrection
+                .Where(c => c.OrderId == id)
+                .ExecuteUpdateAsync(s => s.SetProperty(c => c.OrderId, (Guid?)null));
 
             await context.Users
                 .Where(u => u.Id == entry.User.Id)

@@ -59,6 +59,25 @@
                     </Border>
                 </controls:Pressable>
 
+                <!-- Admins without 2FA or a passkey: admin pages refuse them until they set one up (like the SPA's banner) -->
+                <Border IsVisible="{Binding SecondFactorRequired}" Padding="14" StrokeThickness="0" StrokeShape="RoundRectangle 12"
+                        BackgroundColor="{AppThemeBinding Light={StaticResource NoticeLight}, Dark={StaticResource NoticeDark}}"
+                        Margin="0,6,0,0">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" RowDefinitions="Auto,Auto" RowSpacing="10">
+                        <controls:IconView Icon="{x:Static loc:Icons.Shield}" Size="24" VerticalOptions="Start"
+                                           Color="{AppThemeBinding Light={StaticResource HeadingLight}, Dark={StaticResource HeadingDark}}" />
+                        <VerticalStackLayout Grid.Column="1" Spacing="2">
+                            <Label Text="{x:Static loc:Texts.SecondFactorRequiredTitle}" FontAttributes="Bold"
+                                   SemanticProperties.HeadingLevel="Level2"
+                                   TextColor="{AppThemeBinding Light={StaticResource HeadingLight}, Dark={StaticResource HeadingDark}}" />
+                            <Label Text="{x:Static loc:Texts.SecondFactorRequiredMessage}"
+                                   TextColor="{AppThemeBinding Light={StaticResource TextLight}, Dark={StaticResource TextDark}}" />
+                        </VerticalStackLayout>
+                        <Button Grid.Row="1" Grid.Column="1" HorizontalOptions="Start" Style="{StaticResource PrimaryButton}"
+                                Text="{x:Static loc:Texts.SecondFactorSetUp}" Command="{Binding OpenSecuritySettingsCommand}" />
+                    </Grid>
+                </Border>
+
                 <!-- Every SPA feature, grouped like its side menu -->
                 <VerticalStackLayout Spacing="6" BindableLayout.ItemsSource="{Binding Sections}">
                     <BindableLayout.ItemTemplate>

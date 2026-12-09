@@ -30,6 +30,17 @@ public sealed class UserDialogs : IUserDialogs
         return choice == cancel ? null : choice;
     }
 
+    public Task<string?> PromptAsync(string title, string message, string accept, string cancel, string placeholder, int maxLength) =>
+        MainThread.InvokeOnMainThreadAsync(async () =>
+        {
+            if (CurrentPage is not { } page)
+            {
+                return null;
+            }
+            string? text = await page.DisplayPromptAsync(title, message, accept, cancel, placeholder, maxLength);
+            return text;
+        });
+
     private static Page? CurrentPage
     {
         get

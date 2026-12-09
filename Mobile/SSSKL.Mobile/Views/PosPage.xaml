@@ -8,6 +8,7 @@
              xmlns:ios="clr-namespace:Microsoft.Maui.Controls.PlatformConfiguration.iOSSpecific;assembly=Microsoft.Maui.Controls"
              x:Class="SSSKL.Mobile.Views.PosPage"
              ios:Page.LargeTitleDisplay="Always"
+             controls:ReadableWidth.Maximum="0"
              x:DataType="vm:PosViewModel"
              Title="{x:Static loc:Texts.TabPos}">
     <ContentPage.Resources>
@@ -15,127 +16,136 @@
         <toolkit:IsNotNullConverter x:Key="NotNull" />
     </ContentPage.Resources>
 
-    <Grid RowDefinitions="*,Auto">
-        <RefreshView IsRefreshing="{Binding IsRefreshing}" Command="{Binding LoadCommand}">
-            <ScrollView>
-                <VerticalStackLayout Padding="16" Spacing="12">
-                    <Label Text="{x:Static loc:Texts.GuestCannotOrder}" IsVisible="{Binding IsGuest}" Style="{StaticResource Notice}" />
+    <!-- The page uses the whole width (no readable width): the code-behind switches between the PosLayout modes.
+         Compact (phone): products above people, the pay panel docked at the bottom. Split (tablet portrait):
+         products and people side by side. Wide (landscape): the pay panel moves to a column on the right. -->
+    <Grid x:Name="RootGrid" RowDefinitions="*,Auto" ColumnDefinitions="*,Auto">
+        <RefreshView x:Name="ListsView" Grid.ColumnSpan="2" IsRefreshing="{Binding IsRefreshing}" Command="{Binding LoadCommand}">
+            <ScrollView x:Name="Scroller" Scrolled="OnScrolled">
+                <Grid x:Name="ListsGrid" Padding="16" RowDefinitions="Auto,Auto" ColumnDefinitions="*" RowSpacing="12" ColumnSpacing="24">
+                    <VerticalStackLayout x:Name="ProductsSection" Spacing="12">
+                        <Label Text="{x:Static loc:Texts.GuestCannotOrder}" IsVisible="{Binding IsGuest}" Style="{StaticResource Notice}" />
 
-                    <Label Text="{x:Static loc:Texts.Products}" Style="{StaticResource SectionHeader}" SemanticProperties.HeadingLevel="Level2" />
-                    <FlexLayout Wrap="Wrap" JustifyContent="Start" BindableLayout.ItemsSource="{Binding Products}">
-                        <BindableLayout.ItemTemplate>
-                            <DataTemplate x:DataType="vm:ProductItemViewModel">
-                                <controls:Pressable FlexLayout.Basis="50%" SemanticProperties.Description="{Binding Description}"
-                                                    Command="{Binding ToggleProductCommand, Source={RelativeSource AncestorType={x:Type vm:PosViewModel}}, x:DataType=vm:PosViewModel}"
-                                                    CommandParameter="{Binding .}">
-                                    <Grid>
-                                    <Border Style="{StaticResource Tile}">
-                                        <Border.Triggers>
-                                            <!-- The thicker stroke takes its extra pixel out of the padding, so the tile keeps its size -->
-                                            <DataTrigger TargetType="Border" Binding="{Binding IsSelected}" Value="True">
-                                                <Setter Property="Stroke" Value="{StaticResource Primary500}" />
-                                                <Setter Property="StrokeThickness" Value="2" />
-                                                <Setter Property="Padding" Value="11" />
-                                                <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource Primary50}, Dark={StaticResource Primary950}}" />
-                                            </DataTrigger>
-                                        </Border.Triggers>
+                        <Label Text="{x:Static loc:Texts.Products}" Style="{StaticResource SectionHeader}" SemanticProperties.HeadingLevel="Level2" />
+                        <!-- Tiles per row follow the column's width (PosLayout.ProductColumns, set from code) -->
+                        <FlexLayout x:Name="ProductTiles" Wrap="Wrap" JustifyContent="Start" BindableLayout.ItemsSource="{Binding Products}"
+                                    ChildAdded="OnProductTileAdded" SizeChanged="OnProductTilesSizeChanged">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="vm:ProductItemViewModel">
+                                    <controls:Pressable SemanticProperties.Description="{Binding Description}"
+                                                        Command="{Binding ToggleProductCommand, Source={RelativeSource AncestorType={x:Type vm:PosViewModel}}, x:DataType=vm:PosViewModel}"
+                                                        CommandParameter="{Binding .}">
                                         <Grid>
-                                            <VerticalStackLayout Spacing="1" Margin="0,0,24,0" VerticalOptions="Center">
-                                                <Label Text="{Binding Name}" FontAttributes="Bold" MaxLines="2" LineBreakMode="TailTruncation"
-                                                       TextColor="{AppThemeBinding Light={StaticResource HeadingLight}, Dark={StaticResource HeadingDark}}" />
-                                                <Label Text="{Binding PriceText}" FontSize="{StaticResource FontSizeCallout}" FontAttributes="Bold"
-                                                       TextColor="{AppThemeBinding Light={StaticResource Primary700}, Dark={StaticResource Primary400}}" />
-                                            </VerticalStackLayout>
-                                        </Grid>
-                                    </Border>
-                                    <!-- A small check in the tile's top-right corner when selected, like the SPA's Kassa
-                                         (on top of the tile, 8 from its edge; the tile has a 4 margin) -->
-                                    <Border WidthRequest="22" HeightRequest="22" StrokeShape="RoundRectangle 11" StrokeThickness="0"
-                                            HorizontalOptions="End" VerticalOptions="Start" Margin="0,12,12,0" InputTransparent="True"
-                                            BackgroundColor="{StaticResource Primary500}" IsVisible="{Binding IsSelected}">
-                                        <controls:IconView Icon="{x:Static loc:Icons.Check}" Size="13" Color="White" />
-                                    </Border>
-                                    <!-- One of your most ordered products (they come first) -->
-                                    <controls:IconView Icon="{x:Static loc:Icons.Star}" Size="12" InputTransparent="True"
-                                                       HorizontalOptions="End" VerticalOptions="End" Margin="0,0,12,12"
-                                                       IsVisible="{Binding IsFrequent}"
-                                                       Color="{AppThemeBinding Light={StaticResource Primary700}, Dark={StaticResource Primary400}}" />
-                                    </Grid>
-                                </controls:Pressable>
-                            </DataTemplate>
-                        </BindableLayout.ItemTemplate>
-                    </FlexLayout>
-
-                    <Label Text="{x:Static loc:Texts.People}" Style="{StaticResource SectionHeader}" SemanticProperties.HeadingLevel="Level2" />
-                    <SearchBar Text="{Binding UserQuery}" Placeholder="{x:Static loc:Texts.SearchPeople}" IsVisible="{Binding ShowUserSearch}" />
-                    <VerticalStackLayout Spacing="6" BindableLayout.ItemsSource="{Binding VisibleUsers}">
-                        <BindableLayout.ItemTemplate>
-                            <DataTemplate x:DataType="vm:UserItemViewModel">
-                                <controls:Pressable SemanticProperties.Description="{Binding Description}"
-                                                    Command="{Binding ToggleUserCommand, Source={RelativeSource AncestorType={x:Type vm:PosViewModel}}, x:DataType=vm:PosViewModel}"
-                                                    CommandParameter="{Binding .}">
-                                    <Border Style="{StaticResource Tile}">
-                                        <Border.Triggers>
-                                            <DataTrigger TargetType="Border" Binding="{Binding IsSelected}" Value="True">
-                                                <Setter Property="Stroke" Value="{StaticResource Primary500}" />
-                                                <Setter Property="StrokeThickness" Value="2" />
-                                                <Setter Property="Padding" Value="11" />
-                                                <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource Primary50}, Dark={StaticResource Primary950}}" />
-                                            </DataTrigger>
-                                        </Border.Triggers>
-                                        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
-                                            <Grid WidthRequest="40" HeightRequest="40">
-                                                <Border Style="{StaticResource Avatar}">
-                                                    <Label Text="{Binding Initials}" HorizontalOptions="Center" VerticalOptions="Center" FontAttributes="Bold" FontAutoScalingEnabled="False" />
-                                                </Border>
-                                                <Border Style="{StaticResource Avatar}" IsVisible="{Binding HasPicture}">
-                                                    <controls:FadeImage Source="{Binding PictureUrl}" Aspect="AspectFill" />
-                                                </Border>
+                                        <Border Style="{StaticResource Tile}">
+                                            <Border.Triggers>
+                                                <!-- The thicker stroke takes its extra pixel out of the padding, so the tile keeps its size -->
+                                                <DataTrigger TargetType="Border" Binding="{Binding IsSelected}" Value="True">
+                                                    <Setter Property="Stroke" Value="{StaticResource Primary500}" />
+                                                    <Setter Property="StrokeThickness" Value="2" />
+                                                    <Setter Property="Padding" Value="11" />
+                                                    <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource Primary50}, Dark={StaticResource Primary950}}" />
+                                                </DataTrigger>
+                                            </Border.Triggers>
+                                            <Grid>
+                                                <VerticalStackLayout Spacing="1" Margin="0,0,24,0" VerticalOptions="Center">
+                                                    <Label Text="{Binding Name}" FontAttributes="Bold" MaxLines="2" LineBreakMode="TailTruncation"
+                                                           TextColor="{AppThemeBinding Light={StaticResource HeadingLight}, Dark={StaticResource HeadingDark}}" />
+                                                    <Label Text="{Binding PriceText}" FontSize="{StaticResource FontSizeCallout}" FontAttributes="Bold"
+                                                           TextColor="{AppThemeBinding Light={StaticResource Primary700}, Dark={StaticResource Primary400}}" />
+                                                </VerticalStackLayout>
                                             </Grid>
-                                            <Label Grid.Column="1" Text="{Binding Title}" VerticalOptions="Center" LineBreakMode="TailTruncation">
-                                                <Label.Triggers>
-                                                    <DataTrigger TargetType="Label" Binding="{Binding IsSelf}" Value="True">
-                                                        <Setter Property="FontAttributes" Value="Bold" />
-                                                    </DataTrigger>
-                                                </Label.Triggers>
-                                            </Label>
-                                            <!-- Your saldo (your own row only) -->
-                                            <Label Grid.Column="2" Text="{Binding SaldoText}" IsVisible="{Binding HasSaldo}" FontAttributes="Bold"
-                                                   VerticalOptions="Center"
-                                                   TextColor="{AppThemeBinding Light={StaticResource Primary700}, Dark={StaticResource Primary400}}">
-                                                <Label.Triggers>
-                                                    <DataTrigger TargetType="Label" Binding="{Binding IsSaldoNegative}" Value="True">
-                                                        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Danger}, Dark={StaticResource DangerDark}}" />
-                                                    </DataTrigger>
-                                                </Label.Triggers>
-                                            </Label>
-                                            <!-- Opacity, not IsVisible: the check never changes the layout -->
-                                            <controls:IconView Grid.Column="3" Icon="{x:Static loc:Icons.CircleCheck}" Size="22" Opacity="0"
-                                                               Color="{AppThemeBinding Light={StaticResource Primary700}, Dark={StaticResource Primary400}}">
-                                                <controls:IconView.Triggers>
-                                                    <DataTrigger TargetType="controls:IconView" Binding="{Binding IsSelected}" Value="True">
-                                                        <Setter Property="Opacity" Value="1" />
-                                                    </DataTrigger>
-                                                </controls:IconView.Triggers>
-                                            </controls:IconView>
+                                        </Border>
+                                        <!-- A small check in the tile's top-right corner when selected, like the SPA's Kassa
+                                             (on top of the tile, 8 from its edge; the tile has a 4 margin) -->
+                                        <Border WidthRequest="22" HeightRequest="22" StrokeShape="RoundRectangle 11" StrokeThickness="0"
+                                                HorizontalOptions="End" VerticalOptions="Start" Margin="0,12,12,0" InputTransparent="True"
+                                                BackgroundColor="{StaticResource Primary500}" IsVisible="{Binding IsSelected}">
+                                            <controls:IconView Icon="{x:Static loc:Icons.Check}" Size="13" Color="White" />
+                                        </Border>
+                                        <!-- One of your most ordered products (they come first) -->
+                                        <controls:IconView Icon="{x:Static loc:Icons.Star}" Size="12" InputTransparent="True"
+                                                           HorizontalOptions="End" VerticalOptions="End" Margin="0,0,12,12"
+                                                           IsVisible="{Binding IsFrequent}"
+                                                           Color="{AppThemeBinding Light={StaticResource Primary700}, Dark={StaticResource Primary400}}" />
                                         </Grid>
-                                    </Border>
-                                </controls:Pressable>
-                            </DataTemplate>
-                        </BindableLayout.ItemTemplate>
+                                    </controls:Pressable>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </FlexLayout>
                     </VerticalStackLayout>
-                </VerticalStackLayout>
+
+                    <VerticalStackLayout x:Name="PeopleSection" Grid.Row="1" Spacing="12">
+                        <Label Text="{x:Static loc:Texts.People}" Style="{StaticResource SectionHeader}" SemanticProperties.HeadingLevel="Level2" />
+                        <SearchBar Text="{Binding UserQuery}" Placeholder="{x:Static loc:Texts.SearchPeople}" IsVisible="{Binding ShowUserSearch}" />
+                        <VerticalStackLayout Spacing="6" BindableLayout.ItemsSource="{Binding VisibleUsers}">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="vm:UserItemViewModel">
+                                    <controls:Pressable SemanticProperties.Description="{Binding Description}"
+                                                        Command="{Binding ToggleUserCommand, Source={RelativeSource AncestorType={x:Type vm:PosViewModel}}, x:DataType=vm:PosViewModel}"
+                                                        CommandParameter="{Binding .}">
+                                        <Border Style="{StaticResource Tile}">
+                                            <Border.Triggers>
+                                                <DataTrigger TargetType="Border" Binding="{Binding IsSelected}" Value="True">
+                                                    <Setter Property="Stroke" Value="{StaticResource Primary500}" />
+                                                    <Setter Property="StrokeThickness" Value="2" />
+                                                    <Setter Property="Padding" Value="11" />
+                                                    <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource Primary50}, Dark={StaticResource Primary950}}" />
+                                                </DataTrigger>
+                                            </Border.Triggers>
+                                            <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
+                                                <Grid WidthRequest="40" HeightRequest="40">
+                                                    <Border Style="{StaticResource Avatar}">
+                                                        <Label Text="{Binding Initials}" HorizontalOptions="Center" VerticalOptions="Center" FontAttributes="Bold" FontAutoScalingEnabled="False" />
+                                                    </Border>
+                                                    <Border Style="{StaticResource Avatar}" IsVisible="{Binding HasPicture}">
+                                                        <controls:FadeImage Source="{Binding PictureUrl}" Aspect="AspectFill" />
+                                                    </Border>
+                                                </Grid>
+                                                <Label Grid.Column="1" Text="{Binding Title}" VerticalOptions="Center" LineBreakMode="TailTruncation">
+                                                    <Label.Triggers>
+                                                        <DataTrigger TargetType="Label" Binding="{Binding IsSelf}" Value="True">
+                                                            <Setter Property="FontAttributes" Value="Bold" />
+                                                        </DataTrigger>
+                                                    </Label.Triggers>
+                                                </Label>
+                                                <!-- Your saldo (your own row only) -->
+                                                <Label Grid.Column="2" Text="{Binding SaldoText}" IsVisible="{Binding HasSaldo}" FontAttributes="Bold"
+                                                       VerticalOptions="Center"
+                                                       TextColor="{AppThemeBinding Light={StaticResource Primary700}, Dark={StaticResource Primary400}}">
+                                                    <Label.Triggers>
+                                                        <DataTrigger TargetType="Label" Binding="{Binding IsSaldoNegative}" Value="True">
+                                                            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Danger}, Dark={StaticResource DangerDark}}" />
+                                                        </DataTrigger>
+                                                    </Label.Triggers>
+                                                </Label>
+                                                <!-- Opacity, not IsVisible: the check never changes the layout -->
+                                                <controls:IconView Grid.Column="3" Icon="{x:Static loc:Icons.CircleCheck}" Size="22" Opacity="0"
+                                                                   Color="{AppThemeBinding Light={StaticResource Primary700}, Dark={StaticResource Primary400}}">
+                                                    <controls:IconView.Triggers>
+                                                        <DataTrigger TargetType="controls:IconView" Binding="{Binding IsSelected}" Value="True">
+                                                            <Setter Property="Opacity" Value="1" />
+                                                        </DataTrigger>
+                                                    </controls:IconView.Triggers>
+                                                </controls:IconView>
+                                            </Grid>
+                                        </Border>
+                                    </controls:Pressable>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </Grid>
             </ScrollView>
         </RefreshView>
 
-        <ActivityIndicator IsRunning="{Binding IsLoading}" IsVisible="{Binding IsLoading}" HorizontalOptions="Center" VerticalOptions="Center" />
+        <ActivityIndicator Grid.ColumnSpan="2" IsRunning="{Binding IsLoading}" IsVisible="{Binding IsLoading}" HorizontalOptions="Center" VerticalOptions="Center" />
         <!-- First load: placeholders in the page's shape; a failed first load: error with retry -->
-        <controls:SkeletonView Kind="Tiles" IsVisible="{Binding ShowSkeleton}" />
-        <controls:ErrorStateView IsVisible="{Binding HasLoadError}" RetryCommand="{Binding LoadCommand}" />
+        <controls:SkeletonView Grid.ColumnSpan="2" Kind="Tiles" IsVisible="{Binding ShowSkeleton}" />
+        <controls:ErrorStateView Grid.ColumnSpan="2" IsVisible="{Binding HasLoadError}" RetryCommand="{Binding LoadCommand}" />
 
-        <!-- Pay panel -->
-        <Border Grid.Row="1" Style="{StaticResource BottomPanel}">
-            <Grid RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="*,Auto" RowSpacing="10">
+        <!-- Pay panel: docked at the bottom, or a card in the right column in the Wide layout -->
+        <Border x:Name="PayPanel" Grid.Row="1" Grid.ColumnSpan="2" Style="{StaticResource BottomPanel}">
+            <Grid x:Name="PayContent" RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="*,Auto" RowSpacing="10">
                 <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
                     <Label Text="{x:Static loc:Texts.Amount}" VerticalOptions="Center" />
                     <Button Text="−" Command="{Binding DecreaseAmountCommand}" Style="{StaticResource StepperButton}"

@@ -48,7 +48,10 @@ if (builder.Environment.IsDevelopment())
     builder.Configuration.AddEnvironmentVariables().AddJsonFile("appsettings.Development.json");
 }
 
-builder.Services.AddControllers();
+// Admin endpoints need an admin with 2FA or a passkey (Registrations/AdminSecondFactor).
+builder.Services.AddScoped<AdminSecondFactor>();
+builder.Services.AddScoped<AdminSecondFactorFilter>();
+builder.Services.AddControllers(options => options.Filters.AddService<AdminSecondFactorFilter>());
 
 // Uniform RFC 7807 error responses; unhandled exceptions are mapped in GlobalExceptionHandler.
 builder.Services.AddProblemDetails();
@@ -113,7 +116,9 @@ if (!string.IsNullOrWhiteSpace(dataProtectionKeysPath))
 
 builder.Services
     .AddSingleton<IPurchaseNotifier, PurchaseNotifier>()
-    .AddSingleton<IEventNotifier, EventNotifier>();
+    .AddSingleton<IEventNotifier, EventNotifier>()
+    .AddHttpContextAccessor()
+    .AddScoped<ICurrentActor, HttpCurrentActor>();
 
 // Event reminders and the weekly negative-saldo push. Not in the test environments, whose tests send the
 // command themselves; Notifications:Scheduler:Enabled=false turns it off (e.g. on a second instance).

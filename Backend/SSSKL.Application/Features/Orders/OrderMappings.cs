@@ -17,4 +17,22 @@ public static class OrderMappings
         Paid = order.Paid,
         ProfilePictureUrl = order.User?.ProfileImageId != null ? $"/api/v1/blob/profilepicture/image/{order.User.ProfileImageId}" : null
     };
+
+    public static OrderCorrectionDto ToDto(this OrderCorrection correction) => new()
+    {
+        Id = correction.Id,
+        CreatedOn = correction.CreatedOn,
+        OrderId = correction.OrderId,
+        OrderCreatedOn = correction.OrderCreatedOn,
+        ProductName = correction.ProductName,
+        Amount = correction.Amount,
+        Paid = correction.Paid,
+        UserId = correction.UserId,
+        UserFullName = correction.User?.FullName ?? string.Empty,
+        Reason = correction.Reason,
+        Status = correction.Status.ToString(),
+        HandledOn = correction.HandledOn,
+        HandledByFullName = correction.HandledBy?.FullName,
+        AdminNote = correction.AdminNote
+    };
 }

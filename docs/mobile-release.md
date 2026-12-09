@@ -80,16 +80,33 @@ Or in Obtainium: *Add app* → `https://github.com/Scouting-Wilo/SSSKL`.
 
 **Signing:** the `.apk` is signed with the **upload key**, but Play App Signing re-signs Play installs with Google's app signing key. Android only updates an app with the same signature, so a user can't switch between Play and Obtainium without uninstalling (that wipes the app's login). The `android-github` job summary shows the certificate's SHA-256 fingerprint, for anyone who wants to verify the download (e.g. with AppVerifier).
 
-## Store screenshots
+## Store screenshots and graphics
 
-`Mobile/screenshots/screenshots.sh` generates the Android phone screenshots (1080×2160, the most Google Play allows is 2:1) into `Mobile/screenshots/output/<theme>/`:
+`Mobile/screenshots/screenshots.sh` generates the phone screenshots for both stores into `Mobile/screenshots/output/<platform>/<theme>/`:
 
 ```bash
-brew install mobile-dev-inc/tap/maestro          # once
-Mobile/screenshots/screenshots.sh --theme both   # light|dark|both; --avd NAME, --skip-build, --output DIR
+brew install mobile-dev-inc/tap/maestro                          # once
+Mobile/screenshots/screenshots.sh --theme both                   # Android (1080×2160, the most Google Play allows is 2:1)
+Mobile/screenshots/screenshots.sh --platform ios --theme both    # iPhone 6.9" simulator (iPhone 17 Pro Max, 1320×2868)
+# more options: --avd NAME, --device "iPhone 16 Pro Max", --skip-build, --output DIR, --fastlane
 ```
 
-It starts the API in the E2E environment with `E2E:DemoData=true` (fictional members, products, orders, events, quotes and achievements from `Backend/SSSKL.Web/Registrations/DemoDataSeeder.cs`, in a throwaway SQLite database) on :5253, and the SPA (`start:mobile`) on :4300. It then boots the emulator (or uses the connected device), installs a Debug build and runs the Maestro flow `Mobile/screenshots/flow.yaml`. That flow signs in as `lotte` and visits the screens. Afterwards the script restores the device's screen size, status bar and dark mode. Port 4300 must be free. Logs are in `output/logs/`. Change the screens in `flow.yaml`; Google Play takes at most 8 phone screenshots.
+It starts the API in the E2E environment with `E2E:DemoData=true` (fictional members, products, orders, events, quotes and achievements from `Backend/SSSKL.Web/Registrations/DemoDataSeeder.cs`, in a throwaway SQLite database) on :5253, and the SPA (`start:mobile`) on :4300. It then boots the emulator or simulator (or uses the connected Android device), installs a Debug build and runs the Maestro flow `Mobile/screenshots/flow.yaml`. That flow signs in as `lotte` and visits the screens; the steps that differ per platform (the login fields, going back, the iOS picker's Done button) are in `runFlow` blocks with a `platform` condition, and `back.yaml` goes back one page. Afterwards the script restores the device's screen size, status bar and dark mode. On iOS it also resets the simulator's keychain before each run, because `clearState` keeps the previous run's tokens there. Port 4300 must be free. Logs are in `output/<platform>/logs/`. Change the screens in `flow.yaml`; Google Play takes at most 8 phone screenshots, the App Store 10.
+
+The app is iPhone only (D5 in the plan), so App Store Connect needs only the 6.9" iPhone set; it scales that down for smaller iPhones.
+
+**Uploading.** With `--fastlane` the script also copies the light screenshots to where the listing lanes read them: `Mobile/fastlane/metadata/android/nl-NL/images/phoneScreenshots/` and `Mobile/fastlane/screenshots/nl-NL/` (both gitignored). Then, from `Mobile/` with the store credentials in the environment:
+
+```bash
+bundle exec fastlane android listing_images        # feature graphic, icon and phone screenshots to Play
+bundle exec fastlane ios listing_screenshots       # screenshots to the App Store version being prepared
+```
+
+Or upload the files by hand in Play Console and App Store Connect. The release lanes never touch the listing.
+
+**Google Play graphics.** The feature graphic (1024×500) and the 512×512 Play icon are committed in `Mobile/fastlane/metadata/android/nl-NL/images/` (`featureGraphic.png`, `icon.png`). They are rendered from `Mobile/screenshots/store-graphics/*.html` and the app icon's artwork; after changing either, run `node Mobile/screenshots/store-graphics/render.mjs` from the repo root.
+
+**GitHub graphics.** The README banner and the repository's social preview use the same look: `docs/branding/banner.png` and `social-preview.png`, rendered from `docs/branding/*.html` by `node docs/branding/render.mjs`. The social preview isn't read from the repository: upload `social-preview.png` in the repository settings (General > Social preview) after changing it.
 
 ## Maintenance
 

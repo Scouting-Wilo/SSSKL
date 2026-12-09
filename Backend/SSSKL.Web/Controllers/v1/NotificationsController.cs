@@ -5,15 +5,18 @@ using Microsoft.AspNetCore.Mvc;
 using SSSKL.Application.Features.Notifications.Commands.MarkAllNotificationsRead;
 using SSSKL.Application.Features.Notifications.Commands.MarkNotificationRead;
 using SSSKL.Application.Features.Notifications.Commands.RegisterDevice;
+using SSSKL.Application.Features.Notifications.Commands.RemoveDevice;
 using SSSKL.Application.Features.Notifications.Commands.UnregisterDevice;
 using SSSKL.Application.Features.Notifications.Commands.UpdateNotificationPreferences;
 using SSSKL.Application.Features.Notifications.Commands.SendCustomNotification;
 using SSSKL.Application.Features.Notifications.Commands.SubscribePush;
 using SSSKL.Application.Features.Notifications.Commands.UnsubscribePush;
+using SSSKL.Application.Features.Notifications.Queries.GetDevices;
 using SSSKL.Application.Features.Notifications.Queries.GetNotificationPreferences;
 using SSSKL.Application.Features.Notifications.Queries.GetNotifications;
 using SSSKL.Application.Features.Notifications.Queries.GetUnreadNotificationCount;
 using SSSKL.Contracts.Dto;
+using SSSKL.Contracts.Dto.Api.v1;
 using SSSKL.Domain.Constants;
 
 namespace SSSKL.Web.Controllers.v1;
@@ -120,6 +123,27 @@ public class NotificationsController(ISender sender, IConfiguration configuratio
         if (string.IsNullOrEmpty(userId)) return Unauthorized();
 
         await sender.Send(new UnregisterDeviceCommand(userId, dto.Token));
+        return NoContent();
+    }
+
+    /// <summary>The user's devices that get push notifications (app installs and browsers).</summary>
+    [HttpGet("devices")]
+    public async Task<ActionResult<IReadOnlyList<UserDeviceDto>>> GetDevices()
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(userId)) return Unauthorized();
+
+        return Ok(await sender.Send(new GetDevicesQuery(userId)));
+    }
+
+    /// <summary>Stops pushes to one device from the list.</summary>
+    [HttpDelete("devices/{id:guid}")]
+    public async Task<IActionResult> RemoveDevice(Guid id)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(userId)) return Unauthorized();
+
+        await sender.Send(new RemoveDeviceCommand(userId, id));
         return NoContent();
     }
 

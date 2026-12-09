@@ -41,6 +41,12 @@ public interface IAppNavigator
 
     /// <summary>Signs out locally and shows the login page.</summary>
     Task SignOutAsync();
+
+    /// <summary>
+    /// Shows the live display full screen as a kiosk's screensaver, until someone taps it. Completes when it
+    /// closes; does nothing while one is already showing.
+    /// </summary>
+    Task ShowScreensaverAsync();
 }
 
 /// <summary>Haptic feedback; does nothing where the device has none.</summary>
@@ -63,6 +69,8 @@ public interface IUserDialogs
     Task<bool> ConfirmAsync(string title, string message, string accept, string cancel);
     /// <summary>An action sheet; returns the chosen button's text, or null when cancelled.</summary>
     Task<string?> ActionSheetAsync(string? title, string cancel, string? destruction, params string[] buttons);
+    /// <summary>Asks for a line of text; returns null when cancelled.</summary>
+    Task<string?> PromptAsync(string title, string message, string accept, string cancel, string placeholder, int maxLength);
 }
 
 /// <summary>The system share sheet (MAUI Share in the app).</summary>

@@ -18,7 +18,10 @@ describe('OrdersComponent (rendered, mobile layout)', () => {
       providers: [
         provideRouter([]),
         { provide: MessageService, useValue: { add: vi.fn() } },
-        { provide: OrderService, useValue: { getOrders: vi.fn(() => of({ items: [row], totalCount: 1 })) } },
+        { provide: OrderService, useValue: {
+          getOrders: vi.fn(() => of({ items: [row], totalCount: 1 })),
+          getCorrections: vi.fn(() => of({ items: [], totalCount: 0 })),
+        } },
         { provide: AuthService, useValue: { refreshCurrentUser: vi.fn() } },
       ],
     }).compileComponents();

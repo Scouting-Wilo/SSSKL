@@ -13,12 +13,17 @@
 :8080 {
 	encode zstd gzip
 
-	# Same headers as Azure Static Web Apps (public/staticwebapp.config.json)
+	# Same headers as Azure Static Web Apps (src/staticwebapp.config.json); keep the two in step.
+	# The full CSP is report-only for now: violations go to Sentry (ssskl-frontend) as security reports.
+	# See docs/security-headers.md before you change it or turn it into the enforced policy.
 	header {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "strict-origin-when-cross-origin"
-		Content-Security-Policy "frame-ancestors 'none'"
+		Content-Security-Policy "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
+		Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self' https://challenges.cloudflare.com https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://o4512437930426368.ingest.de.sentry.io https://*.service.signalr.net wss://*.service.signalr.net https://maps.googleapis.com https://places.googleapis.com; frame-src https://challenges.cloudflare.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; report-uri https://o4512437930426368.ingest.de.sentry.io/api/4512437954871376/security/?sentry_key=b14b3d87f3abf9e341b966b7f593fe8d&sentry_environment=production; report-to csp-endpoint"
+		Reporting-Endpoints "csp-endpoint=\"https://o4512437930426368.ingest.de.sentry.io/api/4512437954871376/security/?sentry_key=b14b3d87f3abf9e341b966b7f593fe8d&sentry_environment=production\""
+		Permissions-Policy "accelerometer=(), bluetooth=(), browsing-topics=(), camera=(), display-capture=(), fullscreen=(self), geolocation=(self), gyroscope=(), hid=(), magnetometer=(), microphone=(), midi=(), payment=(), publickey-credentials-create=(self), publickey-credentials-get=(self), serial=(), usb=(), web-share=(self)"
 		-Server
 	}
 

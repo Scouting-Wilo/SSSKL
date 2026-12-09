@@ -2,6 +2,7 @@ using MediatR;
 using Microsoft.Extensions.Logging;
 using SSSKL.Application.Shared;
 using SSSKL.Contracts.Repositories;
+using SSSKL.Domain.Constants;
 using SSSKL.Domain.Exceptions;
 
 namespace SSSKL.Application.Features.Orders.Commands.UndoOrders;
@@ -11,7 +12,9 @@ internal sealed class UndoOrdersHandler(
     IUserStatRepository userStatRepository,
     IApplicationUserRepository applicationUserRepository,
     IUserNotifier userNotifier,
+    IGlobalSettingRepository settings,
     TimeProvider timeProvider,
+    IAuditLog auditLog,
     ILogger<UndoOrdersHandler> logger) : IRequestHandler<UndoOrdersCommand>
 {
     public async Task Handle(UndoOrdersCommand request, CancellationToken cancellationToken)
@@ -25,12 +28,14 @@ internal sealed class UndoOrdersHandler(
             throw new NotFoundException("Order not found");
 
         var now = timeProvider.GetUtcNow().UtcDateTime;
-        if (orders.Any(o => !OrderUndo.CanUndo(o, request.UserId, request.IsAdmin, now)))
+        var selfDeleteWindow = request.IsAdmin ? TimeSpan.Zero : await OrderSettings.GetSelfDeleteWindow(settings);
+        if (orders.Any(o => !OrderUndo.CanUndo(o, request.UserId, request.IsAdmin, now, selfDeleteWindow)))
             throw new UnauthorizedAccessException("These orders can no longer be undone");
 
         foreach (var order in orders)
         {
             await orderRepository.Delete(order.Id);
+            await auditLog.RecordAsync(OrderAudit.Removed(AuditActions.OrderUndone, order), cancellationToken);
         }
 
         var userIds = orders.Select(o => o.User.Id).Distinct().ToList();

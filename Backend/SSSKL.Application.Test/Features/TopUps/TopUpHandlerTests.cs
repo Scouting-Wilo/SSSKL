@@ -6,6 +6,7 @@ using SSSKL.Application.Features.TopUps.Commands.DeleteTopUp;
 using SSSKL.Application.Features.TopUps.Queries.GetPersonalTopUps;
 using SSSKL.Application.Features.TopUps.Queries.GetTopUpById;
 using SSSKL.Application.Features.TopUps.Queries.GetTopUps;
+using SSSKL.Application.Shared;
 using SSSKL.Contracts.Events;
 using SSSKL.Contracts.Repositories;
 using SSSKL.Domain.Entities;
@@ -31,7 +32,7 @@ public class TopUpHandlerTests
         _mockEventDispatcher = Substitute.For<IDomainEventDispatcher>();
     }
 
-    private CreateTopUpHandler CreateHandler() => new(_mockRepository, _mockUserRepository, _mockEventDispatcher);
+    private CreateTopUpHandler CreateHandler() => new(_mockRepository, _mockUserRepository, _mockEventDispatcher, Substitute.For<IAuditLog>());
 
     #region Query Tests
 
@@ -174,7 +175,7 @@ public class TopUpHandlerTests
         var id = Guid.NewGuid();
         var topUp = CreateTopUp(id, "testUser", 100m);
         _mockRepository.GetById(id).Returns(topUp);
-        var sut = new DeleteTopUpHandler(_mockRepository, _mockUserStatRepository);
+        var sut = new DeleteTopUpHandler(_mockRepository, _mockUserStatRepository, Substitute.For<IAuditLog>());
 
         // Act
         await sut.Handle(new DeleteTopUpCommand(id), CancellationToken.None);
@@ -190,7 +191,7 @@ public class TopUpHandlerTests
         // Arrange
         var id = Guid.NewGuid();
         _mockRepository.GetById(id).Throws(new NotFoundException("TopUp not found"));
-        var sut = new DeleteTopUpHandler(_mockRepository, _mockUserStatRepository);
+        var sut = new DeleteTopUpHandler(_mockRepository, _mockUserStatRepository, Substitute.For<IAuditLog>());
 
         // Act
         Func<Task> action = () => sut.Handle(new DeleteTopUpCommand(id), CancellationToken.None);
@@ -207,7 +208,7 @@ public class TopUpHandlerTests
         var id = Guid.NewGuid();
         _mockRepository.GetById(id).Returns(CreateTopUp(id, "testUser", 10m));
         _mockRepository.Delete(id).Throws(new InvalidOperationException("Database error"));
-        var sut = new DeleteTopUpHandler(_mockRepository, _mockUserStatRepository);
+        var sut = new DeleteTopUpHandler(_mockRepository, _mockUserStatRepository, Substitute.For<IAuditLog>());
 
         // Act
         Func<Task> action = () => sut.Handle(new DeleteTopUpCommand(id), CancellationToken.None);

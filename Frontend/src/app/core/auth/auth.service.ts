@@ -33,6 +33,8 @@ export interface ApplicationUserDetailedDto {
     lastOrdered: string;
     profilePictureUrl: string | null;
     roles: string[];
+    /** An admin who must set up 2FA or a passkey before admin pages work. */
+    secondFactorRequired?: boolean | null;
 }
 
 export interface ApplicationUserSelfUpdateDto {
@@ -193,7 +195,10 @@ export class AuthService {
     }
 
     manage2fa(data: TwoFactorRequest): Observable<TwoFactorResponse> {
-        return this.http.post<TwoFactorResponse>(`${this.API_URL}/manage/2fa`, data);
+        // Turning 2FA on or off changes whether an admin may use the admin pages (secondFactorRequired).
+        return this.http.post<TwoFactorResponse>(`${this.API_URL}/manage/2fa`, data).pipe(
+            tap(() => this.refreshCurrentUser())
+        );
     }
 
     downloadPersonalData(): Observable<Blob> {
@@ -244,7 +249,9 @@ export class AuthService {
     }
 
     registerPasskey(credential: any, name?: string): Observable<any> {
-        return this.http.post(`${this.API_URL}/PasskeyCreation`, { credential, name });
+        return this.http.post(`${this.API_URL}/PasskeyCreation`, { credential, name }).pipe(
+            tap(() => this.refreshCurrentUser())
+        );
     }
 
     getPasskeys(): Observable<PasskeyDto[]> {
@@ -252,7 +259,9 @@ export class AuthService {
     }
 
     deletePasskey(credentialIdBase64: string): Observable<any> {
-        return this.http.post(`${this.API_URL}/manage/DeletePasskey`, { credentialIdBase64 });
+        return this.http.post(`${this.API_URL}/manage/DeletePasskey`, { credentialIdBase64 }).pipe(
+            tap(() => this.refreshCurrentUser())
+        );
     }
 
     getAccessToken(): string | null {
