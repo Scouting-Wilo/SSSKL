@@ -167,13 +167,13 @@ public sealed partial class EventEditViewModel(
         IsLoading = true;
         try
         {
-            var me = currentUser.User ?? await currentUser.RefreshAsync();
-            var rolesTask = LoadQuietlyAsync(() => api.GetRolesAsync(), "roles");
-            var membersTask = LoadQuietlyAsync(async () => (await api.GetUsersAsync(0, 1000)).Items, "members");
+            var me = currentUser.User ?? await currentUser.RefreshAsync(CancellationToken.None);
+            var rolesTask = LoadQuietlyAsync(() => api.GetRolesAsync(CancellationToken.None), "roles");
+            var membersTask = LoadQuietlyAsync(async () => (await api.GetUsersAsync(0, 1000, CancellationToken.None)).Items, "members");
             EventItem? item = null;
             if (_id is { } id)
             {
-                item = await api.GetEventAsync(id);
+                item = await api.GetEventAsync(id, CancellationToken.None);
                 var isAdmin = me?.IsInRole(RoleNames.Admin) ?? false;
                 var isOrganiser = me is not null && (item.CreatorId == me.Id || item.Organisers.Any(o => o.UserId == me.Id));
                 if (!isAdmin && !isOrganiser)
@@ -301,13 +301,17 @@ public sealed partial class EventEditViewModel(
         }
     }
 
-    partial void OnLocationQueryChanged(string value) => _ = SearchPlacesAsync(value);
-
-    private async Task SearchPlacesAsync(string value)
+    partial void OnLocationQueryChanged(string value)
     {
+        // Cancel the previous search synchronously, so a newer keystroke always takes over at once.
         _placeSearch?.Cancel();
         _placeSearch?.Dispose();
         var search = _placeSearch = new CancellationTokenSource();
+        _ = SearchPlacesAsync(value, search);
+    }
+
+    private async Task SearchPlacesAsync(string value, CancellationTokenSource search)
+    {
         var query = value.Trim();
         HasNoPlaces = false;
         if (query.Length < MinSearchLength)
@@ -463,13 +467,13 @@ public sealed partial class EventEditViewModel(
         {
             if (_id is { } id)
             {
-                await api.UpdateEventAsync(id, save);
+                await api.UpdateEventAsync(id, save, CancellationToken.None);
                 await dialogs.ToastAsync(Texts.EventSaved);
                 await navigator.CloseAsync();
             }
             else
             {
-                var created = await api.CreateEventAsync(save);
+                var created = await api.CreateEventAsync(save, CancellationToken.None);
                 await dialogs.ToastAsync(Texts.EventSaved);
                 await navigator.CloseAsync();
                 await navigator.OpenAsync($"events/{created.Id}");
@@ -478,7 +482,10 @@ public sealed partial class EventEditViewModel(
         catch (ApiException ex) when (ex.StatusCode == HttpStatusCode.BadRequest)
         {
             // The API's validation message (ProblemDetails detail), in Dutch.
-            logger.LogInformation("Saving event {Id} was refused: {Message}", _id, ex.Message);
+            if (logger.IsEnabled(LogLevel.Information))
+            {
+                logger.LogInformation("Saving event {Id} was refused: {Message}", _id, ex.Message);
+            }
             await dialogs.AlertAsync(Texts.Error, string.IsNullOrWhiteSpace(ex.Message) ? Texts.EventSaveFailed : ex.Message);
         }
         catch (Exception ex) when (IsExpected(ex))

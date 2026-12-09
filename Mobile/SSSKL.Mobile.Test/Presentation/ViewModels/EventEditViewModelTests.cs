@@ -19,6 +19,10 @@ public class EventEditViewModelTests
     // 11 Nov 2026, 13:30 in Amsterdam (UTC+1).
     private static readonly DateTimeOffset Now = new(2026, 11, 11, 12, 30, 0, TimeSpan.Zero);
     private static readonly Guid EventId = Guid.NewGuid();
+    private static readonly string[] NewRoles = ["Bevers"];
+    private static readonly string[] NewOrganisers = ["me", "bert"];
+    private static readonly string[] EditOrganisers = ["creator", "me", "bert"];
+    private static readonly string[] EditRoles = ["Leiding", "Stam"];
 
     private readonly ISssklApi _api = Substitute.For<ISssklApi>();
     private readonly IAppNavigator _navigator = Substitute.For<IAppNavigator>();
@@ -393,8 +397,8 @@ public class EventEditViewModelTests
             && s.ResponseDeadline == new DateTime(2026, 11, 12, 11, 0, 0)
             && s.MaxAttendees == 12
             && s.LocationName == "Clubhuis" && s.Latitude == 52.09 && s.Longitude == 5.12
-            && s.RequiredRoles.SequenceEqual(new[] { "Bevers" })
-            && s.OrganiserIds.SequenceEqual(new[] { "me", "bert" })), Arg.Any<CancellationToken>());
+            && s.RequiredRoles.SequenceEqual(NewRoles)
+            && s.OrganiserIds.SequenceEqual(NewOrganisers)), Arg.Any<CancellationToken>());
         await _dialogs.Received(1).ToastAsync(Texts.EventSaved);
         await _navigator.Received(1).CloseAsync();
         await _navigator.Received(1).OpenAsync($"events/{created}");
@@ -415,8 +419,8 @@ public class EventEditViewModelTests
         // Assert
         await _api.Received(1).UpdateEventAsync(EventId, Arg.Is<EventSave>(s =>
             s.Description == "<p><strong>Leuk</strong></p>"
-            && s.OrganiserIds.SequenceEqual(new[] { "creator", "me", "bert" })
-            && s.RequiredRoles.SequenceEqual(new[] { "Leiding", "Stam" })), Arg.Any<CancellationToken>());
+            && s.OrganiserIds.SequenceEqual(EditOrganisers)
+            && s.RequiredRoles.SequenceEqual(EditRoles)), Arg.Any<CancellationToken>());
         await _dialogs.DidNotReceiveWithAnyArgs().ConfirmAsync(default!, default!, default!, default!);
         await _navigator.Received(1).CloseAsync();
     }
