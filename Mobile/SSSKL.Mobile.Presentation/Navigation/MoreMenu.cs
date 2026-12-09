@@ -77,6 +77,7 @@ public static class MoreMenu
                 new(Texts.AdminAnnouncements, Icons.Speakerphone, "admin/announcements"),
                 new(Texts.AdminSendNotification, Icons.Bell, "admin/notifications"),
                 new(Texts.AdminGlobalSettings, Icons.AdjustmentsHorizontal, "admin/global-settings"),
+                new(Texts.AdminAuditLog, Icons.History, "admin/audit"),
             ]);
         }
         if (admin.Count > 0)

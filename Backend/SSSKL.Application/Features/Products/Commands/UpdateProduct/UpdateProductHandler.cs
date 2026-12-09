@@ -1,15 +1,18 @@
 using MediatR;
+using SSSKL.Application.Shared;
 using SSSKL.Contracts.Repositories;
+using SSSKL.Domain.Constants;
 
 namespace SSSKL.Application.Features.Products.Commands.UpdateProduct;
 
-internal sealed class UpdateProductHandler(IProductRepository productRepository)
+internal sealed class UpdateProductHandler(IProductRepository productRepository, IAuditLog auditLog)
     : IRequestHandler<UpdateProductCommand>
 {
     public async Task Handle(UpdateProductCommand request, CancellationToken cancellationToken)
     {
         var dto = request.Product;
         var existing = await productRepository.GetById(request.Id);
+        var before = ProductAudit.Snapshot(existing);
 
         existing.Name = dto.Name;
         existing.Description = dto.Description ?? string.Empty;
@@ -20,5 +23,14 @@ internal sealed class UpdateProductHandler(IProductRepository productRepository)
             existing.TrackStock = trackStock;
 
         await productRepository.Update(existing);
+
+        if (AuditDiff.Changes(before, ProductAudit.Snapshot(existing)) is (var changedBefore, var changedAfter))
+        {
+            await auditLog.RecordAsync(new AuditRecord(AuditActions.ProductUpdated, "Product", existing.Id.ToString(), existing.Name)
+            {
+                Before = changedBefore,
+                After = changedAfter
+            }, cancellationToken);
+        }
     }
 }

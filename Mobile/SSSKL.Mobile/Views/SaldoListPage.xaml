@@ -11,7 +11,7 @@
         <SearchBar Text="{Binding Query}" Placeholder="{x:Static loc:Texts.SearchMembers}" Margin="8,4,8,0"
                    SemanticProperties.Description="{x:Static loc:Texts.SearchMembers}" />
         <RefreshView Grid.Row="1" IsRefreshing="{Binding IsRefreshing}" Command="{Binding LoadCommand}">
-            <CollectionView ItemsSource="{Binding Members}" SelectionMode="None">
+            <CollectionView controls:ListAnimation.Rows="True" ItemsSource="{Binding Members}" SelectionMode="None">
                 <CollectionView.ItemsLayout>
                     <LinearItemsLayout Orientation="Vertical" ItemSpacing="8" />
                 </CollectionView.ItemsLayout>
@@ -20,7 +20,7 @@
                 </CollectionView.Header>
                 <CollectionView.ItemTemplate>
                     <DataTemplate x:DataType="vm:MemberRow">
-                        <controls:MemberRowView Command="{Binding OpenCommand, Source={RelativeSource AncestorType={x:Type vm:SaldoListViewModel}}, x:DataType=vm:SaldoListViewModel}" />
+                        <controls:MemberRowView controls:ListAnimation.Row="True" Command="{Binding OpenCommand, Source={RelativeSource AncestorType={x:Type vm:SaldoListViewModel}}, x:DataType=vm:SaldoListViewModel}" />
                     </DataTemplate>
                 </CollectionView.ItemTemplate>
                 <CollectionView.EmptyView>

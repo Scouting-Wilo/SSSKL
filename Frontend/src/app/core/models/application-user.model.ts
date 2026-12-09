@@ -24,6 +24,8 @@ export interface ApplicationUserDetailedDto {
   profilePictureUrl?: string;
   roles: string[];
   description?: string;
+  /** Only from GET /me: an admin who must set up 2FA or a passkey before admin pages work. */
+  secondFactorRequired?: boolean | null;
 }
 
 export interface ApplicationUserUpdateDto {

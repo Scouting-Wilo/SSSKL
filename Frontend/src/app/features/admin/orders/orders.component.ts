@@ -12,6 +12,7 @@ import { OrderDto } from '../../../core/models/order.model';
 import { LanguageService } from '../../../core/services/language.service';
 import { AuthService } from '../../../core/auth/auth.service';
 import { CsvExportJob } from '../../../core/models/recalculation-job.model';
+import { OrderCorrectionsComponent } from './order-corrections.component';
 
 const CSV_EXPORT_POLL_INTERVAL_MS = 3000;
 
@@ -24,7 +25,8 @@ const CSV_EXPORT_POLL_INTERVAL_MS = 3000;
     TableModule,
     ButtonModule,
     CardModule,
-    ConfirmDialogModule
+    ConfirmDialogModule,
+    OrderCorrectionsComponent
   ],
   template: `
     <div class="flex flex-wrap justify-between items-center gap-2 mb-4">
@@ -35,6 +37,7 @@ const CSV_EXPORT_POLL_INTERVAL_MS = 3000;
       </div>
     </div>
     <p-confirm-dialog></p-confirm-dialog>
+    <app-order-corrections (resolved)="onCorrectionResolved()" />
     <p-card>
       <p-table class="responsive-stack-table" 
         stripedRows
@@ -121,6 +124,12 @@ export default class OrdersComponent implements OnDestroy {
         this.loading.set(false);
       }
     });
+  }
+
+  /** An approved correction deleted and refunded an order. */
+  onCorrectionResolved(): void {
+    this.loadOrders();
+    this.authService.refreshCurrentUser();
   }
 
   onLazyLoad(event: any): void {

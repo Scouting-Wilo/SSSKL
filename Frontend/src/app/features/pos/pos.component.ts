@@ -1,5 +1,7 @@
-import { Component, ChangeDetectionStrategy, DOCUMENT, ElementRef, inject, signal, computed, effect, viewChild, OnDestroy, OnInit, LOCALE_ID } from '@angular/core';
+import { Component, ChangeDetectionStrategy, DOCUMENT, ElementRef, inject, signal, computed, effect, untracked, viewChild, OnDestroy, OnInit, LOCALE_ID } from '@angular/core';
 import { CurrencyPipe } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Router } from '@angular/router';
 import { MessageService } from 'primeng/api';
 import { SkeletonModule } from 'primeng/skeleton';
 import { OrderService } from '../orders/services/order.service';
@@ -8,8 +10,11 @@ import { ProductDto } from '../../core/models/product.model';
 import { OrderPlacedDto } from '../../core/models/order.model';
 import { AuthService } from '../../core/auth/auth.service';
 import { LanguageService } from '../../core/services/language.service';
+import { EmbeddedService } from '../../core/services/embedded.service';
+import { WakeLockService } from '../../core/services/wake-lock.service';
 import { AchievementPopupService } from '../achievements/services/achievement-popup.service';
 import { ResolveApiUrlPipe } from '../../shared/pipes/resolve-api-url.pipe';
+import { newRequestId } from '../../shared/utils/request-id';
 
 /** Show the people search field once the list no longer fits comfortably on a phone screen. */
 const USER_SEARCH_THRESHOLD = 6;
@@ -19,6 +24,10 @@ const MAX_AMOUNT = 99;
 const UNDO_VISIBLE_MS = 10_000;
 /** Hide the undo button this long before the server's deadline, for slow connections. */
 const UNDO_SAFETY_MS = 15_000;
+/** On a kiosk account, the selection is cleared after this long without a touch, for the next person. */
+export const KIOSK_RESET_MS = 60_000;
+/** On a kiosk account, the live display takes over as a screensaver after this long without a touch. */
+export const KIOSK_SCREENSAVER_MS = 120_000;
 
 /** The frequently ordered products first (in that order), then the rest as the API sorted them. */
 export function frequentFirst(products: ProductDto[], frequentIds: string[]): ProductDto[] {
@@ -362,6 +371,11 @@ function initialsOf(name: string): string {
     }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '(document:pointerdown)': 'noteActivity()',
+    '(document:keydown)': 'noteActivity()',
+    '(document:wheel)': 'noteActivity()',
+  },
 })
 export default class PosComponent implements OnInit, OnDestroy {
   private readonly orderService = inject(OrderService);
@@ -372,6 +386,10 @@ export default class PosComponent implements OnInit, OnDestroy {
   readonly ls = inject(LanguageService);
 
   private readonly document = inject(DOCUMENT);
+  private readonly router = inject(Router);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly embedded = inject(EmbeddedService);
+  private readonly wakeLock = inject(WakeLockService);
   private readonly paySection = viewChild<ElementRef<HTMLElement>>('paySection');
 
   readonly minAmount = MIN_AMOUNT;
@@ -380,6 +398,11 @@ export default class PosComponent implements OnInit, OnDestroy {
 
   readonly isLoading = signal(true);
   readonly isSubmitting = signal(false);
+  /**
+   * The Idempotency-Key of an order that may or may not have arrived (no answer, or a server error). Sending the
+   * same order again reuses it, so the API charges once; any other order gets a new key.
+   */
+  private pendingRequest: { fingerprint: string; key: string } | null = null;
   readonly isUndoing = signal(false);
 
   /** The order that was just placed, while it can still be undone from here. */
@@ -399,6 +422,13 @@ export default class PosComponent implements OnInit, OnDestroy {
 
   private readonly currentUser = computed(() => this.authService.currentUser());
   readonly isGuest = computed(() => this.currentUser()?.roles?.includes('Guest') ?? false);
+  /**
+   * A shared kiosk account on a tablet at the bar: the POS clears itself for the next person and shows the
+   * live display when nobody uses it. Not inside the mobile app, which has its own POS.
+   */
+  readonly isKiosk = computed(() => (this.currentUser()?.roles?.includes('Kiosk') ?? false) && !this.embedded.isEmbedded);
+  private kioskResetTimer: ReturnType<typeof setTimeout> | undefined;
+  private kioskScreensaverTimer: ReturnType<typeof setTimeout> | undefined;
 
   readonly selectedProductIds = computed(() => new Set(this.selectedProducts()));
   readonly selectedUserIds = computed(() => new Set(this.selectedUsers()));
@@ -483,6 +513,64 @@ export default class PosComponent implements OnInit, OnDestroy {
         root.style.removeProperty('--app-bottom-offset');
       });
     });
+
+    // Kiosk: keep the screen on and start the idle timers (the current user can arrive after the page).
+    effect(onCleanup => {
+      if (!this.isKiosk()) {
+        return;
+      }
+      const release = this.wakeLock.acquire();
+      untracked(() => this.noteActivity());
+      onCleanup(() => {
+        release();
+        this.stopKioskTimers();
+      });
+    });
+  }
+
+  /** Any touch, key or scroll at a kiosk restarts the idle timers. */
+  noteActivity() {
+    if (!this.isKiosk()) {
+      return;
+    }
+    this.stopKioskTimers();
+    this.kioskResetTimer = setTimeout(() => this.resetForNextPerson(), KIOSK_RESET_MS);
+    this.kioskScreensaverTimer = setTimeout(() => this.showScreensaver(), KIOSK_SCREENSAVER_MS);
+  }
+
+  /** Clears whatever the previous person left selected, so nobody orders on their behalf by accident. */
+  private resetForNextPerson() {
+    if (this.isSubmitting()) {
+      this.kioskResetTimer = setTimeout(() => this.resetForNextPerson(), KIOSK_RESET_MS);
+      return;
+    }
+    this.pendingRequest = null;
+    this.clearUndo();
+    this.selectedProducts.set([]);
+    this.resetSelection();
+    this.amount.set(MIN_AMOUNT);
+    this.split.set(false);
+    this.userQuery.set('');
+    (this.document.activeElement as HTMLElement | null)?.blur?.();
+    // The main layout scrolls its content area, not the window.
+    const scroller = this.host.nativeElement.closest<HTMLElement>('.content-area');
+    if (scroller) {
+      scroller.scrollTop = 0;
+    }
+  }
+
+  /** Shows the live display; a tap there brings the POS back. */
+  private showScreensaver() {
+    if (this.isSubmitting()) {
+      this.kioskScreensaverTimer = setTimeout(() => this.showScreensaver(), KIOSK_RESET_MS);
+      return;
+    }
+    void this.router.navigate(['/leaderboard/livedisplay'], { queryParams: { kiosk: 1 } });
+  }
+
+  private stopKioskTimers() {
+    clearTimeout(this.kioskResetTimer);
+    clearTimeout(this.kioskScreensaverTimer);
   }
 
   ngOnInit() {
@@ -531,13 +619,20 @@ export default class PosComponent implements OnInit, OnDestroy {
 
     this.isSubmitting.set(true);
 
-    this.orderService.submit({
+    const order = {
       products: this.selectedProducts(),
       users: this.selectedUsers(),
       amount: this.amount(),
       split: this.split() && this.selectedUsers().length > 1
-    }).subscribe({
+    };
+    const fingerprint = JSON.stringify([[...order.products].sort((a, b) => a.localeCompare(b)), [...order.users].sort((a, b) => a.localeCompare(b)), order.amount, order.split]);
+    if (this.pendingRequest?.fingerprint !== fingerprint) {
+      this.pendingRequest = { fingerprint, key: newRequestId() };
+    }
+
+    this.orderService.submit(order, this.pendingRequest.key).subscribe({
       next: (placed) => {
+        this.pendingRequest = null;
         this.messageService.add({ severity: 'success', summary: this.ls.t().success, detail: this.ls.t().order_placed });
         this.offerUndo(placed, this.orderLabel());
         this.authService.refreshCurrentUser();
@@ -552,8 +647,13 @@ export default class PosComponent implements OnInit, OnDestroy {
         this.split.set(false);
         this.userQuery.set('');
       },
-      error: (err) => {
-        this.messageService.add({ severity: 'error', summary: this.ls.t().error, detail: this.ls.t().order_failed });
+      error: (err: HttpErrorResponse) => {
+        // Only a lost or failed answer may have been placed after all; a refusal (4xx) wasn't.
+        if (err.status > 0 && err.status < 500) {
+          this.pendingRequest = null;
+        }
+        const detail = err.status === 409 && typeof err.error?.detail === 'string' ? err.error.detail : this.ls.t().order_failed;
+        this.messageService.add({ severity: 'error', summary: this.ls.t().error, detail });
         this.isSubmitting.set(false);
         console.error(err);
       }
@@ -562,6 +662,7 @@ export default class PosComponent implements OnInit, OnDestroy {
 
   ngOnDestroy() {
     clearTimeout(this.undoTimer);
+    this.stopKioskTimers();
   }
 
   undoLastOrder() {

@@ -53,6 +53,116 @@ public class OrdersAndTopUpsViewModelTests
     }
 
     [TestMethod]
+    public void OrderRow_From_PicksDeleteCorrectionOrPending()
+    {
+        OrderRow.From(Order()).Should().Match<OrderRow>(r => r.CanDelete && !r.CanRequestCorrection && !r.CorrectionPending);
+        OrderRow.From(Order() with { CanDelete = true }).CanDelete.Should().BeTrue();
+        OrderRow.From(Order() with { CanDelete = false }).Should().Match<OrderRow>(r => !r.CanDelete && r.CanRequestCorrection);
+        OrderRow.From(Order() with { CanDelete = false, CorrectionStatus = "Rejected" }).CanRequestCorrection.Should().BeTrue();
+        OrderRow.From(Order() with { CanDelete = false, CorrectionStatus = "Pending" })
+            .Should().Match<OrderRow>(r => !r.CanDelete && !r.CanRequestCorrection && r.CorrectionPending);
+    }
+
+    [TestMethod]
+    public async Task Orders_RequestCorrection_SendsTheReasonAndMarksTheRow()
+    {
+        // Arrange
+        var order = Order() with { CanDelete = false };
+        ReturnOrders(0, [order], 1);
+        _dialogs.PromptAsync(default!, default!, default!, default!, default!, default).ReturnsForAnyArgs("  Niet besteld ");
+        var sut = Orders();
+        await sut.LoadCommand.ExecuteAsync(null);
+
+        // Act
+        await sut.RequestCorrectionCommand.ExecuteAsync(sut.Items[0]);
+
+        // Assert
+        await _api.Received(1).RequestOrderCorrectionAsync(order.Id, "Niet besteld", Arg.Any<CancellationToken>());
+        sut.Items[0].CorrectionPending.Should().BeTrue();
+        sut.Items[0].CanRequestCorrection.Should().BeFalse();
+        await _dialogs.Received(1).ToastAsync(Texts.CorrectionSent);
+    }
+
+    [TestMethod]
+    public async Task Orders_RequestCorrection_Cancelled_SendsNothing()
+    {
+        // Arrange
+        ReturnOrders(0, [Order() with { CanDelete = false }], 1);
+        _dialogs.PromptAsync(default!, default!, default!, default!, default!, default).ReturnsForAnyArgs(Task.FromResult<string?>(null));
+        var sut = Orders();
+        await sut.LoadCommand.ExecuteAsync(null);
+
+        // Act
+        await sut.RequestCorrectionCommand.ExecuteAsync(sut.Items[0]);
+
+        // Assert
+        await _api.DidNotReceiveWithAnyArgs().RequestOrderCorrectionAsync(default, default!, default);
+    }
+
+    [TestMethod]
+    public async Task Orders_RequestCorrection_Refused_ShowsTheApiMessage()
+    {
+        // Arrange
+        ReturnOrders(0, [Order() with { CanDelete = false }], 1);
+        _dialogs.PromptAsync(default!, default!, default!, default!, default!, default).ReturnsForAnyArgs("Niet besteld");
+        _api.RequestOrderCorrectionAsync(default, default!, default)
+            .ThrowsAsyncForAnyArgs(new ApiException(System.Net.HttpStatusCode.Conflict, "Voor deze bestelling loopt al een correctieverzoek."));
+        var sut = Orders();
+        await sut.LoadCommand.ExecuteAsync(null);
+
+        // Act
+        await sut.RequestCorrectionCommand.ExecuteAsync(sut.Items[0]);
+
+        // Assert
+        await _dialogs.Received(1).AlertAsync(Texts.Error, "Voor deze bestelling loopt al een correctieverzoek.");
+        sut.Items[0].CorrectionPending.Should().BeFalse();
+    }
+
+    [TestMethod]
+    public async Task Orders_Delete_RunsTheRemovalAnimationBeforeRemovingTheRow()
+    {
+        // Arrange
+        var order = Order();
+        ReturnOrders(0, [order], 1);
+        _dialogs.ConfirmAsync(default!, default!, default!, default!).ReturnsForAnyArgs(true);
+        var sut = Orders();
+        await sut.LoadCommand.ExecuteAsync(null);
+        int? countWhileAnimating = null;
+        sut.BeforeRemove = row =>
+        {
+            countWhileAnimating = sut.Items.Count;
+            return Task.CompletedTask;
+        };
+
+        // Act
+        await sut.DeleteCommand.ExecuteAsync(sut.Items[0]);
+
+        // Assert: the row was still there while it animated, then removed.
+        await _api.Received(1).DeleteOrderAsync(order.Id, Arg.Any<CancellationToken>());
+        countWhileAnimating.Should().Be(1);
+        sut.Items.Should().BeEmpty();
+        sut.IsEmpty.Should().BeTrue();
+    }
+
+    [TestMethod]
+    public async Task Orders_Delete_AnimationFails_StillRemovesTheRow()
+    {
+        // Arrange
+        ReturnOrders(0, [Order()], 1);
+        _dialogs.ConfirmAsync(default!, default!, default!, default!).ReturnsForAnyArgs(true);
+        var sut = Orders();
+        await sut.LoadCommand.ExecuteAsync(null);
+        sut.BeforeRemove = _ => Task.FromException(new InvalidOperationException("no handler"));
+
+        // Act
+        await sut.DeleteCommand.ExecuteAsync(sut.Items[0]);
+
+        // Assert
+        sut.Items.Should().BeEmpty();
+        await _dialogs.Received(1).ToastAsync(Texts.OrderDeleted);
+    }
+
+    [TestMethod]
     public async Task Orders_LoadMore_AppendsUntilTheTotal()
     {
         // Arrange

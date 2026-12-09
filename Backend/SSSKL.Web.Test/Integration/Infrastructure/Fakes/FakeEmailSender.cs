@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Net;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.WebUtilities;
+using SSSKL.Contracts.Services;
 using SSSKL.Domain.Entities;
 
 namespace SSSKL.Web.Test.Integration.Infrastructure.Fakes;
@@ -9,7 +10,7 @@ namespace SSSKL.Web.Test.Integration.Infrastructure.Fakes;
 public sealed record CapturedEmail(string Kind, string To, string Content);
 
 /// <summary>Captures identity emails so tests can follow confirmation and reset links.</summary>
-public sealed class FakeEmailSender : IEmailSender<ApplicationUser>
+public sealed class FakeEmailSender : IEmailSender<ApplicationUser>, ISecurityAlertSender
 {
     public const string Confirm = "confirm";
     public const string ResetLink = "reset-link";
@@ -27,6 +28,10 @@ public sealed class FakeEmailSender : IEmailSender<ApplicationUser>
 
     public Task SendPasswordResetCodeAsync(ApplicationUser user, string email, string resetCode) =>
         Capture(ResetCode, email, resetCode);
+
+    /// <summary>Security alerts are captured with the alert's name as their kind, e.g. "PasswordChanged".</summary>
+    public Task SendSecurityAlertAsync(ApplicationUser user, string email, SecurityAlert alert) =>
+        Capture(alert.ToString(), email, alert.ToString());
 
     public CapturedEmail? LastFor(string email, string kind) =>
         _sent.LastOrDefault(e => e.Kind == kind && string.Equals(e.To, email, StringComparison.OrdinalIgnoreCase));

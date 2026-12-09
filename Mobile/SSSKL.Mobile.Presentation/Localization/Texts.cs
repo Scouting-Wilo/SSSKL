@@ -35,6 +35,16 @@ public static class Texts
         $"Weet je zeker dat je deze bestelling voor {product} wilt verwijderen? Dit kan niet ongedaan worden gemaakt.";
     public static string OrderDeleted => "Bestelling verwijderd";
     public static string OrderDeleteFailed => "Verwijderen van de bestelling mislukt.";
+    public static string OrderWrong => "Klopt niet";
+    public static string OrderWrongDescription(string product) => $"Melden dat de bestelling van {product} niet klopt";
+    public static string CorrectionTitle => "Bestelling laten corrigeren";
+    public static string CorrectionMessage(string order) =>
+        $"{order}\n\nJe kunt deze bestelling niet meer zelf verwijderen. Wat klopt er niet? Een beheerder bekijkt je verzoek.";
+    public static string CorrectionPlaceholder => "Bijvoorbeeld: niet besteld";
+    public static string CorrectionSend => "Versturen";
+    public static string CorrectionSent => "Verzoek verstuurd naar de beheerders";
+    public static string CorrectionFailed => "Versturen van het verzoek mislukt.";
+    public static string CorrectionPending => "Correctie aangevraagd";
     public static string TopUps => "Opwaarderingen";
     public static string NoTopUps => "Nog geen opwaarderingen";
     public static string NoTopUpsHint => "Opwaarderingen van je saldo verschijnen hier.";
@@ -226,6 +236,8 @@ public static class Texts
     public static string NewSaldo(string saldo) => $"Je saldo is nu {saldo}";
     public static string OrderFailed => "Bestelling mislukt";
     public static string GuestCannotOrder => "Gasten kunnen geen bestellingen plaatsen.";
+    /// <summary>On the kiosk screensaver (the live display): a tap goes back to Kassa.</summary>
+    public static string KioskTapToOrder => "Tik om te bestellen";
     public static string OutOfStock => "Op";
     /// <summary>Your own row in Kassa's "Voor wie" list.</summary>
     public static string Yourself => "Jezelf";
@@ -297,7 +309,11 @@ public static class Texts
     public static string AdminAnnouncements => "Mededelingen";
     public static string AdminSendNotification => "Notificatie verzenden";
     public static string AdminGlobalSettings => "Globale instellingen";
+    public static string AdminAuditLog => "Auditlog";
     public static string ViewProfile => "Bekijk je profiel";
+    public static string SecondFactorRequiredTitle => "Beveilig je beheerdersaccount";
+    public static string SecondFactorRequiredMessage => "Beheerpagina's werken pas als je tweestapsverificatie of een passkey hebt ingesteld.";
+    public static string SecondFactorSetUp => "Nu instellen";
 
     // Vingeren (finger chooser)
     public static string Chooser => "Vingeren";

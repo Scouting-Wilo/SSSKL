@@ -9,7 +9,7 @@
              Title="{Binding Name}">
     <Grid>
         <RefreshView IsRefreshing="{Binding IsRefreshing}" Command="{Binding LoadCommand}">
-            <CollectionView ItemsSource="{Binding Earners}" SelectionMode="None">
+            <CollectionView controls:ListAnimation.Rows="True" ItemsSource="{Binding Earners}" SelectionMode="None">
                 <CollectionView.ItemsLayout>
                     <LinearItemsLayout Orientation="Vertical" ItemSpacing="8" />
                 </CollectionView.ItemsLayout>
@@ -66,7 +66,7 @@
 
                 <CollectionView.ItemTemplate>
                     <DataTemplate x:DataType="vm:MemberRow">
-                        <controls:MemberRowView Command="{Binding OpenEarnerCommand, Source={RelativeSource AncestorType={x:Type vm:AchievementDetailViewModel}}, x:DataType=vm:AchievementDetailViewModel}" />
+                        <controls:MemberRowView controls:ListAnimation.Row="True" Command="{Binding OpenEarnerCommand, Source={RelativeSource AncestorType={x:Type vm:AchievementDetailViewModel}}, x:DataType=vm:AchievementDetailViewModel}" />
                     </DataTemplate>
                 </CollectionView.ItemTemplate>
                 <CollectionView.Footer>

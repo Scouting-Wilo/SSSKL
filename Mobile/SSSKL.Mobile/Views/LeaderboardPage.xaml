@@ -10,7 +10,7 @@
              Title="{x:Static loc:Texts.Leaderboard}">
     <Grid>
         <RefreshView IsRefreshing="{Binding IsRefreshing}" Command="{Binding LoadCommand}">
-            <CollectionView ItemsSource="{Binding Entries}" SelectionMode="None">
+            <CollectionView controls:ListAnimation.Rows="True" ItemsSource="{Binding Entries}" SelectionMode="None">
                 <CollectionView.ItemsLayout>
                     <LinearItemsLayout Orientation="Vertical" ItemSpacing="8" />
                 </CollectionView.ItemsLayout>
@@ -40,7 +40,7 @@
 
                 <CollectionView.ItemTemplate>
                     <DataTemplate x:DataType="vm:MemberRow">
-                        <controls:MemberRowView Command="{Binding OpenCommand, Source={RelativeSource AncestorType={x:Type vm:LeaderboardViewModel}}, x:DataType=vm:LeaderboardViewModel}" />
+                        <controls:MemberRowView controls:ListAnimation.Row="True" Command="{Binding OpenCommand, Source={RelativeSource AncestorType={x:Type vm:LeaderboardViewModel}}, x:DataType=vm:LeaderboardViewModel}" />
                     </DataTemplate>
                 </CollectionView.ItemTemplate>
 

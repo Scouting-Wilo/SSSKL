@@ -65,6 +65,29 @@ public class GlobalExceptionHandlerTests
     }
 
     [TestMethod]
+    public async Task TryHandleAsync_Conflict_ReturnsItsMessageAsDetail()
+    {
+        var (handler, context) = Create();
+
+        await handler.TryHandleAsync(context, new ConflictException("Onvoldoende saldo"), CancellationToken.None);
+
+        (await ReadBody(context)).GetProperty("detail").GetString().Should().Be("Onvoldoende saldo");
+    }
+
+    [TestMethod]
+    [DataRow(typeof(NotFoundException))]
+    [DataRow(typeof(UnauthorizedAccessException))]
+    [DataRow(typeof(ArgumentException))]
+    public async Task TryHandleAsync_OtherClientErrors_DoNotReturnTheirMessage(Type exceptionType)
+    {
+        var (handler, context) = Create();
+
+        await handler.TryHandleAsync(context, (Exception)Activator.CreateInstance(exceptionType, "secret detail")!, CancellationToken.None);
+
+        (await ReadBody(context)).GetRawText().Should().NotContain("secret detail");
+    }
+
+    [TestMethod]
     public async Task TryHandleAsync_ClientAborted_Returns499WithoutBody()
     {
         var (handler, context) = Create();

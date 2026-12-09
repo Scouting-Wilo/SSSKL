@@ -1,6 +1,8 @@
 # Store screenshots: signs in as the demo user and captures the main screens.
 # Run through screenshots.sh, which starts the API with demo data (DemoDataSeeder) and the SPA, and passes
 # USERNAME/PASSWORD. takeScreenshot writes <name>.png to the directory Maestro runs in.
+# The same flow runs on Android and on the iOS simulator; the few steps that differ are in runFlow blocks
+# with a platform condition (back.yaml goes back one page).
 appId: nl.scoutingwilo.ssskl
 ---
 - launchApp:
@@ -10,21 +12,38 @@ appId: nl.scoutingwilo.ssskl
     timeout: 60000
 - tapOn: "Inloggen"
 
-# Login sheet: the SPA's /login page in a WebView
-- extendedWaitUntil:
-    visible:
-      id: "userName"
-    timeout: 180000 # a fresh dev server serves the SPA unbundled; the first load can take minutes
-- tapOn:
-    id: "userName"
-- inputText: ${USERNAME}
-- tapOn:
-    id: "password"
-- inputText: ${PASSWORD}
-- hideKeyboard
-- tapOn:
-    text: "Inloggen"
-    below: "Wachtwoord vergeten?"
+# Login sheet: the SPA's /login page in a WebView. Android exposes the inputs' HTML ids; WKWebView doesn't,
+# so on iOS the fields are found through their labels (tapping a <label for> focuses its input).
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - extendedWaitUntil:
+          visible:
+            id: "userName"
+          timeout: 180000 # a fresh dev server serves the SPA unbundled; the first load can take minutes
+      - tapOn:
+          id: "userName"
+      - inputText: ${USERNAME}
+      - tapOn:
+          id: "password"
+      - inputText: ${PASSWORD}
+      - hideKeyboard
+      - tapOn:
+          text: "Inloggen"
+          below: "Wachtwoord vergeten?"
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible: "Gebruikersnaam"
+          timeout: 180000
+      - tapOn: "Gebruikersnaam"
+      - inputText: ${USERNAME}
+      - tapOn: "Wachtwoord"
+      - inputText: ${PASSWORD}
+      - pressKey: Enter # submits the form; the keyboard can cover the button
 
 # Kassa
 - extendedWaitUntil:
@@ -54,7 +73,7 @@ appId: nl.scoutingwilo.ssskl
     timeout: 20000
 - waitForAnimationToEnd
 - takeScreenshot: 04-saldo
-- back
+- runFlow: back.yaml
 
 - tapOn: "Evenementen"
 - extendedWaitUntil:
@@ -68,8 +87,8 @@ appId: nl.scoutingwilo.ssskl
     timeout: 20000
 - waitForAnimationToEnd
 - takeScreenshot: 06-evenement
-- back
-- back
+- runFlow: back.yaml
+- runFlow: back.yaml
 
 - tapOn: "Leaderboard"
 # Pick the product explicitly: the picker shows no selection after the first load, and the period
@@ -81,13 +100,18 @@ appId: nl.scoutingwilo.ssskl
     text: "Product"
     index: 1
 - tapOn: "Bier"
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: "Done|Gereed|Klaar" # the iOS picker's toolbar button (its text follows the simulator's language)
 - tapOn: "Totaal" # opens on the last 12 hours
 - extendedWaitUntil:
     visible: "Lotte.*"
     timeout: 20000
 - waitForAnimationToEnd
 - takeScreenshot: 07-leaderboard
-- back
+- runFlow: back.yaml
 
 - tapOn: "Achievements"
 - extendedWaitUntil:
@@ -95,7 +119,7 @@ appId: nl.scoutingwilo.ssskl
     timeout: 20000
 - waitForAnimationToEnd
 - takeScreenshot: 08-achievements
-- back
+- runFlow: back.yaml
 
 - tapOn: "Quotes"
 - extendedWaitUntil:

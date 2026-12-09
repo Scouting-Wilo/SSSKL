@@ -16,6 +16,7 @@ public abstract class PopupPage : ContentPage
     protected PopupPage()
     {
         BackgroundColor = Color.FromRgba(0, 0, 0, 0.55);
+        SSSKL.Mobile.Controls.ReadableWidth.SetMaximum(this, 0); // the dimmed backdrop fills the screen; the card has its own width
         Shell.SetPresentationMode(this, PresentationMode.ModalNotAnimated);
         On<iOS>().SetModalPresentationStyle(UIModalPresentationStyle.OverFullScreen);
 

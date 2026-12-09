@@ -1,7 +1,9 @@
 using MediatR;
 using Microsoft.AspNetCore.Identity;
+using SSSKL.Application.Shared;
 using SSSKL.Contracts.Dto.Api.v1;
 using SSSKL.Contracts.Repositories;
+using SSSKL.Domain.Constants;
 using SSSKL.Domain.Entities;
 using SSSKL.Domain.Exceptions;
 
@@ -9,7 +11,8 @@ namespace SSSKL.Application.Features.Users.Commands.UpdateUser;
 
 internal sealed class UpdateUserHandler(
     IApplicationUserRepository applicationUserRepository,
-    UserManager<ApplicationUser> userManager) : IRequestHandler<UpdateUserCommand, ApplicationUserDetailedDto>
+    UserManager<ApplicationUser> userManager,
+    IAuditLog auditLog) : IRequestHandler<UpdateUserCommand, ApplicationUserDetailedDto>
 {
     public async Task<ApplicationUserDetailedDto> Handle(UpdateUserCommand request, CancellationToken cancellationToken)
     {
@@ -23,6 +26,7 @@ internal sealed class UpdateUserHandler(
         var user = await userManager.FindByIdAsync(existing.Id)
                    ?? throw new NotFoundException("ApplicationUser not found");
         var dto = request.Changes;
+        var before = request.IsAdmin ? Snapshot(user, await userManager.GetRolesAsync(user)) : null;
 
         await UpdateIdentityFields(user, dto);
         await UpdateProfileFields(user, dto);
@@ -31,8 +35,38 @@ internal sealed class UpdateUserHandler(
 
         var updated = await userManager.FindByIdAsync(user.Id) ?? user;
         var roles = await userManager.GetRolesAsync(updated);
+
+        if (before != null)
+        {
+            var after = Snapshot(updated, roles);
+            after["passwordReset"] = !string.IsNullOrEmpty(dto.Password);
+            before["passwordReset"] = false;
+            if (AuditDiff.Changes(before, after) is (var changedBefore, var changedAfter))
+            {
+                await auditLog.RecordAsync(new AuditRecord(AuditActions.UserUpdated, "User", updated.Id, updated.UserName)
+                {
+                    TargetUserId = updated.Id,
+                    TargetUserName = updated.UserName,
+                    Before = changedBefore,
+                    After = changedAfter
+                }, cancellationToken);
+            }
+        }
+
         return updated.ToDetailedDto(roles);
     }
+
+    // The password itself is never recorded, only that an admin set a new one.
+    private static Dictionary<string, object?> Snapshot(ApplicationUser user, IEnumerable<string> roles) => new()
+    {
+        ["userName"] = user.UserName,
+        ["email"] = user.Email,
+        ["phoneNumber"] = user.PhoneNumber,
+        ["name"] = user.Name,
+        ["surname"] = user.Surname,
+        ["description"] = user.Description,
+        ["roles"] = string.Join(", ", roles.Order(StringComparer.OrdinalIgnoreCase))
+    };
 
     private async Task UpdateIdentityFields(ApplicationUser user, ApplicationUserUpdateDto dto)
     {

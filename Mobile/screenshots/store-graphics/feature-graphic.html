@@ -1,0 +1,29 @@
+<!doctype html>
+<!-- Google Play feature graphic (1024x500), rendered by render.mjs. Keep text away from the edges: Play may crop
+     or overlay a play button in the centre on some surfaces, so the logo and the name sit left of centre. -->
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; }
+  body {
+    width: 1024px; height: 500px; overflow: hidden;
+    background: radial-gradient(circle at 24% 50%, #1f3b34 0%, #212529 58%);
+    font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    display: flex; align-items: center; gap: 72px; padding: 0 72px 0 64px; box-sizing: border-box;
+  }
+  /* The icon artwork has padding for the launcher masks; enlarge it so the glasses read at this size. */
+  img { width: 340px; height: 340px; flex: none; transform: scale(1.6); }
+  h1 { margin: 0; color: #fff; font-size: 104px; font-weight: 800; letter-spacing: -2px; line-height: 1; }
+  p { margin: 18px 0 0; color: #ced4da; font-size: 34px; font-weight: 500; line-height: 1.25; max-width: 520px; }
+  p strong { color: #34d399; font-weight: 600; }
+</style>
+</head>
+<body>
+  <img src="../../SSSKL.Mobile/Resources/AppIcon/appiconfg.svg" alt="">
+  <div>
+    <h1>SSSKL</h1>
+    <p>Bestellen, je saldo en het <strong>clubleven</strong> van Scouting Wilo</p>
+  </div>
+</body>
+</html>

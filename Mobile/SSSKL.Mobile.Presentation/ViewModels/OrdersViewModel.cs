@@ -10,10 +10,24 @@ using SSSKL.Mobile.Presentation.Localization;
 namespace SSSKL.Mobile.Presentation.ViewModels;
 
 /// <summary>One row of "Mijn bestellingen".</summary>
-public sealed record OrderRow(Guid Id, string ProductName, string AmountText, string PaidText, string DateText)
+/// <param name="CanDelete">You can still delete it yourself; otherwise you can ask an admin for a correction.</param>
+/// <param name="CorrectionPending">A correction request for it is waiting for an admin.</param>
+public sealed record OrderRow(Guid Id, string ProductName, string AmountText, string PaidText, string DateText,
+    bool CanDelete = true, bool CorrectionPending = false)
 {
-    public static OrderRow From(OrderItem order) =>
-        new(order.Id, order.ProductName, $"{order.Amount}x", Display.Money(order.Paid), Display.DateTimeShort(order.CreatedOn));
+    public static OrderRow From(OrderItem order)
+    {
+        var pending = order.CorrectionStatus == "Pending";
+        return new(order.Id, order.ProductName, $"{order.Amount}x", Display.Money(order.Paid), Display.DateTimeShort(order.CreatedOn),
+            // Older APIs don't say; there you could always delete.
+            CanDelete: !pending && order.CanDelete != false,
+            CorrectionPending: pending);
+    }
+
+    /// <summary>Show "Klopt niet": too old to delete and no request waiting yet.</summary>
+    public bool CanRequestCorrection => !CanDelete && !CorrectionPending;
+
+    public string WrongDescription => Texts.OrderWrongDescription(ProductName);
 
     public string Description => $"{AmountText} {ProductName}, {PaidText}, {DateText}";
 }
@@ -52,8 +66,8 @@ public sealed record SpendingBar(string Key, string Label, string MonthName, dec
 }
 
 /// <summary>
-/// "Mijn bestellingen" (SPA orders/personal): your orders, newest first. You can delete one; its price
-/// goes back to your saldo.
+/// "Mijn bestellingen" (SPA orders/personal): your orders, newest first. A recent one you can delete (its price
+/// goes back to your saldo); for older ones you ask an admin for a correction.
 /// </summary>
 public sealed partial class OrdersViewModel(
     ISssklApi api,
@@ -109,6 +123,43 @@ public sealed partial class OrdersViewModel(
     [RelayCommand]
     private void SelectBar(SpendingBar bar) => SelectedBar = bar;
 
+    /// <summary>Longest reason the API accepts.</summary>
+    public const int MaxCorrectionReasonLength = 500;
+
+    [RelayCommand]
+    private async Task RequestCorrectionAsync(OrderRow order)
+    {
+        var reason = await Dialogs.PromptAsync(
+            Texts.CorrectionTitle,
+            Texts.CorrectionMessage($"{order.AmountText} {order.ProductName}, {order.DateText}"),
+            Texts.CorrectionSend,
+            Texts.Cancel,
+            Texts.CorrectionPlaceholder,
+            MaxCorrectionReasonLength);
+        if (string.IsNullOrWhiteSpace(reason))
+        {
+            return;
+        }
+
+        try
+        {
+            await api.RequestOrderCorrectionAsync(order.Id, reason.Trim());
+        }
+        catch (Exception ex) when (IsExpected(ex))
+        {
+            Logger.LogWarning(ex, "Requesting a correction for order {Id} failed", order.Id);
+            await Dialogs.AlertAsync(Texts.Error, ex is ApiException api ? api.Message : Texts.CorrectionFailed);
+            return;
+        }
+
+        var index = Items.IndexOf(order);
+        if (index >= 0)
+        {
+            Items[index] = order with { CanDelete = false, CorrectionPending = true };
+        }
+        await Dialogs.ToastAsync(Texts.CorrectionSent);
+    }
+
     [RelayCommand]
     private async Task DeleteAsync(OrderRow order)
     {
@@ -119,8 +170,7 @@ public sealed partial class OrdersViewModel(
         try
         {
             await api.DeleteOrderAsync(order.Id);
-            Items.Remove(order);
-            NotifyEmptyChanged();
+            await RemoveItemAsync(order);
             await Dialogs.ToastAsync(Texts.OrderDeleted);
         }
         catch (Exception ex) when (IsExpected(ex))

@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <ResourceDictionary xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-                    xmlns:ios="clr-namespace:Microsoft.Maui.Controls.PlatformConfiguration.iOSSpecific;assembly=Microsoft.Maui.Controls">
+                    xmlns:ios="clr-namespace:Microsoft.Maui.Controls.PlatformConfiguration.iOSSpecific;assembly=Microsoft.Maui.Controls"
+                    xmlns:controls="clr-namespace:SSSKL.Mobile.Controls">
 
     <!-- Type scale: use these instead of a number, so every page reads the same -->
     <x:Double x:Key="FontSizeCaption">12</x:Double>
@@ -21,6 +22,8 @@
         <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource PageLight}, Dark={StaticResource PageDark}}" />
         <!-- iOS: large titles only on the tab roots (they set Always), like iOS's own apps -->
         <Setter Property="ios:Page.LargeTitleDisplay" Value="Never" />
+        <!-- Tablets and landscape: content at most 640 wide, centred (ContentWidth.Maximum; pages opt out with 0) -->
+        <Setter Property="controls:ReadableWidth.Maximum" Value="640" />
     </Style>
 
     <Style TargetType="Shell" ApplyToDerivedTypes="True">

@@ -17,9 +17,17 @@ public sealed class SssklApiClient(HttpClient httpClient) : ISssklApi
     public Task<OrderInitialize> GetOrderInitializeAsync(CancellationToken cancellationToken = default) =>
         GetAsync("api/v1/Order/initialize", ApiJsonContext.Default.OrderInitialize, cancellationToken);
 
-    public async Task<OrderPlaced?> SubmitOrderAsync(OrderSubmit order, CancellationToken cancellationToken = default)
+    public async Task<OrderPlaced?> SubmitOrderAsync(OrderSubmit order, string? idempotencyKey = null, CancellationToken cancellationToken = default)
     {
-        using var response = await httpClient.PostAsJsonAsync("api/v1/Order", order, ApiJsonContext.Default.OrderSubmit, cancellationToken);
+        using var request = new HttpRequestMessage(HttpMethod.Post, "api/v1/Order")
+        {
+            Content = JsonContent.Create(order, ApiJsonContext.Default.OrderSubmit)
+        };
+        if (!string.IsNullOrEmpty(idempotencyKey))
+        {
+            request.Headers.Add("Idempotency-Key", idempotencyKey);
+        }
+        using var response = await httpClient.SendAsync(request, cancellationToken);
         await EnsureSuccessAsync(response, cancellationToken);
         // Older APIs answer 200 without a body.
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
@@ -153,6 +161,13 @@ public sealed class SssklApiClient(HttpClient httpClient) : ISssklApi
         await EnsureSuccessAsync(response, cancellationToken);
     }
 
+    public async Task RequestOrderCorrectionAsync(Guid orderId, string reason, CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.PostAsJsonAsync($"api/v1/Order/{orderId}/correction",
+            new OrderCorrectionRequest(reason), ApiJsonContext.Default.OrderCorrectionRequest, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+    }
+
     public Task<Page<TopUpItem>> GetPersonalTopUpsAsync(int skip, int take, CancellationToken cancellationToken = default) =>
         GetAsync($"api/v1/TopUp/personal?skip={skip}&take={take}", ApiJsonContext.Default.PageTopUpItem, cancellationToken);
 
@@ -276,7 +291,15 @@ public sealed class SssklApiClient(HttpClient httpClient) : ISssklApi
             if (!string.IsNullOrWhiteSpace(body))
             {
                 using var doc = JsonDocument.Parse(body);
+                // The detail is written for the user (e.g. "Onvoldoende saldo ..."); the title is generic.
                 if (doc.RootElement.ValueKind == JsonValueKind.Object &&
+                    doc.RootElement.TryGetProperty("detail", out var detail) &&
+                    detail.ValueKind == JsonValueKind.String &&
+                    !string.IsNullOrWhiteSpace(detail.GetString()))
+                {
+                    message = detail.GetString()!;
+                }
+                else if (doc.RootElement.ValueKind == JsonValueKind.Object &&
                     doc.RootElement.TryGetProperty("title", out var title) &&
                     title.ValueKind == JsonValueKind.String)
                 {

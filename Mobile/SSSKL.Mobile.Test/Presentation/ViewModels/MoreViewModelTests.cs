@@ -138,6 +138,33 @@ public class MoreViewModelTests
     }
 
     [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task LoadAsync_ShowsTheSecondFactorBannerOnlyWhenRequired(bool required)
+    {
+        // Arrange
+        _api.GetMeAsync(Arg.Any<CancellationToken>())
+            .Returns(Jan with { Roles = [RoleNames.Admin], SecondFactorRequired = required });
+        var sut = CreateSut();
+
+        // Act
+        await sut.LoadCommand.ExecuteAsync(null);
+
+        // Assert
+        sut.SecondFactorRequired.Should().Be(required);
+    }
+
+    [TestMethod]
+    public async Task OpenSecuritySettingsCommand_OpensTheSecurityTab()
+    {
+        // Act
+        await CreateSut().OpenSecuritySettingsCommand.ExecuteAsync(null);
+
+        // Assert
+        await _navigator.Received(1).OpenAsync(SettingsViewModel.SecurityPath);
+    }
+
+    [TestMethod]
     public async Task OpenProfileCommand_SwitchesToTheProfileTab()
     {
         // Act

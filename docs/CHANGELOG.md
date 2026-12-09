@@ -4,8 +4,21 @@
 
 ### Added
 
+- "Overal uitloggen" (Instellingen → Accountbeveiliging): a new security stamp ends every session (refresh tokens at once, access tokens within the hour), forgets all push devices and emails a security alert (`POST /api/v1/applicationuser/me/sign-out-everywhere`).
+- Device list on the same tab: the app installs and browsers that get your notifications, each removable (`GET`/`DELETE /api/v1/notifications/devices`).
+- Admins need two-factor authentication or a passkey: until they set one up, admin endpoints answer 403 (`code: admin_second_factor_required`) and the SPA shows a banner with links to set it up. Member endpoints keep working. `Security:RequireAdminSecondFactor=false` turns it off.
+- Security headers: a full Content-Security-Policy in report-only mode (reports go to Sentry) next to the enforced `frame-ancestors`/`object-src`/`base-uri`, and a Permissions-Policy, on Static Web Apps and in the Docker image. See `docs/security-headers.md`.
+- Audit log for money and admin actions (top-ups, order deletes and corrections, users, products, settings, roles, notifications, achievement awards): who did it, when, and the values before and after. Admins read it at Administratie → Auditlog, filtered by kind, user and period (`GET /api/v1/audit`).
+- Order corrections: members can no longer delete their own orders after a configurable window (`OrderSelfDeleteHours`, default 24 hours); after that they send a "Klopt niet" request that an admin approves (the order is refunded) or rejects, on the admin orders page and in the app.
+- Credit limit: the `MinimumSaldo` global setting refuses orders (409) that would take a member below it; empty means no limit.
+- `POST /api/v1/order` accepts an `Idempotency-Key` header; a retried request returns the first result instead of charging again. The SPA and the app send it.
+- Security emails when a password, email address, 2FA setting, recovery codes or passkey changes.
 - Mobile app (.NET MAUI, iOS and Android) in `Mobile/`: native POS, profile, and achievement and "what's new" popups; the rest of the SPA runs in a WebView that shares the app's session.
 - Embedded mode in the SPA: inside the mobile app it skips its own popups, push prompt and service worker, and hands `/pos` and logout over to the app.
+
+### Fixed
+
+- Split orders no longer lose items: the remainder is spread over the members instead of being rounded away.
 
 ## 3.11.0 - 2026-10-25
 

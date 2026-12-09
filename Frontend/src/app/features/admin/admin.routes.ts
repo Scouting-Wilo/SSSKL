@@ -62,6 +62,13 @@ export const routes: Routes = [
         title: 'Notificaties Beheren - SSSKL'
       },
       {
+        path: 'audit',
+        loadComponent: () => import('./audit/audit-log.component'),
+        canActivate: [roleGuard],
+        data: { roles: ['Admin'] },
+        title: 'Auditlog - SSSKL'
+      },
+      {
         path: 'global-settings',
         loadComponent: () => import('./global-settings/admin-global-settings.component'),
         canActivate: [roleGuard],
