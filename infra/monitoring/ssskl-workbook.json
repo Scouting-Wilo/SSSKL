@@ -1,0 +1,490 @@
+{
+  "version": "Notebook/1.0",
+  "items": [
+    {
+      "type": 9,
+      "content": {
+        "version": "KqlParameterItem/1.0",
+        "parameters": [
+          {
+            "id": "6a1f3c52-7a7e-4f3b-9d1a-2f0d5b2c8e11",
+            "version": "KqlParameterItem/1.0",
+            "name": "TimeRange",
+            "label": "Time range",
+            "type": 4,
+            "isRequired": true,
+            "value": {
+              "durationMs": 86400000
+            },
+            "typeSettings": {
+              "selectableValues": [
+                {
+                  "durationMs": 3600000
+                },
+                {
+                  "durationMs": 14400000
+                },
+                {
+                  "durationMs": 43200000
+                },
+                {
+                  "durationMs": 86400000
+                },
+                {
+                  "durationMs": 172800000
+                },
+                {
+                  "durationMs": 604800000
+                },
+                {
+                  "durationMs": 1209600000
+                },
+                {
+                  "durationMs": 2592000000
+                },
+                {
+                  "durationMs": 7776000000
+                }
+              ],
+              "allowCustom": true
+            }
+          }
+        ],
+        "style": "pills",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components"
+      },
+      "name": "parameters"
+    },
+    {
+      "type": 1,
+      "content": {
+        "json": "# SSSKL\nHealth and business metrics of the SSSKL API, from Application Insights. The queries match `docs/APPLICATION_INSIGHTS_QUERIES.md`; errors in the web app and the mobile app are in Sentry (projects `ssskl-frontend` and `ssskl-mobile`). Charts show your browser's time zone."
+      },
+      "name": "intro"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "let reqs = requests | where timestamp {TimeRange};\nlet m = customMetrics | where timestamp {TimeRange};\nunion\n    (reqs | summarize Value = tostring(count()) | extend Title = \"Requests\", Order = 1),\n    (reqs | summarize Total = count(), Failed = countif(success == false)\n          | project Value = strcat(iff(Total == 0, 0.0, round(100.0 * Failed / Total, 2)), \" %\")\n          | extend Title = \"Failed requests\", Order = 2),\n    (reqs | summarize Value = strcat(tostring(round(percentile(duration, 95), 0)), \" ms\") | extend Title = \"P95 response time\", Order = 3),\n    (exceptions | where timestamp {TimeRange} | summarize Value = tostring(count()) | extend Title = \"Exceptions\", Order = 4),\n    (m | where name == \"sssklv2.orders.created\" | summarize Value = tostring(tolong(sum(value))) | extend Title = \"Order lines\", Order = 5),\n    (m | where name == \"sssklv2.orders.revenue\" | summarize Value = strcat(\"€ \", tostring(round(sum(value), 2))) | extend Title = \"Revenue\", Order = 6),\n    (m | where name == \"sssklv2.topups.amount\" | summarize Value = strcat(\"€ \", tostring(round(sum(value), 2))) | extend Title = \"Topped up\", Order = 7),\n    (m | where name == \"sssklv2.side_effects.failed\" | summarize Value = tostring(tolong(sum(value))) | extend Title = \"Side-effect failures\", Order = 8)\n| project Title, Value, Order",
+        "size": 4,
+        "title": "",
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components",
+        "visualization": "tiles",
+        "tileSettings": {
+          "titleContent": {
+            "columnMatch": "Title",
+            "formatter": 1
+          },
+          "leftContent": {
+            "columnMatch": "Value",
+            "formatter": 1
+          },
+          "showBorder": true,
+          "sortCriteriaField": "Order",
+          "sortOrderField": 1
+        }
+      },
+      "name": "overview-tiles"
+    },
+    {
+      "type": 1,
+      "content": {
+        "json": "## API health"
+      },
+      "name": "api-header"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "requests\n| where timestamp {TimeRange}\n| summarize Succeeded = countif(success == true), Failed = countif(success == false) by bin(timestamp, {TimeRange:grain})\n| render areachart",
+        "size": 0,
+        "title": "Requests",
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components",
+        "visualization": "areachart"
+      },
+      "name": "requests-over-time",
+      "customWidth": "50"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "requests\n| where timestamp {TimeRange}\n| summarize P50 = percentile(duration, 50), P95 = percentile(duration, 95), P99 = percentile(duration, 99) by bin(timestamp, {TimeRange:grain})\n| render timechart",
+        "size": 0,
+        "title": "Response time (ms)",
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components",
+        "visualization": "timechart"
+      },
+      "name": "latency-over-time",
+      "customWidth": "50"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "requests\n| where timestamp {TimeRange}\n| where toint(resultCode) >= 400\n| summarize Requests = count() by resultCode, bin(timestamp, {TimeRange:grain})\n| render barchart",
+        "size": 0,
+        "title": "Failed requests by status code",
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components",
+        "visualization": "barchart",
+        "noDataMessage": "No failed requests in this period."
+      },
+      "name": "errors-by-status",
+      "customWidth": "50"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "exceptions\n| where timestamp {TimeRange}\n| summarize Count = count(), LastSeen = max(timestamp), Sample = any(outerMessage) by type, method\n| order by Count desc",
+        "size": 0,
+        "title": "Exceptions by type",
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components",
+        "visualization": "table",
+        "noDataMessage": "No exceptions in this period."
+      },
+      "name": "exceptions-by-type",
+      "customWidth": "50"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "requests\n| where timestamp {TimeRange}\n| summarize Requests = count(), Failed = countif(success == false), P50ms = round(percentile(duration, 50), 0), P95ms = round(percentile(duration, 95), 0) by Endpoint = name\n| extend FailureRate = round(100.0 * Failed / Requests, 2)\n| project Endpoint, Requests, Failed, FailureRate, P50ms, P95ms\n| order by Requests desc",
+        "size": 0,
+        "title": "Endpoints",
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components",
+        "visualization": "table",
+        "gridSettings": {
+          "formatters": [
+            {
+              "columnMatch": "Requests",
+              "formatter": 4,
+              "formatOptions": {
+                "palette": "blue"
+              }
+            },
+            {
+              "columnMatch": "FailureRate",
+              "formatter": 8,
+              "formatOptions": {
+                "palette": "greenRed",
+                "min": 0,
+                "max": 10
+              },
+              "numberFormat": {
+                "unit": 1,
+                "options": {
+                  "maximumFractionDigits": 2
+                }
+              }
+            },
+            {
+              "columnMatch": "P95ms",
+              "formatter": 8,
+              "formatOptions": {
+                "palette": "greenRed",
+                "min": 0,
+                "max": 2000
+              }
+            }
+          ],
+          "rowLimit": 50,
+          "filter": true
+        }
+      },
+      "name": "endpoints"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "requests\n| where timestamp {TimeRange}\n| where toint(resultCode) >= 500\n| project timestamp, name, resultCode, duration, operation_Id\n| join kind=leftouter (\n    exceptions\n    | where timestamp {TimeRange}\n    | summarize arg_min(timestamp, type, outerMessage) by operation_Id\n  ) on operation_Id\n| project timestamp, Endpoint = name, resultCode, ExceptionType = type, Message = outerMessage, operation_Id\n| order by timestamp desc\n| take 100",
+        "size": 0,
+        "title": "Server errors (5xx)",
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components",
+        "visualization": "table",
+        "noDataMessage": "No server errors in this period."
+      },
+      "name": "server-errors"
+    },
+    {
+      "type": 1,
+      "content": {
+        "json": "## Kantine\nFrom the business metrics in `SssklTelemetry`. Counters are exported as increases, so they are summed."
+      },
+      "name": "business-header"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "customMetrics\n| where timestamp {TimeRange}\n| where name == \"sssklv2.orders.created\"\n| summarize Orders = sum(value) by bin(timestamp, {TimeRange:grain})\n| render columnchart",
+        "size": 0,
+        "title": "Order lines",
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components",
+        "visualization": "barchart",
+        "noDataMessage": "No orders in this period."
+      },
+      "name": "orders-over-time",
+      "customWidth": "50"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "customMetrics\n| where timestamp {TimeRange}\n| where name in (\"sssklv2.orders.revenue\", \"sssklv2.topups.amount\")\n| summarize Revenue = round(sumif(value, name == \"sssklv2.orders.revenue\"), 2), TopUps = round(sumif(value, name == \"sssklv2.topups.amount\"), 2) by bin(timestamp, {TimeRange:grain})\n| render columnchart",
+        "size": 0,
+        "title": "Revenue and top-ups (EUR)",
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components",
+        "visualization": "barchart",
+        "noDataMessage": "No orders or top-ups in this period."
+      },
+      "name": "revenue-over-time",
+      "customWidth": "50"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "customMetrics\n| where timestamp {TimeRange}\n| where name in (\"sssklv2.orders.created\", \"sssklv2.orders.revenue\")\n| extend Product = tostring(customDimensions[\"product\"])\n| summarize Orders = tolong(sumif(value, name == \"sssklv2.orders.created\")), RevenueEUR = round(sumif(value, name == \"sssklv2.orders.revenue\"), 2) by Product\n| order by RevenueEUR desc",
+        "size": 0,
+        "title": "Products",
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components",
+        "visualization": "table",
+        "noDataMessage": "No orders in this period.",
+        "gridSettings": {
+          "formatters": [
+            {
+              "columnMatch": "Orders",
+              "formatter": 4,
+              "formatOptions": {
+                "palette": "blue"
+              }
+            },
+            {
+              "columnMatch": "RevenueEUR",
+              "formatter": 0,
+              "numberFormat": {
+                "unit": 0,
+                "options": {
+                  "style": "currency",
+                  "currency": "EUR"
+                }
+              }
+            }
+          ],
+          "rowLimit": 50
+        }
+      },
+      "name": "top-products",
+      "customWidth": "50"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "customMetrics\n| where timestamp {TimeRange}\n| where name == \"sssklv2.orders.created\"\n| summarize Orders = sum(value) by Hour = hourofday(datetime_utc_to_local(timestamp, \"Europe/Amsterdam\"))\n| order by Hour asc\n| render columnchart",
+        "size": 0,
+        "title": "Order lines by hour of the day (Dutch time)",
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components",
+        "visualization": "barchart",
+        "noDataMessage": "No orders in this period."
+      },
+      "name": "busiest-hours",
+      "customWidth": "50"
+    },
+    {
+      "type": 1,
+      "content": {
+        "json": "## Reliability"
+      },
+      "name": "reliability-header"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "customMetrics\n| where timestamp {TimeRange}\n| where name == \"sssklv2.side_effects.failed\"\n| extend Source = tostring(customDimensions[\"source\"])\n| summarize Failures = sum(value) by Source, bin(timestamp, {TimeRange:grain})\n| render columnchart",
+        "size": 0,
+        "title": "Side-effect failures by source",
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components",
+        "visualization": "barchart",
+        "noDataMessage": "No side-effect failures in this period."
+      },
+      "name": "side-effects",
+      "customWidth": "50"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "customMetrics\n| where timestamp {TimeRange}\n| where name == \"sssklv2.push.sent\"\n| extend Channel = tostring(customDimensions[\"channel\"]), Outcome = tostring(customDimensions[\"outcome\"])\n| summarize Count = tolong(sum(value)) by Channel, Outcome\n| order by Channel asc, Count desc",
+        "size": 0,
+        "title": "Push deliveries",
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components",
+        "visualization": "table",
+        "noDataMessage": "No push notifications in this period."
+      },
+      "name": "push",
+      "customWidth": "50"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "customMetrics\n| where timestamp {TimeRange}\n| where name == \"sssklv2.jobs.duration\"\n| extend Job = tostring(customDimensions[\"job\"]), Outcome = tostring(customDimensions[\"outcome\"])\n| summarize Runs = sum(valueCount), AvgSeconds = round(sum(valueSum) / sum(valueCount), 1), MaxSeconds = round(max(valueMax), 1) by Job, Outcome",
+        "size": 0,
+        "title": "Background jobs",
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components",
+        "visualization": "table",
+        "noDataMessage": "No background jobs ran in this period."
+      },
+      "name": "jobs",
+      "customWidth": "50"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "traces\n| where timestamp {TimeRange}\n| where message startswith \"Domain event handler\"\n| extend Handler = tostring(customDimensions.Handler), Event = tostring(customDimensions.Event)\n| summarize Count = count(), LastSeen = max(timestamp) by Handler, Event\n| order by Count desc",
+        "size": 0,
+        "title": "Failing domain event handlers",
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components",
+        "visualization": "table",
+        "noDataMessage": "No failing handlers in this period."
+      },
+      "name": "handler-failures",
+      "customWidth": "50"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "let t = traces | where timestamp {TimeRange};\nunion\n    (t | where message startswith \"Writing the audit entry\" | summarize Count = count(), LastSeen = max(timestamp) | extend Problem = \"Audit entry not saved\"),\n    (t | where message startswith \"Rate limit hit\" | summarize Count = count(), LastSeen = max(timestamp) | extend Problem = \"Rate limit hit\"),\n    (t | where message startswith \"Turnstile\" and severityLevel >= 2 | summarize Count = count(), LastSeen = max(timestamp) | extend Problem = \"Turnstile problem\"),\n    (t | where severityLevel >= 2 and message has_any (\"SMTP\", \"sending email\") | summarize Count = count(), LastSeen = max(timestamp) | extend Problem = \"Email problem\"),\n    (t | where message == \"Sending a security alert email failed\" | summarize Count = count(), LastSeen = max(timestamp) | extend Problem = \"Security alert email failed\"),\n    (t | where message in (\"Sending scheduled notifications failed\", \"Sending event reminders failed\", \"Sending negative saldo reminders failed\") | summarize Count = count(), LastSeen = max(timestamp) | extend Problem = \"Scheduled notifications failed\"),\n    (t | where message has \"MediatR\" and message has \"licens\" | summarize Count = count(), LastSeen = max(timestamp) | extend Problem = \"MediatR license warning\")\n| where Count > 0\n| project Problem, Count, LastSeen\n| order by Count desc",
+        "size": 0,
+        "title": "Warnings worth a look",
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components",
+        "visualization": "table",
+        "noDataMessage": "Nothing to look at in this period."
+      },
+      "name": "warnings",
+      "customWidth": "50"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "traces\n| where timestamp {TimeRange}\n| where message startswith \"Rate limit hit\"\n| extend Path = tostring(customDimensions.Path), RemoteIp = tostring(customDimensions.RemoteIp)\n| summarize Hits = count(), LastSeen = max(timestamp) by Path, RemoteIp\n| order by Hits desc",
+        "size": 0,
+        "title": "Rate limit hits",
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components",
+        "visualization": "table",
+        "noDataMessage": "No rate limit hits in this period."
+      },
+      "name": "rate-limits",
+      "customWidth": "50"
+    },
+    {
+      "type": 1,
+      "content": {
+        "json": "## Dependencies and runtime"
+      },
+      "name": "deps-header"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "dependencies\n| where timestamp {TimeRange}\n| where type != \"InProc\"\n| summarize Calls = count(), Failed = countif(success == false), P95ms = round(percentile(duration, 95), 0) by type, target\n| order by Failed desc, Calls desc",
+        "size": 0,
+        "title": "Dependencies (SQL, blob storage, outgoing HTTP)",
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components",
+        "visualization": "table",
+        "gridSettings": {
+          "formatters": [
+            {
+              "columnMatch": "Failed",
+              "formatter": 8,
+              "formatOptions": {
+                "palette": "greenRed",
+                "min": 0,
+                "max": 10
+              }
+            },
+            {
+              "columnMatch": "P95ms",
+              "formatter": 8,
+              "formatOptions": {
+                "palette": "greenRed",
+                "min": 0,
+                "max": 1000
+              }
+            }
+          ],
+          "rowLimit": 50
+        }
+      },
+      "name": "dependencies",
+      "customWidth": "50"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "customMetrics\n| where timestamp {TimeRange}\n| where name == \"dotnet.process.memory.working_set\"\n| summarize WorkingSetMB = round(avg(value) / 1024 / 1024, 0) by bin(timestamp, {TimeRange:grain})\n| render timechart",
+        "size": 0,
+        "title": "Working set (MB)",
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components",
+        "visualization": "timechart",
+        "noDataMessage": "No runtime metrics in this period."
+      },
+      "name": "memory",
+      "customWidth": "50"
+    }
+  ],
+  "isLocked": false,
+  "fallbackResourceIds": [],
+  "$schema": "https://github.com/Microsoft/Application-Insights-Workbooks/blob/master/schema/workbook.json"
+}

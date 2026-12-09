@@ -2,6 +2,8 @@
 
 Useful KQL queries for the SSSKL backend in Application Insights. Run them in the Azure Portal: **Application Insights → Logs**. Change `ago(...)` to the period you need.
 
+Most of these queries are also on the SSSKL dashboard, an Azure Monitor workbook: see [azure-monitor-dashboard.md](azure-monitor-dashboard.md).
+
 ## Where the data comes from
 
 The backend sends telemetry through OpenTelemetry and the Azure Monitor exporter (`UseAzureMonitor()` in `Backend/SSSKL.ServiceDefaults/Extensions.cs`). This only happens when `APPLICATIONINSIGHTS_CONNECTION_STRING` is set.

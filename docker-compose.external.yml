@@ -32,6 +32,8 @@ services:
       VapidDetails__PrivateKey: ${VAPID_PRIVATE_KEY:-}
       MediatR__LicenseKey: ${MEDIATR_LICENSE_KEY:-}
       Sentry__Environment: ${SENTRY_ENVIRONMENT:-production}
+      # Optional: send telemetry to Application Insights (see docs/azure-monitor-dashboard.md)
+      APPLICATIONINSIGHTS_CONNECTION_STRING: ${APPLICATIONINSIGHTS_CONNECTION_STRING:-}
     # Data protection keys (logins survive a restart)
     volumes:
       - api-data:/data
