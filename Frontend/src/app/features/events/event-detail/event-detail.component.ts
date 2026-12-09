@@ -278,6 +278,17 @@ import { ReactionListComponent } from '../../../shared/components/reaction-list/
                           </div>
                         </a>
                       }
+                      @if (directionsUrl(); as url) {
+                        <a
+                          [href]="url"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          class="self-start mt-1 inline-flex items-center gap-2 text-sm font-medium text-primary-600 dark:text-primary-400 hover:underline"
+                        >
+                          <i class="pi pi-directions" aria-hidden="true"></i>
+                          Route plannen
+                        </a>
+                      }
                     </div>
                   }
 
@@ -611,6 +622,16 @@ export default class EventDetailComponent implements OnInit {
     if (!user || !currentEvent) return false;
 
     return user.roles.includes('Admin') || isEventOrganiser(currentEvent, user.id);
+  });
+
+  /** Google Maps directions to the event: to its coordinates, or else to its location's name. */
+  directionsUrl = computed(() => {
+    const evt = this.event();
+    if (!evt?.locationName) return null;
+    const lat = this.sanitizeCoordinate(evt.latitude);
+    const lng = this.sanitizeCoordinate(evt.longitude);
+    const destination = lat !== undefined && lng !== undefined ? `${lat},${lng}` : evt.locationName;
+    return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`;
   });
 
   /** Co-organisers can edit, but only the creator and admins can delete. */

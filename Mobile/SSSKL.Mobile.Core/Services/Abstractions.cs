@@ -85,6 +85,21 @@ public interface IExternalLauncher
     Task OpenAsync(Uri url);
 }
 
+/// <summary>A place to show on a map: its coordinates and the name to label it with.</summary>
+public sealed record MapPlace(double Latitude, double Longitude, string? Name);
+
+/// <summary>
+/// Maps on the phone: whether a page can show a map of its own (MapKit on iOS; Google Maps on Android, which
+/// needs a Maps SDK key in the build), and the phone's maps app (Apple Maps on iOS, the chosen maps app on Android).
+/// </summary>
+public interface IMapsApp
+{
+    bool CanShowMap { get; }
+
+    /// <summary>Shows the place in the maps app, or directions to it; false when no maps app could open it.</summary>
+    Task<bool> OpenAsync(MapPlace place, bool directions);
+}
+
 public sealed record PickedPhoto(string FileName, string ContentType, byte[] Content);
 
 public interface IPhotoPicker

@@ -136,7 +136,9 @@ public static class Texts
     public static string Starts => "Begint";
     public static string Ends => "Eindigt";
     public static string Location => "Locatie";
-    public static string OpenInMaps => "Open in Google Maps";
+    public static string OpenInMaps => "Bekijk op kaart";
+    public static string Directions => "Route plannen";
+    public static string MapOf(string? place) => string.IsNullOrWhiteSpace(place) ? "Kaart" : $"Kaart van {place}";
     public static string AllowedRoles => "Toegestane rollen";
     public static string AreYouComing => "Ben je erbij?";
     public static string AreYouComingHint => "Laat weten of je komt zodat we rekening kunnen houden met de planning.";

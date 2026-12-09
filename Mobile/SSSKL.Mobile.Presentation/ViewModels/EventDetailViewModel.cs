@@ -14,7 +14,7 @@ using SSSKL.Mobile.Presentation.Localization;
 namespace SSSKL.Mobile.Presentation.ViewModels;
 
 /// <summary>
-/// One event (SPA events/{id}): image, times, location (opens Google Maps), description, "Ben je erbij?",
+/// One event (SPA events/{id}): image, times, location (a map, the maps app and directions), description, "Ben je erbij?",
 /// organisers, attendees and comments. Organisers (the creator and co-organisers) and admins can change the
 /// image or edit it in the SPA's form (events/{id}/edit) in the WebView; only the creator and admins can delete it.
 /// </summary>
@@ -26,6 +26,7 @@ public sealed partial class EventDetailViewModel(
     IPhotoPicker photoPicker,
     IShareService share,
     IExternalLauncher launcher,
+    IMapsApp maps,
     AppEndpoints endpoints,
     TimeProvider time,
     CommentsViewModel comments,
@@ -36,6 +37,8 @@ public sealed partial class EventDetailViewModel(
 
     private Guid _id;
     private Uri? _mapsUrl;
+    private Uri? _directionsUrl;
+    private MapPlace? _place;
 
     public CommentsViewModel Comments => comments;
     public ObservableCollection<MemberRow> Organisers { get; } = [];
@@ -56,11 +59,16 @@ public sealed partial class EventDetailViewModel(
     public partial string EndText { get; set; } = "";
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasLocation))]
+    [NotifyPropertyChangedFor(nameof(HasLocation), nameof(MapDescription))]
     public partial string? LocationName { get; set; }
 
     [ObservableProperty]
     public partial bool CanOpenMaps { get; set; }
+
+    /// <summary>The place the page's map shows: the event's coordinates, null without them or without maps.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsMap))]
+    public partial MapPlace? Place { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasRequiredRoles))]
@@ -145,6 +153,8 @@ public sealed partial class EventDetailViewModel(
     public bool HasCapacity => CapacityText is not null;
     public bool HasDeadline => DeadlineText is not null;
     public bool HasLocation => LocationName is not null;
+    public bool ShowsMap => Place is not null;
+    public string MapDescription => Texts.MapOf(LocationName);
     public bool HasRequiredRoles => RequiredRolesText is not null;
     public bool HasDescription => DescriptionHtml is not null;
     public bool IsAccepted => UserResponse == EventResponse.Accepted;
@@ -237,8 +247,36 @@ public sealed partial class EventDetailViewModel(
     private Task AddToCalendarAsync() =>
         launcher.OpenAsync(new Uri(endpoints.ResolveApiUrl($"/api/v1/Events/{_id}/calendar")!));
 
+    /// <summary>The place in the phone's maps app; Google Maps in the browser without coordinates or a maps app.</summary>
     [RelayCommand]
-    private Task OpenMapsAsync() => _mapsUrl is null ? Task.CompletedTask : launcher.OpenAsync(_mapsUrl);
+    private Task OpenMapsAsync() => OpenPlaceAsync(directions: false, _mapsUrl);
+
+    /// <summary>Directions to the place in the phone's maps app, or in Google Maps.</summary>
+    [RelayCommand]
+    private Task DirectionsAsync() => OpenPlaceAsync(directions: true, _directionsUrl);
+
+    private async Task OpenPlaceAsync(bool directions, Uri? fallback)
+    {
+        if (_place is { } place)
+        {
+            try
+            {
+                if (await maps.OpenAsync(place, directions))
+                {
+                    return;
+                }
+            }
+            catch (Exception ex)
+            {
+                // The platform maps API (Presentation can't name MAUI's exception types): use the browser instead.
+                logger.LogWarning(ex, "Opening event {Id} in the maps app failed", _id);
+            }
+        }
+        if (fallback is not null)
+        {
+            await launcher.OpenAsync(fallback);
+        }
+    }
 
     [RelayCommand]
     private Task ShareAsync() => share.ShareAsync(Title, Texts.ShareEventText(Title), endpoints.WebUrl($"events/{_id}"));
@@ -337,7 +375,11 @@ public sealed partial class EventDetailViewModel(
         IsPast = EventTime.IsPast(item.EndDateTime, time.GetUtcNow().UtcDateTime);
         LocationName = string.IsNullOrWhiteSpace(item.LocationName) ? null : item.LocationName;
         _mapsUrl = MapsUrl(item);
+        _directionsUrl = DirectionsUrl(item);
         CanOpenMaps = _mapsUrl is not null;
+        _place = PlaceOf(item);
+        // A record: an unchanged place is equal, so a reload doesn't notify and redraw the map.
+        Place = maps.CanShowMap ? _place : null;
         RequiredRolesText = item.RequiredRoles.Count == 0 ? null : string.Join(", ", item.RequiredRoles);
         DescriptionHtml = string.IsNullOrWhiteSpace(item.Description) ? null : item.Description;
         UserResponse = item.UserResponse;
@@ -387,13 +429,36 @@ public sealed partial class EventDetailViewModel(
     {
         if (Coordinate(item.Latitude) is { } lat && Coordinate(item.Longitude) is { } lng)
         {
-            // Six decimals (about 10 cm), which also drops the floating-point noise of the scaling below.
-            return new Uri($"https://www.google.com/maps/search/?api=1&query={lat.ToString("0.######", CultureInfo.InvariantCulture)},{lng.ToString("0.######", CultureInfo.InvariantCulture)}");
+            return new Uri($"https://www.google.com/maps/search/?api=1&query={Format(lat)},{Format(lng)}");
         }
         return string.IsNullOrWhiteSpace(item.LocationName)
             ? null
             : new Uri($"https://www.google.com/maps/search/?api=1&query={Uri.EscapeDataString(item.LocationName)}");
     }
+
+    /// <summary>Google Maps directions to the coordinates (like the SPA), or to the location's name.</summary>
+    public static Uri? DirectionsUrl(EventItem item)
+    {
+        if (PlaceOf(item) is { } place)
+        {
+            return new Uri($"https://www.google.com/maps/dir/?api=1&destination={Format(place.Latitude)}%2C{Format(place.Longitude)}");
+        }
+        return string.IsNullOrWhiteSpace(item.LocationName)
+            ? null
+            : new Uri($"https://www.google.com/maps/dir/?api=1&destination={Uri.EscapeDataString(item.LocationName)}");
+    }
+
+    /// <summary>
+    /// The event's coordinates, scaled back into range and rounded to six decimals (about 10 cm, which drops the
+    /// scaling's floating-point noise), with its location's name; null without valid ones.
+    /// </summary>
+    public static MapPlace? PlaceOf(EventItem item) =>
+        Coordinate(item.Latitude) is { } lat && Coordinate(item.Longitude) is { } lng && Math.Abs(lat) <= 90
+            ? new MapPlace(Math.Round(lat, 6), Math.Round(lng, 6), string.IsNullOrWhiteSpace(item.LocationName) ? null : item.LocationName)
+            : null;
+
+    /// <summary>Six decimals (about 10 cm), which also drops the floating-point noise of the scaling below.</summary>
+    private static string Format(double coordinate) => coordinate.ToString("0.######", CultureInfo.InvariantCulture);
 
     /// <summary>
     /// Like the SPA's sanitizeCoordinate: coordinates mangled by locale issues (a lost decimal point) are
