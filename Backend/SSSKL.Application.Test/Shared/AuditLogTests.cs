@@ -2,6 +2,7 @@ using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
+using NSubstitute.ReturnsExtensions;
 using SSSKL.Application.Shared;
 using SSSKL.Contracts.Repositories;
 using SSSKL.Contracts.Services;
@@ -58,8 +59,8 @@ public class AuditLogTests
     [TestMethod]
     public async Task RecordAsync_WithoutASignedInUser_StoresNoActor()
     {
-        _actor.UserId.Returns((string?)null);
-        _actor.UserName.Returns((string?)null);
+        _actor.UserId.ReturnsNull();
+        _actor.UserName.ReturnsNull();
 
         await _sut.RecordAsync(new AuditRecord("Setting.Updated", "GlobalSetting", "Key"));
 
@@ -103,8 +104,9 @@ public class AuditLogTests
         var changes = AuditDiff.Changes(before, after);
 
         changes.Should().NotBeNull();
-        changes!.Value.Before.Should().BeEquivalentTo(new Dictionary<string, object?> { ["price"] = 1.5m });
-        changes.Value.After.Should().BeEquivalentTo(new Dictionary<string, object?> { ["price"] = 1.75m });
+        var (changedBefore, changedAfter) = changes ?? throw new AssertFailedException("Expected changes.");
+        changedBefore.Should().BeEquivalentTo(new Dictionary<string, object?> { ["price"] = 1.5m });
+        changedAfter.Should().BeEquivalentTo(new Dictionary<string, object?> { ["price"] = 1.75m });
     }
 
     [TestMethod]
