@@ -26,6 +26,7 @@ internal static partial class EventSharePage
     private static readonly string[] Months =
         ["januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december"];
 
+    /// <summary>The event's share page, with its Open Graph and Twitter tags.</summary>
     /// <param name="e">The event.</param>
     /// <param name="websiteUrl">The site's origin, without a trailing slash.</param>
     /// <param name="shareUrl">The share link itself (og:url: some crawlers fetch og:url again, and the SPA's page has no event tags).</param>

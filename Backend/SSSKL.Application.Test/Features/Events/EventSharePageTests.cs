@@ -95,8 +95,8 @@ public class EventSharePageTests
     [TestMethod]
     public async Task Handler_UnknownEvent_ReturnsNull()
     {
+        // An unconfigured substitute's GetById completes with null
         var repository = Substitute.For<IEventRepository>();
-        repository.GetById(Arg.Any<Guid>()).Returns((Event?)null);
 
         var html = await new GetEventSharePageHandler(repository).Handle(new GetEventSharePageQuery(Guid.NewGuid(), Site, Site), CancellationToken.None);
 
