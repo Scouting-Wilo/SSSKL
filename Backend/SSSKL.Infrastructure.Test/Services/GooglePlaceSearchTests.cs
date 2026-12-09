@@ -15,6 +15,8 @@ namespace SSSKL.Infrastructure.Test.Services;
 [TestClass]
 public class GooglePlaceSearchTests : RepositoryTest
 {
+    public TestContext TestContext { get; set; } = null!;
+
     [TestInitialize]
     public void TestInitialize() => InitializeDatabase();
 
@@ -79,7 +81,7 @@ public class GooglePlaceSearchTests : RepositoryTest
     public async Task SearchAsync_MapsPlaces()
     {
         // Act
-        var places = await Sut().SearchAsync("wilo utrecht", 6);
+        var places = await Sut().SearchAsync("wilo utrecht", 6, TestContext.CancellationToken);
 
         // Assert
         places.Should().Equal(
@@ -91,7 +93,7 @@ public class GooglePlaceSearchTests : RepositoryTest
     public async Task SearchAsync_SendsTheQueryWithKeyFieldMaskAndBias()
     {
         // Act
-        await Sut().SearchAsync("wilo utrecht", 6);
+        await Sut().SearchAsync("wilo utrecht", 6, TestContext.CancellationToken);
 
         // Assert
         var request = _requests.Should().ContainSingle().Subject;
@@ -109,8 +111,8 @@ public class GooglePlaceSearchTests : RepositoryTest
         var sut = Sut();
 
         // Act
-        await sut.SearchAsync("Wilo", 6);
-        var again = await sut.SearchAsync("wilo", 6);
+        await sut.SearchAsync("Wilo", 6, TestContext.CancellationToken);
+        var again = await sut.SearchAsync("wilo", 6, TestContext.CancellationToken);
 
         // Assert
         again.Should().HaveCount(2);
@@ -124,7 +126,7 @@ public class GooglePlaceSearchTests : RepositoryTest
         SetSiteKey(" browser-key ");
 
         // Act
-        await Sut(apiKey: null).SearchAsync("wilo", 6);
+        await Sut(apiKey: null).SearchAsync("wilo", 6, TestContext.CancellationToken);
 
         // Assert
         var request = _requests.Should().ContainSingle().Subject;
@@ -139,7 +141,7 @@ public class GooglePlaceSearchTests : RepositoryTest
         SetSiteKey("browser-key");
 
         // Act
-        await Sut().SearchAsync("wilo", 6);
+        await Sut().SearchAsync("wilo", 6, TestContext.CancellationToken);
 
         // Assert
         var request = _requests.Should().ContainSingle().Subject;
@@ -158,7 +160,7 @@ public class GooglePlaceSearchTests : RepositoryTest
     public async Task SearchAsync_WithoutKey_CallsNothing()
     {
         // Act
-        var places = await Sut(apiKey: " ").SearchAsync("wilo", 6);
+        var places = await Sut(apiKey: " ").SearchAsync("wilo", 6, TestContext.CancellationToken);
 
         // Assert
         places.Should().BeEmpty();
@@ -172,7 +174,7 @@ public class GooglePlaceSearchTests : RepositoryTest
         _status = HttpStatusCode.Forbidden;
 
         // Act
-        var places = await Sut().SearchAsync("wilo", 6);
+        var places = await Sut().SearchAsync("wilo", 6, TestContext.CancellationToken);
 
         // Assert
         places.Should().BeEmpty();
@@ -186,9 +188,9 @@ public class GooglePlaceSearchTests : RepositoryTest
         var sut = Sut();
 
         // Act
-        var places = await sut.SearchAsync("wilo", 6);
+        var places = await sut.SearchAsync("wilo", 6, TestContext.CancellationToken);
         _body = Response;
-        var later = await sut.SearchAsync("wilo", 6);
+        var later = await sut.SearchAsync("wilo", 6, TestContext.CancellationToken);
 
         // Assert
         places.Should().BeEmpty();
@@ -202,7 +204,7 @@ public class GooglePlaceSearchTests : RepositoryTest
         _body = "{}";
 
         // Act
-        var places = await Sut().SearchAsync("wilo", 6);
+        var places = await Sut().SearchAsync("wilo", 6, TestContext.CancellationToken);
 
         // Assert
         places.Should().BeEmpty();
