@@ -1,0 +1,16 @@
+# Goes back towards the "Meer" tab's list. Android has a back key. iOS has none, so tap "Meer": that is the open
+# tab (TabReselect pops it to its root) or the back button (it shows the previous page's title, "Meer").
+# Either way it ends on or towards the list; every screen this flow pushes sits below Meer, and a second tap on
+# the root does nothing, so "back, back" from an event's page also ends on the list.
+appId: nl.scoutingwilo.ssskl
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - back
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: "Meer"

@@ -9,7 +9,7 @@
              Title="{x:Static loc:Texts.MyOrders}">
     <Grid>
         <RefreshView IsRefreshing="{Binding IsRefreshing}" Command="{Binding LoadCommand}">
-            <CollectionView ItemsSource="{Binding Items}" SelectionMode="None"
+            <CollectionView controls:ListAnimation.Rows="True" ItemsSource="{Binding Items}" SelectionMode="None"
                             RemainingItemsThreshold="5" RemainingItemsThresholdReachedCommand="{Binding LoadMoreCommand}">
                 <CollectionView.ItemsLayout>
                     <LinearItemsLayout Orientation="Vertical" ItemSpacing="8" />
@@ -62,7 +62,7 @@
                 </CollectionView.Header>
                 <CollectionView.ItemTemplate>
                     <DataTemplate x:DataType="vm:OrderRow">
-                        <Border Style="{StaticResource Card}" Margin="16,0" Padding="14,10"
+                        <Border controls:ListAnimation.Row="True" Style="{StaticResource Card}" Margin="16,0" Padding="14,10"
                                 SemanticProperties.Description="{Binding Description}">
                             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
                                 <VerticalStackLayout Spacing="2" VerticalOptions="Center">
