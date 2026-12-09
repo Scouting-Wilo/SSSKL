@@ -133,9 +133,9 @@ public abstract partial class PagedListViewModel<TItem>(IUserDialogs dialogs, IL
             {
                 await animate(item);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is InvalidOperationException or OperationCanceledException)
             {
-                // A failed animation must not keep a deleted row in the list.
+                // A failed or interrupted animation (the page went away) must not keep a deleted row in the list.
                 logger.LogDebug(ex, "Removal animation failed");
             }
         }
