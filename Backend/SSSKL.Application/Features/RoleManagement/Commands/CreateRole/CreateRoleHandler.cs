@@ -1,11 +1,13 @@
 using MediatR;
 using Microsoft.AspNetCore.Identity;
+using SSSKL.Application.Shared;
 using SSSKL.Contracts.Dto.Api;
+using SSSKL.Domain.Constants;
 using SSSKL.Domain.Exceptions;
 
 namespace SSSKL.Application.Features.RoleManagement.Commands.CreateRole;
 
-internal sealed class CreateRoleHandler(RoleManager<IdentityRole> roleManager)
+internal sealed class CreateRoleHandler(RoleManager<IdentityRole> roleManager, IAuditLog auditLog)
     : IRequestHandler<CreateRoleCommand, RoleResult>
 {
     public async Task<RoleResult> Handle(CreateRoleCommand request, CancellationToken cancellationToken)
@@ -15,6 +17,11 @@ internal sealed class CreateRoleHandler(RoleManager<IdentityRole> roleManager)
 
         var newRole = new IdentityRole(request.Name);
         var result = await roleManager.CreateAsync(newRole);
+        if (result.Succeeded)
+            await auditLog.RecordAsync(new AuditRecord(AuditActions.RoleCreated, "Role", newRole.Id, request.Name)
+            {
+                After = new { name = request.Name }
+            }, cancellationToken);
 
         return result.Succeeded
             ? RoleResult.Success(new RoleDto { Id = newRole.Id, Name = request.Name })

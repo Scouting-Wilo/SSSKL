@@ -81,11 +81,11 @@ public class UserHandlerTests
     private Task<IReadOnlyList<LeaderboardEntryDto>> Get12HourlyLiveLeaderboard(Guid productId) => Leaderboard(productId, LeaderboardPeriod.TwelveHoursLive);
 
     private Task<ApplicationUserDetailedDto> UpdateUser(string id, ApplicationUserUpdateDto dto) =>
-        new UpdateUserHandler(_mockUserRepository, _fakeUserManager)
+        new UpdateUserHandler(_mockUserRepository, _fakeUserManager, Substitute.For<IAuditLog>())
             .Handle(new UpdateUserCommand(UserReference.ById(id), dto, null, IsAdmin: true), CancellationToken.None);
 
     private Task DeleteUser(string id) =>
-        new DeleteUserHandler(_mockUserRepository, _fakeUserManager).Handle(new DeleteUserCommand(UserReference.ById(id)), CancellationToken.None);
+        new DeleteUserHandler(_mockUserRepository, _fakeUserManager, Substitute.For<IAuditLog>()).Handle(new DeleteUserCommand(UserReference.ById(id)), CancellationToken.None);
 
     private Task<IList<string>> GetUserRoles(string id) => new UserRoleProvider(_fakeUserManager).GetRoles(id);
 
@@ -176,7 +176,7 @@ public class UserHandlerTests
         // Arrange
         var existing = CreateApplicationUser("user1", "owner");
         ((FakeUserManager)_fakeUserManager).FindByIdFunc = _ => Task.FromResult<ApplicationUser?>(existing);
-        var sut = new UpdateUserHandler(_mockUserRepository, _fakeUserManager);
+        var sut = new UpdateUserHandler(_mockUserRepository, _fakeUserManager, Substitute.For<IAuditLog>());
 
         // Act
         Func<Task> act = () => sut.Handle(new UpdateUserCommand(UserReference.ById("user1"), new ApplicationUserUpdateDto { Name = "x" }, "someone-else", IsAdmin: false), CancellationToken.None);
@@ -191,7 +191,7 @@ public class UserHandlerTests
         // Arrange
         var existing = CreateApplicationUser("user1", "owner");
         ((FakeUserManager)_fakeUserManager).FindByIdFunc = _ => Task.FromResult<ApplicationUser?>(existing);
-        var sut = new UpdateUserHandler(_mockUserRepository, _fakeUserManager);
+        var sut = new UpdateUserHandler(_mockUserRepository, _fakeUserManager, Substitute.For<IAuditLog>());
 
         // Act
         var result = await sut.Handle(new UpdateUserCommand(UserReference.ById("user1"), new ApplicationUserUpdateDto { Name = "Nieuw" }, "OWNER", IsAdmin: false), CancellationToken.None);

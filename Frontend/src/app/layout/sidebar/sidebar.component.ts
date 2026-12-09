@@ -322,6 +322,7 @@ export class SidebarComponent {
             { label: t.achievements, icon: 'pi pi-verified', routerLink: '/admin/achievements' },
             { label: t.announcements, icon: 'pi pi-megaphone', routerLink: '/admin/announcements' },
             { label: t.send_notification, icon: 'pi pi-bell', routerLink: '/admin/notifications' },
+            { label: t.audit_log, icon: 'pi pi-history', routerLink: '/admin/audit' },
             {
               label: t.global_settings,
               icon: 'pi pi-info-circle',

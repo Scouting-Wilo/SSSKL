@@ -1,8 +1,10 @@
 using MediatR;
+using SSSKL.Application.Shared;
 using SSSKL.Contracts.Dto.Api.v1;
 using SSSKL.Contracts.Events;
 using SSSKL.Contracts.Repositories;
 using SSSKL.Contracts.Telemetry;
+using SSSKL.Domain.Constants;
 using SSSKL.Domain.Entities;
 using SSSKL.Domain.Events;
 
@@ -11,7 +13,8 @@ namespace SSSKL.Application.Features.TopUps.Commands.CreateTopUp;
 internal sealed class CreateTopUpHandler(
     ITopUpRepository topUpRepository,
     IApplicationUserRepository applicationUserRepository,
-    IDomainEventDispatcher eventDispatcher)
+    IDomainEventDispatcher eventDispatcher,
+    IAuditLog auditLog)
     : IRequestHandler<CreateTopUpCommand, TopUpDto>
 {
     public async Task<TopUpDto> Handle(CreateTopUpCommand request, CancellationToken cancellationToken)
@@ -28,6 +31,13 @@ internal sealed class CreateTopUpHandler(
 
         await topUpRepository.Create(topUp);
         SssklTelemetry.RecordTopUp(topUp.Saldo);
+        await auditLog.RecordAsync(new AuditRecord(AuditActions.TopUpCreated, "TopUp", topUp.Id.ToString())
+        {
+            TargetUserId = user.Id,
+            TargetUserName = user.UserName,
+            Amount = topUp.Saldo,
+            After = new { saldo = topUp.Saldo }
+        }, cancellationToken);
         await eventDispatcher.DispatchAsync(new TopUpEvent(topUp));
 
         return topUp.ToDto();

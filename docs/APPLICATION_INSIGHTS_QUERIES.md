@@ -421,6 +421,18 @@ union
 | order by timestamp desc
 ```
 
+### Audit entries that failed to save
+
+Admin actions are recorded best effort: the action succeeds even if its audit entry can't be written. Alert on any.
+
+```kusto
+traces
+| where timestamp > ago(7d)
+| where message startswith "Writing the audit entry"
+| project timestamp, AuditAction = tostring(customDimensions.AuditAction), operation_Id
+| order by timestamp desc
+```
+
 ### Order correction requests
 
 ```kusto

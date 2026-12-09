@@ -2,6 +2,7 @@ using MediatR;
 using Microsoft.Extensions.Logging;
 using SSSKL.Application.Shared;
 using SSSKL.Contracts.Repositories;
+using SSSKL.Domain.Constants;
 using SSSKL.Domain.Exceptions;
 
 namespace SSSKL.Application.Features.Orders.Commands.UndoOrders;
@@ -13,6 +14,7 @@ internal sealed class UndoOrdersHandler(
     IUserNotifier userNotifier,
     IGlobalSettingRepository settings,
     TimeProvider timeProvider,
+    IAuditLog auditLog,
     ILogger<UndoOrdersHandler> logger) : IRequestHandler<UndoOrdersCommand>
 {
     public async Task Handle(UndoOrdersCommand request, CancellationToken cancellationToken)
@@ -33,6 +35,7 @@ internal sealed class UndoOrdersHandler(
         foreach (var order in orders)
         {
             await orderRepository.Delete(order.Id);
+            await auditLog.RecordAsync(OrderAudit.Removed(AuditActions.OrderUndone, order), cancellationToken);
         }
 
         var userIds = orders.Select(o => o.User.Id).Distinct().ToList();

@@ -53,7 +53,7 @@ public class OrderCommandHandlerTests
             _pushWarnings,
             _settings,
             NullLogger<CreateOrderHandler>.Instance);
-        _deleteSut = new DeleteOrderHandler(_mockOrderRepository, _mockUserStatRepository, _settings, TimeProvider.System);
+        _deleteSut = new DeleteOrderHandler(_mockOrderRepository, _mockUserStatRepository, _settings, TimeProvider.System, Substitute.For<IAuditLog>());
     }
 
     private Task Create(OrderSubmitDto dto, string? actingUserId) =>

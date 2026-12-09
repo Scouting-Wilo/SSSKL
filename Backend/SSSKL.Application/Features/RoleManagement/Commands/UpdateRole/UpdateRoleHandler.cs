@@ -1,11 +1,13 @@
 using MediatR;
 using Microsoft.AspNetCore.Identity;
+using SSSKL.Application.Shared;
 using SSSKL.Contracts.Dto.Api;
+using SSSKL.Domain.Constants;
 using SSSKL.Domain.Exceptions;
 
 namespace SSSKL.Application.Features.RoleManagement.Commands.UpdateRole;
 
-internal sealed class UpdateRoleHandler(RoleManager<IdentityRole> roleManager)
+internal sealed class UpdateRoleHandler(RoleManager<IdentityRole> roleManager, IAuditLog auditLog)
     : IRequestHandler<UpdateRoleCommand, RoleResult>
 {
     public async Task<RoleResult> Handle(UpdateRoleCommand request, CancellationToken cancellationToken)
@@ -18,8 +20,15 @@ internal sealed class UpdateRoleHandler(RoleManager<IdentityRole> roleManager)
             throw new ConflictException($"Role '{request.Name}' already exists.");
         }
 
+        var oldName = role.Name;
         role.Name = request.Name;
         var result = await roleManager.UpdateAsync(role);
+        if (result.Succeeded && oldName != role.Name)
+            await auditLog.RecordAsync(new AuditRecord(AuditActions.RoleUpdated, "Role", role.Id, role.Name)
+            {
+                Before = new { name = oldName },
+                After = new { name = role.Name }
+            }, cancellationToken);
 
         return result.Succeeded
             ? RoleResult.Success(new RoleDto { Id = role.Id, Name = role.Name })

@@ -113,7 +113,9 @@ if (!string.IsNullOrWhiteSpace(dataProtectionKeysPath))
 
 builder.Services
     .AddSingleton<IPurchaseNotifier, PurchaseNotifier>()
-    .AddSingleton<IEventNotifier, EventNotifier>();
+    .AddSingleton<IEventNotifier, EventNotifier>()
+    .AddHttpContextAccessor()
+    .AddScoped<ICurrentActor, HttpCurrentActor>();
 
 // Event reminders and the weekly negative-saldo push. Not in the test environments, whose tests send the
 // command themselves; Notifications:Scheduler:Enabled=false turns it off (e.g. on a second instance).

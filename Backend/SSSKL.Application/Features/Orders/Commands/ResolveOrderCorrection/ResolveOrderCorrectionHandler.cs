@@ -2,6 +2,7 @@ using MediatR;
 using Microsoft.Extensions.Logging;
 using SSSKL.Application.Shared;
 using SSSKL.Contracts.Repositories;
+using SSSKL.Domain.Constants;
 using SSSKL.Domain.Entities;
 using SSSKL.Domain.Exceptions;
 
@@ -13,6 +14,7 @@ internal sealed class ResolveOrderCorrectionHandler(
     IUserStatRepository userStatRepository,
     IUserNotifier userNotifier,
     TimeProvider timeProvider,
+    IAuditLog auditLog,
     ILogger<ResolveOrderCorrectionHandler> logger) : IRequestHandler<ResolveOrderCorrectionCommand>
 {
     internal const int MaxNoteLength = 500;
@@ -45,6 +47,17 @@ internal sealed class ResolveOrderCorrectionHandler(
             }
             await userStatRepository.RecalculateByUserId(correction.UserId);
         }
+
+        await auditLog.RecordAsync(new AuditRecord(
+            request.Approve ? AuditActions.OrderCorrectionApproved : AuditActions.OrderCorrectionRejected,
+            "OrderCorrection", correction.Id.ToString(), $"{correction.Amount} × {correction.ProductName}")
+        {
+            TargetUserId = correction.UserId,
+            TargetUserName = correction.User?.UserName,
+            Amount = request.Approve ? correction.Paid : null,
+            Before = new { status = nameof(OrderCorrectionStatus.Pending), reason = correction.Reason, orderId = correction.OrderId },
+            After = new { status = status.ToString(), note }
+        }, cancellationToken);
 
         try
         {
