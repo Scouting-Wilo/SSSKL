@@ -4,10 +4,41 @@
 # Credentials come from the environment (GitHub environment secrets):
 #   iOS:     ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (App Store Connect API key, role App Manager; the .p8 file contents)
 #   Android: GOOGLE_PLAY_SERVICE_ACCOUNT_JSON (service account with release permissions in Play Console)
-# Release notes for testers come from CHANGELOG (the tag message), so they don't have to survive CLI parsing.
+# "What's new" (Play release notes, App Store What's New, TestFlight What to Test) is the GitHub Release of the tag
+# being shipped (GITHUB_REPOSITORY, RELEASE_TAG or GITHUB_REF_NAME, GITHUB_TOKEN), as plain text: see release_notes.rb.
+# Each lane reads it when it runs, so a release edited before an approval ships the edited text. Without a release
+# it falls back to CHANGELOG (the tag message); a changelog: option overrides both.
 #
 # Run locally from Mobile/: bundle exec fastlane ios beta ipa:path/to/SSSKL.ipa
+require_relative "release_notes"
+
 default_platform(:ios)
+
+# The store text for this release, at most `limit` characters, or nil.
+def store_release_notes(options, limit)
+  return ReleaseNotes.to_store_text(options[:changelog], limit: limit) if options[:changelog]
+
+  tag = ENV["RELEASE_TAG"].to_s.empty? ? ENV["GITHUB_REF_NAME"] : ENV["RELEASE_TAG"]
+  markdown = ReleaseNotes.fetch(repo: ENV["GITHUB_REPOSITORY"], tag: tag, token: ENV["GITHUB_TOKEN"])
+  notes = ReleaseNotes.to_store_text(markdown, limit: limit)
+  if notes
+    UI.message("What's new: the GitHub release notes of #{tag}")
+    return notes
+  end
+
+  UI.important("No GitHub release notes for #{tag.inspect}; using the tag message as what's new")
+  ReleaseNotes.to_store_text(ENV["CHANGELOG"], limit: limit)
+end
+
+# Writes the Play release notes where supply reads them: metadata/android/<language>/changelogs/<versionCode>.txt
+# (nl-NL, the listing's only language). Returns whether there were any.
+def play_changelog(options, version_code)
+  notes = store_release_notes(options, ReleaseNotes::PLAY_LIMIT)
+  return false unless notes
+
+  File.write("metadata/android/nl-NL/changelogs/#{version_code}.txt", notes)
+  true
+end
 
 platform :ios do
   private_lane :asc_key do
@@ -23,18 +54,49 @@ platform :ios do
     asc_key
     upload_to_testflight(
       ipa: options.fetch(:ipa),
-      changelog: options[:changelog] || ENV["CHANGELOG"],
+      changelog: store_release_notes(options, ReleaseNotes::APP_STORE_LIMIT),
       distribute_external: false,
       # Wait for processing, so the job only goes green once testers can install the build
       skip_waiting_for_build_processing: false
     )
   end
 
-  desc "Stage 2: attach the TestFlight build to a new App Store version and submit it for review"
+  # Fills "What's New" of the version being prepared in every language of the listing (Apple wants it in each).
+  # Not on the app's first version: Apple refuses it there.
+  private_lane :whats_new do |options|
+    notes = options[:notes]
+    next UI.important("No release notes: What's New stays as it is") unless notes
+
+    Spaceship::ConnectAPI.token = Spaceship::ConnectAPI::Token.from(hash: lane_context[SharedValues::APP_STORE_CONNECT_API_KEY])
+    app = Spaceship::ConnectAPI::App.find(CredentialsManager::AppfileConfig.try_fetch_value(:app_identifier))
+    platform = Spaceship::ConnectAPI::Platform::IOS
+    next UI.important("First version of the app: Apple doesn't take What's New") if app.get_app_store_versions(filter: { platform: platform }, limit: 2).count < 2
+
+    version = app.get_edit_app_store_version(platform: platform)
+    UI.user_error!("No App Store version in preparation to put What's New on") unless version
+    version.get_app_store_version_localizations.each do |localization|
+      UI.message("What's New (#{localization.locale}) for #{version.version_string}")
+      localization.update(attributes: { whats_new: notes })
+    end
+  end
+
+  desc "Stage 2: attach the TestFlight build to a new App Store version, fill in What's New and submit it for review"
   lane :submit do |options|
     asc_key
+    version = options.fetch(:version)
+    # Creates the App Store version (or reuses the one in preparation) so What's New can be set before submitting.
     upload_to_app_store(
-      app_version: options.fetch(:version),
+      app_version: version,
+      skip_binary_upload: true,
+      skip_metadata: true,
+      skip_screenshots: true,
+      submit_for_review: false,
+      force: true,
+      run_precheck_before_submit: false
+    )
+    whats_new(notes: store_release_notes(options, ReleaseNotes::APP_STORE_LIMIT))
+    upload_to_app_store(
+      app_version: version,
       build_number: options.fetch(:build_number).to_s,
       skip_binary_upload: true,      # the exact build testers had, already in App Store Connect
       skip_metadata: true,           # the listing is maintained in App Store Connect
@@ -74,11 +136,7 @@ platform :android do
     symbols = options[:symbols]
     symbols = nil unless symbols && File.exist?(symbols)
     UI.important("No native debug symbols to upload") unless symbols
-    changelog = (options[:changelog] || ENV["CHANGELOG"]).to_s.strip
-    unless changelog.empty?
-      # supply reads release notes from changelogs/<versionCode>.txt (max 500 characters)
-      File.write("metadata/android/nl-NL/changelogs/#{version_code}.txt", changelog[0, 500])
-    end
+    play_changelog(options, version_code)
     upload_to_play_store(
       aab: options.fetch(:aab),
       mapping: symbols,
@@ -92,21 +150,26 @@ platform :android do
     )
   end
 
-  desc "Stage 2: promote the tested build from internal testing to production"
+  desc "Stage 2: promote the tested build from internal testing to production, with the current release notes"
   lane :promote do |options|
     rollout = options.fetch(:rollout, "1").to_f
+    version_code = options.fetch(:version_code).to_s
+    # Promoting copies the internal release's notes; uploading them again picks up edits to the GitHub release
+    # made since. Without a changelogs/<versionCode>.txt supply would fall back to default.txt, so only then.
+    has_changelog = play_changelog(options, version_code)
     upload_to_play_store(
       track: "internal",
       track_promote_to: "production",
-      version_code: options.fetch(:version_code).to_i,
+      version_code: version_code.to_i,
       # A staged rollout (< 1) stays "inProgress" until it is raised to 100% in Play Console
       track_promote_release_status: rollout < 1 ? "inProgress" : "completed",
       rollout: rollout < 1 ? rollout.to_s : nil,
       json_key_data: ENV.fetch("GOOGLE_PLAY_SERVICE_ACCOUNT_JSON"),
       skip_upload_aab: true,
       skip_upload_apk: true,
+      metadata_path: "fastlane/metadata/android",
       skip_upload_metadata: true,
-      skip_upload_changelogs: true,
+      skip_upload_changelogs: !has_changelog,
       skip_upload_images: true,
       skip_upload_screenshots: true
     )

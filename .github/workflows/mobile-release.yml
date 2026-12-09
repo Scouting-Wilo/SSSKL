@@ -7,6 +7,8 @@
 # Each app is built and signed once; the store jobs only move that artifact, so production gets the exact build
 # testers had. A pre-release tag (v1.4.0-rc.1) stops after TestFlight / internal testing. The approvals are
 # GitHub environments with Ricardo as required reviewer; reject a pending one when a release needs no new app.
+# Each store job fills "What's new" from the tag's GitHub Release notes when it runs (Mobile/fastlane/release_notes.rb),
+# so publish or edit the release before approving; without one the tag message is used.
 # Setup (accounts, secrets, environments, the first manual Play upload): docs/mobile-release.md.
 name: Mobile release
 
@@ -61,13 +63,14 @@ jobs:
         id: meta
         run: |
           echo "build_number=$((GITHUB_RUN_NUMBER + BUILD_NUMBER_OFFSET))" >> "$GITHUB_OUTPUT"
-          # Release notes for testers: the annotated tag's message, or the commit subject for a lightweight tag.
+          # Fallback "What's new" when the tag has no GitHub Release (yet): the annotated tag's message, or the commit
+          # subject for a lightweight tag. The fastlane lanes read the GitHub Release notes themselves.
           git fetch --force origin "refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}"
           notes=$(git tag -l --format='%(contents)' "$GITHUB_REF_NAME" | sed '/-----BEGIN PGP SIGNATURE-----/,$d')
           if [ -z "$(echo "$notes" | tr -d '[:space:]')" ]; then notes=$(git log -1 --format=%s "$GITHUB_SHA"); fi
           {
             echo "changelog<<CHANGELOG_EOF"
-            echo "$notes" | head -c 500
+            echo "$notes" | head -c 4000
             echo
             echo "CHANGELOG_EOF"
           } >> "$GITHUB_OUTPUT"
@@ -313,6 +316,8 @@ jobs:
         env:
           GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
           BUILD_NUMBER: ${{ needs.meta.outputs.build_number }}
+          # What's new: the GitHub Release notes of the tag (read by the lane), else the tag message.
+          GITHUB_TOKEN: ${{ github.token }}
           CHANGELOG: ${{ needs.meta.outputs.changelog }}
         run: >
           bundle exec fastlane android internal aab:"$RUNNER_TEMP/aab/SSSKL.aab" version_code:"$BUILD_NUMBER"
@@ -386,6 +391,9 @@ jobs:
           BUILD_NUMBER: ${{ needs.meta.outputs.build_number }}
           # Fraction of users for a staged rollout (e.g. 0.2); 1 releases to everyone. Repository variable.
           ROLLOUT: ${{ vars.ANDROID_PRODUCTION_ROLLOUT || '1' }}
+          # The release notes again, so edits to the GitHub Release since internal testing reach production.
+          GITHUB_TOKEN: ${{ github.token }}
+          CHANGELOG: ${{ needs.meta.outputs.changelog }}
         run: bundle exec fastlane android promote version_code:"$BUILD_NUMBER" rollout:"$ROLLOUT"
 
       - name: Summary
@@ -419,6 +427,8 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          # What to Test: the GitHub Release notes of the tag (read by the lane), else the tag message.
+          GITHUB_TOKEN: ${{ github.token }}
           CHANGELOG: ${{ needs.meta.outputs.changelog }}
         run: bundle exec fastlane ios beta ipa:"$RUNNER_TEMP/ipa/SSSKL.ipa"
 
@@ -451,6 +461,9 @@ jobs:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
           VERSION: ${{ needs.version.outputs.version }}
           BUILD_NUMBER: ${{ needs.meta.outputs.build_number }}
+          # What's New: the GitHub Release notes of the tag (read by the lane), else the tag message.
+          GITHUB_TOKEN: ${{ github.token }}
+          CHANGELOG: ${{ needs.meta.outputs.changelog }}
         run: bundle exec fastlane ios submit version:"$VERSION" build_number:"$BUILD_NUMBER"
 
       - name: Summary
