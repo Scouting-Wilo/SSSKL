@@ -1,0 +1,250 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:controls="clr-namespace:SSSKL.Mobile.Controls"
+             xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
+             xmlns:vm="clr-namespace:SSSKL.Mobile.Presentation.ViewModels;assembly=SSSKL.Mobile.Presentation"
+             xmlns:models="clr-namespace:SSSKL.Mobile.Domain.Models;assembly=SSSKL.Mobile.Domain"
+             xmlns:loc="clr-namespace:SSSKL.Mobile.Presentation.Localization;assembly=SSSKL.Mobile.Presentation"
+             x:Class="SSSKL.Mobile.Views.EventEditPage"
+             x:DataType="vm:EventEditViewModel"
+             Title="{Binding PageTitle}">
+    <ContentPage.Resources>
+        <toolkit:IsNotNullConverter x:Key="IsNotNullConverter" />
+    </ContentPage.Resources>
+
+    <ContentPage.ToolbarItems>
+        <ToolbarItem Text="{x:Static loc:Texts.Save}" IconImageSource="ti_check.png" Command="{Binding SaveCommand}"
+                     SemanticProperties.Description="{x:Static loc:Texts.Save}" />
+    </ContentPage.ToolbarItems>
+
+    <Grid>
+        <ScrollView>
+            <VerticalStackLayout Padding="16,4,16,32" Spacing="6" IsVisible="{Binding HasLoaded}">
+
+                <!-- What -->
+                <Border Style="{StaticResource Group}" Padding="16" Margin="0,8,0,0">
+                    <VerticalStackLayout Spacing="14">
+                        <VerticalStackLayout Spacing="6">
+                            <Label Text="{x:Static loc:Texts.EventTitle}" Style="{StaticResource FieldLabel}" />
+                            <Border Style="{StaticResource FieldBox}">
+                                <Entry Text="{Binding Title}" Placeholder="{x:Static loc:Texts.EventTitle}" MaxLength="200"
+                                       Keyboard="Text" ReturnType="Next"
+                                       SemanticProperties.Description="{x:Static loc:Texts.EventTitle}" />
+                            </Border>
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Spacing="6">
+                            <Label Text="{x:Static loc:Texts.EventDescription}" Style="{StaticResource FieldLabel}" />
+                            <Border Style="{StaticResource FieldBox}">
+                                <Editor Text="{Binding Description}" Placeholder="{x:Static loc:Texts.EventDescriptionPlaceholder}"
+                                        AutoSize="TextChanges" MinimumHeightRequest="120" Keyboard="Text"
+                                        SemanticProperties.Description="{x:Static loc:Texts.EventDescription}" />
+                            </Border>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- When -->
+                <Border Style="{StaticResource Group}" Padding="16" Margin="0,8,0,0">
+                    <VerticalStackLayout Spacing="14">
+                        <VerticalStackLayout Spacing="6">
+                            <Label Text="{x:Static loc:Texts.Starts}" Style="{StaticResource FieldLabel}" />
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <Border Style="{StaticResource FieldBox}">
+                                    <DatePicker Date="{Binding StartDate}" Format="ddd d MMM yyyy"
+                                                SemanticProperties.Description="{x:Static loc:Texts.Starts}" />
+                                </Border>
+                                <Border Grid.Column="1" Style="{StaticResource FieldBox}">
+                                    <TimePicker Time="{Binding StartTime}" Format="HH:mm" MinimumWidthRequest="72"
+                                                SemanticProperties.Description="{x:Static loc:Texts.Starts}" />
+                                </Border>
+                            </Grid>
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Spacing="6">
+                            <Label Text="{x:Static loc:Texts.Ends}" Style="{StaticResource FieldLabel}" />
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <Border Style="{StaticResource FieldBox}">
+                                    <DatePicker Date="{Binding EndDate}" Format="ddd d MMM yyyy"
+                                                SemanticProperties.Description="{x:Static loc:Texts.Ends}" />
+                                </Border>
+                                <Border Grid.Column="1" Style="{StaticResource FieldBox}">
+                                    <TimePicker Time="{Binding EndTime}" Format="HH:mm" MinimumWidthRequest="72"
+                                                SemanticProperties.Description="{x:Static loc:Texts.Ends}" />
+                                </Border>
+                            </Grid>
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Spacing="6">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                                    <Label Text="{x:Static loc:Texts.ResponseDeadline}" FontSize="{StaticResource FontSizeCallout}"
+                                           TextColor="{AppThemeBinding Light={StaticResource HeadingLight}, Dark={StaticResource HeadingDark}}" />
+                                    <Label Text="{x:Static loc:Texts.ResponseDeadlineHint}" Style="{StaticResource Muted}" />
+                                </VerticalStackLayout>
+                                <Switch Grid.Column="1" IsToggled="{Binding HasDeadline}" VerticalOptions="Center" OnColor="{StaticResource Primary500}"
+                                        SemanticProperties.Description="{x:Static loc:Texts.ResponseDeadline}" />
+                            </Grid>
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding HasDeadline}">
+                                <Border Style="{StaticResource FieldBox}">
+                                    <DatePicker Date="{Binding DeadlineDate}" Format="ddd d MMM yyyy"
+                                                SemanticProperties.Description="{x:Static loc:Texts.ResponseDeadline}" />
+                                </Border>
+                                <Border Grid.Column="1" Style="{StaticResource FieldBox}">
+                                    <TimePicker Time="{Binding DeadlineTime}" Format="HH:mm" MinimumWidthRequest="72"
+                                                SemanticProperties.Description="{x:Static loc:Texts.ResponseDeadline}" />
+                                </Border>
+                            </Grid>
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Spacing="6">
+                            <Label Text="{x:Static loc:Texts.MaxAttendees}" Style="{StaticResource FieldLabel}" />
+                            <Border Style="{StaticResource FieldBox}">
+                                <Entry Text="{Binding MaxAttendees}" Keyboard="Numeric" MaxLength="5"
+                                       Placeholder="{x:Static loc:Texts.MaxAttendeesHint}"
+                                       SemanticProperties.Description="{x:Static loc:Texts.MaxAttendees}" />
+                            </Border>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- Where -->
+                <Label Text="{x:Static loc:Texts.Location}" Style="{StaticResource GroupCaption}" SemanticProperties.HeadingLevel="Level2" />
+                <Border Style="{StaticResource Group}" Padding="16">
+                    <Grid>
+                        <!-- No location yet: search a place, or use the typed text as its name -->
+                        <VerticalStackLayout Spacing="8" IsVisible="{Binding SearchesLocation}">
+                            <Border Style="{StaticResource FieldBox}">
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                                    <controls:IconView Icon="{x:Static loc:Icons.MapPin}" Size="18" VerticalOptions="Center"
+                                                       Color="{AppThemeBinding Light={StaticResource MutedLight}, Dark={StaticResource MutedDark}}" />
+                                    <Entry Grid.Column="1" Text="{Binding LocationQuery}" Placeholder="{x:Static loc:Texts.LocationSearchPlaceholder}"
+                                           Keyboard="Text" ReturnType="Search" ClearButtonVisibility="WhileEditing"
+                                           SemanticProperties.Description="{x:Static loc:Texts.LocationSearchPlaceholder}"
+                                           SemanticProperties.Hint="{x:Static loc:Texts.LocationSearchHint}" />
+                                    <ActivityIndicator Grid.Column="2" IsRunning="{Binding IsSearchingPlaces}" IsVisible="{Binding IsSearchingPlaces}"
+                                                       HeightRequest="18" WidthRequest="18" VerticalOptions="Center" />
+                                </Grid>
+                            </Border>
+                            <VerticalStackLayout BindableLayout.ItemsSource="{Binding PlaceSuggestions}">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="models:PlaceResult">
+                                        <controls:Pressable Padding="4,10" SemanticProperties.Description="{Binding Name}" SemanticProperties.Hint="{Binding Address}"
+                                                            Command="{Binding SelectPlaceCommand, Source={RelativeSource AncestorType={x:Type vm:EventEditViewModel}}, x:DataType=vm:EventEditViewModel}"
+                                                            CommandParameter="{Binding .}">
+                                            <VerticalStackLayout Spacing="2">
+                                                <Label Text="{Binding Name}" FontAttributes="Bold"
+                                                       TextColor="{AppThemeBinding Light={StaticResource HeadingLight}, Dark={StaticResource HeadingDark}}" />
+                                                <Label Text="{Binding Address}" Style="{StaticResource Muted}" FontSize="{StaticResource FontSizeFootnote}"
+                                                       IsVisible="{Binding Address, Converter={StaticResource IsNotNullConverter}}" />
+                                            </VerticalStackLayout>
+                                        </controls:Pressable>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </VerticalStackLayout>
+                            <Label Text="{x:Static loc:Texts.NoPlacesFound}" Style="{StaticResource Muted}" IsVisible="{Binding HasNoPlaces}" />
+                            <Button Text="{Binding UseTypedLocationText}" Command="{Binding UseTypedLocationCommand}" IsVisible="{Binding CanUseTypedLocation}"
+                                    Style="{StaticResource SecondaryButton}" HorizontalOptions="Start" LineBreakMode="TailTruncation" />
+                            <Label Text="{x:Static loc:Texts.LocationSearchHint}" Style="{StaticResource Muted}" FontSize="{StaticResource FontSizeFootnote}" />
+                        </VerticalStackLayout>
+
+                        <!-- The chosen location: its name on the event page, the address and the map -->
+                        <VerticalStackLayout Spacing="10" IsVisible="{Binding HasLocation}">
+                            <VerticalStackLayout Spacing="6">
+                                <Label Text="{x:Static loc:Texts.LocationNameLabel}" Style="{StaticResource FieldLabel}" />
+                                <Border Style="{StaticResource FieldBox}">
+                                    <Entry Text="{Binding LocationName}" Keyboard="Text" MaxLength="200"
+                                           SemanticProperties.Description="{x:Static loc:Texts.LocationNameLabel}" />
+                                </Border>
+                                <Label Text="{Binding LocationAddress}" Style="{StaticResource Muted}" FontSize="{StaticResource FontSizeFootnote}"
+                                       IsVisible="{Binding LocationAddress, Converter={StaticResource IsNotNullConverter}}" />
+                            </VerticalStackLayout>
+                            <!-- Only bound while the phone can show maps (ShowsMap), so Android builds without a Maps key never create one. -->
+                            <Border IsVisible="{Binding ShowsMap}" HeightRequest="160" Padding="0" StrokeThickness="1" StrokeShape="RoundRectangle 12"
+                                    Stroke="{AppThemeBinding Light={StaticResource BorderLight}, Dark={StaticResource BorderDark}}"
+                                    BackgroundColor="{AppThemeBinding Light={StaticResource SunkenLight}, Dark={StaticResource SunkenDark}}">
+                                <controls:PlaceMapView Place="{Binding Place}" />
+                            </Border>
+                            <Button Text="{x:Static loc:Texts.OtherLocation}" Command="{Binding ClearLocationCommand}"
+                                    Style="{StaticResource SecondaryButton}" HorizontalOptions="Start" />
+                        </VerticalStackLayout>
+                    </Grid>
+                </Border>
+
+                <!-- Who may come -->
+                <Label Text="{x:Static loc:Texts.AllowedRoles}" Style="{StaticResource GroupCaption}" SemanticProperties.HeadingLevel="Level2"
+                       IsVisible="{Binding HasRoles}" />
+                <Border Style="{StaticResource Group}" Padding="16,8" IsVisible="{Binding HasRoles}">
+                    <VerticalStackLayout>
+                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding Roles}">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="vm:RoleChoice">
+                                    <Grid ColumnDefinitions="*,Auto" MinimumHeightRequest="44">
+                                        <Label Text="{Binding Name}" VerticalOptions="Center" FontSize="{StaticResource FontSizeCallout}"
+                                               TextColor="{AppThemeBinding Light={StaticResource HeadingLight}, Dark={StaticResource HeadingDark}}" />
+                                        <CheckBox Grid.Column="1" IsChecked="{Binding IsSelected}" Color="{StaticResource Primary500}" VerticalOptions="Center"
+                                                  SemanticProperties.Description="{Binding Name}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                        <Label Text="{x:Static loc:Texts.AllowedRolesHint}" Style="{StaticResource Muted}" FontSize="{StaticResource FontSizeFootnote}" Margin="0,4,0,8" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- Co-organisers -->
+                <Label Text="{x:Static loc:Texts.Organisers}" Style="{StaticResource GroupCaption}" SemanticProperties.HeadingLevel="Level2" />
+                <Border Style="{StaticResource Group}" Padding="16">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="{x:Static loc:Texts.OrganisersHint}" Style="{StaticResource Muted}" FontSize="{StaticResource FontSizeFootnote}" />
+                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding Organisers}" IsVisible="{Binding HasOrganisers}">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="vm:OrganiserChoice">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" MinimumHeightRequest="44">
+                                        <controls:AvatarView Size="30" Initials="{Binding Initials}" PictureUrl="{Binding PictureUrl}" VerticalOptions="Center" />
+                                        <Label Grid.Column="1" Text="{Binding Name}" VerticalOptions="Center"
+                                               TextColor="{AppThemeBinding Light={StaticResource HeadingLight}, Dark={StaticResource HeadingDark}}" />
+                                        <controls:Pressable Grid.Column="2" Padding="10" VerticalOptions="Center"
+                                                            SemanticProperties.Description="{Binding RemoveText}"
+                                                            Command="{Binding RemoveOrganiserCommand, Source={RelativeSource AncestorType={x:Type vm:EventEditViewModel}}, x:DataType=vm:EventEditViewModel}"
+                                                            CommandParameter="{Binding .}">
+                                            <controls:IconView Icon="{x:Static loc:Icons.X}" Size="18"
+                                                               Color="{AppThemeBinding Light={StaticResource MutedLight}, Dark={StaticResource MutedDark}}" />
+                                        </controls:Pressable>
+                                    </Grid>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                        <Border Style="{StaticResource FieldBox}">
+                            <Entry Text="{Binding OrganiserQuery}" Placeholder="{x:Static loc:Texts.OrganiserSearchPlaceholder}"
+                                   Keyboard="Text" ClearButtonVisibility="WhileEditing"
+                                   SemanticProperties.Description="{x:Static loc:Texts.OrganiserSearchPlaceholder}" />
+                        </Border>
+                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding OrganiserMatches}">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="vm:OrganiserChoice">
+                                    <controls:Pressable Padding="4,8" SemanticProperties.Description="{Binding Name}"
+                                                        Command="{Binding AddOrganiserCommand, Source={RelativeSource AncestorType={x:Type vm:EventEditViewModel}}, x:DataType=vm:EventEditViewModel}"
+                                                        CommandParameter="{Binding .}">
+                                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                                            <controls:AvatarView Size="30" Initials="{Binding Initials}" PictureUrl="{Binding PictureUrl}" VerticalOptions="Center" />
+                                            <Label Grid.Column="1" Text="{Binding Name}" VerticalOptions="Center" />
+                                            <controls:IconView Grid.Column="2" Icon="{x:Static loc:Icons.Plus}" Size="18" VerticalOptions="Center"
+                                                               Color="{AppThemeBinding Light={StaticResource Primary600}, Dark={StaticResource Primary400}}" />
+                                        </Grid>
+                                    </controls:Pressable>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+
+                <Label Text="{x:Static loc:Texts.EventImageHint}" Style="{StaticResource Muted}" FontSize="{StaticResource FontSizeFootnote}" Margin="4,8" />
+
+                <Grid Margin="0,8,0,0">
+                    <Button Text="{x:Static loc:Texts.Save}" Command="{Binding SaveCommand}" Style="{StaticResource PrimaryButton}" />
+                    <ActivityIndicator IsRunning="{Binding IsSaving}" IsVisible="{Binding IsSaving}" Color="White"
+                                       HeightRequest="20" WidthRequest="20" HorizontalOptions="End" Margin="0,0,16,0" />
+                </Grid>
+            </VerticalStackLayout>
+        </ScrollView>
+        <ActivityIndicator IsRunning="{Binding IsLoading}" IsVisible="{Binding IsLoading}" HorizontalOptions="Center" VerticalOptions="Center" />
+    </Grid>
+</ContentPage>

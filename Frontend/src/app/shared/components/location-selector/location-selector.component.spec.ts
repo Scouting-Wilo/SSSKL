@@ -1,107 +1,144 @@
 import { TestBed, ComponentFixture } from '@angular/core/testing';
-import { LocationSelectorComponent } from './location-selector.component';
+import { NoopAnimationsModule } from '@angular/platform-browser/animations';
+import { of, throwError } from 'rxjs';
+import { vi, describe, it, expect, beforeEach } from 'vitest';
+import { LocationSelectorComponent, LocationResult, sanitizeCoordinate } from './location-selector.component';
 import { GoogleMapsService } from '../../../core/services/google-maps.service';
 import { ThemeService } from '../../../core/services/theme.service';
-import { of } from 'rxjs';
-import { vi, describe, it, expect, beforeEach } from 'vitest';
+import { EventService, PlaceDto } from '../../../features/events/services/event.service';
 
 describe('LocationSelectorComponent', () => {
-  let component: LocationSelectorComponent;
   let fixture: ComponentFixture<LocationSelectorComponent>;
-  let googleMapsServiceMock: any;
-  let themeServiceMock: any;
+  let component: LocationSelectorComponent;
+  let searchPlaces: ReturnType<typeof vi.fn>;
+  let emitted: (LocationResult | null)[];
 
-  beforeEach(async () => {
-    googleMapsServiceMock = {
-      load: vi.fn().mockReturnValue(of(true)),
-      getMapId: vi.fn().mockReturnValue(of('test-map-id'))
-    };
+  const place: PlaceDto = { name: 'Clubhuis', address: 'Hoofdstraat 1, Utrecht', latitude: 52.09, longitude: 5.12 };
 
-    themeServiceMock = {
-      isDark: vi.fn().mockReturnValue(false)
-    };
-
-    // Mock window.google object
-    (window as any).google = {
-      maps: {
-        Map: vi.fn().mockImplementation(function() {
-          return {
-            addListener: vi.fn(),
-            setCenter: vi.fn(),
-            setZoom: vi.fn()
-          };
-        }),
-        ColorScheme: {
-          DARK: 'DARK',
-          LIGHT: 'LIGHT'
-        },
-        importLibrary: vi.fn().mockImplementation(async (lib) => {
-          if (lib === 'marker') {
-            return {
-              AdvancedMarkerElement: vi.fn().mockImplementation(function() {
-                return {
-                  addListener: vi.fn(),
-                  position: { lat: 0, lng: 0 }
-                };
-              })
-            };
-          }
-          return {};
-        })
-      }
-    };
-
+  async function create(inputs: Record<string, unknown> = {}) {
     await TestBed.configureTestingModule({
-      imports: [LocationSelectorComponent],
+      imports: [LocationSelectorComponent, NoopAnimationsModule],
       providers: [
-        { provide: GoogleMapsService, useValue: googleMapsServiceMock },
-        { provide: ThemeService, useValue: themeServiceMock }
-      ]
+        { provide: EventService, useValue: { searchPlaces } },
+        // No Google Maps script: the search still works, without a map.
+        { provide: GoogleMapsService, useValue: { load: () => of(false), getMapId: () => of(undefined) } },
+        { provide: ThemeService, useValue: { isDark: () => false } },
+      ],
     }).compileComponents();
-
     fixture = TestBed.createComponent(LocationSelectorComponent);
     component = fixture.componentInstance;
+    for (const [k, v] of Object.entries(inputs)) fixture.componentRef.setInput(k, v);
+    emitted = [];
+    component.locationChanged.subscribe((v) => emitted.push(v));
     fixture.detectChanges();
+  }
+
+  const el = () => fixture.nativeElement as HTMLElement;
+  const buttons = () => Array.from(el().querySelectorAll<HTMLButtonElement>('button'));
+
+  beforeEach(() => {
+    searchPlaces = vi.fn(() => of([place]));
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
+  it('shows the search box without a location', async () => {
+    await create();
+
+    expect(el().querySelector('#locationSearch')).toBeTruthy();
+    expect(component.hasLocation()).toBe(false);
+    expect(el().textContent).toContain('Kies een plek uit de lijst');
   });
 
-  describe('sanitizeCoordinate', () => {
-    it('should keep valid coordinates unchanged', () => {
-      const result = (component as any).sanitizeCoordinate(52.3676);
-      expect(result).toBe(52.3676);
-    });
+  it('searches through the API and picks a place', async () => {
+    await create();
 
-    it('should heal mangled coordinates by scaling down', () => {
-      // Example of typical mangled coordinate: 536353316 should become 53.6353316
-      const mangled = 536353316;
-      const result = (component as any).sanitizeCoordinate(mangled);
-      // We expect it to be divided by 10 until it hits the range (-180, 180)
-      // 536353316 -> 53635331.6 -> 5363533.16 -> 536353.316 -> 53635.3316 -> 5363.53316 -> 536.353316 -> 53.6353316
-      expect(result).toBeCloseTo(53.6353316, 5);
-    });
+    component.search({ query: ' club ', originalEvent: new Event('input') });
+    expect(searchPlaces).toHaveBeenCalledWith('club');
+    expect(component.suggestions()).toEqual([place]);
 
-    it('should handle extremely mangled coordinates', () => {
-      const result = (component as any).sanitizeCoordinate(11400313600);
-      expect(result).toBeLessThanOrEqual(180);
-      expect(result).toBeGreaterThanOrEqual(-180);
-    });
+    component.select({ value: place, originalEvent: new Event('click') });
+    fixture.detectChanges();
+    await fixture.whenStable();
 
-    it('should handle undefined and null', () => {
-      expect((component as any).sanitizeCoordinate(undefined)).toBeUndefined();
-      expect((component as any).sanitizeCoordinate(null as any)).toBeUndefined();
-    });
-
-    it('should handle 0', () => {
-      expect((component as any).sanitizeCoordinate(0)).toBe(0);
-    });
+    expect(emitted).toEqual([{ name: 'Clubhuis', lat: 52.09, lng: 5.12 }]);
+    expect(component.hasLocation()).toBe(true);
+    expect(component.suggestions()).toEqual([]);
+    expect(el().textContent).toContain('Hoofdstraat 1, Utrecht');
+    expect((el().querySelector('#locationName') as HTMLInputElement).value).toBe('Clubhuis');
+    expect(component.showsMap()).toBe(false);
   });
 
-  it('should emit null when cleared', () => {
-    const emitSpy = vi.spyOn(component.locationChanged, 'emit');
-    component.clearSelection();
-    expect(emitSpy).toHaveBeenCalledWith(null);
+  it('finds nothing when the search fails', async () => {
+    searchPlaces = vi.fn(() => throwError(() => new Error('offline')));
+    await create();
+
+    component.search({ query: 'club', originalEvent: new Event('input') });
+
+    expect(component.suggestions()).toEqual([]);
+  });
+
+  it('uses typed text as a name without coordinates', async () => {
+    await create();
+
+    component.onQueryChange('  Bij Anna thuis ');
+    fixture.detectChanges();
+    buttons().find((b) => b.textContent?.includes('Bij Anna thuis'))!.click();
+    fixture.detectChanges();
+
+    expect(emitted).toEqual([{ name: 'Bij Anna thuis', lat: null, lng: null }]);
+    expect(component.hasLocation()).toBe(true);
+  });
+
+  it('offers no typed name for an empty box or a picked place', async () => {
+    await create();
+
+    component.onQueryChange('  ');
+    expect(component.typedText()).toBe('');
+    component.onQueryChange(place);
+    expect(component.typedText()).toBe('');
+    component.useTyped();
+    expect(emitted).toEqual([]);
+  });
+
+  it('renames and clears the location', async () => {
+    await create({ initialName: 'Clubhuis', initialLatitude: 52.09, initialLongitude: 5.12 });
+
+    component.rename('Ons clubhuis');
+    expect(emitted).toEqual([{ name: 'Ons clubhuis', lat: 52.09, lng: 5.12 }]);
+
+    buttons().find((b) => b.textContent?.includes('Andere locatie'))!.click();
+    fixture.detectChanges();
+
+    expect(emitted.at(-1)).toBeNull();
+    expect(el().querySelector('#locationSearch')).toBeTruthy();
+  });
+
+  it('takes the loaded event once, repairing mangled coordinates', async () => {
+    await create();
+
+    fixture.componentRef.setInput('initialName', 'Bos');
+    fixture.componentRef.setInput('initialLatitude', 521234);
+    fixture.componentRef.setInput('initialLongitude', 5.1);
+    fixture.detectChanges();
+    expect(component.name()).toBe('Bos');
+    expect(component.lat()).toBeCloseTo(52.1234);
+
+    fixture.componentRef.setInput('initialName', 'Iets anders');
+    fixture.detectChanges();
+    expect(component.name()).toBe('Bos');
+  });
+
+  it('keeps a name-only location without coordinates', async () => {
+    await create({ initialName: 'Bos', initialLatitude: 52, initialLongitude: null });
+
+    expect(component.name()).toBe('Bos');
+    expect(component.lat()).toBeNull();
+  });
+
+  it('sanitizes coordinates', () => {
+    expect(sanitizeCoordinate(undefined)).toBeNull();
+    expect(sanitizeCoordinate(Number.NaN)).toBeNull();
+    expect(sanitizeCoordinate(0)).toBe(0);
+    expect(sanitizeCoordinate(-4.5)).toBe(-4.5);
+    expect(sanitizeCoordinate(51234)).toBeCloseTo(51.234);
   });
 });

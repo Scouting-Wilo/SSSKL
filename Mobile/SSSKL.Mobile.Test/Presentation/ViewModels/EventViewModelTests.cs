@@ -93,7 +93,7 @@ public class EventViewModelTests
         sut.CanCreate.Should().BeTrue();
 
         await sut.NewEventCommand.ExecuteAsync(null);
-        await _navigator.Received(1).OpenWebAsync("events/new");
+        await _navigator.Received(1).OpenAsync("events/new");
     }
 
     [TestMethod]
@@ -192,7 +192,7 @@ public class EventViewModelTests
         await sut.DeleteCommand.ExecuteAsync(null);
 
         // Assert
-        await _navigator.Received(1).OpenWebAsync($"events/{EventId}/edit");
+        await _navigator.Received(1).OpenAsync($"events/{EventId}/edit");
         await _api.Received(1).DeleteEventAsync(EventId, Arg.Any<CancellationToken>());
         await _navigator.Received(1).CloseAsync();
     }

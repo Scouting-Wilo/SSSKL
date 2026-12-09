@@ -16,7 +16,7 @@ namespace SSSKL.Mobile.Presentation.ViewModels;
 /// <summary>
 /// One event (SPA events/{id}): image, times, location (a map, the maps app and directions), description, "Ben je erbij?",
 /// organisers, attendees and comments. Organisers (the creator and co-organisers) and admins can change the
-/// image or edit it in the SPA's form (events/{id}/edit) in the WebView; only the creator and admins can delete it.
+/// image or edit it in the native form (events/{id}/edit); only the creator and admins can delete it.
 /// </summary>
 public sealed partial class EventDetailViewModel(
     ISssklApi api,
@@ -282,7 +282,7 @@ public sealed partial class EventDetailViewModel(
     private Task ShareAsync() => share.ShareAsync(Title, Texts.ShareEventText(Title), endpoints.WebUrl($"events/{_id}"));
 
     [RelayCommand]
-    private Task EditAsync() => navigator.OpenWebAsync($"events/{_id}/edit");
+    private Task EditAsync() => navigator.OpenAsync($"events/{_id}/edit");
 
     [RelayCommand]
     private async Task ChangeImageAsync()

@@ -140,6 +140,7 @@ public static class MauiProgram
         services.AddTransient<AboutPage>();
         services.AddTransient<EventsPage>();
         services.AddTransient<EventDetailPage>();
+        services.AddTransient<EventEditPage>();
         services.AddTransient<QuotesPage>();
         services.AddTransient<QuoteDetailPage>();
         services.AddTransient<ChooserPage>();

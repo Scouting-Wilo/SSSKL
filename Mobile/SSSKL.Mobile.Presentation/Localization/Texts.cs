@@ -174,6 +174,34 @@ public static class Texts
     public static string EventDeleted => "Evenement verwijderd";
     public static string DeleteFailed => "Verwijderen mislukt";
     public static string EventNotFound => "Dit evenement bestaat niet (meer).";
+    public static string EditEvent => "Evenement bewerken";
+    public static string EventTitle => "Titel";
+    public static string EventDescription => "Beschrijving";
+    public static string EventDescriptionPlaceholder => "Wat gaan we doen?";
+    public static string EventDescriptionLosesFormatting => "De beschrijving heeft opmaak (zoals vet, lijsten of links) die de app niet kan bewaren. Bewerk hem op de website om die te houden.";
+    public static string ResponseDeadline => "Aanmelden kan tot";
+    public static string ResponseDeadlineHint => "Na dit moment kan niemand zich meer aan- of afmelden.";
+    public static string MaxAttendees => "Maximum aantal deelnemers";
+    public static string MaxAttendeesHint => "Leeg laten voor geen limiet.";
+    public static string LocationSearchPlaceholder => "Zoek een plek of adres";
+    public static string LocationSearchHint => "Kies een plek uit de lijst om hem op de kaart te zetten.";
+    public static string NoPlacesFound => "Geen plekken gevonden.";
+    public static string UseTypedLocation(string name) => $"Gebruik „{name}” zonder kaart";
+    public static string LocationNameLabel => "Naam op de pagina";
+    public static string OtherLocation => "Andere locatie";
+    public static string AllowedRolesHint => "Niets aangevinkt: iedereen mag komen.";
+    public static string OrganisersHint => "Mede-organisatoren kunnen het evenement net als jij bewerken.";
+    public static string OrganiserSearchPlaceholder => "Zoek een lid";
+    public static string RemoveOrganiser(string name) => $"{name} verwijderen als organisator";
+    public static string EventImageHint => "De afbeelding wijzig je op de pagina van het evenement.";
+    public static string EventSaved => "Evenement opgeslagen";
+    public static string EventSaveFailed => "Opslaan mislukt. Probeer het opnieuw.";
+    public static string EditEventNotAllowed => "Je kunt alleen evenementen bewerken die je organiseert.";
+    public static string EventTitleRequired => "Geef het evenement een titel.";
+    public static string EventDescriptionRequired => "Geef het evenement een beschrijving.";
+    public static string EventEndBeforeStart => "Het evenement moet na de start eindigen.";
+    public static string EventDeadlineAfterEnd => "De aanmelddeadline moet voor het einde van het evenement liggen.";
+    public static string EventMaxAttendeesInvalid => "Het maximum aantal deelnemers moet een getal van minstens 1 zijn.";
 
     // Quotes
     public static string QuotesSubtitle => "Grappige dingen die mensen hebben gezegd.";
