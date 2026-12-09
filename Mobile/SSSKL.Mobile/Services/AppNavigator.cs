@@ -96,6 +96,35 @@ public sealed class AppNavigator(
         await ResetAsync();
     }
 
+    /// <summary>The kiosk screensaver while it shows (one at a time).</summary>
+    private ScreensaverPage? _screensaver;
+
+    public async Task ShowScreensaverAsync()
+    {
+        if (_screensaver is not null)
+        {
+            return;
+        }
+        await MainThread.InvokeOnMainThreadAsync(async () =>
+        {
+            if (_screensaver is not null || _window?.Page is not { } root || root.Navigation.ModalStack.Count > 0)
+            {
+                // Something modal is open (a popup, the login sheet): leave it alone.
+                return;
+            }
+            var page = _screensaver = services.GetRequiredService<ScreensaverPage>();
+            try
+            {
+                await root.Navigation.PushModalAsync(page, animated: true);
+                await page.Closed;
+            }
+            finally
+            {
+                _screensaver = null;
+            }
+        });
+    }
+
     /// <summary>
     /// A universal link / App Link the system handed to the app (MauiProgram's lifecycle events). Opens it
     /// now when signed in; otherwise it waits for the shell (start-up or sign-in, see <see cref="ShowMain"/>).
