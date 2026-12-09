@@ -309,6 +309,9 @@ public static class Texts
     public static string AdminGlobalSettings => "Globale instellingen";
     public static string AdminAuditLog => "Auditlog";
     public static string ViewProfile => "Bekijk je profiel";
+    public static string SecondFactorRequiredTitle => "Beveilig je beheerdersaccount";
+    public static string SecondFactorRequiredMessage => "Beheerpagina's werken pas als je tweestapsverificatie of een passkey hebt ingesteld.";
+    public static string SecondFactorSetUp => "Nu instellen";
 
     // Vingeren (finger chooser)
     public static string Chooser => "Vingeren";
