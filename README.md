@@ -1,5 +1,7 @@
 # SSSKL
 
+<p align="center"><img src="docs/branding/banner.png" alt="SSSKL: orders, saldo and club life for Scouting Wilo" width="100%"></p>
+
 | Component | Quality Gate | Coverage |
 | :--- | :--- | :--- |
 | **Backend** | [![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=scouting-wilo_SSSKL_Backend&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=scouting-wilo_SSSKL_Backend) | [![Coverage](https://sonarcloud.io/api/project_badges/measure?project=scouting-wilo_SSSKL_Backend&metric=coverage)](https://sonarcloud.io/summary/new_code?id=scouting-wilo_SSSKL_Backend) |

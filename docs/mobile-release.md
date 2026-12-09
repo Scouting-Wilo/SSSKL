@@ -106,6 +106,8 @@ Or upload the files by hand in Play Console and App Store Connect. The release l
 
 **Google Play graphics.** The feature graphic (1024×500) and the 512×512 Play icon are committed in `Mobile/fastlane/metadata/android/nl-NL/images/` (`featureGraphic.png`, `icon.png`). They are rendered from `Mobile/screenshots/store-graphics/*.html` and the app icon's artwork; after changing either, run `node Mobile/screenshots/store-graphics/render.mjs` from the repo root.
 
+**GitHub graphics.** The README banner and the repository's social preview use the same look: `docs/branding/banner.png` and `social-preview.png`, rendered from `docs/branding/*.html` by `node docs/branding/render.mjs`. The social preview isn't read from the repository: upload `social-preview.png` in the repository settings (General > Social preview) after changing it.
+
 ## Maintenance
 
 - **Xcode**: .NET for iOS needs one exact Xcode. When the iOS workload moves on, update `XCODE_APP` in `mobile-release.yml` and the *Select Xcode* step in `mobile.yml`. Both run on the `xcode-27` runner image, which has no .NET 11, so `setup-dotnet` installs it.
