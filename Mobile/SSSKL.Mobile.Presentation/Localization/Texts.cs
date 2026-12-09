@@ -236,6 +236,8 @@ public static class Texts
     public static string NewSaldo(string saldo) => $"Je saldo is nu {saldo}";
     public static string OrderFailed => "Bestelling mislukt";
     public static string GuestCannotOrder => "Gasten kunnen geen bestellingen plaatsen.";
+    /// <summary>On the kiosk screensaver (the live display): a tap goes back to Kassa.</summary>
+    public static string KioskTapToOrder => "Tik om te bestellen";
     public static string OutOfStock => "Op";
     /// <summary>Your own row in Kassa's "Voor wie" list.</summary>
     public static string Yourself => "Jezelf";

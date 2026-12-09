@@ -65,6 +65,7 @@ export class LanguageService {
     'decrease_amount': 'Aantal verlagen',
     'increase_amount': 'Aantal verhogen',
     'guest_cannot_order': 'Gasten kunnen niet bestellen.',
+    'kiosk_tap_to_order': 'Tik om te bestellen',
     'split_short': 'Splitsen',
     'selected_count': '{count} gekozen',
     'people_count': '{count} pers.',

@@ -8,6 +8,7 @@ internal static class TypeScale
     public static double Subhead => Get("Subhead");
     public static double Body => Get("Body");
     public static double Callout => Get("Callout");
+    public static double Title => Get("Title");
 
     private static double Get(string name) => (double)Application.Current!.Resources["FontSize" + name];
 }

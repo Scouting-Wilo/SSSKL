@@ -41,6 +41,12 @@ public interface IAppNavigator
 
     /// <summary>Signs out locally and shows the login page.</summary>
     Task SignOutAsync();
+
+    /// <summary>
+    /// Shows the live display full screen as a kiosk's screensaver, until someone taps it. Completes when it
+    /// closes; does nothing while one is already showing.
+    /// </summary>
+    Task ShowScreensaverAsync();
 }
 
 /// <summary>Haptic feedback; does nothing where the device has none.</summary>
