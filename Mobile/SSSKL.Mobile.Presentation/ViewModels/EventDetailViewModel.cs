@@ -268,7 +268,7 @@ public sealed partial class EventDetailViewModel(
     }
 
     [RelayCommand]
-    private Task ShareAsync() => share.ShareAsync(Title, Texts.ShareEventText(Title), endpoints.WebUrl($"events/{_id}"));
+    private Task ShareAsync() => share.ShareAsync(Title, Texts.ShareEventText(Title), endpoints.WebUrl($"api/share/events/{_id}"));
 
     [RelayCommand]
     private Task EditAsync() => navigator.OpenAsync($"events/{_id}/edit");

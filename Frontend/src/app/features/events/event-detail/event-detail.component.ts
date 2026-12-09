@@ -30,7 +30,7 @@ import {
 } from '../../../core/models/event.model';
 import { ProgressSpinnerModule } from 'primeng/progressspinner';
 import { MessageService } from 'primeng/api';
-import { Meta, Title } from '@angular/platform-browser';
+import { Title } from '@angular/platform-browser';
 import { AvatarModule } from 'primeng/avatar';
 import { ResolveApiUrlPipe } from '../../../shared/pipes/resolve-api-url.pipe';
 import { UrlService } from '../../../core/services/url.service';
@@ -577,7 +577,6 @@ export default class EventDetailComponent implements OnInit {
   private readonly activatedRoute = inject(ActivatedRoute);
   public readonly router = inject(Router);
   private readonly messageService = inject(MessageService);
-  private readonly meta = inject(Meta);
   private readonly titleService = inject(Title);
   private readonly document = inject(DOCUMENT);
   private readonly urlService = inject(UrlService);
@@ -754,23 +753,18 @@ export default class EventDetailComponent implements OnInit {
   }
 
   updateMetaTags(event: EventDto): void {
-    const title = `${event.title} - SSSKL`;
-    const description = this.stripHtml(event.description).substring(0, 160);
-    const url = this.document.location.href;
-    const image = this.urlService.resolveApiUrl(event.imageUrl) || '';
+    // Only the tab title: link-preview crawlers don't run the SPA, so the Open Graph tags for an event come from
+    // its share link (shareUrl), which the API serves with them.
+    this.titleService.setTitle(`${event.title} - SSSKL`);
+  }
 
-    this.titleService.setTitle(title);
-
-    // OG Tags for WhatsApp/Facebook
-    this.meta.updateTag({ property: 'og:title', content: title });
-    this.meta.updateTag({ property: 'og:description', content: description });
-    this.meta.updateTag({ property: 'og:url', content: url });
-    this.meta.updateTag({ property: 'og:type', content: 'website' });
-    if (image) {
-      this.meta.updateTag({ property: 'og:image', content: `${image}/social-preview.jpg` });
-      this.meta.updateTag({ property: 'og:image:width', content: '1200' });
-      this.meta.updateTag({ property: 'og:image:height', content: '630' });
-    }
+  /**
+   * The event's share link: the API's page with the event's link preview (title, date, place, image) for
+   * WhatsApp and the like. It sends people on to this page, and the app opens it as one of its links.
+   */
+  shareUrl(event: EventDto): string {
+    const path = this.urlService.resolveApiUrl(`/api/share/events/${encodeURIComponent(event.id)}`) ?? '';
+    return new URL(path, this.document.baseURI).href;
   }
 
   triggerImageUpload(): void {
@@ -852,13 +846,13 @@ export default class EventDetailComponent implements OnInit {
         .share({
           title: currentEvent.title,
           text: 'Meld je nu aan voor ' + currentEvent.title + '!',
-          url: window.location.href,
+          url: this.shareUrl(currentEvent),
         })
         .catch((err) => console.error('Share failed', err));
     } else {
       // Fallback to clipboard
       navigator.clipboard
-        .writeText(window.location.href)
+        .writeText(this.shareUrl(currentEvent))
         .then(() => {
           this.messageService.add({
             severity: 'success',
@@ -868,12 +862,6 @@ export default class EventDetailComponent implements OnInit {
         })
         .catch((err) => console.error('Copy to clipboard failed', err));
     }
-  }
-
-  private stripHtml(html: string | undefined): string {
-    if (!html) return '';
-    // DOMParser builds an inert document (no scripts run), so textContent is the plain text without any markup.
-    return new DOMParser().parseFromString(html, 'text/html').body.textContent ?? '';
   }
 
   rsvp(status: 'Accepted' | 'Declined'): void {

@@ -12,8 +12,14 @@ namespace SSSKL.Application.Features.Blobs.Queries.GetSocialPreview;
 internal sealed class GetSocialPreviewHandler(IBlobStorageItemRepository blobStorageItemRepository, IBlobStorageAgent blobAgent)
     : IRequestHandler<GetSocialPreviewQuery, SocialPreview>
 {
-    // Industry standard aspect ratio for Open Graph images
-    private const double TargetRatio = 1.91;
+    /// <summary>The size WhatsApp, Facebook and the like show large previews at (1.91:1).</summary>
+    internal const int Width = 1200;
+    internal const int Height = 630;
+
+    /// <summary>WhatsApp skips preview images much over 300 KB.</summary>
+    internal const int MaxBytes = 300 * 1024;
+
+    private static readonly int[] Qualities = [80, 70, 60, 50];
 
     public async Task<SocialPreview> Handle(GetSocialPreviewQuery request, CancellationToken cancellationToken)
     {
@@ -23,53 +29,29 @@ internal sealed class GetSocialPreviewHandler(IBlobStorageItemRepository blobSto
         using var stream = await blobAgent.OpenDownloadStreamAsync(image.FileName);
         using var sourceImage = await SafeImageLoader.LoadAsync(stream, cancellationToken);
 
-        var currentRatio = (double)sourceImage.Width / sourceImage.Height;
-        if (Math.Abs(currentRatio - TargetRatio) > 0.05)
+        // Centre crop to 1.91:1 and scale (up or down) to exactly 1200x630, so og:image:width/height are always right
+        sourceImage.Mutate(x => x.Resize(new ResizeOptions
         {
-            // Center crop to the target ratio
-            var newWidth = sourceImage.Width;
-            var newHeight = sourceImage.Height;
-
-            if (currentRatio > TargetRatio)
-            {
-                newWidth = Math.Max(1, (int)(sourceImage.Height * TargetRatio));
-            }
-            else
-            {
-                newHeight = Math.Max(1, (int)(sourceImage.Width / TargetRatio));
-            }
-
-            sourceImage.Mutate(x => x.Crop(new Rectangle(
-                (sourceImage.Width - newWidth) / 2,
-                (sourceImage.Height - newHeight) / 2,
-                newWidth,
-                newHeight)));
-        }
-
-        // Minimum 300px for WhatsApp, maximum 1200px for performance
-        if (sourceImage.Width > 1200)
-        {
-            sourceImage.Mutate(x => x.Resize(new ResizeOptions
-            {
-                Size = new Size(1200, 0),
-                Mode = ResizeMode.Max
-            }));
-        }
-        else if (sourceImage.Width < 300)
-        {
-            sourceImage.Mutate(x => x.Resize(new ResizeOptions
-            {
-                Size = new Size(300, 0),
-                Mode = ResizeMode.BoxPad // Upscale safely
-            }));
-        }
+            Size = new Size(Width, Height),
+            Mode = ResizeMode.Crop,
+            Position = AnchorPositionMode.Center
+        }));
+        // Previews only need the pixels; drop EXIF (camera, location) and other metadata
+        sourceImage.Metadata.ExifProfile = null;
+        sourceImage.Metadata.XmpProfile = null;
+        sourceImage.Metadata.IptcProfile = null;
 
         // The caller owns the stream on success (the controller's file result disposes it); dispose it here otherwise.
         var outputStream = new MemoryStream();
         try
         {
-            // WhatsApp is sensitive to file size (ideally < 300KB); quality 75 balances size and looks
-            await sourceImage.SaveAsJpegAsync(outputStream, new JpegEncoder { Quality = 75 }, cancellationToken);
+            // The best quality that stays under WhatsApp's limit (a busy photo can need a lower one)
+            foreach (var quality in Qualities)
+            {
+                outputStream.SetLength(0);
+                await sourceImage.SaveAsJpegAsync(outputStream, new JpegEncoder { Quality = quality }, cancellationToken);
+                if (outputStream.Length <= MaxBytes) break;
+            }
             outputStream.Position = 0;
             return new SocialPreview(outputStream, image.CreatedOn);
         }

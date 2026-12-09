@@ -53,6 +53,9 @@
           },
           {
             "/": "/orders/personal/*"
+          },
+          {
+            "/": "/api/share/events/*"
           }
         ]
       }

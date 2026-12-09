@@ -2,7 +2,7 @@ using MediatR;
 
 namespace SSSKL.Application.Features.Blobs.Queries.GetSocialPreview;
 
-/// <summary>An event image cropped to 1.91:1 and sized 300-1200px wide as JPEG, for Open Graph previews.</summary>
+/// <summary>An event image cropped and scaled to 1200x630 as a JPEG under 300 KB, for Open Graph previews.</summary>
 public sealed record GetSocialPreviewQuery(Guid Id) : IRequest<SocialPreview>;
 
 /// <summary>The JPEG preview image.</summary>
