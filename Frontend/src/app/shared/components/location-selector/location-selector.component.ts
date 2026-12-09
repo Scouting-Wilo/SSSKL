@@ -1,405 +1,315 @@
 import {
+  ChangeDetectionStrategy,
   Component,
+  DestroyRef,
+  ElementRef,
+  computed,
+  effect,
+  inject,
   input,
   output,
-  effect,
-  ElementRef,
-  viewChild,
-  AfterViewInit,
-  inject,
   signal,
-  OnDestroy,
-  CUSTOM_ELEMENTS_SCHEMA,
-  ChangeDetectionStrategy,
+  untracked,
+  viewChild,
 } from '@angular/core';
-// Triggering recompile to ensure Google Maps replacement is picked up
-import { CommonModule } from '@angular/common';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { InputTextModule } from 'primeng/inputtext';
+import { AutoCompleteModule, AutoCompleteCompleteEvent, AutoCompleteSelectEvent } from 'primeng/autocomplete';
 import { ButtonModule } from 'primeng/button';
-import { ProgressSpinnerModule } from 'primeng/progressspinner';
-import { MessageModule } from 'primeng/message';
+import { InputTextModule } from 'primeng/inputtext';
+import { Subject, catchError, of, switchMap, take } from 'rxjs';
 import { GoogleMapsService } from '../../../core/services/google-maps.service';
+import { LanguageService } from '../../../core/services/language.service';
 import { ThemeService } from '../../../core/services/theme.service';
-import { take } from 'rxjs';
+import { EventService, PlaceDto } from '../../../features/events/services/event.service';
 
+/** The chosen location: a name, with coordinates when it was picked from the search or the map. */
 export interface LocationResult {
   name: string;
-  lat: number;
-  lng: number;
+  lat: number | null;
+  lng: number | null;
 }
 
+/**
+ * The event form's location field. Search a place (the API's place search, Google Places on the server), or use
+ * the typed text as a name without a map. A chosen place gets an editable name and, when the Google Maps script
+ * loads, a map where a click or a dragged pin fine-tunes the spot.
+ */
 @Component({
   selector: 'app-location-selector',
-  standalone: true,
-  imports: [
-    CommonModule,
-    FormsModule,
-    InputTextModule,
-    ButtonModule,
-    ProgressSpinnerModule,
-    MessageModule,
-  ],
-  schemas: [CUSTOM_ELEMENTS_SCHEMA],
+  imports: [FormsModule, AutoCompleteModule, ButtonModule, InputTextModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="flex flex-col gap-3">
-      @if (loadingApi()) {
-        <div
-          class="flex items-center gap-2 p-4 bg-surface-50 dark:bg-surface-800 rounded-lg border border-dashed border-surface-200 dark:border-surface-700"
+    @if (!hasLocation()) {
+      <div class="flex flex-col gap-2">
+        <p-autocomplete
+          inputId="locationSearch"
+          [ngModel]="query()"
+          (ngModelChange)="onQueryChange($event)"
+          [suggestions]="suggestions()"
+          (completeMethod)="search($event)"
+          (onSelect)="select($event)"
+          [minQueryLength]="3"
+          [delay]="400"
+          [showEmptyMessage]="true"
+          [emptyMessage]="ls.t().location_no_places"
+          [placeholder]="ls.t().location_search_placeholder"
+          [ariaLabel]="ls.t().location_search_placeholder"
+          optionLabel="name"
+          appendTo="body"
+          class="w-full"
+          inputStyleClass="w-full"
         >
-          <p-progress-spinner strokeWidth="4" class="w-6 h-6"></p-progress-spinner>
-          <span class="text-sm text-surface-500 font-bold">Google Maps wordt geladen...</span>
-        </div>
-      } @else if (!apiLoaded()) {
-        <!-- Fallback UI -->
-        <div
-          class="flex flex-col gap-3 p-4 bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-900/30 rounded-lg"
-        >
-          <div
-            class="flex items-center gap-2 text-orange-700 dark:text-orange-400 font-medium text-sm"
-          >
-            <i class="pi pi-exclamation-triangle"></i>
-            <span
-              >Google Maps kon niet worden geladen (ontbrekende API-sleutel). Voer de locatie
-              handmatig in.</span
-            >
-          </div>
+          <ng-template #item let-place>
+            <div class="flex items-start gap-2 py-1">
+              <i class="pi pi-map-marker text-primary-500 mt-1" aria-hidden="true"></i>
+              <div class="flex flex-col min-w-0">
+                <span class="font-medium truncate">{{ place.name }}</span>
+                @if (place.address) {
+                  <span class="text-sm text-surface-500 truncate">{{ place.address }}</span>
+                }
+              </div>
+            </div>
+          </ng-template>
+        </p-autocomplete>
+        @if (typedText(); as typed) {
+          <p-button
+            [label]="ls.translate('location_use_typed', { name: typed })"
+            icon="pi pi-pencil"
+            [text]="true"
+            size="small"
+            class="self-start"
+            (onClick)="useTyped()"
+          />
+        }
+        <small class="text-surface-500">{{ ls.t().location_search_hint }}</small>
+      </div>
+    } @else {
+      <div class="flex flex-col gap-3">
+        <div class="flex flex-col gap-2">
+          <label for="locationName" class="text-sm font-medium">{{ ls.t().location_name }}</label>
           <div class="flex gap-2">
             <input
               pInputText
-              [(ngModel)]="manualLocationName"
-              (ngModelChange)="onManualLocationChange()"
-              [placeholder]="'Voer locatienaam in...'"
+              id="locationName"
               class="w-full"
+              maxlength="200"
+              [ngModel]="name()"
+              (ngModelChange)="rename($event)"
+            />
+            <p-button
+              [label]="ls.t().location_other"
+              icon="pi pi-times"
+              severity="secondary"
+              [outlined]="true"
+              (onClick)="clear()"
             />
           </div>
+          @if (address(); as address) {
+            <small class="text-surface-500">{{ address }}</small>
+          }
         </div>
-      } @else {
-        <!-- Google Maps UI -->
-        <div
-          class="flex flex-col gap-3"
-          (keydown.enter)="$event.preventDefault(); $event.stopPropagation()"
-        >
-          <div class="relative flex-grow gmp-autocomplete-container">
-            <gmp-place-autocomplete
-              #autocompleteElement
-              class="w-full"
-              (gmp-select)="handlePlaceSelect($event)"
-            ></gmp-place-autocomplete>
-          </div>
-
+        @if (showsMap()) {
           <div
-            class="relative w-full h-[350px] rounded-lg overflow-hidden border border-surface-200 dark:border-surface-700 shadow-sm"
+            class="relative w-full h-[300px] rounded-lg overflow-hidden border border-surface-200 dark:border-surface-700 shadow-sm"
           >
             <div #mapContainer class="w-full h-full z-0"></div>
           </div>
-
-          @if (selectedLocationName()) {
-            <div
-              class="flex items-center gap-2 p-2 bg-primary-50 dark:bg-primary-900/20 text-primary-700 dark:text-primary-300 rounded-md text-sm font-medium border border-primary-100 dark:border-primary-900/30"
-            >
-              <i class="pi pi-map-marker"></i>
-              <span class="truncate">{{ selectedLocationName() }}</span>
-              <button
-                type="button"
-                class="ml-auto pi pi-times hover:text-primary-900"
-                (click)="clearSelection()"
-              ></button>
-            </div>
-          }
-        </div>
-      }
-    </div>
+          <small class="text-surface-500">{{ ls.t().location_map_hint }}</small>
+        }
+      </div>
+    }
   `,
-  changeDetection: ChangeDetectionStrategy.Eager,
   styles: [
     `
       :host {
         display: block;
       }
-      .gmp-autocomplete-container {
-        --gmpx-border-radius: 8px;
-        --gmpx-font-family: inherit;
-      }
-      gmp-place-autocomplete::part(input) {
-        width: 100%;
-        padding: 0.75rem 1rem;
-        border: 1px solid var(--p-surface-200);
-        border-radius: 8px;
-        font-size: 1rem;
-        background: var(--p-surface-0);
-        color: var(--p-surface-900);
-      }
-      .dark gmp-place-autocomplete::part(input) {
-        background: var(--p-surface-800);
-        border-color: var(--p-surface-700);
-        color: var(--p-surface-0);
-      }
     `,
   ],
 })
-export class LocationSelectorComponent implements AfterViewInit, OnDestroy {
+export class LocationSelectorComponent {
+  private readonly eventService = inject(EventService);
   private readonly googleMapsService = inject(GoogleMapsService);
   private readonly themeService = inject(ThemeService);
+  readonly ls = inject(LanguageService);
 
-  // Inputs
-  initialLatitude = input<number | undefined>();
-  initialLongitude = input<number | undefined>();
-  initialName = input<string | undefined>();
+  initialLatitude = input<number | null | undefined>();
+  initialLongitude = input<number | null | undefined>();
+  initialName = input<string | null | undefined>();
 
-  // Outputs
   locationChanged = output<LocationResult | null>();
 
-  // Template refs
-  mapContainer = viewChild<ElementRef>('mapContainer');
-  autocompleteElement = viewChild<ElementRef>('autocompleteElement');
+  /** The search box: typed text, or the picked place while PrimeNG shows it. */
+  readonly query = signal<string | PlaceDto>('');
+  readonly suggestions = signal<PlaceDto[]>([]);
+  readonly name = signal('');
+  readonly address = signal<string | null>(null);
+  readonly lat = signal<number | null>(null);
+  readonly lng = signal<number | null>(null);
+  readonly mapsLoaded = signal(false);
 
-  // State
-  apiLoaded = signal<boolean>(false);
-  loadingApi = signal<boolean>(true);
-  searchQuery = '';
-  manualLocationName = '';
-  selectedLocationName = signal<string | undefined>(undefined);
+  readonly hasLocation = computed(() => this.name().trim().length > 0 || this.lat() !== null);
+  readonly showsMap = computed(() => this.mapsLoaded() && this.lat() !== null && this.lng() !== null);
+  readonly typedText = computed(() => {
+    const query = this.query();
+    return typeof query === 'string' ? query.trim() : '';
+  });
 
+  private readonly mapContainer = viewChild<ElementRef<HTMLElement>>('mapContainer');
+  private readonly searches = new Subject<string>();
+  private initialised = false;
   private map?: google.maps.Map;
+  private mapElement?: HTMLElement;
+  private mapDark?: boolean;
   private marker?: any; // google.maps.marker.AdvancedMarkerElement
-  private autocompleteListener?: google.maps.MapsEventListener;
 
   constructor() {
-    // Sync initial name with signal
-    effect(() => {
-      const name = this.initialName();
-      if (name && !this.selectedLocationName()) {
-        this.selectedLocationName.set(name);
-        this.manualLocationName = name;
-      }
-    });
+    this.searches
+      .pipe(
+        switchMap((query) => this.eventService.searchPlaces(query).pipe(catchError(() => of([])))),
+        takeUntilDestroyed(inject(DestroyRef)),
+      )
+      .subscribe((places) => this.suggestions.set(places));
 
-    // Handle map updates when API is loaded OR theme changes
-    effect(() => {
-      const apiLoaded = this.apiLoaded();
-      const container = this.mapContainer()?.nativeElement;
-      // Read only to track it: the map is re-initialised in the new theme.
-      this.themeService.isDark();
-
-      if (apiLoaded && container) {
-        this.initMap();
-      }
-    });
-
-    // React to initial coordinate changes (e.g. when loading an existing event)
-    effect(() => {
-      const lat = this.sanitizeCoordinate(this.initialLatitude());
-      const lng = this.sanitizeCoordinate(this.initialLongitude());
-      const name = this.initialName();
-
-      if (this.map && lat && lng) {
-        void this.updateMarker(lat, lng, name || '');
-        this.map.setCenter({ lat, lng });
-      }
-    });
-
-    // Handle theme updates for non-map elements
-    effect(() => {
-      const isDark = this.themeService.isDark();
-
-      // Update Autocomplete component color scheme
-      const el = this.autocompleteElement()?.nativeElement as any;
-      if (el) {
-        el.setAttribute('color-scheme', isDark ? 'dark' : 'light');
-      }
-    });
-  }
-
-  ngAfterViewInit() {
     this.googleMapsService
       .load()
       .pipe(take(1))
-      .subscribe((loaded) => {
-        this.apiLoaded.set(loaded);
-        this.loadingApi.set(false);
+      .subscribe((loaded) => this.mapsLoaded.set(loaded));
+
+    // The event's location, once it has loaded (an edited event); later input changes are our own emits.
+    effect(() => {
+      const name = this.initialName() ?? '';
+      const lat = sanitizeCoordinate(this.initialLatitude());
+      const lng = sanitizeCoordinate(this.initialLongitude());
+      if (this.initialised || (!name && (lat === null || lng === null))) return;
+      untracked(() => {
+        this.initialised = true;
+        this.name.set(name);
+        const hasPoint = lat !== null && lng !== null;
+        this.lat.set(hasPoint ? lat : null);
+        this.lng.set(hasPoint ? lng : null);
       });
-  }
+    });
 
-  ngOnDestroy() {
-    // Clean up autocomplete listener if needed
-    const el = this.autocompleteElement()?.nativeElement as any;
-    if (el) {
-      el.removeEventListener('gmp-select', this.handlePlaceSelect);
-    }
-  }
-
-  private initMap() {
-    const container = this.mapContainer()?.nativeElement;
-    if (!container) return;
-
-    // Reset previous map state if re-initializing
-    if (this.map) {
-      this.marker = null; // Map recreation will handle new marker
-      container.innerHTML = ''; // Clear container
-    }
-
-    const isDark = this.themeService.isDark();
-    this.googleMapsService
-      .getMapId()
-      .pipe(take(1))
-      .subscribe((mapId) => {
-        // Use setTimeout to ensure container has dimensions
-        setTimeout(() => {
-          const lat = this.sanitizeCoordinate(this.initialLatitude()) || 52.0907;
-          const lng = this.sanitizeCoordinate(this.initialLongitude()) || 5.1214;
-          const zoom = this.initialLatitude() ? 15 : 7;
-
-          const mapOptions: any = {
-            center: { lat, lng },
-            zoom: zoom,
-            mapId: mapId,
-            colorScheme: isDark
-              ? (google.maps as any).ColorScheme.DARK
-              : (google.maps as any).ColorScheme.LIGHT,
-            mapTypeControl: false,
-            streetViewControl: false,
-            fullscreenControl: false,
-          };
-
-          // Only apply inline styles if no Map ID is provided, to avoid API warnings
-          if (!mapId) {
-            mapOptions.styles = [
-              { featureType: 'poi', elementType: 'labels', stylers: [{ visibility: 'off' }] },
-            ];
-          }
-
-          this.map = new google.maps.Map(container, mapOptions);
-
-          if (this.initialLatitude() && this.initialLongitude()) {
-            void this.updateMarker(lat, lng, this.initialName() || '');
-          }
-
-          this.map.addListener('click', (e: google.maps.MapMouseEvent) => {
-            if (e.latLng) {
-              this.handleMapClick(e.latLng.lat(), e.latLng.lng());
-            }
-          });
-        }, 50);
-      });
-  }
-
-  private initAutocomplete() {
-    // No longer needed as we use template binding (gmp-select)
-  }
-
-  public async handlePlaceSelect(event: any) {
-    const placePrediction = (event as any).placePrediction;
-    if (!placePrediction) {
-      return;
-    }
-
-    try {
-      const place = await (placePrediction as any).toPlace();
-
-      // We must explicitly fetch the fields we need in the new Places API
-      await (place as any).fetchFields({
-        fields: ['location', 'displayName', 'formattedAddress'],
-      });
-
-      if (place?.location) {
-        const lat = place.location.lat();
-        const lng = place.location.lng();
-        const name = (place as any).displayName || (place as any).formattedAddress || '';
-        this.updateSelection(lat, lng, name);
-        this.map?.setCenter({ lat, lng });
-        this.map?.setZoom(17);
-      } else {
-        console.warn('Place still has no location after fetchFields:', place);
+    effect(() => {
+      const container = this.mapContainer()?.nativeElement;
+      const lat = this.lat();
+      const lng = this.lng();
+      const dark = this.themeService.isDark();
+      if (container && lat !== null && lng !== null) {
+        untracked(() => this.showOnMap(container, lat, lng, dark));
       }
-    } catch (error) {
-      console.error('Error fetching place details:', error);
-    }
-  }
-
-  private handleMapClick(lat: number, lng: number) {
-    // Reverse geocode
-    const geocoder = new google.maps.Geocoder();
-    const fallbackName = `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
-    geocoder
-      .geocode({ location: { lat, lng } })
-      .then(({ results }) => {
-        this.updateSelection(lat, lng, results?.[0]?.formatted_address ?? fallbackName);
-      })
-      .catch(() => {
-        // The promise rejects for any non-OK status (e.g. ZERO_RESULTS).
-        this.updateSelection(lat, lng, fallbackName);
-      });
-  }
-
-  private updateSelection(lat: number, lng: number, name: string) {
-    void this.updateMarker(lat, lng, name);
-    this.selectedLocationName.set(name);
-    this.locationChanged.emit({ name, lat, lng });
-  }
-
-  private async updateMarker(lat: number, lng: number, name: string) {
-    if (!this.map) return;
-
-    const markerLib = (await google.maps.importLibrary('marker')) as any;
-    const AdvancedMarkerElement = markerLib.AdvancedMarkerElement;
-
-    if (this.marker) {
-      this.marker.position = { lat, lng };
-    } else {
-      this.marker = new AdvancedMarkerElement({
-        position: { lat, lng },
-        map: this.map,
-        gmpDraggable: true,
-        title: name,
-      });
-
-      this.marker.addListener('dragend', () => {
-        const pos = this.marker?.position;
-        if (pos) {
-          // AdvancedMarker position can be LatLng or LatLngLiteral
-          const lat = typeof pos.lat === 'function' ? pos.lat() : pos.lat;
-          const lng = typeof pos.lng === 'function' ? pos.lng() : pos.lng;
-          this.handleMapClick(lat, lng);
-        }
-      });
-    }
-  }
-
-  onManualLocationChange() {
-    this.locationChanged.emit({
-      name: this.manualLocationName,
-      lat: 0,
-      lng: 0,
     });
   }
 
-  clearSelection() {
-    if (this.marker) {
-      this.marker.map = null;
-      this.marker = undefined;
-    }
-    this.selectedLocationName.set(undefined);
-    this.searchQuery = '';
-    this.manualLocationName = '';
-    this.locationChanged.emit(null);
+  onQueryChange(value: string | PlaceDto): void {
+    this.query.set(value ?? '');
   }
 
-  private sanitizeCoordinate(coord: number | undefined): number | undefined {
-    if (coord === undefined || coord === null || Number.isNaN(coord)) return undefined;
-    if (coord === 0) return 0;
-
-    // Standard coordinates are between -180 and 180
-    if (Math.abs(coord) <= 180) return coord;
-
-    // If coordinate is ridiculously large, it was likely mangled by locale issues (dot vs comma)
-    // We attempt to "heal" it by scaling it down
-    let fixed = coord;
-    while (Math.abs(fixed) > 180) {
-      fixed /= 10;
-    }
-
-    console.warn(`Sanitized coordinate from ${coord} to ${fixed}`);
-    return fixed;
+  search(event: AutoCompleteCompleteEvent): void {
+    this.searches.next(event.query.trim());
   }
+
+  select(event: AutoCompleteSelectEvent): void {
+    const place = event.value as PlaceDto;
+    this.set(place.name, place.address ?? null, place.latitude, place.longitude);
+  }
+
+  /** The typed text as the location's name, without a place on the map. */
+  useTyped(): void {
+    const typed = this.typedText();
+    if (typed) this.set(typed, null, null, null);
+  }
+
+  rename(name: string): void {
+    this.name.set(name);
+    this.emit();
+  }
+
+  clear(): void {
+    this.set('', null, null, null);
+  }
+
+  private set(name: string, address: string | null, lat: number | null, lng: number | null): void {
+    this.initialised = true;
+    this.name.set(name);
+    this.address.set(address);
+    this.lat.set(lat);
+    this.lng.set(lng);
+    this.query.set('');
+    this.suggestions.set([]);
+    this.emit();
+  }
+
+  private emit(): void {
+    const name = this.name().trim();
+    const lat = this.lat();
+    const lng = this.lng();
+    this.locationChanged.emit(name || lat !== null ? { name, lat, lng } : null);
+  }
+
+  /** A click or a dragged pin moves the spot; the name stays what the user chose. */
+  private moveTo(lat: number, lng: number): void {
+    this.lat.set(lat);
+    this.lng.set(lng);
+    this.emit();
+  }
+
+  private showOnMap(container: HTMLElement, lat: number, lng: number, dark: boolean): void {
+    if (this.map && this.mapElement === container && this.mapDark === dark) {
+      this.map.setCenter({ lat, lng });
+      if (this.marker) this.marker.position = { lat, lng };
+      return;
+    }
+    // A new container (the map was hidden) or another theme (colorScheme is fixed at creation): a new map.
+    this.mapElement = container;
+    this.mapDark = dark;
+    this.marker = undefined;
+    container.innerHTML = '';
+    this.googleMapsService
+      .getMapId()
+      .pipe(take(1))
+      .subscribe(async (mapId) => {
+        const options: any = {
+          center: { lat, lng },
+          zoom: 16,
+          mapId,
+          colorScheme: dark
+            ? (google.maps as any).ColorScheme.DARK
+            : (google.maps as any).ColorScheme.LIGHT,
+          mapTypeControl: false,
+          streetViewControl: false,
+          fullscreenControl: false,
+        };
+        this.map = new google.maps.Map(container, options);
+        this.map.addListener('click', (e: google.maps.MapMouseEvent) => {
+          if (e.latLng) this.moveTo(e.latLng.lat(), e.latLng.lng());
+        });
+
+        const markerLib = (await google.maps.importLibrary('marker')) as any;
+        const marker = new markerLib.AdvancedMarkerElement({
+          position: { lat: this.lat() ?? lat, lng: this.lng() ?? lng },
+          map: this.map,
+          gmpDraggable: true,
+          title: this.name(),
+        });
+        marker.addListener('dragend', () => {
+          const position = marker.position;
+          if (!position) return;
+          const markerLat = typeof position.lat === 'function' ? position.lat() : position.lat;
+          const markerLng = typeof position.lng === 'function' ? position.lng() : position.lng;
+          this.moveTo(markerLat, markerLng);
+        });
+        this.marker = marker;
+      });
+  }
+}
+
+/** Coordinates mangled by locale issues (a lost decimal point) are scaled back into range. */
+export function sanitizeCoordinate(coord: number | null | undefined): number | null {
+  if (coord === undefined || coord === null || Number.isNaN(coord)) return null;
+  let fixed = coord;
+  while (Math.abs(fixed) > 180) fixed /= 10;
+  return fixed;
 }

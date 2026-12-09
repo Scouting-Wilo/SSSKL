@@ -39,6 +39,8 @@ namespace SSSKL.Mobile.Infrastructure.Serialization;
 [JsonSerializable(typeof(Page<EventItem>))]
 [JsonSerializable(typeof(EventItem))]
 [JsonSerializable(typeof(EventRsvp))]
+[JsonSerializable(typeof(List<PlaceResult>))]
+[JsonSerializable(typeof(List<RoleItem>))]
 [JsonSerializable(typeof(Page<QuoteItem>))]
 [JsonSerializable(typeof(QuoteItem))]
 [JsonSerializable(typeof(List<Reaction>))]

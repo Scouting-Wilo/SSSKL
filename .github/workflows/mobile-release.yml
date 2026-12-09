@@ -129,11 +129,15 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          # Google Maps SDK key for the event maps (optional: without it the app shows no map, see docs/mobile-release.md).
+          # It ends up in the app's manifest anyway, so passing it on the command line is fine.
+          GOOGLE_MAPS_ANDROID_API_KEY: ${{ secrets.GOOGLE_MAPS_ANDROID_API_KEY }}
           VERSION: ${{ needs.version.outputs.version }}
           BUILD_NUMBER: ${{ needs.meta.outputs.build_number }}
         # env: makes MSBuild read the passwords from the environment, so they stay out of the command line.
         # Add -p:SssklAndroidAot=false here if a Native AOT build misbehaves (still experimental on Android).
         run: >
+          [ -n "$GOOGLE_MAPS_ANDROID_API_KEY" ] || echo "::warning::Secret GOOGLE_MAPS_ANDROID_API_KEY is missing: the Android app shows no event maps";
           dotnet publish Mobile/SSSKL.Mobile -f net11.0-android -c Release
           -p:SssklTargetFrameworks=net11.0-android
           -p:Version="$VERSION" -p:ApplicationVersion="$BUILD_NUMBER"
@@ -143,6 +147,7 @@ jobs:
           -p:AndroidSigningKeyAlias="$ANDROID_KEY_ALIAS"
           -p:AndroidSigningStorePass=env:ANDROID_KEYSTORE_PASSWORD
           -p:AndroidSigningKeyPass=env:ANDROID_KEY_PASSWORD
+          -p:SssklGoogleMapsAndroidKey="$GOOGLE_MAPS_ANDROID_API_KEY"
           -o "$RUNNER_TEMP/publish"
 
       - name: Collect .aab

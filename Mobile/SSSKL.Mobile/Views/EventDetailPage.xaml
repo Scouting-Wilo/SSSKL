@@ -64,10 +64,19 @@
                                             <Label Text="{x:Static loc:Texts.Location}" Style="{StaticResource FieldLabel}" />
                                             <Label Text="{Binding LocationName}"
                                                    TextColor="{AppThemeBinding Light={StaticResource HeadingLight}, Dark={StaticResource HeadingDark}}" />
-                                            <Button Text="{x:Static loc:Texts.OpenInMaps}" Command="{Binding OpenMapsCommand}" IsVisible="{Binding CanOpenMaps}"
-                                                    Style="{StaticResource SecondaryButton}" HorizontalOptions="Start" />
                                         </VerticalStackLayout>
                                     </Grid>
+                                    <!-- Only bound while the phone can show maps (ShowsMap), so Android builds without a Maps key never create one. -->
+                                    <Border IsVisible="{Binding ShowsMap}" HeightRequest="180" Padding="0" StrokeThickness="1" StrokeShape="RoundRectangle 12"
+                                            Stroke="{AppThemeBinding Light={StaticResource BorderLight}, Dark={StaticResource BorderDark}}"
+                                            BackgroundColor="{AppThemeBinding Light={StaticResource SunkenLight}, Dark={StaticResource SunkenDark}}"
+                                            SemanticProperties.Description="{Binding MapDescription}">
+                                        <controls:PlaceMapView Place="{Binding Place}" Command="{Binding OpenMapsCommand}" />
+                                    </Border>
+                                    <HorizontalStackLayout Spacing="8" IsVisible="{Binding CanOpenMaps}">
+                                        <Button Text="{x:Static loc:Texts.OpenInMaps}" Command="{Binding OpenMapsCommand}" Style="{StaticResource SecondaryButton}" />
+                                        <Button Text="{x:Static loc:Texts.Directions}" Command="{Binding DirectionsCommand}" Style="{StaticResource SecondaryButton}" />
+                                    </HorizontalStackLayout>
 
                                     <!-- Who may come -->
                                     <Label IsVisible="{Binding HasRequiredRoles}" Style="{StaticResource Muted}" FontSize="{StaticResource FontSizeFootnote}">

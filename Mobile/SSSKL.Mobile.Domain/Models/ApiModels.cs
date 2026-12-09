@@ -212,6 +212,30 @@ public sealed record EventItem
 
 public sealed record EventMember(string UserId, string UserName, string? ProfilePictureUrl);
 
+/// <summary>A new or changed event, as the event form sends it (EventCreateDto, multipart form). Times are UTC.</summary>
+public sealed record EventSave
+{
+    public string Title { get; init; } = "";
+    /// <summary>HTML, like the SPA's editor writes.</summary>
+    public string Description { get; init; } = "";
+    public DateTime StartDateTime { get; init; }
+    public DateTime EndDateTime { get; init; }
+    public DateTime? ResponseDeadline { get; init; }
+    public int? MaxAttendees { get; init; }
+    public string? LocationName { get; init; }
+    public double? Latitude { get; init; }
+    public double? Longitude { get; init; }
+    public IReadOnlyList<string> RequiredRoles { get; init; } = [];
+    /// <summary>Every organiser, the creator included (the API keeps the organisers when the list is left out).</summary>
+    public IReadOnlyList<string> OrganiserIds { get; init; } = [];
+}
+
+/// <summary>A place from the event form's location search (PlaceDto).</summary>
+public sealed record PlaceResult(string Name, string? Address, double Latitude, double Longitude);
+
+/// <summary>A role (RoleDto), e.g. to limit who may come to an event.</summary>
+public sealed record RoleItem(string Id, string Name);
+
 /// <summary>The API's EventResponseStatus values (sent as strings).</summary>
 public static class EventResponse
 {

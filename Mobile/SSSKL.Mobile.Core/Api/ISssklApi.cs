@@ -97,6 +97,14 @@ public interface ISssklApi
     Task RespondToEventAsync(Guid id, string status, CancellationToken cancellationToken = default);
     Task UpdateEventImageAsync(Guid id, Base64FileUpload image, CancellationToken cancellationToken = default);
     Task DeleteEventAsync(Guid id, CancellationToken cancellationToken = default);
+    /// <summary>Creates an event (members and admins) and returns it.</summary>
+    Task<EventItem> CreateEventAsync(EventSave save, CancellationToken cancellationToken = default);
+    /// <summary>Changes an event (its organisers and admins).</summary>
+    Task UpdateEventAsync(Guid id, EventSave save, CancellationToken cancellationToken = default);
+    /// <summary>The event form's location search; empty below 3 characters or without a search key on the server.</summary>
+    Task<IReadOnlyList<PlaceResult>> SearchPlacesAsync(string query, CancellationToken cancellationToken = default);
+    /// <summary>The roles an event can be limited to (without the protected ones).</summary>
+    Task<IReadOnlyList<RoleItem>> GetRolesAsync(CancellationToken cancellationToken = default);
 
     Task<Page<QuoteItem>> GetQuotesAsync(int skip, int take, CancellationToken cancellationToken = default);
     Task<QuoteItem> GetQuoteAsync(Guid id, CancellationToken cancellationToken = default);

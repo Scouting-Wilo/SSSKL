@@ -229,6 +229,28 @@ public sealed class SssklApiClient(HttpClient httpClient) : ISssklApi
         await EnsureSuccessAsync(response, cancellationToken);
     }
 
+    public async Task<EventItem> CreateEventAsync(EventSave save, CancellationToken cancellationToken = default)
+    {
+        using var content = EventForm.Create(save);
+        using var response = await httpClient.PostAsync("api/v1/Events", content, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync(ApiJsonContext.Default.EventItem, cancellationToken)
+               ?? throw new ApiException(response.StatusCode, "Empty response");
+    }
+
+    public async Task UpdateEventAsync(Guid id, EventSave save, CancellationToken cancellationToken = default)
+    {
+        using var content = EventForm.Create(save);
+        using var response = await httpClient.PutAsync($"api/v1/Events/{id}", content, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<PlaceResult>> SearchPlacesAsync(string query, CancellationToken cancellationToken = default) =>
+        await GetAsync($"api/v1/Events/places?query={Uri.EscapeDataString(query)}", ApiJsonContext.Default.ListPlaceResult, cancellationToken);
+
+    public async Task<IReadOnlyList<RoleItem>> GetRolesAsync(CancellationToken cancellationToken = default) =>
+        await GetAsync("api/v1/Roles", ApiJsonContext.Default.ListRoleItem, cancellationToken);
+
     public Task<Page<QuoteItem>> GetQuotesAsync(int skip, int take, CancellationToken cancellationToken = default) =>
         GetAsync($"api/v1/Quote?skip={skip}&take={take}", ApiJsonContext.Default.PageQuoteItem, cancellationToken);
 

@@ -4,6 +4,14 @@ import { from, Observable, switchMap } from 'rxjs';
 import { CalendarFeedDto, EventDto, EventResponseStatus, PaginationObject } from '../../../core/models/event.model';
 import { fileToBase64 } from '../../../shared/utils/file-to-base64';
 
+/** A place from the event form's location search (the API's PlaceDto). */
+export interface PlaceDto {
+  name: string;
+  address?: string | null;
+  latitude: number;
+  longitude: number;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -26,6 +34,11 @@ export class EventService {
   /** The API path of the event's .ics file ("add to calendar"); it needs no sign-in. */
   calendarPath(id: string): string {
     return `${this.apiUrl}/${id}/calendar`;
+  }
+
+  /** The location search of the event form (Google Places on the server); empty below 3 characters. */
+  searchPlaces(query: string): Observable<PlaceDto[]> {
+    return this.http.get<PlaceDto[]>(`${this.apiUrl}/places`, { params: { query } });
   }
 
   getEvent(id: string): Observable<EventDto> {

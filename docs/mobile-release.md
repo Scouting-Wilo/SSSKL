@@ -68,6 +68,11 @@ Settings → Environments. Restrict every environment to tags matching `v*` (*De
 
 Push notifications (see [push-notifications.md](push-notifications.md)): repository secret `GOOGLE_SERVICES_JSON` (Firebase's `google-services.json`) is written into the Android build that goes to internal testing and production; the release fails without it. The iOS build always carries the push entitlement (see the App ID above).
 
+Event maps: the event page shows a small map of the event's location (MapKit on iOS, no key needed; the Google Maps SDK on Android). Android needs repository secret `GOOGLE_MAPS_ANDROID_API_KEY`; without it the release only warns, and the app still offers "Bekijk op kaart" and "Route plannen" in the phone's maps app but shows no map. To create the key, in the Google Cloud project of the site's `GoogleMapsApiKey`:
+1. Enable **Maps SDK for Android** (free for mobile map loads).
+2. Create an API key, restrict its API to Maps SDK for Android and its application to *Android apps*: package `nl.scoutingwilo.ssskl` with the SHA-1 of the Play app signing key (Play Console → Test and release → App integrity) and of the upload key (`keytool -list -v -keystore ssskl-upload.keystore`; the Obtainium `.apk` and local release builds are signed with it).
+3. Save it as the `GOOGLE_MAPS_ANDROID_API_KEY` repository secret. For a local build with a map: `-p:SssklGoogleMapsAndroidKey=<key>` (add your debug keystore's SHA-1 to the key, or use an unrestricted test key).
+
 Optional repository variable: `ANDROID_PRODUCTION_ROLLOUT`, for example `0.2` for a staged rollout to 20% of users. Without it, the release goes to everyone. `SENTRY_AUTH_TOKEN` is already a repository secret.
 
 ## Obtainium
