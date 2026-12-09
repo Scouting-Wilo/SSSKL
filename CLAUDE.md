@@ -177,6 +177,7 @@ Release builds default to `https://ssskl.scoutingwilo.nl`.
 - `.github/workflows/mobile-release.yml` runs on the same `vX.Y.Z` tag as the API. It builds and signs each app once, then moves that build through approval-gated environments: TestFlight → App Store and Play internal testing → production. Pre-release tags stop after testing.
 - Only after the Play production deployment is approved and succeeds, `android-github` attaches the signed universal `.apk` to the tag's GitHub release (`SSSKL-X.Y.Z.apk`) for Obtainium. Pre-release tags and a rejected production deployment publish no `.apk`.
 - The uploads use fastlane (`Mobile/Gemfile`, `Mobile/fastlane/Fastfile`).
+- "What's new" in both stores (and TestFlight) comes from the tag's GitHub Release notes, read by each lane when it runs and turned into plain text by `Mobile/fastlane/release_notes.rb` (tests: `ruby Mobile/fastlane/test/release_notes_test.rb`); the tag message is the fallback.
 - The display version is the tag's numbers (`ApplicationDisplayVersion` = `_SssklNumericVersion`). The build number is run number + 1000 (`-p:ApplicationVersion`).
 - iOS jobs run on the `xcode-27` runner image with Xcode 27.2; it has no .NET 11, so `setup-dotnet` installs it.
 - Setup, secrets and maintenance are in `docs/mobile-release.md`.
