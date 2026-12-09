@@ -17,6 +17,8 @@ public sealed record CurrentUser
     public string? ProfilePictureUrl { get; init; }
     public string? Description { get; init; }
     public IReadOnlyList<string> Roles { get; init; } = [];
+    /// <summary>An admin without 2FA or a passkey: admin pages refuse them (older APIs leave it out: false).</summary>
+    public bool SecondFactorRequired { get; init; }
 
     public string DisplayName => string.IsNullOrWhiteSpace(FullName) ? UserName : FullName;
     public bool IsInRole(string role) => Roles.Contains(role, StringComparer.Ordinal);

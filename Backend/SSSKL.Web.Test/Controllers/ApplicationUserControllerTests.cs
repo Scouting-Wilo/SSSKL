@@ -4,6 +4,8 @@ using FluentAssertions;
 using MediatR;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
@@ -21,6 +23,7 @@ using SSSKL.Application.Features.Users.Stats;
 using SSSKL.Contracts.Dto.Api.v1;
 using SSSKL.Domain.Exceptions;
 using SSSKL.Web.Controllers.v1;
+using SSSKL.Web.Registrations;
 
 namespace SSSKL.Web.Test.Controllers;
 
@@ -118,6 +121,12 @@ public class ApplicationUserControllerTests
         result.Result.Should().BeOfType<OkObjectResult>().Which.Value.Should().BeSameAs(dto);
     }
 
+    // The rule switched off never reads the user store; its own behaviour is covered by AdminSecondFactorIntegrationTests.
+    private static AdminSecondFactor SecondFactorOff() => new(
+        null!,
+        new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Security:RequireAdminSecondFactor"] = "false" }).Build(),
+        Substitute.For<IHostEnvironment>());
+
     [TestMethod]
     public async Task GetCurrent_WhenAuthenticated_ReturnsOkWithUser()
     {
@@ -125,15 +134,16 @@ public class ApplicationUserControllerTests
         var dto = Detailed("me-id", "me");
         _sender.Send(new GetUserDetailsQuery(UserReference.ByUsername("me")), Arg.Any<CancellationToken>()).Returns(dto);
 
-        var result = await _sut.GetCurrent();
+        var result = await _sut.GetCurrent(SecondFactorOff());
 
         result.Result.Should().BeOfType<OkObjectResult>().Which.Value.Should().BeSameAs(dto);
+        dto.SecondFactorRequired.Should().BeFalse();
     }
 
     [TestMethod]
     public async Task GetCurrent_WhenUnauthenticated_ReturnsUnauthorized()
     {
-        var result = await _sut.GetCurrent();
+        var result = await _sut.GetCurrent(SecondFactorOff());
 
         result.Result.Should().BeOfType<UnauthorizedResult>();
     }

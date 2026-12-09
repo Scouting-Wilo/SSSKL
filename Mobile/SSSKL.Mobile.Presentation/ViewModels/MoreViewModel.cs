@@ -47,6 +47,10 @@ public sealed partial class MoreViewModel(
     [ObservableProperty]
     public partial bool IsSaldoNegative { get; set; }
 
+    /// <summary>An admin without 2FA or a passkey: shows the banner that leads to the security settings.</summary>
+    [ObservableProperty]
+    public partial bool SecondFactorRequired { get; set; }
+
     public bool HasPicture => PictureUrl is not null;
 
     /// <summary>
@@ -93,6 +97,9 @@ public sealed partial class MoreViewModel(
     private Task OpenAsync(MenuEntry entry) => navigator.OpenAsync(entry.Path);
 
     [RelayCommand]
+    private Task OpenSecuritySettingsAsync() => navigator.OpenAsync(SettingsViewModel.SecurityPath);
+
+    [RelayCommand]
     private Task OpenProfileAsync() => navigator.OpenProfileAsync();
 
     [RelayCommand]
@@ -111,6 +118,7 @@ public sealed partial class MoreViewModel(
         PictureUrl = endpoints.ResolveApiUrl(user.ProfilePictureUrl);
         Saldo = user.Saldo.ToString("C", Dutch);
         IsSaldoNegative = user.Saldo < 0;
+        SecondFactorRequired = user.SecondFactorRequired;
 
         var sections = MoreMenu.Build(user, _canAccessQuotes);
         // Only replace the list when it changed, so the page doesn't flicker on every visit.
