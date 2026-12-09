@@ -66,7 +66,7 @@ public class GooglePlaceSearchTests : RepositoryTest
         var handler = new StubHandler(async request =>
         {
             _requests.Add(request);
-            _bodies.Add(await request.Content!.ReadAsStringAsync());
+            _bodies.Add(await request.Content!.ReadAsStringAsync(TestContext.CancellationToken));
             return new HttpResponseMessage(_status) { Content = new StringContent(_body, Encoding.UTF8, "application/json") };
         });
         _http?.Dispose();
