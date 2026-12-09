@@ -15,7 +15,9 @@ namespace SSSKL.Mobile.Presentation.ViewModels;
 
 /// <summary>
 /// Native point of sale for a member's own phone: pick products and people (yourself preselected),
-/// an amount and optionally split the cost. Same rules as Frontend features/pos.
+/// an amount and optionally split the cost. Same rules as Frontend features/pos. On a kiosk account (a shared
+/// tablet at the bar) it clears the selection for the next person after a minute without a touch, and shows the
+/// live display as a screensaver after two (<see cref="Activate"/>, <see cref="NoteActivity"/>).
 /// </summary>
 public sealed partial class PosViewModel(
     ISssklApi api,
@@ -25,8 +27,15 @@ public sealed partial class PosViewModel(
     IHaptics haptics,
     AppEndpoints endpoints,
     TimeProvider time,
+    IAppNavigator navigator,
     ILogger<PosViewModel> logger) : ObservableObject
 {
+    /// <summary>On a kiosk account, the selection is cleared after this long without a touch.</summary>
+    public static readonly TimeSpan KioskResetAfter = TimeSpan.FromSeconds(60);
+
+    /// <summary>On a kiosk account, the live display takes over as a screensaver after this long without a touch.</summary>
+    public static readonly TimeSpan KioskScreensaverAfter = TimeSpan.FromMinutes(2);
+
     /// <summary>How long the "order placed" confirmation stays in the pay panel.</summary>
     public static readonly TimeSpan OrderPlacedDuration = TimeSpan.FromSeconds(3);
 
@@ -44,6 +53,14 @@ public sealed partial class PosViewModel(
     private List<UserItemViewModel> _allUsers = [];
     private IReadOnlyList<Guid> _undoOrderIds = [];
     private CancellationTokenSource? _orderPlacedTimer;
+    private CancellationTokenSource? _idleTimer;
+    /// <summary>The page is on screen (between <see cref="Activate"/> and <see cref="Deactivate"/>).</summary>
+    private bool _active;
+    /// <summary>Set while the idle reset clears the form, so its own changes don't count as a touch.</summary>
+    private bool _resettingForIdle;
+
+    /// <summary>Raised after the idle reset cleared the form, so the page can scroll back to the top.</summary>
+    public event EventHandler? ResetForNextPerson;
 
     public ObservableCollection<ProductItemViewModel> Products { get; } = [];
     public ObservableCollection<UserItemViewModel> VisibleUsers { get; } = [];
@@ -117,6 +134,9 @@ public sealed partial class PosViewModel(
 
     public bool IsGuest => currentUser.IsGuest;
 
+    /// <summary>A shared kiosk account: nobody is preselected and the idle reset and screensaver run.</summary>
+    public bool IsKiosk => currentUser.User?.IsInRole(RoleNames.Kiosk) ?? false;
+
     public bool CanSplit => SelectedUserCount > 1;
 
     public OrderSummary? Summary => OrderPricing.Calculate(
@@ -168,7 +188,9 @@ public sealed partial class PosViewModel(
             ApplySaldo();
             ResetSelection();
             OnPropertyChanged(nameof(IsGuest));
+            OnPropertyChanged(nameof(IsKiosk));
             HasLoaded = true;
+            NoteActivity();
         }
         catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
         {
@@ -185,6 +207,7 @@ public sealed partial class PosViewModel(
     [RelayCommand]
     private void ToggleProduct(ProductItemViewModel product)
     {
+        NoteActivity();
         haptics.Selection();
         DismissOrderPlaced();
         product.IsSelected = !product.IsSelected;
@@ -194,6 +217,7 @@ public sealed partial class PosViewModel(
     [RelayCommand]
     private void ToggleUser(UserItemViewModel user)
     {
+        NoteActivity();
         haptics.Selection();
         DismissOrderPlaced();
         user.IsSelected = !user.IsSelected;
@@ -215,6 +239,7 @@ public sealed partial class PosViewModel(
 
     partial void OnAmountChanged(int value)
     {
+        NoteActivity();
         var clamped = Math.Clamp(value, MinAmount, MaxAmount);
         if (clamped != value)
         {
@@ -224,13 +249,18 @@ public sealed partial class PosViewModel(
 
     partial void OnSplitChanged(bool value)
     {
+        NoteActivity();
         if (value && !CanSplit)
         {
             Split = false;
         }
     }
 
-    partial void OnUserQueryChanged(string value) => ApplyUserFilter();
+    partial void OnUserQueryChanged(string value)
+    {
+        NoteActivity();
+        ApplyUserFilter();
+    }
 
     /// <summary>
     /// The Idempotency-Key of an order that may or may not have arrived (no answer, or a server error). Sending the
@@ -250,6 +280,7 @@ public sealed partial class PosViewModel(
             return;
         }
 
+        NoteActivity();
         IsSubmitting = true;
         try
         {
@@ -311,6 +342,7 @@ public sealed partial class PosViewModel(
     [RelayCommand]
     private void DismissOrderPlaced()
     {
+        NoteActivity();
         StopOrderPlacedTimer();
         ShowOrderPlaced = false;
         CanUndo = false;
@@ -327,6 +359,7 @@ public sealed partial class PosViewModel(
         {
             return;
         }
+        NoteActivity();
         IsUndoing = true;
         StopOrderPlacedTimer();
         try
@@ -350,6 +383,89 @@ public sealed partial class PosViewModel(
             _undoOrderIds = [];
             IsUndoing = false;
         }
+    }
+
+    /// <summary>The page is on screen: on a kiosk the idle time starts counting.</summary>
+    public void Activate()
+    {
+        _active = true;
+        NoteActivity();
+    }
+
+    /// <summary>The page left the screen (another tab, the screensaver, the app in the background).</summary>
+    public void Deactivate()
+    {
+        _active = false;
+        StopIdleTimer();
+    }
+
+    /// <summary>Someone touched the page (a tap, a scroll, typing): on a kiosk the idle time starts again.</summary>
+    public void NoteActivity()
+    {
+        if (!_active || _resettingForIdle || !IsKiosk)
+        {
+            return;
+        }
+        StopIdleTimer();
+        var timer = _idleTimer = new CancellationTokenSource();
+        _ = RunIdleTimerAsync(timer.Token);
+    }
+
+    private async Task RunIdleTimerAsync(CancellationToken cancellation)
+    {
+        try
+        {
+            await Task.Delay(KioskResetAfter, time, cancellation);
+            while (IsSubmitting)
+            {
+                await Task.Delay(KioskResetAfter, time, cancellation);
+            }
+            ClearForNextPerson();
+            await Task.Delay(KioskScreensaverAfter - KioskResetAfter, time, cancellation);
+        }
+        catch (OperationCanceledException)
+        {
+            return; // touched again, or the page left the screen
+        }
+
+        await navigator.ShowScreensaverAsync();
+        // Back from the screensaver: count again (Activate may already have).
+        NoteActivity();
+    }
+
+    /// <summary>Clears what the previous person left, so nobody orders on their behalf by accident.</summary>
+    private void ClearForNextPerson()
+    {
+        _resettingForIdle = true;
+        try
+        {
+            _pendingRequest = null;
+            StopOrderPlacedTimer();
+            ShowOrderPlaced = false;
+            CanUndo = false;
+            _undoOrderIds = [];
+            foreach (var product in Products)
+            {
+                product.IsSelected = false;
+            }
+            SelectedProductCount = 0;
+            Amount = MinAmount;
+            Split = false;
+            UserQuery = "";
+            ResetSelection();
+        }
+        finally
+        {
+            _resettingForIdle = false;
+        }
+        ResetForNextPerson?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void StopIdleTimer()
+    {
+        _idleTimer?.Cancel();
+        _idleTimer?.Dispose();
+        _idleTimer = null;
     }
 
     /// <summary>Your frequently ordered products first (in that order), then the rest as the API sorted them.</summary>
