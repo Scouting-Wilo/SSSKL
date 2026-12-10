@@ -17,7 +17,13 @@ public sealed class AppLinks(AppEndpoints endpoints)
     /// An event's share link (the API's page with the link preview for WhatsApp and the like); the app opens the
     /// event itself. Also listed in the site's apple-app-site-association and the Android intent filter.
     /// </summary>
-    public const string SharedEventPrefix = "/api/share/events/";
+    public const string SharedEventPrefix = "/share/events/";
+
+    /// <summary>The first share links (v3.19.1), under /api; still served and still opened in the app.</summary>
+    public const string LegacySharedEventPrefix = "/api/share/events/";
+
+    /// <summary>Both share link prefixes.</summary>
+    public static readonly IReadOnlyList<string> SharedEventPrefixes = [SharedEventPrefix, LegacySharedEventPrefix];
 
     private readonly Lock _lock = new();
     private string? _pending;
@@ -36,10 +42,13 @@ public sealed class AppLinks(AppEndpoints endpoints)
             return null;
         }
         var path = link.AbsolutePath;
-        if (path.StartsWith(SharedEventPrefix, StringComparison.OrdinalIgnoreCase))
+        foreach (var prefix in SharedEventPrefixes)
         {
-            var id = path[SharedEventPrefix.Length..].TrimEnd('/');
-            return id.Length > 0 && !id.Contains('/') ? "/events/" + id : null;
+            if (path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            {
+                var id = path[prefix.Length..].TrimEnd('/');
+                return id.Length > 0 && !id.Contains('/') ? "/events/" + id : null;
+            }
         }
         if (path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase)
             || path.StartsWith("/hubs/", StringComparison.OrdinalIgnoreCase)

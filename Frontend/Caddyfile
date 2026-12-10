@@ -29,18 +29,18 @@
 
 	# Link previews: WhatsApp and other crawlers don't run the SPA, so they get an event page from the API's share
 	# page, with the event's Open Graph tags (Controllers/ShareController; the same words as LinkPreviewCrawlers).
-	# Azure Static Web Apps can't do this, so the SPA and the app share /api/share/events/{id} links instead.
+	# In Azure only Front Door could (a rule set on User-Agent); the SPA and the app share /share/events/{id} links.
 	@eventPreview {
 		path_regexp eventPreview ^/events/([0-9a-fA-F-]{36})/?$
 		header_regexp User-Agent (?i)(whatsapp|facebookexternalhit|facebot|twitterbot|telegrambot|signal|slack|discord|linkedin|skype|bot|crawler|spider|preview)
 	}
 	handle @eventPreview {
-		rewrite * /api/share/events/{re.eventPreview.1}
+		rewrite * /share/events/{re.eventPreview.1}
 		reverse_proxy {$API_UPSTREAM}
 	}
 
-	# The API and the SignalR hub (WebSockets pass through reverse_proxy as they are)
-	@api path /api/* /hubs/*
+	# The API, the SignalR hub (WebSockets pass through reverse_proxy as they are) and the share links (link previews)
+	@api path /api/* /hubs/* /share/*
 	handle @api {
 		reverse_proxy {$API_UPSTREAM}
 	}

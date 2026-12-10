@@ -163,6 +163,7 @@ app.MapGroup("/api")
     .MapControllers();
 app.MapGroup("/api/v1/identity")
     .MapSssklIdentityApi();
+app.MapShareEndpoints();
 
 if (app.Environment.IsDevelopment())
 {

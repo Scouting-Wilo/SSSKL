@@ -29,11 +29,11 @@ public class EventSharePageTests
     {
         var e = NewEvent();
 
-        var html = EventSharePage.Render(e, Site, $"{Site}/api/share/events/{e.Id}");
+        var html = EventSharePage.Render(e, Site, $"{Site}/share/events/{e.Id}");
 
         html.Should().Contain("<meta property=\"og:title\" content=\"Kamp &lt;&quot;Wilo&quot;&gt; &amp; meer\">")
             .And.Contain("<meta property=\"og:description\" content=\"za 4 juli 2026, 20:00–23:30 · Clubhuis, Wilo. Eerste regel Tweede &amp; laatste\">")
-            .And.Contain($"<meta property=\"og:url\" content=\"{Site}/api/share/events/{e.Id}\">")
+            .And.Contain($"<meta property=\"og:url\" content=\"{Site}/share/events/{e.Id}\">")
             .And.Contain($"<link rel=\"canonical\" href=\"{Site}/events/{e.Id}\">")
             .And.Contain($"<meta property=\"og:image\" content=\"{Site}/og/ssskl.jpg\">")
             .And.Contain("<meta property=\"og:image:width\" content=\"1200\">")
