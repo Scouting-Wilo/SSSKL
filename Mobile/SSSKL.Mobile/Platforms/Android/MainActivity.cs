@@ -15,7 +15,7 @@ namespace SSSKL.Mobile;
 // the site vouches for the app in /.well-known/assetlinks.json with handle_all_urls).
 [IntentFilter([Intent.ActionView], Categories = [Intent.CategoryDefault, Intent.CategoryBrowsable], AutoVerify = true,
     DataScheme = "https", DataHost = "ssskl.scoutingwilo.nl",
-    DataPathPrefixes = ["/events", "/quotes", "/achievements", "/leaderboard", "/stats", "/notifications", "/pos", "/orders/personal", "/api/share/events/"])]
+    DataPathPrefixes = ["/events", "/quotes", "/achievements", "/leaderboard", "/stats", "/notifications", "/pos", "/orders/personal", "/share/events/", "/api/share/events/"])]
 public class MainActivity : MauiAppCompatActivity
 {
     protected override void OnCreate(Bundle? savedInstanceState)

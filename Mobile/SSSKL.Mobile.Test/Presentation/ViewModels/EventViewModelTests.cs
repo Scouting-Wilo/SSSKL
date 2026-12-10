@@ -266,7 +266,7 @@ public class EventViewModelTests
         await sut.ShareCommand.ExecuteAsync(null);
 
         // Assert
-        await _share.Received(1).ShareAsync("Kamp", Texts.ShareEventText("Kamp"), new Uri($"https://web.test/api/share/events/{EventId}"));
+        await _share.Received(1).ShareAsync("Kamp", Texts.ShareEventText("Kamp"), new Uri($"https://web.test/share/events/{EventId}"));
     }
 
     [TestMethod]
