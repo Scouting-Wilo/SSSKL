@@ -21,6 +21,8 @@ using SSSKL.Contracts.Dto.Api;
 using SSSKL.Contracts.Dto.Api.v1;
 using SSSKL.Web.Logging;
 
+using SSSKL.Web.Services;
+
 namespace SSSKL.Web.Controllers.v1;
 
 [Authorize]
@@ -108,15 +110,7 @@ public class EventsController(ISender sender, ILogger<EventsController> logger, 
         Path = $"/api/v1/events/calendar/{Uri.EscapeDataString(token)}.ics"
     };
 
-    private string WebsiteUrl()
-    {
-        var domain = (configuration["WEBSITE_DOMAIN"] ?? "ssskl.scoutingwilo.nl").Trim().TrimEnd('/');
-        if (domain.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || domain.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
-            return domain;
-        return domain.StartsWith("localhost", StringComparison.OrdinalIgnoreCase)
-            ? $"http://{domain}" // NOSONAR: only for a localhost dev domain; every other domain gets https
-            : $"https://{domain}";
-    }
+    private string WebsiteUrl() => SiteUrl.From(configuration);
 
     [Authorize(Roles = "User,Admin")]
     [HttpPost]

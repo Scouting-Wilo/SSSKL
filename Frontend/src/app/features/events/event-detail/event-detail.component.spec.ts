@@ -81,17 +81,13 @@ describe('EventDetailComponent', () => {
     vi.useRealTimers();
   });
 
-  it('loads the event from the route and sets the meta tags', () => {
+  it('loads the event from the route and sets the title', () => {
     create();
 
     expect(eventService.getEvent).toHaveBeenCalledWith('e1');
     expect(component.event()).toEqual(evt);
     expect(component.loading()).toBe(false);
     expect(document.title).toBe('Kamp - SSSKL');
-    expect(document.querySelector('meta[property="og:description"]')?.getAttribute('content')).toBe('Leuk kamp');
-    expect(document.querySelector('meta[property="og:image"]')?.getAttribute('content')).toBe(
-      'https://api/img/e1/social-preview.jpg',
-    );
   });
 
   it('does not load without a route id', () => {
@@ -237,7 +233,9 @@ describe('EventDetailComponent', () => {
     const share = vi.fn(() => Promise.resolve());
     vi.stubGlobal('navigator', { share });
     component.share();
-    expect(share).toHaveBeenCalledWith(expect.objectContaining({ title: 'Kamp' }));
+    expect(share).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Kamp', url: 'https://api/api/share/events/e1' }),
+    );
   });
 
   it('copies the link when sharing is not available', async () => {
@@ -247,7 +245,7 @@ describe('EventDetailComponent', () => {
     component.share();
     await Promise.resolve();
     await Promise.resolve();
-    expect(writeText).toHaveBeenCalled();
+    expect(writeText).toHaveBeenCalledWith('https://api/api/share/events/e1');
     expect(messageService.add).toHaveBeenCalledWith(expect.objectContaining({ summary: 'Gekopieerd' }));
   });
 

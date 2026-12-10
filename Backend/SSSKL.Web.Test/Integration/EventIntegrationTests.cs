@@ -296,4 +296,51 @@ public class EventIntegrationTests : IntegrationTestBase
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest, await Describe(response));
     }
+
+    [TestMethod]
+    public async Task ShareLink_ForWhatsApp_ReturnsOpenGraphPage()
+    {
+        var (organiser, _) = await CreateAuthenticatedClientAsync(Roles.User);
+        var id = await CreateEventAsync(organiser, EventForm(title: "Kampvuur & marshmallows", description: "<p>Neem een stok mee</p>"));
+        var crawler = AnonymousClient();
+        crawler.DefaultRequestHeaders.UserAgent.ParseAdd("WhatsApp/2.24.25.79 A");
+
+        var response = await crawler.GetAsync($"/api/share/events/{id}", CT);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await Describe(response));
+        response.Content.Headers.ContentType!.MediaType.Should().Be("text/html");
+        response.Headers.Vary.Should().Contain("User-Agent");
+        var html = await response.Content.ReadAsStringAsync(CT);
+        html.Should().Contain("<meta property=\"og:title\" content=\"Kampvuur &amp; marshmallows\">")
+            .And.Contain($"<meta property=\"og:url\" content=\"https://localhost/api/share/events/{id}\">")
+            .And.Contain("<meta property=\"og:image\" content=\"https://localhost/og/ssskl.jpg\">")
+            .And.Contain("Neem een stok mee");
+    }
+
+    [TestMethod]
+    public async Task ShareLink_ForPeople_RedirectsToTheEvent()
+    {
+        var (organiser, _) = await CreateAuthenticatedClientAsync(Roles.User);
+        var id = await CreateEventAsync(organiser);
+        var browser = AnonymousClient();
+        browser.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1");
+
+        var response = await browser.GetAsync($"/api/share/events/{id}", CT);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        response.Headers.Location.Should().Be(new Uri($"https://localhost/events/{id}"));
+    }
+
+    [TestMethod]
+    public async Task ShareLink_ForUnknownEvent_RedirectsCrawlersToTheSite()
+    {
+        var id = Guid.NewGuid();
+        var crawler = AnonymousClient();
+        crawler.DefaultRequestHeaders.UserAgent.ParseAdd("facebookexternalhit/1.1");
+
+        var response = await crawler.GetAsync($"/api/share/events/{id}", CT);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        response.Headers.Location.Should().Be(new Uri($"https://localhost/events/{id}"));
+    }
 }

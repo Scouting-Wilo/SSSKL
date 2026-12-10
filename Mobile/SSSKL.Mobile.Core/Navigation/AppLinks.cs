@@ -13,12 +13,19 @@ public sealed class AppLinks(AppEndpoints endpoints)
     public static readonly IReadOnlyList<string> HandledPrefixes =
         ["/events", "/quotes", "/achievements", "/leaderboard", "/stats", "/notifications", "/pos", "/orders/personal"];
 
+    /// <summary>
+    /// An event's share link (the API's page with the link preview for WhatsApp and the like); the app opens the
+    /// event itself. Also listed in the site's apple-app-site-association and the Android intent filter.
+    /// </summary>
+    public const string SharedEventPrefix = "/api/share/events/";
+
     private readonly Lock _lock = new();
     private string? _pending;
 
     /// <summary>
     /// The SPA path (with its query) of a link to the site, or null for links the app doesn't open: other
-    /// hosts, and API, hub or well-known URLs (a calendar download must reach the browser).
+    /// hosts, and API, hub or well-known URLs (a calendar download must reach the browser). An event's share link
+    /// gives the event's path.
     /// </summary>
     public string? PathFor(Uri? link)
     {
@@ -29,6 +36,11 @@ public sealed class AppLinks(AppEndpoints endpoints)
             return null;
         }
         var path = link.AbsolutePath;
+        if (path.StartsWith(SharedEventPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            var id = path[SharedEventPrefix.Length..].TrimEnd('/');
+            return id.Length > 0 && !id.Contains('/') ? "/events/" + id : null;
+        }
         if (path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase)
             || path.StartsWith("/hubs/", StringComparison.OrdinalIgnoreCase)
             || path.StartsWith("/.well-known/", StringComparison.OrdinalIgnoreCase))

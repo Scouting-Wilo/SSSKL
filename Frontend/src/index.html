@@ -13,6 +13,21 @@
   <meta name="apple-mobile-web-app-title" content="SSSKL">
   <meta name="application-name" content="SSSKL" />
   <meta name="description" content="Stam stam stam..." />
+  <!-- Link previews (WhatsApp, Signal, Telegram, Slack, ...). Crawlers don't run the SPA, so every page shares
+       these; an event's share link (/api/share/events/{id}, the API's EventSharePage) has its own. The image must
+       be an absolute URL: rendered from docs/branding/og-image.html, 1200x630 and well under WhatsApp's 300 KB. -->
+  <meta property="og:site_name" content="SSSKL" />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="nl_NL" />
+  <meta property="og:title" content="SSSKL" />
+  <meta property="og:description" content="Bestellingen, saldo en clubleven van Scouting Wilo" />
+  <meta property="og:image" content="https://ssskl.scoutingwilo.nl/og/ssskl.jpg" />
+  <meta property="og:image:secure_url" content="https://ssskl.scoutingwilo.nl/og/ssskl.jpg" />
+  <meta property="og:image:type" content="image/jpeg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="SSSKL: bestellingen, saldo en clubleven van Scouting Wilo" />
+  <meta name="twitter:card" content="summary_large_image" />
   <!-- iOS Safari's smart app banner for the SSSKL app. Uncomment once the app is in the App Store and put in its
        numeric Apple ID, the same as APP_STORE_ID in src/app/core/config/app-stores.ts (which turns on the App
        Store badge on the home page). Safari only reads it at page load, so it can't be added from code. -->

@@ -86,7 +86,7 @@ public class BlobHandlerTests
     }
 
     [TestMethod]
-    public async Task GetSocialPreview_WhenFound_ReturnsJpegAtLeast300Wide()
+    public async Task GetSocialPreview_WhenFound_ReturnsJpegOf1200x630()
     {
         var id = await AddBlob("social.png", "image/png");
         using var source = new MemoryStream(PngBytes);
@@ -96,6 +96,8 @@ public class BlobHandlerTests
 
         using var preview = await Image.LoadAsync(result.Content, TestContext.CancellationToken);
         preview.Metadata.DecodedImageFormat!.DefaultMimeType.Should().Be("image/jpeg");
-        preview.Width.Should().Be(300);
+        preview.Width.Should().Be(1200);
+        preview.Height.Should().Be(630);
+        result.Content.Length.Should().BeLessThanOrEqualTo(300 * 1024);
     }
 }

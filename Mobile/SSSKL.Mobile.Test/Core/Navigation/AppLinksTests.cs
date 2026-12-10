@@ -14,6 +14,7 @@ public class AppLinksTests
     [DataRow("https://ssskl.scoutingwilo.nl/events/3f2504e0-4f89-11d3-9a0c-0305e82c3301", "/events/3f2504e0-4f89-11d3-9a0c-0305e82c3301")]
     [DataRow("https://SSSKL.scoutingwilo.nl/stats?userId=abc", "/stats?userId=abc")]
     [DataRow("https://ssskl.scoutingwilo.nl/", "/")]
+    [DataRow("https://ssskl.scoutingwilo.nl/api/share/events/3f2504e0-4f89-11d3-9a0c-0305e82c3301", "/events/3f2504e0-4f89-11d3-9a0c-0305e82c3301")]
     public void PathFor_SiteLinks_GiveTheSpaPath(string link, string path) =>
         _sut.PathFor(new Uri(link)).Should().Be(path);
 
@@ -21,6 +22,8 @@ public class AppLinksTests
     [DataRow("https://example.com/events")]
     [DataRow("https://ssskl.scoutingwilo.nl/api/v1/Events/1/calendar")]
     [DataRow("https://ssskl.scoutingwilo.nl/hubs/livemetrics")]
+    [DataRow("https://ssskl.scoutingwilo.nl/api/share/events/")]
+    [DataRow("https://ssskl.scoutingwilo.nl/api/share/events/1/x")]
     [DataRow("https://ssskl.scoutingwilo.nl/.well-known/assetlinks.json")]
     [DataRow("webcal://ssskl.scoutingwilo.nl/events")]
     public void PathFor_OtherLinks_AreLeftAlone(string link) =>
@@ -53,13 +56,14 @@ public class AppLinksTests
         var aasa = JsonDocument.Parse(File.ReadAllText(Path.Join(root, "Frontend", "public", ".well-known", "apple-app-site-association")));
         var components = aasa.RootElement.GetProperty("applinks").GetProperty("details")[0].GetProperty("components")
             .EnumerateArray().Select(c => c.GetProperty("/").GetString()).ToList();
-        components.Should().BeEquivalentTo(AppLinks.HandledPrefixes.SelectMany(p => new[] { p, p + "/*" }));
+        components.Should().BeEquivalentTo(AppLinks.HandledPrefixes.SelectMany(p => new[] { p, p + "/*" }).Append(AppLinks.SharedEventPrefix + "*"));
 
         var activity = File.ReadAllText(Path.Join(root, "Mobile", "SSSKL.Mobile", "Platforms", "Android", "MainActivity.cs"));
         foreach (var prefix in AppLinks.HandledPrefixes)
         {
             activity.Should().Contain($"\"{prefix}\"");
         }
+        activity.Should().Contain($"\"{AppLinks.SharedEventPrefix}\"");
 
         File.ReadAllText(Path.Join(root, "Mobile", "SSSKL.Mobile", "Platforms", "iOS", "Device.entitlements"))
             .Should().Contain("applinks:ssskl.scoutingwilo.nl");
