@@ -134,6 +134,22 @@ public sealed partial class PosViewModel(
 
     public bool IsGuest => currentUser.IsGuest;
 
+    /// <summary>A review account: it sees the POS but the API refuses its orders.</summary>
+    public bool IsReadOnly => currentUser.IsReadOnly;
+
+    /// <summary>Guests and review accounts can't order; the notice says why.</summary>
+    public bool CannotOrder => IsGuest || IsReadOnly;
+
+    public string CannotOrderText => IsReadOnly ? Texts.ReadOnlyCannotOrder : Texts.GuestCannotOrder;
+
+    /// <summary>
+    /// The account waits for an admin's approval: the API refuses it the POS data, so the page shows a notice
+    /// instead of loading.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanSubmit))]
+    public partial bool IsMembershipPending { get; set; }
+
     /// <summary>A shared kiosk account: nobody is preselected and the idle reset and screensaver run.</summary>
     public bool IsKiosk => currentUser.User?.IsInRole(RoleNames.Kiosk) ?? false;
 
@@ -156,7 +172,7 @@ public sealed partial class PosViewModel(
         }
     }
 
-    public bool CanSubmit => !IsLoading && !IsSubmitting && !IsGuest && Summary is not null;
+    public bool CanSubmit => !IsLoading && !IsSubmitting && !CannotOrder && !IsMembershipPending && Summary is not null;
 
     [RelayCommand]
     public async Task LoadAsync()
@@ -165,8 +181,26 @@ public sealed partial class PosViewModel(
         IsLoading = true;
         try
         {
+            // A pending account (or one not loaded yet) is checked first: the API refuses pending accounts the
+            // POS data, so they get the notice without further calls.
+            var userRefreshed = false;
+            if (currentUser.User is null || currentUser.IsMembershipPending)
+            {
+                await (currentUser.User is null ? currentUser.RefreshAsync(CancellationToken.None) : RefreshUserQuietlyAsync());
+                userRefreshed = true;
+            }
+            IsMembershipPending = currentUser.IsMembershipPending;
+            if (IsMembershipPending)
+            {
+                Products.Clear();
+                _allUsers = [];
+                ApplyUserFilter();
+                HasLoaded = true;
+                return;
+            }
+
             // The saldo can have changed elsewhere, so refresh a cached user too (quietly: it's still usable).
-            Task userTask = currentUser.User is null ? currentUser.RefreshAsync(CancellationToken.None) : RefreshUserQuietlyAsync();
+            Task userTask = userRefreshed ? Task.CompletedTask : RefreshUserQuietlyAsync();
             var orderTask = api.GetOrderInitializeAsync(CancellationToken.None);
             // Await both together: if one fails, the other's exception is still observed (no UnobservedTaskException).
             await Task.WhenAll(userTask, orderTask);
@@ -188,6 +222,10 @@ public sealed partial class PosViewModel(
             ApplySaldo();
             ResetSelection();
             OnPropertyChanged(nameof(IsGuest));
+            OnPropertyChanged(nameof(IsReadOnly));
+            OnPropertyChanged(nameof(CannotOrder));
+            OnPropertyChanged(nameof(CannotOrderText));
+            OnPropertyChanged(nameof(CanSubmit));
             OnPropertyChanged(nameof(IsKiosk));
             HasLoaded = true;
             NoteActivity();
@@ -273,9 +311,9 @@ public sealed partial class PosViewModel(
     {
         if (!CanSubmit)
         {
-            if (IsGuest)
+            if (CannotOrder)
             {
-                await dialogs.AlertAsync(Texts.Error, Texts.GuestCannotOrder);
+                await dialogs.AlertAsync(Texts.Error, CannotOrderText);
             }
             return;
         }

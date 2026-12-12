@@ -19,6 +19,10 @@ public sealed record CurrentUser
     public IReadOnlyList<string> Roles { get; init; } = [];
     /// <summary>An admin without 2FA or a passkey: admin pages refuse them (older APIs leave it out: false).</summary>
     public bool SecondFactorRequired { get; init; }
+    /// <summary>A self-registered account an admin hasn't approved yet: the API refuses it member data (older APIs: false).</summary>
+    public bool MembershipPending { get; init; }
+    /// <summary>A review account (Reviewer role only): it can look around but not order or change anything.</summary>
+    public bool ReadOnly { get; init; }
 
     public string DisplayName => string.IsNullOrWhiteSpace(FullName) ? UserName : FullName;
     public bool IsInRole(string role) => Roles.Contains(role, StringComparer.Ordinal);
@@ -342,6 +346,7 @@ public static class RoleNames
     public const string User = "User";
     public const string Kiosk = "Kiosk";
     public const string Guest = "Guest";
+    public const string Reviewer = "Reviewer";
 }
 
 /// <summary><c>POST notifications/devices</c>: the app's push token. Platform is "Android" or "Ios".</summary>

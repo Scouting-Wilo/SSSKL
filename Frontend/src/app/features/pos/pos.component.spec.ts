@@ -134,6 +134,15 @@ describe('PosComponent', () => {
     expect(orderService.submit).not.toHaveBeenCalled();
   });
 
+  it('does not let read-only review accounts order', () => {
+    currentUser.set({ id: 'me', roles: ['Reviewer'], readOnly: true });
+    create();
+    component.toggleProduct('p1');
+    component.submitOrder();
+    expect(component.isReadOnly()).toBe(true);
+    expect(orderService.submit).not.toHaveBeenCalled();
+  });
+
   it('submits the order and resets the form', () => {
     create();
     component.toggleProduct('p1');

@@ -281,6 +281,19 @@ export class SidebarComponent {
       });
     }
 
+    if (this.authService.isAuthenticated() && this.authService.currentUser()?.membershipPending) {
+      // Waiting for approval: the API refuses everything else.
+      baseItems.push({
+        label: t.general,
+        items: [
+          { label: t.membership_pending_menu, icon: 'pi pi-hourglass', routerLink: '/pending' },
+          { label: t.about, icon: 'pi pi-info-circle', routerLink: '/about' },
+          { label: t.settings, icon: 'pi pi-cog', routerLink: '/settings' },
+        ],
+      });
+      return baseItems;
+    }
+
     if (this.authService.isAuthenticated()) {
       baseItems.push({
         label: t.general,

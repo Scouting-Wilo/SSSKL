@@ -1,14 +1,18 @@
-import { Component, ChangeDetectionStrategy, inject, signal } from '@angular/core';
+import { Component, ChangeDetectionStrategy, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationStart, Router, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 import { SidebarComponent } from '../sidebar/sidebar.component';
 import { HeaderComponent } from '../header/header.component';
-import { ConfirmationService } from 'primeng/api';
+import { ConfirmationService, MessageService } from 'primeng/api';
 import { Toast } from 'primeng/toast';
 import { ConfirmDialog } from 'primeng/confirmdialog';
 import { EmbeddedService } from '../../core/services/embedded.service';
 import { SecondFactorBannerComponent } from '../../shared/components/second-factor-banner/second-factor-banner.component';
+import { AuthService } from '../../core/auth/auth.service';
+import { PENDING_ALLOWED_PATHS } from '../../core/auth/membership.guard';
+import { MembershipProblemService } from '../../core/interceptors/membership-problem.interceptor';
+import { LanguageService } from '../../core/services/language.service';
 
 @Component({
   selector: 'app-main-layout',
@@ -82,14 +86,34 @@ export class MainLayoutComponent {
   isSidebarOpen = signal(false);
 
   constructor() {
+    const router = inject(Router);
     // The layout's confirm dialog outlives the page that asked; don't leave it open on the next page.
     const confirmation = inject(ConfirmationService);
-    inject(Router)
+    router
       .events.pipe(
         filter((event) => event instanceof NavigationStart),
         takeUntilDestroyed(),
       )
       .subscribe(() => confirmation.close());
+
+    // The API refuses pending and read-only accounts with a Dutch reason: show it instead of a broken page.
+    const messages = inject(MessageService);
+    const ls = inject(LanguageService);
+    inject(MembershipProblemService)
+      .problems$.pipe(takeUntilDestroyed())
+      .subscribe((problem) =>
+        messages.add({ severity: 'warn', summary: ls.t().error, detail: problem.detail || ls.t().membership_pending_title }),
+      );
+
+    // An account that turns out to wait for approval (e.g. right after signing in) goes to the pending page.
+    const auth = inject(AuthService);
+    effect(() => {
+      if (auth.currentUser()?.membershipPending !== true) return;
+      const path = router.url.split(/[?#]/)[0];
+      if (!PENDING_ALLOWED_PATHS.some((allowed) => path === allowed || path.startsWith(allowed + '/'))) {
+        void router.navigate(['/pending']);
+      }
+    });
   }
 
   toggleSidebar() {

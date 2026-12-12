@@ -30,9 +30,12 @@ public class PosViewModelTests
     private readonly IAppNavigator _navigator = Substitute.For<IAppNavigator>();
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 6, 1, 12, 0, 0, TimeSpan.Zero));
 
-    private async Task<PosViewModel> CreateLoadedSutAsync(params string[] roles)
+    private Task<PosViewModel> CreateLoadedSutAsync(params string[] roles) =>
+        CreateLoadedSutAsync(new CurrentUser { Id = MeId, FullName = "Ik Zelf", Saldo = -2.50m, Roles = roles.Length == 0 ? [RoleNames.User] : roles });
+
+    private async Task<PosViewModel> CreateLoadedSutAsync(CurrentUser me)
     {
-        _api.GetMeAsync(Arg.Any<CancellationToken>()).Returns(new CurrentUser { Id = MeId, FullName = "Ik Zelf", Saldo = -2.50m, Roles = roles.Length == 0 ? [RoleNames.User] : roles });
+        _api.GetMeAsync(Arg.Any<CancellationToken>()).Returns(me);
         _api.GetOrderInitializeAsync(Arg.Any<CancellationToken>()).Returns(new OrderInitialize
         {
             Products = [Beer, Cola],
@@ -214,6 +217,54 @@ public class PosViewModelTests
         sut.CanSubmit.Should().BeFalse();
         await _api.DidNotReceiveWithAnyArgs().SubmitOrderAsync(default!, default);
         await _dialogs.Received(1).AlertAsync(Texts.Error, Texts.GuestCannotOrder);
+    }
+
+    [TestMethod]
+    public async Task SubmitAsync_ReadOnlyReviewer_DoesNotOrder()
+    {
+        // Arrange
+        var sut = await CreateLoadedSutAsync(new CurrentUser { Id = MeId, FullName = "Apple Review", Roles = [RoleNames.Reviewer], ReadOnly = true });
+        sut.ToggleProductCommand.Execute(sut.Products[0]);
+
+        // Act
+        await sut.SubmitCommand.ExecuteAsync(null);
+
+        // Assert
+        sut.CannotOrder.Should().BeTrue();
+        sut.CannotOrderText.Should().Be(Texts.ReadOnlyCannotOrder);
+        sut.CanSubmit.Should().BeFalse();
+        await _api.DidNotReceiveWithAnyArgs().SubmitOrderAsync(default!, default);
+        await _dialogs.Received(1).AlertAsync(Texts.Error, Texts.ReadOnlyCannotOrder);
+    }
+
+    [TestMethod]
+    public async Task LoadAsync_PendingAccount_ShowsTheNoticeWithoutLoadingThePos()
+    {
+        // Act
+        var sut = await CreateLoadedSutAsync(new CurrentUser { Id = MeId, FullName = "Nieuw Lid", Roles = [RoleNames.Guest], MembershipPending = true });
+
+        // Assert
+        sut.IsMembershipPending.Should().BeTrue();
+        sut.HasLoadError.Should().BeFalse();
+        sut.Products.Should().BeEmpty();
+        sut.CanSubmit.Should().BeFalse();
+        await _api.DidNotReceive().GetOrderInitializeAsync(Arg.Any<CancellationToken>());
+    }
+
+    [TestMethod]
+    public async Task LoadAsync_ApprovedSinceTheLastCheck_LoadsThePos()
+    {
+        // Arrange
+        var sut = await CreateLoadedSutAsync(new CurrentUser { Id = MeId, FullName = "Nieuw Lid", Roles = [RoleNames.Guest], MembershipPending = true });
+        _api.GetMeAsync(Arg.Any<CancellationToken>()).Returns(new CurrentUser { Id = MeId, FullName = "Nieuw Lid", Roles = [RoleNames.User] });
+
+        // Act
+        await sut.LoadAsync();
+
+        // Assert
+        sut.IsMembershipPending.Should().BeFalse();
+        sut.Products.Should().HaveCount(2);
+        await _api.Received(1).GetOrderInitializeAsync(Arg.Any<CancellationToken>());
     }
 
     private string?[] SentKeys() => _api.ReceivedCalls()

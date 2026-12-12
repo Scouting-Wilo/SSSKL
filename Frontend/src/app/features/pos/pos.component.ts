@@ -201,7 +201,9 @@ function initialsOf(name: string): string {
             </div>
           }
 
-          @if (isGuest()) {
+          @if (isReadOnly()) {
+            <p class="mt-2 text-sm text-center text-surface-600 dark:text-surface-300">{{ ls.t().read_only_cannot_order }}</p>
+          } @else if (isGuest()) {
             <p class="mt-2 text-sm text-center text-surface-600 dark:text-surface-300">{{ ls.t().guest_cannot_order }}</p>
           }
         </section>
@@ -422,6 +424,8 @@ export default class PosComponent implements OnInit, OnDestroy {
 
   private readonly currentUser = computed(() => this.authService.currentUser());
   readonly isGuest = computed(() => this.currentUser()?.roles?.includes('Guest') ?? false);
+  /** A review account (Reviewer role only): the API refuses its orders. */
+  readonly isReadOnly = computed(() => this.currentUser()?.readOnly === true);
   /**
    * A shared kiosk account on a tablet at the bar: the POS clears itself for the next person and shows the
    * live display when nobody uses it. Not inside the mobile app, which has its own POS.
@@ -490,7 +494,7 @@ export default class PosComponent implements OnInit, OnDestroy {
   });
 
   readonly canSubmit = computed(() =>
-    !this.isSubmitting() && !this.isGuest() && this.summary() !== null);
+    !this.isSubmitting() && !this.isGuest() && !this.isReadOnly() && this.summary() !== null);
 
   constructor() {
     // On phones the pay section is a fixed bottom sheet. Publish its height so the global

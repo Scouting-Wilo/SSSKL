@@ -51,7 +51,8 @@ export class App {
     // Not in the mobile app: it is the only caller of the (consuming) unseen-achievements endpoint.
     effect(() => {
       const user = this.authService.currentUser();
-      if (user && !this.embedded) {
+      // Accounts waiting for approval can't use the achievements API (403 membership_pending).
+      if (user && !user.membershipPending && !this.embedded) {
         // Small delay to ensure any redirects (like login -> pos) finish before triggering modal
         setTimeout(() => {
           this.popupService.checkUnseenAchievements();

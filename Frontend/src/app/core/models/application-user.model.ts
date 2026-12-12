@@ -7,6 +7,10 @@ export interface ApplicationUserDto {
   roles: string[];
   profilePictureUrl?: string;
   description?: string;
+  /** Only in the admin user list: the account waits for approval (Guest without a member role). */
+  membershipPending?: boolean | null;
+  /** Only in the admin user list: when the account was archived (anonymised). */
+  archivedOn?: string | null;
 }
 
 export interface ApplicationUserDetailedDto {
@@ -26,6 +30,11 @@ export interface ApplicationUserDetailedDto {
   description?: string;
   /** Only from GET /me: an admin who must set up 2FA or a passkey before admin pages work. */
   secondFactorRequired?: boolean | null;
+  /** A self-registered account that an admin hasn't approved yet: only settings and about work. */
+  membershipPending?: boolean;
+  /** A review account (Reviewer role only): can look around but not order or change anything. */
+  readOnly?: boolean;
+  archivedOn?: string | null;
 }
 
 export interface ApplicationUserUpdateDto {

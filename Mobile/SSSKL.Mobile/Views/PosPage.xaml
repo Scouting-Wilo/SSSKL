@@ -20,11 +20,12 @@
          Compact (phone): products above people, the pay panel docked at the bottom. Split (tablet portrait):
          products and people side by side. Wide (landscape): the pay panel moves to a column on the right. -->
     <Grid x:Name="RootGrid" RowDefinitions="*,Auto" ColumnDefinitions="*,Auto">
-        <RefreshView x:Name="ListsView" Grid.ColumnSpan="2" IsRefreshing="{Binding IsRefreshing}" Command="{Binding LoadCommand}">
+        <RefreshView x:Name="ListsView" Grid.ColumnSpan="2" IsRefreshing="{Binding IsRefreshing}" Command="{Binding LoadCommand}"
+                     IsVisible="{Binding IsMembershipPending, Converter={StaticResource Not}}">
             <ScrollView x:Name="Scroller" Scrolled="OnScrolled">
                 <Grid x:Name="ListsGrid" Padding="16" RowDefinitions="Auto,Auto" ColumnDefinitions="*" RowSpacing="12" ColumnSpacing="24">
                     <VerticalStackLayout x:Name="ProductsSection" Spacing="12">
-                        <Label Text="{x:Static loc:Texts.GuestCannotOrder}" IsVisible="{Binding IsGuest}" Style="{StaticResource Notice}" />
+                        <Label Text="{Binding CannotOrderText}" IsVisible="{Binding CannotOrder}" Style="{StaticResource Notice}" />
 
                         <Label Text="{x:Static loc:Texts.Products}" Style="{StaticResource SectionHeader}" SemanticProperties.HeadingLevel="Level2" />
                         <!-- Tiles per row follow the column's width (PosLayout.ProductColumns, set from code) -->
@@ -142,9 +143,20 @@
         <!-- First load: placeholders in the page's shape; a failed first load: error with retry -->
         <controls:SkeletonView Grid.ColumnSpan="2" Kind="Tiles" IsVisible="{Binding ShowSkeleton}" />
         <controls:ErrorStateView Grid.ColumnSpan="2" IsVisible="{Binding HasLoadError}" RetryCommand="{Binding LoadCommand}" />
+        <!-- Waiting for an admin's approval: the API refuses the POS data, so no lists or pay panel -->
+        <VerticalStackLayout Grid.ColumnSpan="2" Grid.RowSpan="2" IsVisible="{Binding IsMembershipPending}" Padding="32" Spacing="12"
+                             VerticalOptions="Center" HorizontalOptions="Center" MaximumWidthRequest="480"
+                             BackgroundColor="{AppThemeBinding Light={StaticResource PageLight}, Dark={StaticResource PageDark}}">
+            <Label Text="{x:Static loc:Texts.MembershipPendingTitle}" Style="{StaticResource SectionHeader}" HorizontalTextAlignment="Center"
+                   SemanticProperties.HeadingLevel="Level2" />
+            <Label Text="{x:Static loc:Texts.MembershipPendingMessage}" HorizontalTextAlignment="Center" />
+            <Button Text="{x:Static loc:Texts.MembershipPendingCheck}" Style="{StaticResource PrimaryButton}" HorizontalOptions="Center"
+                    Command="{Binding LoadCommand}" />
+        </VerticalStackLayout>
 
         <!-- Pay panel: docked at the bottom, or a card in the right column in the Wide layout -->
-        <Border x:Name="PayPanel" Grid.Row="1" Grid.ColumnSpan="2" Style="{StaticResource BottomPanel}">
+        <Border x:Name="PayPanel" Grid.Row="1" Grid.ColumnSpan="2" Style="{StaticResource BottomPanel}"
+                IsVisible="{Binding IsMembershipPending, Converter={StaticResource Not}}">
             <Grid x:Name="PayContent" RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="*,Auto" RowSpacing="10">
                 <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
                     <Label Text="{x:Static loc:Texts.Amount}" VerticalOptions="Center" />

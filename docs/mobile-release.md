@@ -40,7 +40,7 @@ A pre-release tag (`v1.5.0-rc.1`) stops after step 2. If a release needs no new 
    - App Privacy: match `Mobile/SSSKL.Mobile/Platforms/iOS/PrivacyInfo.xcprivacy`.
    - Age rating, privacy policy URL and support URL.
    - iPhone 6.9" screenshots.
-   - App Review information: a demo account (User role) and a note that the saldo pays for drinks at the club, outside the app.
+   - App Review information: a demo account with only the **Reviewer** role (it sees what members see but can't order or change shared data; it can still edit and delete its own account, which Apple requires) and a note that the saldo pays for drinks at the club, outside the app. Account deletion in the app archives the account: personal data is anonymised, orders stay for the bookkeeping, and it needs a saldo of € 0,00.
 6. Request **Unlisted App Distribution** (Apple's request form), so the app is only reachable by its link.
 7. TestFlight: create an internal testing group with the testers.
 
