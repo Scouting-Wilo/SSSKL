@@ -42,6 +42,7 @@ public static class InfrastructureServiceCollectionExtensions
             // Implement a proper IEmailSender using SMTP
             .AddTransient<IEmailSender<ApplicationUser>, SmtpEmailSender>()
             .AddTransient<ISecurityAlertSender, SmtpEmailSender>()
+            .AddTransient<IAdminAlertSender, SmtpEmailSender>()
             .AddTransient<IWebPushService, WebPushService>()
             .AddHttpClient()
             .AddTurnstile()

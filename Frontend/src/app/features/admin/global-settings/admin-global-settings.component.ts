@@ -170,7 +170,7 @@ import { finalize, forkJoin, of, catchError, map } from 'rxjs';
         </p-card>
 
         <!-- Push warnings -->
-        <p-card header="Pushmeldingen" subheader="Waarschuwingen die leden automatisch krijgen.">
+        <p-card header="Pushmeldingen" subheader="Waarschuwingen die leden en beheerders automatisch krijgen.">
           <div class="flex flex-col gap-2">
             <label for="lowBalanceThreshold" class="font-bold">{{ ls.t().low_balance_threshold }}</label>
             <input pInputText id="lowBalanceThreshold" formControlName="lowBalanceThreshold" inputmode="decimal" placeholder="5,00"
@@ -182,6 +182,13 @@ import { finalize, forkJoin, of, catchError, map } from 'rxjs';
             <input pInputText id="saldoReminderThreshold" formControlName="saldoReminderThreshold" inputmode="decimal" placeholder="0,00"
                    aria-describedby="saldoReminderThresholdHelp" class="w-full md:w-48" />
             <small id="saldoReminderThresholdHelp" class="text-surface-500">{{ ls.t().saldo_reminder_threshold_help }}</small>
+          </div>
+          <div class="flex flex-col gap-2 mt-4">
+            <label for="largeTopUpAlertThreshold" class="font-bold">{{ ls.t().large_top_up_alert_threshold }}</label>
+            <input pInputText id="largeTopUpAlertThreshold" formControlName="largeTopUpAlertThreshold" inputmode="decimal" placeholder="100"
+                   aria-describedby="largeTopUpAlertThresholdHelp" class="w-full md:w-48"
+                   [attr.aria-invalid]="globalSettingsForm.controls.largeTopUpAlertThreshold.invalid" />
+            <small id="largeTopUpAlertThresholdHelp" class="text-surface-500">{{ ls.t().large_top_up_alert_threshold_help }}</small>
           </div>
         </p-card>
 
@@ -276,6 +283,7 @@ export default class AdminGlobalSettingsComponent implements OnInit {
     turnstileAllowedHostnames: 'TurnstileAllowedHostnames',
     lowBalanceThreshold: 'LowBalanceThreshold',
     saldoReminderThreshold: 'SaldoReminderThreshold',
+    largeTopUpAlertThreshold: 'LargeTopUpAlertThreshold',
     minimumSaldo: 'MinimumSaldo',
     orderSelfDeleteHours: 'OrderSelfDeleteHours'
   } as const;
@@ -320,6 +328,7 @@ export default class AdminGlobalSettingsComponent implements OnInit {
     turnstileAllowedHostnames: [''],
     lowBalanceThreshold: ['', Validators.pattern(AdminGlobalSettingsComponent.moneyPattern)],
     saldoReminderThreshold: ['', Validators.pattern(AdminGlobalSettingsComponent.moneyPattern)],
+    largeTopUpAlertThreshold: ['', Validators.pattern(AdminGlobalSettingsComponent.moneyPattern)],
     minimumSaldo: ['', Validators.pattern(AdminGlobalSettingsComponent.moneyPattern)],
     orderSelfDeleteHours: ['', Validators.pattern(AdminGlobalSettingsComponent.hoursPattern)]
   });
@@ -362,6 +371,7 @@ export default class AdminGlobalSettingsComponent implements OnInit {
       turnstileHostnames: get('TurnstileAllowedHostnames'),
       lowBalanceThreshold: get('LowBalanceThreshold'),
       saldoReminderThreshold: get('SaldoReminderThreshold'),
+      largeTopUpAlertThreshold: get('LargeTopUpAlertThreshold'),
       minimumSaldo: get('MinimumSaldo'),
       orderSelfDeleteHours: get('OrderSelfDeleteHours')
     }).subscribe({
@@ -384,6 +394,7 @@ export default class AdminGlobalSettingsComponent implements OnInit {
           turnstileAllowedHostnames: results.turnstileHostnames.value,
           lowBalanceThreshold: results.lowBalanceThreshold.value,
           saldoReminderThreshold: results.saldoReminderThreshold.value,
+          largeTopUpAlertThreshold: results.largeTopUpAlertThreshold.value,
           minimumSaldo: results.minimumSaldo.value,
           orderSelfDeleteHours: results.orderSelfDeleteHours.value
         });

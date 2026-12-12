@@ -27,6 +27,13 @@ public static class GlobalSettingsKeys
     /// <summary>Products with tracked stock at or below this number are low on stock (default 5).</summary>
     public const string LowStockThreshold = "LowStockThreshold";
 
+    /// <summary>
+    /// Admins are alerted (push, in-app and email) about top-ups above this amount in euro, either way
+    /// (default <see cref="DefaultLargeTopUpAlertThreshold"/>). 0 or an empty value turns the alert off.
+    /// </summary>
+    public const string LargeTopUpAlertThreshold = "LargeTopUpAlertThreshold";
+    public const decimal DefaultLargeTopUpAlertThreshold = 100m;
+
     // Orders. Public: the POS and the orders page show them.
     /// <summary>
     /// Lowest saldo (euro, may be negative) an order may leave a member with; orders that would go below it are refused.

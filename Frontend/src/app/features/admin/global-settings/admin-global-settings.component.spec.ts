@@ -109,6 +109,19 @@ describe('AdminGlobalSettingsComponent', () => {
     expect(settingsService.updateSetting).toHaveBeenCalledWith('SaldoReminderThreshold', { value: '-20' });
   });
 
+  it('saves the large top-up alert threshold, empty to turn it off', () => {
+    const component = create();
+    const control = component.globalSettingsForm.controls.largeTopUpAlertThreshold;
+    control.setValue('veel');
+    expect(control.valid).toBe(false);
+
+    control.setValue('');
+    control.markAsDirty();
+    component.save();
+
+    expect(settingsService.updateSetting).toHaveBeenCalledWith('LargeTopUpAlertThreshold', { value: '' });
+  });
+
   it('saves the order rules: a negative minimum saldo and whole hours', () => {
     const component = create();
     const { minimumSaldo, orderSelfDeleteHours } = component.globalSettingsForm.controls;

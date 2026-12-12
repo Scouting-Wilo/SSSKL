@@ -1,0 +1,6 @@
+# Security contact for SSSKL (Scouting Wilo), see RFC 9116.
+# Renew "Expires" every year: see docs/security-headers.md.
+Contact: mailto:webmaster@scoutingwilo.nl
+Expires: 2027-12-31T23:00:00.000Z
+Preferred-Languages: nl, en
+Canonical: https://ssskl.scoutingwilo.nl/.well-known/security.txt

@@ -35,6 +35,7 @@ public class UserHandlerTests
     private UserManager<ApplicationUser> _fakeUserManager = null!;
     private IBlobStorageAgent _mockBlobAgent = null!;
     private IUserImageRepository _mockUserImageRepository = null!;
+    private IAdminAlerts _adminAlerts = null!;
 
     [TestInitialize]
     public void TestInitialize()
@@ -60,6 +61,7 @@ public class UserHandlerTests
         _mockBlobAgent = Substitute.For<IBlobStorageAgent>();
         
         _mockUserImageRepository = Substitute.For<IUserImageRepository>();
+        _adminAlerts = Substitute.For<IAdminAlerts>();
 
 
         // Like the real repository, look users up in the same store as the UserManager and throw when missing
@@ -81,11 +83,11 @@ public class UserHandlerTests
     private Task<IReadOnlyList<LeaderboardEntryDto>> Get12HourlyLiveLeaderboard(Guid productId) => Leaderboard(productId, LeaderboardPeriod.TwelveHoursLive);
 
     private Task<ApplicationUserDetailedDto> UpdateUser(string id, ApplicationUserUpdateDto dto) =>
-        new UpdateUserHandler(_mockUserRepository, _fakeUserManager, Substitute.For<IAuditLog>())
+        new UpdateUserHandler(_mockUserRepository, _fakeUserManager, Substitute.For<IAuditLog>(), _adminAlerts)
             .Handle(new UpdateUserCommand(UserReference.ById(id), dto, null, IsAdmin: true), CancellationToken.None);
 
     private Task DeleteUser(string id) =>
-        new DeleteUserHandler(_mockUserRepository, _fakeUserManager, Substitute.For<IAuditLog>()).Handle(new DeleteUserCommand(UserReference.ById(id)), CancellationToken.None);
+        new DeleteUserHandler(_mockUserRepository, _fakeUserManager, Substitute.For<IAuditLog>(), _adminAlerts).Handle(new DeleteUserCommand(UserReference.ById(id)), CancellationToken.None);
 
     private Task<IList<string>> GetUserRoles(string id) => new UserRoleProvider(_fakeUserManager).GetRoles(id);
 
@@ -176,7 +178,7 @@ public class UserHandlerTests
         // Arrange
         var existing = CreateApplicationUser("user1", "owner");
         ((FakeUserManager)_fakeUserManager).FindByIdFunc = _ => Task.FromResult<ApplicationUser?>(existing);
-        var sut = new UpdateUserHandler(_mockUserRepository, _fakeUserManager, Substitute.For<IAuditLog>());
+        var sut = new UpdateUserHandler(_mockUserRepository, _fakeUserManager, Substitute.For<IAuditLog>(), _adminAlerts);
 
         // Act
         Func<Task> act = () => sut.Handle(new UpdateUserCommand(UserReference.ById("user1"), new ApplicationUserUpdateDto { Name = "x" }, "someone-else", IsAdmin: false), CancellationToken.None);
@@ -191,7 +193,7 @@ public class UserHandlerTests
         // Arrange
         var existing = CreateApplicationUser("user1", "owner");
         ((FakeUserManager)_fakeUserManager).FindByIdFunc = _ => Task.FromResult<ApplicationUser?>(existing);
-        var sut = new UpdateUserHandler(_mockUserRepository, _fakeUserManager, Substitute.For<IAuditLog>());
+        var sut = new UpdateUserHandler(_mockUserRepository, _fakeUserManager, Substitute.For<IAuditLog>(), _adminAlerts);
 
         // Act
         var result = await sut.Handle(new UpdateUserCommand(UserReference.ById("user1"), new ApplicationUserUpdateDto { Name = "Nieuw" }, "OWNER", IsAdmin: false), CancellationToken.None);
@@ -859,6 +861,95 @@ public class UserHandlerTests
         Func<Task> act = async () => await UpdateUser(id, dto);
 
         await act.Should().ThrowAsync<InvalidOperationException>();
+    }
+
+    [TestMethod]
+    public async Task UpdateUser_WhenAdminRoleGranted_AlertsAdmins()
+    {
+        var existing = CreateApplicationUser("user1", "user1");
+        var roles = new List<string> { Roles.User };
+        var fake = (FakeUserManager)_fakeUserManager;
+        fake.FindByIdFunc = _ => Task.FromResult<ApplicationUser?>(existing);
+        fake.GetRolesFunc = _ => Task.FromResult<IList<string>>(roles.ToList());
+        fake.AddToRolesFunc = (_, added) =>
+        {
+            roles = added.ToList();
+            return Task.FromResult(IdentityResult.Success);
+        };
+
+        await UpdateUser("user1", new ApplicationUserUpdateDto { Roles = [Roles.User, Roles.Admin] });
+
+        await _adminAlerts.Received(1).AdminRoleGrantedAsync("user1", "user1", Arg.Any<CancellationToken>());
+    }
+
+    [TestMethod]
+    public async Task UpdateUser_WhenAlreadyAdmin_DoesNotAlert()
+    {
+        var existing = CreateApplicationUser("user1", "user1");
+        var fake = (FakeUserManager)_fakeUserManager;
+        fake.FindByIdFunc = _ => Task.FromResult<ApplicationUser?>(existing);
+        fake.GetRolesFunc = _ => Task.FromResult<IList<string>>(new List<string> { Roles.Admin });
+
+        await UpdateUser("user1", new ApplicationUserUpdateDto { Roles = [Roles.Admin, Roles.User], Name = "Nieuw" });
+
+        await _adminAlerts.DidNotReceiveWithAnyArgs().AdminRoleGrantedAsync(default!, default);
+    }
+
+    [TestMethod]
+    public async Task UpdateUser_WhenOtherRoleGranted_DoesNotAlert()
+    {
+        var existing = CreateApplicationUser("user1", "user1");
+        var roles = new List<string> { Roles.Guest };
+        var fake = (FakeUserManager)_fakeUserManager;
+        fake.FindByIdFunc = _ => Task.FromResult<ApplicationUser?>(existing);
+        fake.GetRolesFunc = _ => Task.FromResult<IList<string>>(roles.ToList());
+        fake.AddToRolesFunc = (_, added) =>
+        {
+            roles = added.ToList();
+            return Task.FromResult(IdentityResult.Success);
+        };
+
+        await UpdateUser("user1", new ApplicationUserUpdateDto { Roles = [Roles.User] });
+
+        await _adminAlerts.DidNotReceiveWithAnyArgs().AdminRoleGrantedAsync(default!, default);
+    }
+
+    [TestMethod]
+    public async Task DeleteUser_AlertsAdminsAfterDeleting()
+    {
+        var user = CreateApplicationUser("user1", "user1");
+        var deleted = false;
+        var fake = (FakeUserManager)_fakeUserManager;
+        fake.FindByIdFunc = _ => Task.FromResult<ApplicationUser?>(user);
+        fake.DeleteFunc = _ =>
+        {
+            deleted = true;
+            return Task.FromResult(IdentityResult.Success);
+        };
+        _adminAlerts.MemberDeletedAsync("user1", "user1", Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                deleted.Should().BeTrue("the deleted member must not be among the alerted admins");
+                return Task.CompletedTask;
+            });
+
+        await DeleteUser("user1");
+
+        await _adminAlerts.Received(1).MemberDeletedAsync("user1", "user1", Arg.Any<CancellationToken>());
+    }
+
+    [TestMethod]
+    public async Task DeleteUser_WhenDeleteFails_DoesNotAlert()
+    {
+        var user = CreateApplicationUser("user1");
+        var fake = (FakeUserManager)_fakeUserManager;
+        fake.FindByIdFunc = _ => Task.FromResult<ApplicationUser?>(user);
+        fake.DeleteFunc = _ => Task.FromResult(IdentityResult.Failed(new IdentityError { Description = "nope" }));
+
+        Func<Task> act = () => DeleteUser("user1");
+
+        await act.Should().ThrowAsync<InvalidOperationException>();
+        await _adminAlerts.DidNotReceiveWithAnyArgs().MemberDeletedAsync(default!, default);
     }
 
     #region Paged and Count Tests

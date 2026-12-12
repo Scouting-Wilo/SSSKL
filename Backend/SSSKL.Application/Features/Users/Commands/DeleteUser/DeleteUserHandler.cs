@@ -11,7 +11,8 @@ namespace SSSKL.Application.Features.Users.Commands.DeleteUser;
 internal sealed class DeleteUserHandler(
     IApplicationUserRepository applicationUserRepository,
     UserManager<ApplicationUser> userManager,
-    IAuditLog auditLog) : IRequestHandler<DeleteUserCommand>
+    IAuditLog auditLog,
+    IAdminAlerts adminAlerts) : IRequestHandler<DeleteUserCommand>
 {
     public async Task Handle(DeleteUserCommand request, CancellationToken cancellationToken)
     {
@@ -35,5 +36,6 @@ internal sealed class DeleteUserHandler(
                 roles = string.Join(", ", roles)
             }
         }, cancellationToken);
+        await adminAlerts.MemberDeletedAsync(user.Id, user.UserName, cancellationToken);
     }
 }

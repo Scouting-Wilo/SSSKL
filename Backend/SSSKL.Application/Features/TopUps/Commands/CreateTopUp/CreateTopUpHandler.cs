@@ -14,7 +14,8 @@ internal sealed class CreateTopUpHandler(
     ITopUpRepository topUpRepository,
     IApplicationUserRepository applicationUserRepository,
     IDomainEventDispatcher eventDispatcher,
-    IAuditLog auditLog)
+    IAuditLog auditLog,
+    IAdminAlerts adminAlerts)
     : IRequestHandler<CreateTopUpCommand, TopUpDto>
 {
     public async Task<TopUpDto> Handle(CreateTopUpCommand request, CancellationToken cancellationToken)
@@ -38,6 +39,7 @@ internal sealed class CreateTopUpHandler(
             Amount = topUp.Saldo,
             After = new { saldo = topUp.Saldo }
         }, cancellationToken);
+        await adminAlerts.TopUpBookedAsync(user.Id, user.UserName, topUp.Saldo, cancellationToken);
         await eventDispatcher.DispatchAsync(new TopUpEvent(topUp));
 
         return topUp.ToDto();
