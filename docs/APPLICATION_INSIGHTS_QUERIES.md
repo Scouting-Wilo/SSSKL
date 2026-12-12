@@ -358,6 +358,20 @@ traces
 | order by Hits desc
 ```
 
+### Antiforgery rejections (website cookie session)
+
+A cookie-authenticated POST/PUT/DELETE without a valid `X-XSRF-TOKEN` header. A few are normal (the SPA retries once
+with a fresh token); many from one path point at an SPA bug, many from odd paths at a CSRF attempt.
+
+```kusto
+traces
+| where timestamp > ago(7d)
+| where message startswith "Rejected a cookie-authenticated"
+| extend Method = tostring(customDimensions.Method), Path = tostring(customDimensions.Path)
+| summarize Rejections = count(), LastSeen = max(timestamp) by Method, Path
+| order by Rejections desc
+```
+
 ### Turnstile (bot protection) problems
 
 ```kusto

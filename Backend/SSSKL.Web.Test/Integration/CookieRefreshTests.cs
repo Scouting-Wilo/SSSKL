@@ -89,6 +89,11 @@ namespace SSSKL.Web.Test.Integration
                 Assert.IsTrue(hasSecure, "No cookie with Secure attribute found after login.");
             }
 
+            // Cookie-authenticated POSTs need the XSRF token (bound to the user, so issued after sign-in), like the SPA sends it
+            var meResponse = await client.GetAsync("/api/v1/applicationuser/me", TestContext.CancellationToken);
+            var xsrf = meResponse.Headers.GetValues("Set-Cookie").Single(c => c.StartsWith("XSRF-TOKEN=", System.StringComparison.Ordinal));
+            client.DefaultRequestHeaders.Add("X-XSRF-TOKEN", System.Uri.UnescapeDataString(xsrf["XSRF-TOKEN=".Length..].Split(';')[0]));
+
             // Call refresh endpoint using the same client so cookies are sent automatically
             using var refreshContent = new StringContent("{}", Encoding.UTF8, "application/json");
             var refreshResponse = await client.PostAsync("/api/v1/identity/refresh?useCookies=true", refreshContent, TestContext.CancellationToken);

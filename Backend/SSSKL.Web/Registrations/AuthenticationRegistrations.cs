@@ -9,6 +9,15 @@ public static class AuthenticationRegistrations
 {
     private const string BearerOrCookieScheme = "BearerOrCookie";
 
+    /// <summary>The website's sign-in cookie lives this long after the last request (sliding expiration).</summary>
+    public static readonly TimeSpan CookieLifetime = TimeSpan.FromDays(30);
+
+    /// <summary>
+    /// <see cref="HttpContext.Items"/> key: set before a sign-in (e.g. passkey) whose Identity API has no
+    /// isPersistent parameter to make the cookie persistent anyway.
+    /// </summary>
+    public const string PersistentSignInItem = "SSSKL.PersistentSignIn";
+
     public static IServiceCollection AddAuthenticationRegistrations(this IServiceCollection services, CookieSecurePolicy cookieSecurePolicy, string websiteDomain, IEnumerable<string>? extraPasskeyOrigins = null)
     {
         var authBuilder = services.AddAuthentication(options =>
@@ -37,11 +46,12 @@ public static class AuthenticationRegistrations
             };
         });
 
-        // Application and identity-related cookies are HttpOnly and use a secure policy.
+        // The website signs in with this cookie (the mobile app with bearer tokens). HttpOnly, so scripts can't
+        // steal the session; sliding, so a kiosk or a regular visitor stays signed in.
         services.ConfigureApplicationCookie(options =>
         {
-            options.ExpireTimeSpan = TimeSpan.FromDays(180);
-            options.SlidingExpiration = false;
+            options.ExpireTimeSpan = CookieLifetime;
+            options.SlidingExpiration = true;
             options.Cookie.HttpOnly = true;
             options.Cookie.SecurePolicy = cookieSecurePolicy;
             options.Cookie.SameSite = SameSiteMode.Lax;
@@ -49,7 +59,20 @@ public static class AuthenticationRegistrations
             // For API paths, return 401/403 instead of redirecting to the login page.
             options.Events.OnRedirectToLogin = context => RedirectOrStatus(context.HttpContext, context.RedirectUri, StatusCodes.Status401Unauthorized);
             options.Events.OnRedirectToAccessDenied = context => RedirectOrStatus(context.HttpContext, context.RedirectUri, StatusCodes.Status403Forbidden);
+            options.Events.OnSigningIn = context =>
+            {
+                if (context.HttpContext.Items.ContainsKey(PersistentSignInItem))
+                {
+                    context.Properties.IsPersistent = true;
+                }
+                return Task.CompletedTask;
+            };
         });
+
+        // How soon a cookie dies after "sign out everywhere", a password change or a reset (they change the
+        // security stamp). The default is 30 minutes; every check is a database read, once per interval per session.
+        services.AddOptions<SecurityStampValidatorOptions>().Configure<IConfiguration>((options, configuration) =>
+            options.ValidationInterval = configuration.GetValue("Security:SecurityStampValidationInterval", TimeSpan.FromMinutes(5)));
 
         // External and two-factor cookies should also be HttpOnly and secure.
         services.ConfigureExternalCookie(options =>

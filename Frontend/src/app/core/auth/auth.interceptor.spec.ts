@@ -1,9 +1,9 @@
 import { TestBed } from '@angular/core/testing';
-import { HttpClient, HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpXsrfTokenExtractor, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { BehaviorSubject, Subject, throwError } from 'rxjs';
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { authInterceptor } from './auth.interceptor';
+import { ANTIFORGERY_FAILED_CODE, authInterceptor } from './auth.interceptor';
 import { AuthService } from './auth.service';
 
 describe('authInterceptor', () => {
@@ -110,6 +110,90 @@ describe('authInterceptor', () => {
     httpTestingController.expectOne('/api/v1/products').flush(null, { status: 500, statusText: 'Server Error' });
 
     expect(authService.logout).not.toHaveBeenCalled();
+    expect(error).toHaveBeenCalled();
+  });
+
+});
+
+describe('authInterceptor in a normal browser (cookie session)', () => {
+  let httpTestingController: HttpTestingController;
+
+  function setup(hasCookieSession = true) {
+    const authService = {
+      usesCookie: true,
+      hasCookieSession,
+      getAccessToken: vi.fn(() => null),
+      refreshTokens: vi.fn(),
+      logout: vi.fn(),
+    };
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: AuthService, useValue: authService },
+        { provide: HttpXsrfTokenExtractor, useValue: { getToken: () => 'fresh-token' } },
+        provideHttpClient(withInterceptors([authInterceptor])),
+        provideHttpClientTesting(),
+      ],
+    });
+    httpTestingController = TestBed.inject(HttpTestingController);
+    return { authService, http: TestBed.inject(HttpClient) };
+  }
+
+  afterEach(() => httpTestingController.verify());
+
+  it('sends no bearer header and includes credentials', () => {
+    const { http } = setup();
+
+    http.get('/api/v1/products').subscribe();
+
+    const req = httpTestingController.expectOne('/api/v1/products');
+    expect(req.request.headers.has('Authorization')).toBe(false);
+    expect(req.request.withCredentials).toBe(true);
+    req.flush([]);
+  });
+
+  it('signs out locally when the cookie session is gone', () => {
+    const { authService, http } = setup(true);
+    const error = vi.fn();
+
+    http.get('/api/v1/products').subscribe({ error });
+    httpTestingController.expectOne('/api/v1/products').flush(null, { status: 401, statusText: 'Unauthorized' });
+
+    expect(authService.logout).toHaveBeenCalledTimes(1);
+    expect(authService.refreshTokens).not.toHaveBeenCalled();
+    expect(error).toHaveBeenCalled();
+  });
+
+  it('does not sign out on a 401 when nobody was signed in (the start-up check)', () => {
+    const { authService, http } = setup(false);
+
+    http.get('/api/v1/ApplicationUser/me').subscribe({ error: () => undefined });
+    httpTestingController.expectOne('/api/v1/ApplicationUser/me').flush(null, { status: 401, statusText: 'Unauthorized' });
+
+    expect(authService.logout).not.toHaveBeenCalled();
+  });
+
+  it('retries once with the fresh XSRF token after an antiforgery rejection', () => {
+    const { http } = setup();
+    const next = vi.fn();
+
+    http.post('/api/v1/order', {}).subscribe({ next, error: () => undefined });
+    httpTestingController.expectOne('/api/v1/order')
+      .flush({ code: ANTIFORGERY_FAILED_CODE }, { status: 400, statusText: 'Bad Request' });
+
+    const retry = httpTestingController.expectOne('/api/v1/order');
+    expect(retry.request.headers.get('X-XSRF-TOKEN')).toBe('fresh-token');
+    retry.flush({ code: ANTIFORGERY_FAILED_CODE }, { status: 400, statusText: 'Bad Request' });
+    // Only once: a second rejection is the caller's.
+    httpTestingController.expectNone('/api/v1/order');
+  });
+
+  it('passes other 400s through without retrying', () => {
+    const { http } = setup();
+    const error = vi.fn();
+
+    http.post('/api/v1/order', {}).subscribe({ error });
+    httpTestingController.expectOne('/api/v1/order').flush({ title: 'invalid' }, { status: 400, statusText: 'Bad Request' });
+
     expect(error).toHaveBeenCalled();
   });
 });

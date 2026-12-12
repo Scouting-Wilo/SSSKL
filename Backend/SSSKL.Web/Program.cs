@@ -152,10 +152,13 @@ else
 app.UseHttpsRedirection();
 // Apply cookie policy before authentication so cookie flags are enforced.
 app.UseCookiePolicy();
-app.UseXsrfTokenCookie(secureCookie: !allowHttpCookies);
 app.UseCors(CorsRegistrations.FrontendPolicy);
 app.UseRateLimiter();
 app.UseAuthentication();
+// After authentication: the XSRF token is bound to the signed-in user. Cookie-authenticated unsafe requests
+// must then carry it (bearer requests from the mobile app don't).
+app.UseXsrfTokenCookie(secureCookie: !allowHttpCookies);
+app.UseCookieAntiforgeryValidation();
 app.UseAuthorization();
 app.UseAntiforgery();
 

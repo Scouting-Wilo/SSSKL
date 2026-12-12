@@ -179,9 +179,7 @@ public class IdentityIntegrationTests : IntegrationTestBase
     public async Task Logout_WithCookies_ExpiresAuthCookie()
     {
         var user = await CreateUserAsync(Roles.User);
-        var client = Factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = true });
-        (await client.PostAsJsonAsync("/api/v1/identity/login?useCookies=true", new { userName = user.UserName, password = Password }, CT))
-            .StatusCode.Should().Be(HttpStatusCode.OK);
+        var client = await CookieLoginAsync(user);
         (await client.GetAsync("/api/v1/applicationuser/me", CT)).StatusCode.Should().Be(HttpStatusCode.OK);
 
         var logout = await client.PostAsync("/api/v1/identity/logout", null, CT);
