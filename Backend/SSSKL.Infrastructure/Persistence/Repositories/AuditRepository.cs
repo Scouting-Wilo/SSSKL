@@ -13,6 +13,12 @@ public class AuditRepository(IDbContextFactory<ApplicationDbContext> dbContextFa
         await context.SaveChangesAsync();
     }
 
+    public async Task<int> DeleteCreatedBefore(DateTime cutoff)
+    {
+        await using var context = await dbContextFactory.CreateDbContextAsync();
+        return await context.AuditEntry.Where(e => e.CreatedOn < cutoff).ExecuteDeleteAsync();
+    }
+
     public async Task<IList<AuditEntry>> GetPaged(AuditFilter filter, int skip, int take)
     {
         await using var context = await dbContextFactory.CreateDbContextAsync();

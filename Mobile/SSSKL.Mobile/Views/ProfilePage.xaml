@@ -47,6 +47,56 @@
                     <Label Text="{Binding UserName}" Style="{StaticResource Muted}" HorizontalTextAlignment="Center" />
                 </VerticalStackLayout>
 
+                <!-- New members: the onboarding checklist (hides when everything is done or it was closed) -->
+                <Border Style="{StaticResource Card}" IsVisible="{Binding ShowOnboarding}">
+                    <VerticalStackLayout Spacing="10">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <VerticalStackLayout Spacing="2">
+                                <Label Text="{x:Static loc:Texts.OnboardingTitle}" FontAttributes="Bold" FontSize="{StaticResource FontSizeCallout}"
+                                       SemanticProperties.HeadingLevel="Level2" />
+                                <Label Text="{Binding OnboardingProgress}" Style="{StaticResource Muted}" />
+                            </VerticalStackLayout>
+                            <controls:Pressable Grid.Column="1" Padding="10" VerticalOptions="Start"
+                                                SemanticProperties.Description="{x:Static loc:Texts.OnboardingDismiss}"
+                                                Command="{Binding DismissOnboardingCommand}">
+                                <controls:IconView Icon="{x:Static loc:Icons.X}" Size="18"
+                                                   Color="{AppThemeBinding Light={StaticResource MutedLight}, Dark={StaticResource MutedDark}}" />
+                            </controls:Pressable>
+                        </Grid>
+                        <VerticalStackLayout Spacing="4" BindableLayout.ItemsSource="{Binding OnboardingSteps}">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="vm:OnboardingStepItem">
+                                    <controls:Pressable SemanticProperties.Description="{Binding Semantics}"
+                                                        Command="{Binding OpenOnboardingStepCommand, Source={RelativeSource AncestorType={x:Type vm:ProfileViewModel}}, x:DataType=vm:ProfileViewModel}"
+                                                        CommandParameter="{Binding .}">
+                                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Padding="0,6" MinimumHeightRequest="44">
+                                            <Grid VerticalOptions="Center">
+                                                <controls:IconView Icon="{Binding Icon}" Size="22" IsVisible="{Binding IsNotDone}"
+                                                                   Color="{AppThemeBinding Light={StaticResource Primary700}, Dark={StaticResource Primary400}}" />
+                                                <controls:IconView Icon="{x:Static loc:Icons.CircleCheck}" Size="22" IsVisible="{Binding IsDone}"
+                                                                   Color="{AppThemeBinding Light={StaticResource Primary700}, Dark={StaticResource Primary400}}" />
+                                            </Grid>
+                                            <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                                <Label Text="{Binding Title}" FontAttributes="Bold">
+                                                    <Label.Triggers>
+                                                        <DataTrigger TargetType="Label" Binding="{Binding IsDone}" Value="True">
+                                                            <Setter Property="TextDecorations" Value="Strikethrough" />
+                                                        </DataTrigger>
+                                                    </Label.Triggers>
+                                                </Label>
+                                                <Label Text="{Binding Description}" Style="{StaticResource Muted}" IsVisible="{Binding IsNotDone}" />
+                                            </VerticalStackLayout>
+                                            <controls:IconView Grid.Column="2" Icon="{x:Static loc:Icons.ChevronRight}" Size="16" VerticalOptions="Center"
+                                                               IsVisible="{Binding IsNotDone}"
+                                                               Color="{AppThemeBinding Light={StaticResource MutedLight}, Dark={StaticResource MutedDark}}" />
+                                        </Grid>
+                                    </controls:Pressable>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+
                 <!-- Saldo + stats: one card, three columns with dividers -->
                 <Border Style="{StaticResource Card}" Padding="0">
                     <Grid ColumnDefinitions="*,1,*,1,*" Padding="0,14">
