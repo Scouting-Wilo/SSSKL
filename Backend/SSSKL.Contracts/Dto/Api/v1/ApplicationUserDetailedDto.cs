@@ -34,5 +34,17 @@ public class ApplicationUserDetailedDto
     /// endpoints work again. Null elsewhere.
     /// </summary>
     public bool? SecondFactorRequired { get; set; }
+
+    /// <summary>
+    /// True while a self-registered account waits for an admin to approve it (Guest and none of Admin, User, Kiosk
+    /// or Reviewer). Such accounts only reach their own account endpoints (403 <c>membership_pending</c> elsewhere).
+    /// </summary>
+    public bool MembershipPending { get; set; }
+
+    /// <summary>True for a review account (Reviewer and none of Admin, User or Kiosk): it can look but not change or order.</summary>
+    public bool ReadOnly { get; set; }
+
+    /// <summary>When the account was archived (anonymised); null for active accounts.</summary>
+    public DateTime? ArchivedOn { get; set; }
 }
 

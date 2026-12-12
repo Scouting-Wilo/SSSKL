@@ -27,6 +27,11 @@ namespace SSSKL.Domain.Entities
         public DateTime? LowBalanceNotifiedOn { get; set; }
         /// <summary>Secret token in the user's calendar feed URL; null until they first ask for the feed.</summary>
         public string? CalendarFeedToken { get; set; }
+        /// <summary>
+        /// When the account was archived (deleted by the member or an admin): personal data is anonymised and the
+        /// account can't sign in, but orders, top-ups and the saldo stay for the bookkeeping. Null for active accounts.
+        /// </summary>
+        public DateTime? ArchivedOn { get; set; }
 
         
         public string FullName

@@ -410,7 +410,7 @@
       "type": 3,
       "content": {
         "version": "KqlItem/1.0",
-        "query": "traces\n| where timestamp {TimeRange}\n| where message startswith \"Rate limit hit\"\n| extend Path = tostring(customDimensions.Path), RemoteIp = tostring(customDimensions.RemoteIp)\n| summarize Hits = count(), LastSeen = max(timestamp) by Path, RemoteIp\n| order by Hits desc",
+        "query": "traces\n| where timestamp {TimeRange}\n| where message startswith \"Rate limit hit\"\n| extend Method = tostring(customDimensions.Method), Path = tostring(customDimensions.Path), RemoteIp = tostring(customDimensions.RemoteIp), UserId = tostring(customDimensions.UserId)\n| summarize Hits = count(), LastSeen = max(timestamp) by Method, Path, RemoteIp, UserId\n| order by Hits desc",
         "size": 0,
         "title": "Rate limit hits",
         "timeContextFromParameter": "TimeRange",

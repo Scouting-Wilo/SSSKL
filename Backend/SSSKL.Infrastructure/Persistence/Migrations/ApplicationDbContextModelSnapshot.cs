@@ -347,6 +347,9 @@ namespace SSSKL.Infrastructure.Persistence.Migrations
                     b.Property<int>("AccessFailedCount")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("ArchivedOn")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("CalendarFeedToken")
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
@@ -1593,7 +1596,7 @@ namespace SSSKL.Infrastructure.Persistence.Migrations
                     b.HasOne("SSSKL.Domain.Entities.ApplicationUser", "User")
                         .WithMany("Orders")
                         .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Product");
@@ -1719,7 +1722,7 @@ namespace SSSKL.Infrastructure.Persistence.Migrations
                     b.HasOne("SSSKL.Domain.Entities.ApplicationUser", "User")
                         .WithMany("TopUps")
                         .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("User");

@@ -44,10 +44,16 @@ namespace SSSKL.Infrastructure.Persistence
                 .Property(s => s.CreatedOn )
                 .HasDefaultValueSql("GETDATE()");
 
+            // Users are archived (anonymised), never deleted, so their orders and top-ups stay for the bookkeeping.
+            // Restrict makes the database refuse a hard delete of a user who still has them.
             builder.Entity<ApplicationUser>()
                 .HasMany<Order>(e => e.Orders)
                 .WithOne(e => e.User)
-                .OnDelete(DeleteBehavior.Cascade);
+                .OnDelete(DeleteBehavior.Restrict);
+            builder.Entity<ApplicationUser>()
+                .HasMany<TopUp>(e => e.TopUps)
+                .WithOne(e => e.User)
+                .OnDelete(DeleteBehavior.Restrict);
             builder.Entity<ApplicationUser>()
                 .Property(s => s.LastOrdered )
                 .HasDefaultValueSql("GETDATE()");

@@ -39,6 +39,7 @@ public class E2EEnvironmentTests : IntegrationTestBase
     [DataRow("e2e-user2", Roles.User)]
     [DataRow("e2e-kiosk", Roles.Kiosk)]
     [DataRow("e2e-guest", Roles.Guest)]
+    [DataRow("e2e-reviewer", Roles.Reviewer)]
     public async Task Startup_SeedsUsersWithRoles(string userName, string role)
     {
         await using var scope = Factory.Services.CreateAsyncScope();

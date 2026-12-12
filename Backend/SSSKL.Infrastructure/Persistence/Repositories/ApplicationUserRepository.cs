@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using SSSKL.Contracts.Repositories;
 using SSSKL.Domain.Constants;
@@ -179,11 +180,65 @@ public class ApplicationUserRepository(
             .ExecuteUpdateAsync(s => s.SetProperty(u => u.LowBalanceNotifiedOn, notifiedOn));
     }
 
+    public async Task Archive(string userId, string anonymousUserName, DateTime archivedOn)
+    {
+        await using var context = await dbContextFactory.CreateDbContextAsync();
+        await using var transaction = await context.Database.BeginTransactionAsync();
+
+        var updated = await context.Users
+            .Where(u => u.Id == userId)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(u => u.Name, OldMemberName)
+                .SetProperty(u => u.Surname, string.Empty)
+                .SetProperty(u => u.Description, (string?)null)
+                .SetProperty(u => u.Email, (string?)null)
+                .SetProperty(u => u.NormalizedEmail, (string?)null)
+                .SetProperty(u => u.EmailConfirmed, false)
+                .SetProperty(u => u.PhoneNumber, (string?)null)
+                .SetProperty(u => u.PhoneNumberConfirmed, false)
+                .SetProperty(u => u.UserName, anonymousUserName)
+                .SetProperty(u => u.NormalizedUserName, anonymousUserName.ToUpperInvariant())
+                .SetProperty(u => u.PasswordHash, (string?)null)
+                .SetProperty(u => u.SecurityStamp, Guid.NewGuid().ToString("N").ToUpperInvariant())
+                .SetProperty(u => u.ConcurrencyStamp, Guid.NewGuid().ToString())
+                .SetProperty(u => u.TwoFactorEnabled, false)
+                .SetProperty(u => u.LockoutEnabled, true)
+                .SetProperty(u => u.LockoutEnd, DateTimeOffset.MaxValue)
+                .SetProperty(u => u.AccessFailedCount, 0)
+                .SetProperty(u => u.CalendarFeedToken, (string?)null)
+                .SetProperty(u => u.ProfileImageId, (Guid?)null)
+                .SetProperty(u => u.ArchivedOn, archivedOn));
+        if (updated == 0) throw new NotFoundException("ApplicationUser not found");
+
+        // Sign-in data: roles, claims, external logins, tokens (authenticator key, recovery codes) and passkeys.
+        await context.UserRoles.Where(r => r.UserId == userId).ExecuteDeleteAsync();
+        await context.UserClaims.Where(c => c.UserId == userId).ExecuteDeleteAsync();
+        await context.UserLogins.Where(l => l.UserId == userId).ExecuteDeleteAsync();
+        await context.UserTokens.Where(t => t.UserId == userId).ExecuteDeleteAsync();
+        // Passkeys are in the model with Identity schema version 3 (the app); a context built without the
+        // Identity options (repository tests) doesn't have the table.
+        if (context.Model.FindEntityType(typeof(IdentityUserPasskey<string>)) != null)
+        {
+            await context.UserPasskeys.Where(p => p.UserId == userId).ExecuteDeleteAsync();
+        }
+
+        await context.PushSubscription.Where(p => p.UserId == userId).ExecuteDeleteAsync();
+        await context.DevicePushToken.Where(t => t.UserId == userId).ExecuteDeleteAsync();
+        await context.Notification.Where(n => n.UserId == userId).ExecuteDeleteAsync();
+
+        await transaction.CommitAsync();
+    }
+
+    /// <summary>The display name of an archived account.</summary>
+    public const string OldMemberName = "Oud-lid";
+
     private static IQueryable<ApplicationUser> GetConsumerUsersQuery(ApplicationDbContext context)
     {
+        // Members who order: not kiosk, guest (waiting for approval) or review accounts, and not archived
+        // (archived accounts have no roles left anyway).
         return context.Users
-            .Where(u => context.UserRoles
-                .Any(ur => ur.UserId == u.Id && 
-                    context.Roles.Any(r => r.Id == ur.RoleId && r.Name != Roles.Kiosk && r.Name != Roles.Guest)));
+            .Where(u => u.ArchivedOn == null && context.UserRoles
+                .Any(ur => ur.UserId == u.Id &&
+                    context.Roles.Any(r => r.Id == ur.RoleId && r.Name != Roles.Kiosk && r.Name != Roles.Guest && r.Name != Roles.Reviewer)));
     }
 }
