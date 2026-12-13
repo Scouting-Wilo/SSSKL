@@ -165,6 +165,7 @@ public static class MauiProgram
         services.AddTransient<EventEditPage>();
         services.AddTransient<QuotesPage>();
         services.AddTransient<QuoteDetailPage>();
+        services.AddTransient<EventPollDetailPage>();
         services.AddTransient<ChooserPage>();
         // Transient: AppNavigator creates one per AppShell (one per sign-in) and releases it on sign-out, so
         // no SPA state of a previous user survives.

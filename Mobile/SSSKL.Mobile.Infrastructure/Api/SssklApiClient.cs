@@ -260,6 +260,36 @@ public sealed class SssklApiClient(HttpClient httpClient) : ISssklApi
     public Task<SearchResults> SearchAsync(string query, int take, CancellationToken cancellationToken = default) =>
         GetAsync($"api/v1/search?q={Uri.EscapeDataString(query)}&take={take}", ApiJsonContext.Default.SearchResults, cancellationToken);
 
+    public Task<Page<EventPollItem>> GetEventPollsAsync(int skip, int take, CancellationToken cancellationToken = default) =>
+        GetAsync($"api/v1/EventPolls?skip={skip}&take={take}", ApiJsonContext.Default.PageEventPollItem, cancellationToken);
+
+    public Task<EventPollItem> GetEventPollAsync(Guid id, CancellationToken cancellationToken = default) =>
+        GetAsync($"api/v1/EventPolls/{id}", ApiJsonContext.Default.EventPollItem, cancellationToken);
+
+    public async Task<EventPollItem> AnswerEventPollAsync(Guid id, Guid optionId, string answer, CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.PutAsJsonAsync($"api/v1/EventPolls/{id}/options/{optionId}/answer",
+            new EventPollAnswerBody(answer), ApiJsonContext.Default.EventPollAnswerBody, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync(ApiJsonContext.Default.EventPollItem, cancellationToken)
+               ?? throw new ApiException(response.StatusCode, "Empty response");
+    }
+
+    public async Task<EventPollItem> CloseEventPollAsync(Guid id, Guid optionId, CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.PostAsJsonAsync($"api/v1/EventPolls/{id}/close",
+            new EventPollCloseBody(optionId), ApiJsonContext.Default.EventPollCloseBody, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync(ApiJsonContext.Default.EventPollItem, cancellationToken)
+               ?? throw new ApiException(response.StatusCode, "Empty response");
+    }
+
+    public async Task DeleteEventPollAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.DeleteAsync($"api/v1/EventPolls/{id}", cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+    }
+
     public async Task<IReadOnlyList<RoleItem>> GetRolesAsync(CancellationToken cancellationToken = default) =>
         await GetAsync("api/v1/Roles", ApiJsonContext.Default.ListRoleItem, cancellationToken);
 

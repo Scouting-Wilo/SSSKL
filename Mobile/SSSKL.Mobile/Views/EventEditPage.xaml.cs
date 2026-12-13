@@ -19,7 +19,8 @@ public partial class EventEditPage : ContentPage, INativePage
     public void Prepare(NativeRoute route)
     {
         Route = route;
-        _viewModel.Initialize(Guid.TryParse(route.Id, out var id) ? id : null);
+        _viewModel.Initialize(Guid.TryParse(route.Id, out var id) ? id : null,
+            Guid.TryParse(route.PollId, out var pollId) ? pollId : null);
     }
 
     /// <summary>Loads once: coming back from a date picker or the keyboard must not reset what was typed.</summary>

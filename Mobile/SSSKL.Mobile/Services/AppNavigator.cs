@@ -200,6 +200,7 @@ public sealed class AppNavigator(
         { Page: NativePage.Quotes } route => PushAsync<QuotesPage>(route),
         { Page: NativePage.QuoteDetail } route => PushAsync<QuoteDetailPage>(route),
         { Page: NativePage.Chooser } route => PushAsync<ChooserPage>(route),
+        { Page: NativePage.EventPollDetail } route => PushAsync<EventPollDetailPage>(route),
         { Page: NativePage.Discover } route => PushAsync<DiscoverPage>(route),
         _ => OpenWebAsync(path.TrimStart('/'))
     };

@@ -52,6 +52,8 @@ public sealed partial class EventEditViewModel(
     public const int MaxOrganiserMatches = 6;
 
     private Guid? _id;
+    private Guid? _pollId;
+    private IReadOnlyList<string> _pollRoles = [];
     private string? _creatorId;
     private string _originalDescriptionHtml = "";
     private string _originalDescriptionText = "";
@@ -150,9 +152,11 @@ public sealed partial class EventEditViewModel(
     public bool HasOrganisers => Organisers.Count > 0;
 
     /// <summary>Opens the form for a new event (null) or an existing one.</summary>
-    public void Initialize(Guid? id)
+    /// <param name="pollId">A new event planned from this closed date poll (events/new?pollId=): filled in from it, and linked to it.</param>
+    public void Initialize(Guid? id, Guid? pollId = null)
     {
         _id = id;
+        _pollId = id is null ? pollId : null;
         OnPropertyChanged(nameof(IsNew));
         OnPropertyChanged(nameof(PageTitle));
     }
@@ -193,6 +197,10 @@ public sealed partial class EventEditViewModel(
             {
                 _creatorId = me?.Id;
                 ApplyNew();
+                if (_pollId is { } pollId)
+                {
+                    ApplyPoll(await api.GetEventPollAsync(pollId, CancellationToken.None));
+                }
             }
             else
             {
@@ -200,9 +208,10 @@ public sealed partial class EventEditViewModel(
             }
             // Roles the event has that the list doesn't (protected ones) stay, so saving doesn't drop them.
             Roles.Clear();
-            foreach (var name in roles.Select(r => r.Name).Union(item?.RequiredRoles ?? [], StringComparer.Ordinal))
+            var selected = item?.RequiredRoles ?? _pollRoles;
+            foreach (var name in roles.Select(r => r.Name).Union(selected, StringComparer.Ordinal))
             {
-                Roles.Add(new RoleChoice(name) { IsSelected = item?.RequiredRoles.Contains(name, StringComparer.Ordinal) ?? false });
+                Roles.Add(new RoleChoice(name) { IsSelected = selected.Contains(name, StringComparer.Ordinal) });
             }
             OnPropertyChanged(nameof(HasRoles));
             HasLoaded = true;
@@ -246,6 +255,28 @@ public sealed partial class EventEditViewModel(
         EndTime = end.TimeOfDay;
         DeadlineDate = start.Date;
         DeadlineTime = start.TimeOfDay;
+        _applying = false;
+    }
+
+    /// <summary>A new event from a date poll: its title, description and chosen date (an hour long without an end).</summary>
+    private void ApplyPoll(EventPollItem poll)
+    {
+        _applying = true;
+        Title = poll.Title;
+        Description = poll.Description;
+        var option = poll.Options.FirstOrDefault(o => o.Id == poll.ChosenOptionId);
+        if (option is not null)
+        {
+            var start = Display.ToLocal(option.StartDateTime);
+            var end = option.EndDateTime is { } e ? Display.ToLocal(e) : start.AddHours(1);
+            StartDate = start.Date;
+            StartTime = start.TimeOfDay;
+            EndDate = end.Date;
+            EndTime = end.TimeOfDay;
+            DeadlineDate = start.Date;
+            DeadlineTime = start.TimeOfDay;
+        }
+        _pollRoles = poll.RequiredRoles;
         _applying = false;
     }
 
@@ -459,7 +490,8 @@ public sealed partial class EventEditViewModel(
             Longitude = Longitude,
             RequiredRoles = Roles.Where(r => r.IsSelected).Select(r => r.Name).ToList(),
             // The creator too, so removing every co-organiser still reaches the API (like the SPA).
-            OrganiserIds = new[] { _creatorId }.Concat(Organisers.Select(o => o.UserId)).OfType<string>().Distinct().ToList()
+            OrganiserIds = new[] { _creatorId }.Concat(Organisers.Select(o => o.UserId)).OfType<string>().Distinct().ToList(),
+            PollId = _pollId
         };
 
         IsSaving = true;

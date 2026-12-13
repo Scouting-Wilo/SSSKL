@@ -117,6 +117,14 @@ public interface ISssklApi
     /// at most <paramref name="take"/> per group; empty groups below 2 characters.
     /// </summary>
     Task<SearchResults> SearchAsync(string query, int take, CancellationToken cancellationToken = default);
+    /// <summary>The date polls you may answer: open ones first.</summary>
+    Task<Page<EventPollItem>> GetEventPollsAsync(int skip, int take, CancellationToken cancellationToken = default);
+    Task<EventPollItem> GetEventPollAsync(Guid id, CancellationToken cancellationToken = default);
+    /// <summary>Sets your <see cref="EventPollAnswer"/> for one option; returns the poll as it is now.</summary>
+    Task<EventPollItem> AnswerEventPollAsync(Guid id, Guid optionId, string answer, CancellationToken cancellationToken = default);
+    /// <summary>Closes the poll on the picked option (its creator or an admin).</summary>
+    Task<EventPollItem> CloseEventPollAsync(Guid id, Guid optionId, CancellationToken cancellationToken = default);
+    Task DeleteEventPollAsync(Guid id, CancellationToken cancellationToken = default);
     /// <summary>The roles an event can be limited to (without the protected ones).</summary>
     Task<IReadOnlyList<RoleItem>> GetRolesAsync(CancellationToken cancellationToken = default);
 
