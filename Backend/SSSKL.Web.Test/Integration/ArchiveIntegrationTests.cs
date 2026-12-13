@@ -97,6 +97,21 @@ public class ArchiveIntegrationTests : IntegrationTestBase
 
         var row = adminList.GetProperty("items").EnumerateArray().Single(u => u.GetProperty("id").GetString() == guest.Id);
         row.GetProperty("membershipPending").GetBoolean().Should().BeTrue();
+        row.GetProperty("roles").EnumerateArray().Select(r => r.GetString()).Should().Equal(Roles.Guest);
+    }
+
+    [TestMethod]
+    public async Task AdminList_CarriesEachAccountsRoles()
+    {
+        // The bulk charge page ("Leden belasten") picks members and roles from these.
+        var (admin, _) = await CreateAuthenticatedClientAsync(Roles.Admin);
+        var member = await CreateUserAsync(Roles.User);
+
+        var adminList = await ReadJsonAsync<JsonElement>(await admin.GetAsync("/api/v1/applicationuser/admin?take=1000", CT));
+
+        var row = adminList.GetProperty("items").EnumerateArray().Single(u => u.GetProperty("id").GetString() == member.Id);
+        row.GetProperty("roles").EnumerateArray().Select(r => r.GetString()).Should().Equal(Roles.User);
+        row.GetProperty("membershipPending").GetBoolean().Should().BeFalse();
     }
 
     [TestMethod]

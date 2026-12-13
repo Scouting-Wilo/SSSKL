@@ -4,6 +4,7 @@ export interface ApplicationUserDto {
   fullName: string;
   saldo: number;
   lastOrdered?: string;
+  /** Only filled in the admin user list (GET applicationuser/admin); the member list leaves it out. */
   roles: string[];
   profilePictureUrl?: string;
   description?: string;
