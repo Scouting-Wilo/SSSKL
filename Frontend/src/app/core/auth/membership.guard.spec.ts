@@ -60,9 +60,9 @@ describe('pendingPageGuard', () => {
         { provide: AuthService, useValue: { isInitialized: signal(true), currentUser: signal(user) } },
       ],
     });
-    return firstValueFrom(
-      TestBed.runInInjectionContext(() => pendingPageGuard({} as any, {} as any)) as Observable<boolean | UrlTree>,
-    );
+    // The guard ignores the route and state it is called with.
+    const guard = pendingPageGuard as unknown as () => Observable<boolean | UrlTree>;
+    return firstValueFrom(TestBed.runInInjectionContext(guard));
   }
 
   it('shows the page to pending accounts', async () => {
