@@ -34,6 +34,11 @@ namespace SSSKL.Domain.Entities
         public DateTime CreatedOn { get; set; } = DateTime.UtcNow;
         /// <summary>When the member closed the onboarding checklist; null while it still shows.</summary>
         public DateTime? OnboardingDismissedOn { get; set; }
+        /// <summary>
+        /// When the member last saw the "Ontdek SSSKL" page (UTC); null until then. It opens by itself again when an
+        /// admin resets it for everyone (global setting <c>FeatureTourResetOn</c>) after this moment.
+        /// </summary>
+        public DateTime? FeatureTourSeenOn { get; set; }
 
         
         public string FullName

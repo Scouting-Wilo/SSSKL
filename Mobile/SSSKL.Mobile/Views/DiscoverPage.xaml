@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- "Ontdek SSSKL", like the SPA's discover page (features/discover): what the app can do, with the onboarding checklist. -->
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:controls="clr-namespace:SSSKL.Mobile.Controls"
+             xmlns:vm="clr-namespace:SSSKL.Mobile.Presentation.ViewModels;assembly=SSSKL.Mobile.Presentation"
+             xmlns:loc="clr-namespace:SSSKL.Mobile.Presentation.Localization;assembly=SSSKL.Mobile.Presentation"
+             x:Class="SSSKL.Mobile.Views.DiscoverPage"
+             x:DataType="vm:DiscoverViewModel"
+             Title="{x:Static loc:Texts.Discover}">
+    <ScrollView>
+        <VerticalStackLayout Padding="16,16,16,32" Spacing="16">
+
+            <!-- Hero -->
+            <Border StrokeThickness="0" StrokeShape="RoundRectangle 20" Padding="20,24">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Color="{StaticResource Primary600}" Offset="0" />
+                        <GradientStop Color="{StaticResource Primary800}" Offset="0.6" />
+                        <GradientStop Color="{StaticResource Primary950}" Offset="1" />
+                    </LinearGradientBrush>
+                </Border.Background>
+                <VerticalStackLayout Spacing="14">
+                    <Border WidthRequest="64" HeightRequest="64" HorizontalOptions="Start" StrokeThickness="0"
+                            StrokeShape="RoundRectangle 14" BackgroundColor="#1AFFFFFF" Padding="3">
+                        <Image Source="logo.png" Aspect="AspectFill" SemanticProperties.Description="{x:Static loc:Texts.Logo}" />
+                    </Border>
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="{x:Static loc:Texts.DiscoverKicker}" TextColor="#D9FFFFFF" FontAttributes="Bold"
+                               FontSize="{StaticResource FontSizeFootnote}" CharacterSpacing="1.5" TextTransform="Uppercase" />
+                        <Label Text="{x:Static loc:Texts.DiscoverTitle}" TextColor="White" FontAttributes="Bold"
+                               FontSize="{StaticResource FontSizeLargeTitle}" SemanticProperties.HeadingLevel="Level1" />
+                        <Label Text="{Binding Greeting}" TextColor="#E6FFFFFF" FontSize="{StaticResource FontSizeBody}" />
+                    </VerticalStackLayout>
+                    <controls:Pressable HorizontalOptions="Start" IsVisible="{Binding IsMember}"
+                                        SemanticProperties.Description="{x:Static loc:Texts.DiscoverStart}"
+                                        Command="{Binding StartCommand}">
+                        <Border StrokeThickness="0" StrokeShape="RoundRectangle 22" BackgroundColor="White" Padding="18,10">
+                            <HorizontalStackLayout Spacing="8">
+                                <controls:IconView Icon="{x:Static loc:Icons.ShoppingCart}" Size="18" Color="{StaticResource Primary800}" />
+                                <Label Text="{x:Static loc:Texts.DiscoverStart}" FontAttributes="Bold" VerticalOptions="Center"
+                                       TextColor="{StaticResource Primary900}" />
+                            </HorizontalStackLayout>
+                        </Border>
+                    </controls:Pressable>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Onboarding checklist (members; always shown here) -->
+            <Border Style="{StaticResource Card}" IsVisible="{Binding ShowOnboarding}">
+                <VerticalStackLayout Spacing="10">
+                    <VerticalStackLayout Spacing="2">
+                        <Label Text="{x:Static loc:Texts.OnboardingTitle}" FontAttributes="Bold" FontSize="{StaticResource FontSizeCallout}"
+                               SemanticProperties.HeadingLevel="Level2" />
+                        <Label Text="{Binding OnboardingProgress}" Style="{StaticResource Muted}" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Spacing="4" BindableLayout.ItemsSource="{Binding OnboardingSteps}">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:OnboardingStepItem">
+                                <controls:Pressable SemanticProperties.Description="{Binding Semantics}"
+                                                    Command="{Binding OpenOnboardingStepCommand, Source={RelativeSource AncestorType={x:Type vm:DiscoverViewModel}}, x:DataType=vm:DiscoverViewModel}"
+                                                    CommandParameter="{Binding .}">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Padding="0,6" MinimumHeightRequest="44">
+                                        <Grid VerticalOptions="Center">
+                                            <controls:IconView Icon="{Binding Icon}" Size="22" IsVisible="{Binding IsNotDone}"
+                                                               Color="{AppThemeBinding Light={StaticResource Primary700}, Dark={StaticResource Primary400}}" />
+                                            <controls:IconView Icon="{x:Static loc:Icons.CircleCheck}" Size="22" IsVisible="{Binding IsDone}"
+                                                               Color="{AppThemeBinding Light={StaticResource Primary700}, Dark={StaticResource Primary400}}" />
+                                        </Grid>
+                                        <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                            <Label Text="{Binding Title}" FontAttributes="Bold">
+                                                <Label.Triggers>
+                                                    <DataTrigger TargetType="Label" Binding="{Binding IsDone}" Value="True">
+                                                        <Setter Property="TextDecorations" Value="Strikethrough" />
+                                                    </DataTrigger>
+                                                </Label.Triggers>
+                                            </Label>
+                                            <Label Text="{Binding Description}" Style="{StaticResource Muted}" IsVisible="{Binding IsNotDone}" />
+                                        </VerticalStackLayout>
+                                        <controls:IconView Grid.Column="2" Icon="{x:Static loc:Icons.ChevronRight}" Size="16" VerticalOptions="Center"
+                                                           IsVisible="{Binding IsNotDone}"
+                                                           Color="{AppThemeBinding Light={StaticResource MutedLight}, Dark={StaticResource MutedDark}}" />
+                                    </Grid>
+                                </controls:Pressable>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Features -->
+            <Label Text="{x:Static loc:Texts.DiscoverFeaturesTitle}" FontAttributes="Bold" FontSize="{StaticResource FontSizeTitle}"
+                   SemanticProperties.HeadingLevel="Level2" Margin="2,4,0,0" />
+            <VerticalStackLayout Spacing="10" BindableLayout.ItemsSource="{Binding Features}">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="vm:DiscoverFeature">
+                        <controls:Pressable SemanticProperties.Description="{Binding Title}" SemanticProperties.Hint="{Binding Description}"
+                                            Command="{Binding OpenFeatureCommand, Source={RelativeSource AncestorType={x:Type vm:DiscoverViewModel}}, x:DataType=vm:DiscoverViewModel}"
+                                            CommandParameter="{Binding .}">
+                            <Border Style="{StaticResource Card}" Padding="14">
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                                    <Border WidthRequest="44" HeightRequest="44" StrokeThickness="0" StrokeShape="RoundRectangle 12" VerticalOptions="Start"
+                                            BackgroundColor="{AppThemeBinding Light={StaticResource Primary100}, Dark={StaticResource Primary900}}">
+                                        <controls:IconView Icon="{Binding Icon}" Size="22" HorizontalOptions="Center" VerticalOptions="Center"
+                                                           Color="{AppThemeBinding Light={StaticResource Primary800}, Dark={StaticResource Primary300}}" />
+                                    </Border>
+                                    <VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center">
+                                        <Label Text="{Binding Title}" FontAttributes="Bold" FontSize="{StaticResource FontSizeCallout}" />
+                                        <Label Text="{Binding Description}" Style="{StaticResource Muted}" FontSize="{StaticResource FontSizeSubhead}" />
+                                    </VerticalStackLayout>
+                                    <controls:IconView Grid.Column="2" Icon="{x:Static loc:Icons.ChevronRight}" Size="16" VerticalOptions="Center"
+                                                       Color="{AppThemeBinding Light={StaticResource MutedLight}, Dark={StaticResource MutedDark}}" />
+                                </Grid>
+                            </Border>
+                        </controls:Pressable>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

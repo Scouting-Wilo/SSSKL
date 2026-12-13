@@ -60,6 +60,12 @@ public static class GlobalSettingsKeys
     public const int DefaultRetentionUnconfirmedAccountDays = 7;
 
     /// <summary>
+    /// When an admin last reset the "Ontdek SSSKL" page (ISO 8601, UTC): everyone who saw it before then gets it once
+    /// more. Empty: never reset. Public.
+    /// </summary>
+    public const string FeatureTourResetOn = "FeatureTourResetOn";
+
+    /// <summary>
     /// Keys that are sensitive: they can be stored and used internally, but
     /// can only be retrieved by admins.
     /// </summary>

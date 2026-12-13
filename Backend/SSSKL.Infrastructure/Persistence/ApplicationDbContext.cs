@@ -91,6 +91,9 @@ namespace SSSKL.Infrastructure.Persistence
             builder.Entity<ApplicationUser>()
                 .Property(u => u.OnboardingDismissedOn)
                 .HasConversion(v => v, v => v.HasValue ? DateTime.SpecifyKind(v.Value, DateTimeKind.Utc) : v);
+            builder.Entity<ApplicationUser>()
+                .Property(u => u.FeatureTourSeenOn)
+                .HasConversion(v => v, v => v.HasValue ? DateTime.SpecifyKind(v.Value, DateTimeKind.Utc) : v);
             builder.Entity<Product>()
                 .Property(s => s.CreatedOn )
                 .HasDefaultValueSql("GETDATE()");
