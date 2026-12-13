@@ -19,15 +19,7 @@ public class DevicePushTokenRepository(IDbContextFactory<ApplicationDbContext> d
         // last on it gets its pushes.
         if (context.Database.IsSqlServer())
         {
-            await context.Database.ExecuteSqlAsync($"""
-                MERGE [DevicePushToken] WITH (HOLDLOCK) AS t
-                USING (SELECT {token} AS Token) AS s ON t.[Token] = s.Token
-                WHEN MATCHED THEN
-                    UPDATE SET [UserId] = {userId}, [Platform] = {platformValue}, [UpdatedOn] = {now}
-                WHEN NOT MATCHED THEN
-                    INSERT ([Id], [CreatedOn], [Platform], [Token], [UpdatedOn], [UserId])
-                    VALUES ({id}, {now}, {platformValue}, {token}, {now}, {userId});
-                """);
+            await context.Database.ExecuteSqlAsync(SqlServerUpsert(id, userId, token, platformValue, now));
             return;
         }
 
@@ -67,6 +59,20 @@ public class DevicePushTokenRepository(IDbContextFactory<ApplicationDbContext> d
 
         await context.SaveChangesAsync();
     }
+
+    /// <summary>
+    /// The SQL Server upsert: HOLDLOCK keeps the key range locked between the match and the insert, so a
+    /// concurrent MERGE for the same token waits and then updates instead of inserting.
+    /// </summary>
+    internal static FormattableString SqlServerUpsert(Guid id, string userId, string token, int platform, DateTime now) => $"""
+        MERGE [DevicePushToken] WITH (HOLDLOCK) AS t
+        USING (SELECT {token} AS Token) AS s ON t.[Token] = s.Token
+        WHEN MATCHED THEN
+            UPDATE SET [UserId] = {userId}, [Platform] = {platform}, [UpdatedOn] = {now}
+        WHEN NOT MATCHED THEN
+            INSERT ([Id], [CreatedOn], [Platform], [Token], [UpdatedOn], [UserId])
+            VALUES ({id}, {now}, {platform}, {token}, {now}, {userId});
+        """;
 
     public async Task Delete(string userId, string token)
     {

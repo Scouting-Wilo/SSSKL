@@ -1,4 +1,5 @@
 using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using SSSKL.Domain.Entities;
 using SSSKL.Infrastructure.Persistence;
@@ -74,6 +75,34 @@ public class PushRepositoryTests : RepositoryTest
 
         // The id the upsert wrote is the one EF Core reads back, so deleting by id finds the row.
         (await _tokens.DeleteById(other.Id, moved.Id)).Should().BeTrue();
+    }
+
+    [TestMethod]
+    public void SqlServerUpsert_IsOneMergeWithHoldlock_AndParameterisesEveryValue()
+    {
+        var id = Guid.NewGuid();
+        var now = DateTime.UtcNow;
+
+        var sql = DevicePushTokenRepository.SqlServerUpsert(id, "user", "token", 1, now);
+
+        sql.Format.Should().StartWith("MERGE [DevicePushToken] WITH (HOLDLOCK)").And.NotContain("token'");
+        sql.GetArguments().Should().BeEquivalentTo(new object[] { "token", "user", 1, now, id, now, 1, "token", now, "user" },
+            o => o.WithStrictOrdering());
+    }
+
+    [TestMethod]
+    public async Task Tokens_Upsert_OnOtherProviders_InsertsThenMoves()
+    {
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+        var tokens = new DevicePushTokenRepository(new MockDbContextFactory(options));
+
+        await tokens.Upsert("a", "t1", DevicePlatform.Android);
+        await tokens.Upsert("b", "t1", DevicePlatform.Ios);
+
+        (await tokens.GetForUser("a")).Should().BeEmpty();
+        (await tokens.GetForUser("b")).Should().ContainSingle().Which.Platform.Should().Be(DevicePlatform.Ios);
     }
 
     [TestMethod]
