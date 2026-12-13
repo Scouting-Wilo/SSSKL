@@ -36,6 +36,9 @@ public sealed class PushRegistration
 
     public bool IsAvailable => _platform.IsAvailable;
 
+    /// <summary>This device's token is registered with the API for the signed-in user: push is on here.</summary>
+    public bool IsRegistered => !string.IsNullOrEmpty(_settings.Get(TokenKey));
+
     /// <summary>Whether the app may show notifications, and whether it has asked yet.</summary>
     public async Task<PushPermission> GetPermissionAsync()
     {

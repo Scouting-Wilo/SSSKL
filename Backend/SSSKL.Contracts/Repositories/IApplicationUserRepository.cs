@@ -33,4 +33,11 @@ public interface IApplicationUserRepository
     /// <paramref name="term"/>, case-insensitive, by name.
     /// </summary>
     public Task<IList<ApplicationUser>> Search(string term, int take);
+    /// <summary>
+    /// Accounts created before <paramref name="createdBefore"/> (UTC) whose email address was never confirmed and that
+    /// have no history: no saldo, orders, top-ups, order corrections, quotes or events. Safe to delete.
+    /// </summary>
+    public Task<IList<string>> GetUnconfirmedIdsWithoutHistory(DateTime createdBefore);
+    /// <summary>Records that the user closed the onboarding checklist.</summary>
+    public Task SetOnboardingDismissed(string userId, DateTime dismissedOn);
 }
