@@ -19,6 +19,7 @@ public sealed partial class MoreViewModel(
     IAppNavigator navigator,
     IUserDialogs dialogs,
     AppEndpoints endpoints,
+    SiteSearchViewModel search,
     ILogger<MoreViewModel> logger) : ObservableObject
 {
     private static readonly CultureInfo Dutch = CultureInfo.GetCultureInfo("nl-NL");
@@ -27,6 +28,9 @@ public sealed partial class MoreViewModel(
     private bool _canAccessQuotes = true;
 
     public ObservableCollection<MenuSection> Sections { get; } = [];
+
+    /// <summary>The search bar at the top of the page.</summary>
+    public SiteSearchViewModel Search { get; } = search;
 
     [ObservableProperty]
     public partial bool IsRefreshing { get; set; }
@@ -126,6 +130,7 @@ public sealed partial class MoreViewModel(
         MembershipPending = user.MembershipPending;
 
         var sections = MoreMenu.Build(user, _canAccessQuotes);
+        Search.SetMenu(sections, user.IsInRole(RoleNames.Admin));
         // Only replace the list when it changed, so the page doesn't flicker on every visit.
         if (!Sections.SequenceEqual(sections, MenuSectionComparer.Instance))
         {

@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, output, input, inject, OnInit } from '@angular/core';
+import { Component, ChangeDetectionStrategy, output, input, inject, OnInit, computed } from '@angular/core';
 import { ToolbarModule } from 'primeng/toolbar';
 import { AvatarModule } from 'primeng/avatar';
 import { ButtonModule } from 'primeng/button';
@@ -12,10 +12,11 @@ import { NotificationService } from '../../core/services/notification.service';
 import { NotificationDrawerComponent } from '../../shared/components/notification-drawer/notification-drawer.component';
 import { BrandingComponent } from '../../shared/components/branding/branding.component';
 import { NotificationDrawerService } from '../../core/services/notification-drawer.service';
+import { SiteSearchComponent } from '../site-search/site-search.component';
 
 @Component({
   selector: 'app-header',
-  imports: [CommonModule, ToolbarModule, AvatarModule, ButtonModule, BadgeModule, RouterLink, NotificationDrawerComponent, BrandingComponent],
+  imports: [CommonModule, ToolbarModule, AvatarModule, ButtonModule, BadgeModule, RouterLink, NotificationDrawerComponent, BrandingComponent, SiteSearchComponent],
   template: `
     <header class="header">
       <p-toolbar class="bg-surface-0 dark:bg-surface-900 border-none border-b border-surface-200 dark:border-surface-700 w-full mb-0 h-16 px-4 relative">
@@ -29,6 +30,9 @@ import { NotificationDrawerService } from '../../core/services/notification-draw
         <ng-template #end>
           <div class="flex items-center gap-4">
             @if (authService.isAuthenticated()) {
+              @if (canSearch()) {
+                <app-site-search />
+              }
               <p-button 
                 icon="pi pi-bell" 
                 [text]="true" 
@@ -86,6 +90,12 @@ export class HeaderComponent implements OnInit {
 
   isSidebarOpen = input<boolean>(false);
   menuToggled = output<void>();
+
+  /** The search API is for members and admins, not kiosk or guest accounts. */
+  canSearch = computed(() => {
+    const roles = this.authService.currentUser()?.roles ?? [];
+    return roles.includes('User') || roles.includes('Admin');
+  });
 
 
 

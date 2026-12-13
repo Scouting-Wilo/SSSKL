@@ -46,6 +46,7 @@ namespace SSSKL.Mobile.Infrastructure.Serialization;
 [JsonSerializable(typeof(EventPollAnswerBody))]
 [JsonSerializable(typeof(EventPollCloseBody))]
 [JsonSerializable(typeof(List<PlaceResult>))]
+[JsonSerializable(typeof(SearchResults))]
 [JsonSerializable(typeof(List<RoleItem>))]
 [JsonSerializable(typeof(Page<QuoteItem>))]
 [JsonSerializable(typeof(QuoteItem))]

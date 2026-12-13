@@ -1,0 +1,118 @@
+import { HttpClient } from '@angular/common/http';
+import { MenuItem } from 'primeng/api';
+import { Observable, catchError, map, of } from 'rxjs';
+import { LanguageService } from '../../core/services/language.service';
+
+type Texts = ReturnType<LanguageService['t']>;
+
+export interface MenuOptions {
+  authenticated: boolean;
+  /** Inside the mobile app, which has its own POS tab. */
+  embedded: boolean;
+  canAccessQuotes: boolean;
+  /** The signed-in user's roles; null while the user isn't loaded. */
+  roles: string[] | null;
+  /** A self-registered account waiting for approval: the API refuses it everything else. */
+  membershipPending?: boolean;
+}
+
+/** The sidebar menu: groups of pages. The site search matches pages from it too. */
+export function buildMenuItems(t: Texts, options: MenuOptions): MenuItem[] {
+  const baseItems: MenuItem[] = [];
+
+  if (!options.authenticated) {
+    baseItems.push({
+      label: t.main,
+      items: [
+        {
+          label: t.homepage,
+          icon: 'pi pi-home',
+          routerLink: '/',
+          routerLinkActiveOptions: { exact: true },
+        },
+        { label: t.leaderboard, icon: 'pi pi-chart-bar', routerLink: '/leaderboard' },
+      ],
+    });
+    return baseItems;
+  }
+
+  if (options.membershipPending) {
+    baseItems.push({
+      label: t.general,
+      items: [
+        { label: t.membership_pending_menu, icon: 'pi pi-hourglass', routerLink: '/pending' },
+        { label: t.about, icon: 'pi pi-info-circle', routerLink: '/about' },
+        { label: t.settings, icon: 'pi pi-cog', routerLink: '/settings' },
+      ],
+    });
+    return baseItems;
+  }
+
+  baseItems.push({
+    label: t.general,
+    items: [
+      // The mobile app has a native POS tab.
+      ...(options.embedded ? [] : [{ label: t.order, icon: 'pi pi-shopping-cart', routerLink: '/pos' }]),
+      { label: t.my_orders, icon: 'pi pi-history', routerLink: '/orders/personal' },
+      { label: t.my_saldo, icon: 'pi pi-wallet', routerLink: '/orders/saldo' },
+      { label: t.events, icon: 'pi pi-calendar', routerLink: '/events' },
+      ...(options.canAccessQuotes ? [{ label: t.quotes, icon: 'pi pi-comment', routerLink: '/quotes' }] : []),
+      { label: t.achievements, icon: 'pi pi-verified', routerLink: '/achievements' },
+      { label: t.leaderboard, icon: 'pi pi-chart-bar', routerLink: '/leaderboard' },
+      { label: t.user_overview, icon: 'pi pi-users', routerLink: '/users' },
+      { label: t.discover_menu, icon: 'pi pi-sparkles', routerLink: '/discover' },
+      { label: t.about, icon: 'pi pi-info-circle', routerLink: '/about' },
+      { label: t.settings, icon: 'pi pi-cog', routerLink: '/settings' },
+    ],
+  });
+
+  if (options.roles) {
+    const isAdmin = options.roles.includes('Admin');
+    const isKiosk = options.roles.includes('Kiosk');
+
+    const adminItems: MenuItem[] = [];
+
+    if (isAdmin || isKiosk) {
+      adminItems.push({ label: t.orders, icon: 'pi pi-list', routerLink: '/admin/orders' });
+    }
+
+    if (isAdmin) {
+      adminItems.push(
+        { label: t.products, icon: 'pi pi-box', routerLink: '/admin/products' },
+        { label: t.top_ups, icon: 'pi pi-wallet', routerLink: '/admin/topups' },
+        { label: t.charge_members, icon: 'pi pi-receipt', routerLink: '/admin/charges' },
+        { label: t.users, icon: 'pi pi-users', routerLink: '/admin/users' },
+        { label: t.roles, icon: 'pi pi-id-card', routerLink: '/admin/roles' },
+        { label: t.achievements, icon: 'pi pi-verified', routerLink: '/admin/achievements' },
+        { label: t.announcements, icon: 'pi pi-megaphone', routerLink: '/admin/announcements' },
+        { label: t.send_notification, icon: 'pi pi-bell', routerLink: '/admin/notifications' },
+        { label: t.audit_log, icon: 'pi pi-history', routerLink: '/admin/audit' },
+        {
+          label: t.global_settings,
+          icon: 'pi pi-info-circle',
+          routerLink: '/admin/global-settings',
+        },
+      );
+    }
+
+    if (adminItems.length > 0) {
+      baseItems.push({
+        label: t.admin,
+        items: adminItems,
+      });
+    }
+  }
+
+  return baseItems;
+}
+
+/**
+ * Whether the user may use the quotes feature, by probing the quotes API:
+ * 200 = accessible, 403 = role-restricted, anything else = allow through.
+ */
+export function probeQuotesAccess(http: HttpClient): Observable<boolean> {
+  return http.get('/api/v1/quote', { params: { skip: '0', take: '1' } }).pipe(
+    map(() => true),
+    catchError((err: { status?: number }) => of(err?.status !== 403)),
+  );
+}

@@ -29,6 +29,11 @@ public interface IApplicationUserRepository
     /// <summary>Stores a new calendar feed token for the user; the old feed URL stops working.</summary>
     public Task SetCalendarFeedToken(string userId, string token);
     /// <summary>
+    /// Active members (the users overview's people) whose name, surname or user name contains
+    /// <paramref name="term"/>, case-insensitive, by name.
+    /// </summary>
+    public Task<IList<ApplicationUser>> Search(string term, int take);
+    /// <summary>
     /// Archives the account in one transaction: anonymises the personal data (name "Oud-lid", no email, phone or
     /// description, user name <paramref name="anonymousUserName"/>), removes the password, passkeys, 2FA data,
     /// logins, roles, push subscriptions, device tokens, notifications and calendar feed token, changes the
