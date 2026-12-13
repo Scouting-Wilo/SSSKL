@@ -5,7 +5,7 @@ import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/route
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { MessageService } from 'primeng/api';
 import { BehaviorSubject, of, throwError } from 'rxjs';
-import SettingsComponent, { isReauthenticationError } from './settings.component';
+import SettingsComponent, { isPasskeyCancelled, isReauthenticationError } from './settings.component';
 import { AuthService } from '../../core/auth/auth.service';
 import { WebAuthnService } from '../auth/services/webauthn.service';
 import { ThemeService } from '../../core/services/theme.service';
@@ -28,7 +28,7 @@ describe('SettingsComponent (render)', () => {
   const queryParams = (tab?: string) => convertToParamMap(tab ? { tab } : {});
   let query: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
 
-  function setup(options: { embedded: boolean; tab?: string; manage2fa?: (request: unknown) => unknown; updateIdentityInfo?: (request: unknown) => unknown }) {
+  function setup(options: { embedded: boolean; tab?: string; manage2fa?: (request: unknown) => unknown; updateIdentityInfo?: (request: unknown) => unknown; confirmWithPasskey?: () => unknown }) {
     query = new BehaviorSubject(queryParams(options.tab));
     TestBed.configureTestingModule({
       imports: [SettingsComponent, NoopAnimationsModule],
@@ -49,7 +49,7 @@ describe('SettingsComponent (render)', () => {
             getPasskeys: () => of([]),
           },
         },
-        { provide: WebAuthnService, useValue: {} },
+        { provide: WebAuthnService, useValue: { confirmWithPasskey: options.confirmWithPasskey ?? (() => of({ id: 'passkey' })) } },
         { provide: ThemeService, useValue: { mode: signal('auto'), setMode: () => undefined } },
         {
           provide: PushNotificationService,
@@ -104,20 +104,36 @@ describe('SettingsComponent (render)', () => {
     expect(root.querySelector('p-tabpanel[data-p-active="true"]')?.getAttribute('value')).toBe('personaldata');
   });
 
-  describe('account changes that need the password or a 2FA code', () => {
+  describe('account changes that need the password and a second factor', () => {
     const enabled = { isTwoFactorEnabled: true, sharedKey: 'KEY', recoveryCodesLeft: 8 };
 
-    it('sends six digits as an authenticator code and anything else as the password when turning 2FA off', () => {
+    it('sends the password with the typed code, or with a passkey when no code is typed', () => {
       const manage2fa = vi.fn((_request: unknown) => of(enabled));
       const component = setup({ embedded: false, tab: 'security', manage2fa }).componentInstance;
 
-      component.tfaConfirmControl.setValue('123456');
+      component.tfaPasswordControl.setValue('Geheim-Wachtw00rd');
+      component.tfaConfirmControl.setValue(' 123456 ');
       component.onDisable2FA();
-      expect(manage2fa).toHaveBeenLastCalledWith({ enable: false, twoFactorCode: '123456' });
+      expect(manage2fa).toHaveBeenLastCalledWith({ enable: false, password: 'Geheim-Wachtw00rd', twoFactorCode: '123456' });
+      expect(component.tfaPasswordControl.value).toBe('');
 
-      component.tfaConfirmControl.setValue('Geheim-Wachtw00rd');
+      component.tfaPasswordControl.setValue('Geheim-Wachtw00rd');
       component.onResetRecoveryCodes();
-      expect(manage2fa).toHaveBeenLastCalledWith({ resetRecoveryCodes: true, password: 'Geheim-Wachtw00rd' });
+      expect(manage2fa).toHaveBeenLastCalledWith({ resetRecoveryCodes: true, password: 'Geheim-Wachtw00rd', passkeyCredential: { id: 'passkey' } });
+    });
+
+    it('sends nothing when the passkey dialog is closed', () => {
+      const manage2fa = vi.fn((_request: unknown) => of(enabled));
+      const cancelled = Object.assign(new Error('closed'), { name: 'NotAllowedError' });
+      const fixture = setup({ embedded: false, tab: 'security', manage2fa, confirmWithPasskey: () => throwError(() => cancelled) });
+      const messages = vi.spyOn(TestBed.inject(MessageService), 'add');
+
+      fixture.componentInstance.tfaPasswordControl.setValue('Geheim-Wachtw00rd');
+      fixture.componentInstance.onDisable2FA();
+
+      expect(manage2fa).not.toHaveBeenCalledWith(expect.objectContaining({ enable: false }));
+      expect(messages).toHaveBeenLastCalledWith(expect.objectContaining({ detail: 'Je huidige wachtwoord, code of passkey klopt niet.' }));
+      expect(fixture.componentInstance.isTwoFactorLoading()).toBe(false);
     });
 
     it('lets a new email address go with only the current password', () => {
@@ -154,21 +170,24 @@ describe('SettingsComponent (render)', () => {
       component.onResetRecoveryCodes();
 
       const details = messages.mock.calls.map(([message]) => message.detail);
-      expect(details).toEqual(Array(3).fill('Je huidige wachtwoord of code klopt niet.'));
+      expect(details).toEqual(Array(3).fill('Je huidige wachtwoord, code of passkey klopt niet.'));
     });
 
     it('shows the confirmation field once 2FA is on', () => {
       const fixture = setup({ embedded: false, tab: 'security', manage2fa: () => of(enabled) });
       fixture.detectChanges();
       const root = fixture.nativeElement as HTMLElement;
+      expect(root.querySelector('#tfaPassword')).not.toBeNull();
       expect(root.querySelector('#tfaConfirm')).not.toBeNull();
-      expect(root.textContent).toContain('Code uit je authenticator-app of je wachtwoord');
+      expect(root.textContent).toContain('Code uit je authenticator-app of een herstelcode');
     });
 
     it('recognises the API refusing a change without the password or code', () => {
       expect(isReauthenticationError({ error: { errors: { ReauthenticationRequired: ['x'] } } })).toBe(true);
       expect(isReauthenticationError({ error: { errors: { InvalidEmail: ['x'] } } })).toBe(false);
       expect(isReauthenticationError(null)).toBe(false);
+      expect(isPasskeyCancelled({ name: 'NotAllowedError' })).toBe(true);
+      expect(isPasskeyCancelled(new Error('x'))).toBe(false);
     });
   });
 });

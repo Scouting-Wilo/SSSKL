@@ -79,5 +79,24 @@ describe('WebAuthnService', () => {
       expect(get).toHaveBeenCalledWith(expect.objectContaining({ mediation: 'conditional', signal: controller.signal }));
       expect(authServiceMock.loginWithPasskey).toHaveBeenCalledWith(expect.objectContaining({ id: 'cred' }));
     });
+
+    it('returns the assertion without signing in to confirm a change', async () => {
+      const buffer = (text: string) => new TextEncoder().encode(text).buffer;
+      const get = vi.fn().mockResolvedValue({
+        id: 'cred',
+        type: 'public-key',
+        getClientExtensionResults: () => ({}),
+        response: { authenticatorData: buffer('a'), clientDataJSON: buffer('c'), signature: buffer('s'), userHandle: buffer('u') },
+      });
+      Object.defineProperty(navigator, 'credentials', { value: { get }, configurable: true });
+      authServiceMock.getPasskeyRequestOptions.mockReturnValue(of({ challenge: 'AQ', rpId: 'localhost' }));
+      authServiceMock.loginWithPasskey.mockClear();
+
+      const assertion = await firstValueFrom(service.confirmWithPasskey());
+
+      expect(assertion).toEqual(expect.objectContaining({ id: 'cred', authenticatorAttachment: null }));
+      expect(get).toHaveBeenCalledWith({ publicKey: expect.anything() });
+      expect(authServiceMock.loginWithPasskey).not.toHaveBeenCalled();
+    });
   });
 });

@@ -1,6 +1,6 @@
 import { Component, ChangeDetectionStrategy, inject, effect, signal, computed } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators, FormGroup, FormControl } from '@angular/forms';
-import { AuthService, InfoResponse, TwoFactorResponse } from '../../core/auth/auth.service';
+import { AuthService, InfoResponse, TwoFactorRequest, TwoFactorResponse } from '../../core/auth/auth.service';
 import { PasskeyDto } from '../../core/models/passkey.model';
 import { WebAuthnService } from '../auth/services/webauthn.service';
 import { CommonModule } from '@angular/common';
@@ -24,6 +24,7 @@ import * as QRCode from 'qrcode';
 import { CardModule } from 'primeng/card';
 import { ActivatedRoute } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { Observable, map, of, switchMap } from 'rxjs';
 import { EmbeddedService } from '../../core/services/embedded.service';
 
 const TABS = ['profile', 'security', 'twofactor', 'personaldata'] as const;
@@ -338,9 +339,14 @@ import { RetentionInfoComponent } from './retention-info.component';
                             </div>
                          }
                          
-                         <div class="flex flex-col gap-2 mt-4 max-w-sm">
+                         <p class="text-surface-600 dark:text-surface-400 mt-4 mb-0 max-w-sm">{{ ls.t().tfa_confirm_intro }}</p>
+                         <div class="flex flex-col gap-2 mt-3 max-w-sm">
+                            <label for="tfaPassword" class="font-semibold">{{ ls.t().tfa_confirm_password_label }}</label>
+                            <input pInputText id="tfaPassword" type="password" autocomplete="current-password" [formControl]="tfaPasswordControl" class="w-full p-3" />
+                         </div>
+                         <div class="flex flex-col gap-2 mt-3 max-w-sm">
                             <label for="tfaConfirm" class="font-semibold">{{ ls.t().tfa_confirm_label }}</label>
-                            <input pInputText id="tfaConfirm" type="password" autocomplete="current-password" [formControl]="tfaConfirmControl" class="w-full p-3" aria-describedby="tfaConfirmHint" />
+                            <input pInputText id="tfaConfirm" type="text" inputmode="text" autocomplete="one-time-code" [formControl]="tfaConfirmControl" class="w-full p-3" aria-describedby="tfaConfirmHint" />
                             <small id="tfaConfirmHint" class="text-surface-500">{{ ls.t().tfa_confirm_hint }}</small>
                          </div>
 
@@ -349,14 +355,14 @@ import { RetentionInfoComponent } from './retention-info.component';
                                severity="danger" 
                                [label]="ls.t().disable_tfa" 
                                (onClick)="onDisable2FA()"
-                               [disabled]="!tfaConfirmControl.value"
+                               [disabled]="!tfaPasswordControl.value"
                                [loading]="isTwoFactorLoading()">
                             </p-button>
                             <p-button 
                                severity="secondary" 
                                [label]="ls.t().reset_recovery" 
                                (onClick)="onResetRecoveryCodes()"
-                               [disabled]="!tfaConfirmControl.value"
+                               [disabled]="!tfaPasswordControl.value"
                                [loading]="isTwoFactorLoading()">
                             </p-button>
                          </div>
@@ -492,6 +498,7 @@ export default class SettingsComponent {
   });
 
   /** Code from the authenticator or the password: the API needs it to turn 2FA off or reset its codes. */
+  tfaPasswordControl = new FormControl('', { nonNullable: true });
   tfaConfirmControl = new FormControl('', { nonNullable: true });
 
   twoFactorForm: FormGroup = this.fb.group({
@@ -693,47 +700,40 @@ export default class SettingsComponent {
     });
   }
 
-  /** The confirmation as the API wants it: six digits are an authenticator code, anything else the password. */
-  private tfaConfirmation(): { twoFactorCode?: string; password?: string } {
-    const value = this.tfaConfirmControl.value.trim();
-    return /^\d{6}$/.test(value) ? { twoFactorCode: value } : { password: this.tfaConfirmControl.value };
+  /**
+   * The password plus the second factor as the API wants them: the typed authenticator or recovery code, or, when
+   * no code is typed, a passkey the browser asks for.
+   */
+  private tfaConfirmation(): Observable<{ password: string; twoFactorCode?: string; passkeyCredential?: unknown }> {
+    const password = this.tfaPasswordControl.value;
+    const code = this.tfaConfirmControl.value.trim();
+    return code
+      ? of({ password, twoFactorCode: code })
+      : this.webAuthnService.confirmWithPasskey().pipe(map(passkeyCredential => ({ password, passkeyCredential })));
   }
 
   onDisable2FA() {
-    this.isTwoFactorLoading.set(true);
-    this.authService.manage2fa({ enable: false, ...this.tfaConfirmation() }).subscribe({
-      next: (info) => {
-        this.twoFactorInfo.set(info);
-        this.isTwoFactorLoading.set(false);
-        this.tfaConfirmControl.reset();
-        this.messageService.add({
-          severity: 'success',
-          summary: this.ls.t().success,
-          detail: this.ls.t().tfa_disabled
-        });
-      },
-      error: (err) => {
-        this.isTwoFactorLoading.set(false);
-        this.messageService.add({
-          severity: 'error',
-          summary: this.ls.t().error,
-          detail: isReauthenticationError(err) ? this.ls.t().reauthentication_failed : this.ls.t().error
-        });
-      }
-    });
+    this.changeTwoFactor({ enable: false }, this.ls.t().tfa_disabled);
   }
 
   onResetRecoveryCodes() {
+    this.changeTwoFactor({ resetRecoveryCodes: true }, this.ls.t().recovery_reset_success);
+  }
+
+  private changeTwoFactor(change: TwoFactorRequest, successDetail: string) {
     this.isTwoFactorLoading.set(true);
-    this.authService.manage2fa({ resetRecoveryCodes: true, ...this.tfaConfirmation() }).subscribe({
+    this.tfaConfirmation().pipe(
+      switchMap(confirmation => this.authService.manage2fa({ ...change, ...confirmation }))
+    ).subscribe({
       next: (info) => {
         this.twoFactorInfo.set(info);
         this.isTwoFactorLoading.set(false);
+        this.tfaPasswordControl.reset();
         this.tfaConfirmControl.reset();
         this.messageService.add({
           severity: 'success',
           summary: this.ls.t().success,
-          detail: this.ls.t().recovery_reset_success
+          detail: successDetail
         });
       },
       error: (err) => {
@@ -741,7 +741,7 @@ export default class SettingsComponent {
         this.messageService.add({
           severity: 'error',
           summary: this.ls.t().error,
-          detail: isReauthenticationError(err) ? this.ls.t().reauthentication_failed : this.ls.t().error
+          detail: isReauthenticationError(err) || isPasskeyCancelled(err) ? this.ls.t().reauthentication_failed : this.ls.t().error
         });
       }
     });
@@ -890,4 +890,9 @@ export default class SettingsComponent {
 export function isReauthenticationError(err: unknown): boolean {
   const errors = (err as { error?: { errors?: Record<string, unknown> } } | null)?.error?.errors;
   return !!errors && 'ReauthenticationRequired' in errors;
+}
+
+/** True when the browser's passkey dialog was closed or failed (WebAuthn reports NotAllowedError). */
+export function isPasskeyCancelled(err: unknown): boolean {
+  return (err as { name?: string } | null)?.name === 'NotAllowedError';
 }

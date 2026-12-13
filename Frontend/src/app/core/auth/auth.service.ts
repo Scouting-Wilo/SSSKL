@@ -64,10 +64,15 @@ export interface InfoResponse {
 
 export interface TwoFactorRequest {
     enable?: boolean | null;
-    /** A code from the authenticator app: enables 2FA, or (like `password`) confirms turning it off or a reset. */
+    /**
+     * A code from the authenticator app: enables 2FA. Turning 2FA off or resetting its key or recovery codes needs
+     * `password` plus this code (or a recovery code) or `passkeyCredential`.
+     */
     twoFactorCode?: string | null;
-    /** The current password: confirms turning 2FA off or resetting its key or recovery codes. */
+    /** The current password: needed (with a second factor) to turn 2FA off or reset its key or recovery codes. */
     password?: string | null;
+    /** A passkey assertion (from `WebAuthnService.confirmWithPasskey`), instead of `twoFactorCode`. */
+    passkeyCredential?: unknown;
     resetSharedKey?: boolean;
     resetRecoveryCodes?: boolean;
     forgetMachine?: boolean;

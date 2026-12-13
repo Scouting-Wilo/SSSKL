@@ -282,7 +282,7 @@ export class LanguageService {
     'current_password': 'Huidig Wachtwoord',
     'password_placeholder': 'Vereist bij het wijzigen van je e-mailadres of wachtwoord',
     'email_change_needs_password': 'Vul ook je huidige wachtwoord in om je e-mailadres te wijzigen.',
-    'reauthentication_failed': 'Je huidige wachtwoord of code klopt niet.',
+    'reauthentication_failed': 'Je huidige wachtwoord, code of passkey klopt niet.',
     'new_password': 'Nieuw Wachtwoord',
     'new_password_placeholder': 'Laat leeg om huidig wachtwoord te behouden',
     'update_security': 'Beveiliging Bijwerken',
@@ -316,8 +316,10 @@ export class LanguageService {
     'tfa_failed': 'Inschakelen van 2FA mislukt. Controleer je code en probeer het opnieuw.',
     'tfa_disabled': 'Tweestapsverificatie uitgeschakeld.',
     'recovery_reset_success': 'Herstelcodes succesvol opnieuw ingesteld.',
-    'tfa_confirm_label': 'Code uit je authenticator-app of je wachtwoord',
-    'tfa_confirm_hint': 'Nodig om 2FA uit te schakelen of je herstelcodes te vervangen.',
+    'tfa_confirm_intro': 'Om 2FA uit te schakelen of je herstelcodes te vervangen heb je je wachtwoord én een code of passkey nodig.',
+    'tfa_confirm_password_label': 'Huidig wachtwoord',
+    'tfa_confirm_label': 'Code uit je authenticator-app of een herstelcode',
+    'tfa_confirm_hint': 'Laat dit leeg om met een passkey te bevestigen.',
 
     // Settings - Personal Data
     'download_data_title': 'Persoonlijke Gegevens Downloaden',

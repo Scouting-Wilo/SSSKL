@@ -89,13 +89,16 @@ public class AdminAlertsIntegrationTests : IntegrationTestBase
         foreach (var user in new[] { admin, member })
         {
             var client = await LoginAsync(user);
+            string recoveryCode;
             await using (var scope = Factory.Services.CreateAsyncScope())
             {
                 var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-                await userManager.SetTwoFactorEnabledAsync((await userManager.FindByIdAsync(user.Id))!, true);
+                var stored = (await userManager.FindByIdAsync(user.Id))!;
+                await userManager.SetTwoFactorEnabledAsync(stored, true);
+                recoveryCode = (await userManager.GenerateNewTwoFactorRecoveryCodesAsync(stored, 1))!.Single();
             }
 
-            var response = await client.PostAsJsonAsync("/api/v1/identity/manage/2fa", new { enable = false, password = Password }, CT);
+            var response = await client.PostAsJsonAsync("/api/v1/identity/manage/2fa", new { enable = false, password = Password, twoFactorCode = recoveryCode }, CT);
             response.StatusCode.Should().Be(HttpStatusCode.OK, await Describe(response));
         }
 

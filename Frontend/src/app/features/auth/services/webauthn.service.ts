@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { AuthService } from '../../../core/auth/auth.service';
-import { Observable, from, throwError } from 'rxjs';
+import { Observable, from, of, throwError } from 'rxjs';
 import { catchError, switchMap } from 'rxjs/operators';
 
 @Injectable({
@@ -120,6 +120,18 @@ export class WebAuthnService {
   }
 
   private authenticate(userName?: string, signal?: AbortSignal): Observable<any> {
+    return this.assert(userName, signal).pipe(switchMap(assertion => this.authService.loginWithPasskey(assertion)));
+  }
+
+  /**
+   * Asks the browser for a passkey of the signed-in user and returns the assertion without signing in, to confirm
+   * a sensitive change (turning 2FA off); the API checks that the passkey belongs to the user.
+   */
+  public confirmWithPasskey(): Observable<any> {
+    return this.assert();
+  }
+
+  private assert(userName?: string, signal?: AbortSignal): Observable<any> {
     return this.authService.getPasskeyRequestOptions(userName).pipe(
       switchMap((options: any) => {
         // Handle both wrapped (FIDO2-Net-Lib) and unwrapped (.NET 10 Identity) options
@@ -157,7 +169,7 @@ export class WebAuthnService {
               },
               authenticatorAttachment: (credential as any).authenticatorAttachment || null
             };
-            return this.authService.loginWithPasskey(assertionData);
+            return of(assertionData);
           }),
           catchError(err => {
             if (err?.name !== 'AbortError') {
