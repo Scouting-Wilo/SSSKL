@@ -229,13 +229,14 @@ function initialsOf(name: string): string {
           </div>
 
           @if (offlineSince(); as since) {
-            <p class="offline-note mb-2.5" role="status">
+            <p class="offline-note flex items-center gap-2 text-sm font-medium text-(--pos-muted-fg) mb-2.5" role="status">
               <i class="pi pi-wifi" aria-hidden="true"></i>
               {{ ls.translate('pos_offline_since', { time: (since | date:'HH:mm') ?? '' }) }}
             </p>
           }
           @if (queue.items().length > 0) {
-            <button type="button" class="queue-chip mb-2.5" [class.queue-chip-alert]="queue.needsAttention()"
+            <button type="button" class="queue-chip flex items-center gap-2 w-full min-h-11 px-3.5 py-2 rounded-[.875rem] text-sm font-semibold text-left bg-(--pos-muted-bg) text-(--pos-accent-text) focus-visible:outline-2 focus-visible:outline-(--pos-accent) focus-visible:outline-offset-2 mb-2.5"
+              [class.queue-chip-alert]="queue.needsAttention()"
               aria-haspopup="dialog" (click)="openQueue()">
               <i class="pi" [class.pi-spin]="queue.isSending()" [class.pi-spinner]="queue.isSending()" [class.pi-clock]="!queue.isSending()" aria-hidden="true"></i>
               <span class="min-w-0 truncate">{{ queue.summaryText() }}</span>
@@ -303,13 +304,13 @@ function initialsOf(name: string): string {
       </button>
       <ul class="flex flex-col gap-2.5 list-none m-0 p-0">
         @for (item of queueRows(); track item.order.key) {
-          <li class="queue-row">
+          <li class="queue-row px-3.5 py-3 rounded-[.875rem] ring-1 ring-(--pos-line)">
             <div class="font-semibold">{{ item.order.description }} · {{ item.order.total | currency:'EUR':'symbol':'1.2-2' }}</div>
             <div class="text-sm text-surface-600 dark:text-surface-300">
               {{ ls.translate('pos_queue_for', { people: item.order.people.join(', '), time: (item.order.createdAt | date:'d MMM HH:mm') ?? '' }) }}
             </div>
             @if (item.status) {
-              <div class="text-sm font-semibold queue-status">{{ item.status }}</div>
+              <div class="queue-status text-sm font-semibold text-(--pos-alert)">{{ item.status }}</div>
             }
             <div class="flex gap-2 mt-2">
               @if (item.canRetry) {
@@ -430,19 +431,8 @@ function initialsOf(name: string): string {
     }
     .undo-btn:focus-visible { outline: 2px solid var(--pos-accent); outline-offset: 2px; }
     .undo-btn:disabled { opacity: .6; }
-    .offline-note {
-      display: flex; align-items: center; gap: .5rem; font-size: .875rem; font-weight: 500; color: var(--pos-muted-fg);
-    }
-    .queue-chip {
-      display: flex; align-items: center; gap: .5rem; width: 100%; min-height: 2.75rem; padding: .5rem .875rem;
-      border-radius: .875rem; font-size: .875rem; font-weight: 600; text-align: left;
-      background: var(--pos-muted-bg); color: var(--pos-accent-text);
-    }
-    .queue-chip-alert { color: var(--pos-alert); }
-    .queue-chip:focus-visible { outline: 2px solid var(--pos-accent); outline-offset: 2px; }
     .queue-send { justify-content: center; }
-    .queue-row { padding: .75rem .875rem; border-radius: .875rem; box-shadow: 0 0 0 1px var(--pos-line); }
-    .queue-status, .queue-delete { color: var(--pos-alert); }
+    .queue-chip-alert, .queue-delete { color: var(--pos-alert); }
     .user-tile { display: flex; align-items: center; gap: .625rem; min-height: 3.5rem; padding: .5rem .75rem .5rem .5rem; }
 
     .check-badge, .avatar-check {
