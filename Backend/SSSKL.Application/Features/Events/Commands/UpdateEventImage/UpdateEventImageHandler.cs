@@ -20,12 +20,15 @@ internal sealed class UpdateEventImageHandler(
         EventAccess.EnsureCanManage(e, request.UserId, request.IsAdmin, "update the image of");
 
         var contentType = ContentTypeToExtensionMapper.NormalizeContentType(request.ContentType)
-            ?? throw new ArgumentException("Unsupported image content type. Only JPEG, PNG, WebP, HEIC, and HEIF are allowed.");
+            ?? throw new ArgumentException(WebImage.UnreadableMessage);
+        if (WebImage.IsHeic(contentType))
+            throw new ArgumentException(WebImage.HeicMessage);
 
-        var extension = ContentTypeToExtensionMapper.GetExtension(contentType);
-        var name = $"{e.Title}-{Guid.NewGuid()}.{extension}";
+        // Re-encoded: metadata (GPS) stripped, orientation applied, at most 2048 px, JPEG.
+        await using var jpeg = await WebImage.ReencodeAsync(request.ImageContent, cancellationToken);
+        var name = $"{e.Title}-{Guid.NewGuid()}.{WebImage.Extension}";
 
-        var blobItem = await blobStorageAgent.UploadFileToBlobAsync(name, contentType, request.ImageContent);
+        var blobItem = await blobStorageAgent.UploadFileToBlobAsync(name, WebImage.ContentType, jpeg);
 
         if (e.Image != null)
         {

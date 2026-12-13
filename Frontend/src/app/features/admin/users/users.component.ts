@@ -20,6 +20,8 @@ import { MessageService, ConfirmationService } from 'primeng/api';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { MessageModule } from 'primeng/message';
 import { ProgressBarModule } from 'primeng/progressbar';
+import { TagModule } from 'primeng/tag';
+import { ToggleSwitchModule } from 'primeng/toggleswitch';
 import { ApplicationUserService } from '../../users/services/application-user.service';
 import {
   ApplicationUserDto,
@@ -55,6 +57,8 @@ const RECALCULATE_ALL_POLL_INTERVAL_MS = 3000;
     ResolveApiUrlPipe,
     MessageModule,
     ProgressBarModule,
+    TagModule,
+    ToggleSwitchModule,
   ],
   template: `
     <div class="flex flex-wrap justify-between items-center gap-2 mb-4">
@@ -99,13 +103,23 @@ const RECALCULATE_ALL_POLL_INTERVAL_MS = 3000;
     }
 
     <p-card>
+      <div class="flex flex-wrap gap-4 mb-4">
+        <label class="flex items-center gap-2 cursor-pointer">
+          <p-toggleswitch [ngModel]="onlyPending()" (ngModelChange)="onlyPending.set($event)" inputId="onlyPending" />
+          <span>{{ ls.t().users_filter_pending }} ({{ pendingCount() }})</span>
+        </label>
+        <label class="flex items-center gap-2 cursor-pointer">
+          <p-toggleswitch [ngModel]="showArchived()" (ngModelChange)="showArchived.set($event)" inputId="showArchived" />
+          <span>{{ ls.t().users_show_archived }}</span>
+        </label>
+      </div>
       <p-table class="responsive-stack-table"
         stripedRows
-        [value]="users()"
+        [value]="visibleUsers()"
         [loading]="loading()"
         [paginator]="true"
         [rows]="10"
-        [totalRecords]="totalRecords()"
+        [totalRecords]="visibleUsers().length"
 
       >
         <ng-template #header>
@@ -133,6 +147,12 @@ const RECALCULATE_ALL_POLL_INTERVAL_MS = 3000;
                 >
                 </p-avatar>
                 <span>{{ user.userName }}</span>
+                @if (user.membershipPending) {
+                  <p-tag severity="warn" [value]="ls.t().user_tag_pending" />
+                }
+                @if (user.archivedOn) {
+                  <p-tag severity="secondary" [value]="ls.t().user_tag_archived" />
+                }
               </div>
             </td>
             <td [attr.data-label]="ls.t().full_name">{{ user.fullName }}</td>
@@ -142,6 +162,16 @@ const RECALCULATE_ALL_POLL_INTERVAL_MS = 3000;
             </td>
             <td [attr.data-label]="ls.t().actions">
               <div class="flex gap-2">
+                @if (user.membershipPending && !user.archivedOn) {
+                  <p-button
+                    icon="pi pi-check"
+                    [label]="ls.t().approve_user"
+                    size="small"
+                    severity="success"
+                    (onClick)="confirmApprove(user)"
+                    [loading]="approvingUserId() === user.id"
+                  ></p-button>
+                }
                 <p-button
                   icon="pi pi-pencil"
                   [rounded]="true"
@@ -159,15 +189,17 @@ const RECALCULATE_ALL_POLL_INTERVAL_MS = 3000;
                   [loading]="recalculatingUserId() === user.id"
                   ariaLabel="Statistieken herberekenen"
                 ></p-button>
-                <p-button
-                  icon="pi pi-trash"
-                  [rounded]="true"
-                  [text]="true"
-                  severity="danger"
-                  (onClick)="confirmDelete(user)"
-                  [loading]="deletingUserId() === user.id"
-                  [ariaLabel]="ls.t().delete"
-                ></p-button>
+                @if (!user.archivedOn) {
+                  <p-button
+                    icon="pi pi-trash"
+                    [rounded]="true"
+                    [text]="true"
+                    severity="danger"
+                    (onClick)="confirmDelete(user)"
+                    [loading]="deletingUserId() === user.id"
+                    [ariaLabel]="ls.t().delete"
+                  ></p-button>
+                }
               </div>
             </td>
           </tr>
@@ -309,6 +341,18 @@ export default class UsersComponent implements OnInit, OnDestroy {
   ls = inject(LanguageService);
 
   users = signal<ApplicationUserDto[]>([]);
+  /** Only accounts waiting for approval (they get the User role with "Goedkeuren"). */
+  onlyPending = signal<boolean>(false);
+  /** Archived (anonymised) accounts stay listed for their saldo, but are hidden by default. */
+  showArchived = signal<boolean>(false);
+  approvingUserId = signal<string | null>(null);
+  pendingCount = computed(() => this.users().filter((u) => u.membershipPending && !u.archivedOn).length);
+  visibleUsers = computed(() =>
+    this.users().filter(
+      (u) =>
+        (this.showArchived() || !u.archivedOn) && (!this.onlyPending() || (u.membershipPending && !u.archivedOn)),
+    ),
+  );
   totalRecords = signal<number>(0);
   loading = signal<boolean>(false);
 
@@ -485,6 +529,44 @@ export default class UsersComponent implements OnInit, OnDestroy {
         this.saving.set(false);
       },
     });
+  }
+
+  confirmApprove(user: ApplicationUserDto): void {
+    this.confirmationService.confirm({
+      message: this.ls.translate('confirm_approve_user', { user: user.fullName || user.userName }),
+      header: this.ls.t().approve_user,
+      icon: 'pi pi-user-plus',
+      accept: () => this.approve(user),
+    });
+  }
+
+  /** Approving gives the User role (and drops Guest); the account then reaches member data. */
+  approve(user: ApplicationUserDto): void {
+    this.approvingUserId.set(user.id);
+    this.userService
+      .getUser(user.id)
+      .pipe(
+        switchMap((details) =>
+          this.userService.updateUser(user.id, {
+            emailConfirmed: details.emailConfirmed,
+            phoneNumberConfirmed: details.phoneNumberConfirmed,
+            roles: [...(details.roles ?? []).filter((r) => r !== 'Guest' && r !== 'User'), 'User'],
+          }),
+        ),
+        finalize(() => this.approvingUserId.set(null)),
+      )
+      .subscribe({
+        next: () => {
+          this.messageService.add({
+            severity: 'success',
+            summary: this.ls.t().success,
+            detail: this.ls.translate('user_approved', { user: user.fullName || user.userName }),
+          });
+          this.loadUsers();
+        },
+        error: () =>
+          this.messageService.add({ severity: 'error', summary: this.ls.t().error, detail: this.ls.t().update_failed }),
+      });
   }
 
   confirmDelete(user: ApplicationUserDto): void {

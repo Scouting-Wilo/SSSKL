@@ -45,7 +45,12 @@ import { finalize } from 'rxjs';
         <ng-template #body let-topUp>
           <tr>
             <td>{{ topUp.createdOn | date: 'dd-MM-yyyy HH:mm' }}</td>
-            <td class="font-medium text-primary">{{ topUp.saldo | currency: 'EUR' }}</td>
+            <td class="font-medium" [class.text-primary]="topUp.saldo >= 0">
+              {{ topUp.saldo | currency: 'EUR' }}
+              @if (topUp.description) {
+                <span class="block text-sm font-normal text-surface-600 dark:text-surface-300">{{ topUp.description }}</span>
+              }
+            </td>
           </tr>
         </ng-template>
         <ng-template #emptymessage>

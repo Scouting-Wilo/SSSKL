@@ -3,10 +3,13 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SSSKL.Application.Features.Products.Commands.CreateProduct;
 using SSSKL.Application.Features.Products.Commands.DeleteProduct;
+using SSSKL.Application.Features.Products.Commands.DeleteProductImage;
 using SSSKL.Application.Features.Products.Commands.UpdateProduct;
+using SSSKL.Application.Features.Products.Commands.UpdateProductImage;
 using SSSKL.Application.Features.Products.Queries.GetAllProducts;
 using SSSKL.Application.Features.Products.Queries.GetProductById;
 using SSSKL.Application.Features.Products.Queries.GetProducts;
+using SSSKL.Application.Util;
 using SSSKL.Contracts.Dto.Api.v1;
 
 namespace SSSKL.Web.Controllers.v1;
@@ -64,6 +67,41 @@ public class ProductController(ISender sender) : ControllerBase
         }
 
         await sender.Send(new UpdateProductCommand(id, dto));
+        return NoContent();
+    }
+
+    // POST v1/product/{id}/image: the POS picture, re-encoded to a square JPEG. JSON base64 like the event image,
+    // because iOS PWAs with a service worker can drop multipart bodies.
+    [Authorize(Roles = "Admin")]
+    [HttpPost("{id:guid}/image")]
+    public async Task<ActionResult<ProductDto>> UpdateImage(Guid id, [FromBody] Base64FileUploadDto? image)
+    {
+        if (image == null || !Base64FileDecoder.TryDecode(image.Base64Content, out var bytes))
+        {
+            return BadRequest("Image file is required.");
+        }
+
+        var contentType = ContentTypeToExtensionMapper.NormalizeContentType(image.ContentType, image.FileName);
+        if (contentType == null) return BadRequest(WebImage.UnreadableMessage);
+        if (WebImage.IsHeic(contentType)) return BadRequest(WebImage.HeicMessage);
+
+        try
+        {
+            using var stream = new MemoryStream(bytes);
+            return Ok(await sender.Send(new UpdateProductImageCommand(id, stream, contentType)));
+        }
+        catch (ArgumentException ex) when (ex.Message is WebImage.UnreadableMessage or WebImage.HeicMessage)
+        {
+            return BadRequest(ex.Message);
+        }
+    }
+
+    // DELETE v1/product/{id}/image
+    [Authorize(Roles = "Admin")]
+    [HttpDelete("{id:guid}/image")]
+    public async Task<IActionResult> DeleteImage(Guid id)
+    {
+        await sender.Send(new DeleteProductImageCommand(id));
         return NoContent();
     }
 

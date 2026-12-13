@@ -1,4 +1,5 @@
 using MediatR;
+using SSSKL.Application.Features.Products;
 using SSSKL.Contracts.Dto.Api.v1;
 using SSSKL.Contracts.Repositories;
 using SSSKL.Domain.Entities;
@@ -8,7 +9,8 @@ namespace SSSKL.Application.Features.Orders.Queries.GetOrderInitialize;
 internal sealed class GetOrderInitializeHandler(
     IProductRepository productRepository,
     IApplicationUserRepository applicationUserRepository,
-    IProductUserStatRepository productUserStatRepository)
+    IProductUserStatRepository productUserStatRepository,
+    IProductCategoryRepository productCategoryRepository)
     : IRequestHandler<GetOrderInitializeQuery, OrderInitializeDto>
 {
     public async Task<OrderInitializeDto> Handle(GetOrderInitializeQuery request, CancellationToken cancellationToken)
@@ -24,7 +26,10 @@ internal sealed class GetOrderInitializeHandler(
                 Name = p.Name,
                 Stock = p.Stock,
                 Price = p.Price,
-                TrackStock = p.TrackStock
+                TrackStock = p.TrackStock,
+                CategoryId = p.CategoryId,
+                CategoryName = p.Category?.Name,
+                ImageUrl = ProductMappings.ImageUrl(p)
             }).ToList(),
             Users = users.Select(u => new OrderInitializeUserDto
             {
@@ -32,7 +37,8 @@ internal sealed class GetOrderInitializeHandler(
                 FullName = u.FullName,
                 ProfilePictureUrl = u.ProfileImageId != null ? $"/api/v1/blob/profilepicture/image/{u.ProfileImageId}" : null
             }).ToList(),
-            FrequentProductIds = await GetFrequentProductIds(request.UserId, products)
+            FrequentProductIds = await GetFrequentProductIds(request.UserId, products),
+            Categories = (await productCategoryRepository.GetAll()).Select(c => c.ToDto()).ToList()
         };
     }
 

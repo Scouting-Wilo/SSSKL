@@ -68,6 +68,7 @@ public class ApplicationUserController(ISender sender, ILogger<ApplicationUserCo
     }
 
     // GET v1/applicationuser/me
+    [GuestAccess]
     [HttpGet("me")]
     public async Task<ActionResult<ApplicationUserDetailedDto>> GetCurrent([FromServices] AdminSecondFactor secondFactor)
     {
@@ -81,6 +82,7 @@ public class ApplicationUserController(ISender sender, ILogger<ApplicationUserCo
     }
 
     // POST v1/applicationuser/me/sign-out-everywhere - ends every session of the current user, this one included
+    [GuestAccess]
     [HttpPost("me/sign-out-everywhere")]
     public async Task<IActionResult> SignOutEverywhere()
     {
@@ -92,6 +94,7 @@ public class ApplicationUserController(ISender sender, ILogger<ApplicationUserCo
     }
 
     // GET v1/applicationuser/me/onboarding - the onboarding checklist (passkey, push, picture, calendar feed)
+    [GuestAccess]
     [HttpGet("me/onboarding")]
     public async Task<ActionResult<OnboardingDto>> GetOnboarding()
     {
@@ -102,6 +105,7 @@ public class ApplicationUserController(ISender sender, ILogger<ApplicationUserCo
     }
 
     // POST v1/applicationuser/me/onboarding/dismiss - closes the checklist on every device
+    [GuestAccess]
     [HttpPost("me/onboarding/dismiss")]
     public async Task<IActionResult> DismissOnboarding()
     {
@@ -113,6 +117,7 @@ public class ApplicationUserController(ISender sender, ILogger<ApplicationUserCo
     }
 
     // POST v1/applicationuser/me/feature-tour/seen - the "Ontdek SSSKL" page no longer opens by itself
+    [GuestAccess]
     [HttpPost("me/feature-tour/seen")]
     public async Task<IActionResult> MarkFeatureTourSeen()
     {
@@ -124,6 +129,7 @@ public class ApplicationUserController(ISender sender, ILogger<ApplicationUserCo
     }
 
     // POST v1/applicationuser/me/personaldata - download personal data annotated with [PersonalData]
+    [GuestAccess]
     [HttpPost("me/personaldata")]
     public async Task<IActionResult> DownloadPersonalData()
     {
@@ -151,6 +157,7 @@ public class ApplicationUserController(ISender sender, ILogger<ApplicationUserCo
     }
 
     // PUT v1/applicationuser/me - update current user (only phone, name, surname)
+    [GuestAccess]
     [HttpPut("me")]
     public async Task<IActionResult> UpdateMe([FromBody] ApplicationUserSelfUpdateDto dto)
     {
@@ -184,26 +191,28 @@ public class ApplicationUserController(ISender sender, ILogger<ApplicationUserCo
         }
     }
 
-    // DELETE v1/applicationuser/{id} - delete user (Admin only)
+    // DELETE v1/applicationuser/{id} - archive (anonymise) a user, whatever the saldo (Admin only)
     [Authorize(Roles = "Admin")]
     [HttpDelete("{id}")]
     public Task<IActionResult> Delete(string id) => DeleteUser(UserReference.ById(id));
 
-    // DELETE v1/applicationuser/me - delete currently logged in user
+    // DELETE v1/applicationuser/me - archive (anonymise) the signed-in user
+    [GuestAccess]
     [HttpDelete("me")]
     public async Task<IActionResult> DeleteMe()
     {
         var username = User.Identity?.Name;
         if (string.IsNullOrWhiteSpace(username)) return Unauthorized();
 
-        return await DeleteUser(UserReference.ByUsername(username));
+        // Archives the account; 409 while the saldo isn't zero.
+        return await DeleteUser(UserReference.ByUsername(username), selfService: true);
     }
 
-    private async Task<IActionResult> DeleteUser(UserReference user)
+    private async Task<IActionResult> DeleteUser(UserReference user, bool selfService = false)
     {
         try
         {
-            await sender.Send(new DeleteUserCommand(user));
+            await sender.Send(new DeleteUserCommand(user, selfService));
             return NoContent();
         }
         catch (InvalidOperationException ex)
@@ -216,6 +225,7 @@ public class ApplicationUserController(ISender sender, ILogger<ApplicationUserCo
     // POST v1/applicationuser/me/profile-picture - upload profile picture
     // Accepts a JSON base64 payload rather than multipart/form-data: iOS PWAs with an
     // active service worker are known to strip the body from multipart POST requests.
+    [GuestAccess]
     [HttpPost("me/profile-picture")]
     public async Task<IActionResult> UploadProfilePicture([FromBody] Base64FileUploadDto? file)
     {
@@ -242,6 +252,7 @@ public class ApplicationUserController(ISender sender, ILogger<ApplicationUserCo
     }
 
     // DELETE v1/applicationuser/me/profile-picture - delete profile picture
+    [GuestAccess]
     [HttpDelete("me/profile-picture")]
     public async Task<IActionResult> DeleteProfilePicture()
     {
