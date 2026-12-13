@@ -2,6 +2,7 @@ using MediatR;
 using SSSKL.Application.Shared;
 using SSSKL.Contracts.Repositories;
 using SSSKL.Domain.Constants;
+using SSSKL.Domain.Entities;
 
 namespace SSSKL.Application.Features.Users.Commands.NotifyPendingRegistration;
 
@@ -30,6 +31,7 @@ internal sealed class NotifyPendingRegistrationHandler(
             "Nieuwe registratie",
             $"Nieuwe registratie: {name} wacht op goedkeuring.",
             AdminUsersLink,
-            sendPush: true);
+            sendPush: true,
+            NotificationType.AdminAlerts);
     }
 }

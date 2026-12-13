@@ -32,6 +32,7 @@ public static class ApplicationServiceCollectionExtensions
             .AddTransient<IPushWarnings, PushWarnings>()
             .AddTransient<IUserRoleProvider, UserRoleProvider>()
             .AddTransient<IAuditLog, AuditLog>()
+            .AddTransient<IAdminAlerts, AdminAlerts>()
             .AddTransient<QuoteAccess>()
             .AddScoped<IDomainEventDispatcher, DomainEventDispatcher>();
     }

@@ -34,7 +34,7 @@ public class AuditedHandlerTests
         var users = Substitute.For<IApplicationUserRepository>();
         var user = new ApplicationUser { Id = "u1", UserName = "jan" };
         users.GetByUsername("jan").Returns(user);
-        var sut = new CreateTopUpHandler(Substitute.For<ITopUpRepository>(), users, Substitute.For<IDomainEventDispatcher>(), _audit);
+        var sut = new CreateTopUpHandler(Substitute.For<ITopUpRepository>(), users, Substitute.For<IDomainEventDispatcher>(), _audit, Substitute.For<IAdminAlerts>());
 
         var topUp = await sut.Handle(new CreateTopUpCommand("jan", 20m), CancellationToken.None);
 

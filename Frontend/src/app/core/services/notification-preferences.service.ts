@@ -10,7 +10,8 @@ export type NotificationType =
   | 'Reactions'
   | 'Quotes'
   | 'Achievements'
-  | 'LowStock';
+  | 'LowStock'
+  | 'AdminAlerts';
 
 export interface NotificationPreference {
   type: NotificationType;
