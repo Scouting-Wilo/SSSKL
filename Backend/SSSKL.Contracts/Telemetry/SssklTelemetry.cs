@@ -29,6 +29,8 @@ public static class SssklTelemetry
     private static readonly Counter<long> SideEffectFailures =
         Meter.CreateCounter<long>("sssklv2.side_effects.failed", "{failure}",
             "Failures in work that runs after a change is committed (event handlers, notifications, live updates)");
+    private static readonly Counter<long> RetentionDeleted =
+        Meter.CreateCounter<long>("sssklv2.retention.deleted", "{record}", "Records deleted by the nightly data retention cleanup");
     private static readonly Histogram<double> JobDuration =
         Meter.CreateHistogram<double>("sssklv2.jobs.duration", "s", "Background job duration by job and outcome");
 
@@ -58,6 +60,13 @@ public static class SssklTelemetry
 
     public static void RecordSideEffectFailure(string source) =>
         SideEffectFailures.Add(1, new KeyValuePair<string, object?>("source", source));
+
+    /// <summary>Counts records the data retention cleanup deleted.</summary>
+    /// <param name="kind">notifications, audit_entries, push_tokens or unconfirmed_accounts</param>
+    public static void RecordRetention(string kind, long count)
+    {
+        if (count > 0) RetentionDeleted.Add(count, new KeyValuePair<string, object?>("kind", kind));
+    }
 
     public static void RecordJob(string job, string outcome, TimeSpan duration) =>
         JobDuration.Record(duration.TotalSeconds,

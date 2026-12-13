@@ -20,6 +20,12 @@ public interface ISssklApi
 
     /// <summary>Your personal calendar feed (created on first use).</summary>
     Task<CalendarFeed> GetCalendarFeedAsync(CancellationToken cancellationToken = default);
+    /// <summary>The onboarding checklist (passkey, push, picture, calendar feed); older APIs answer 404.</summary>
+    Task<OnboardingState> GetOnboardingAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Closes the onboarding checklist on every device.</summary>
+    Task DismissOnboardingAsync(CancellationToken cancellationToken = default);
+
     Task<UserStats> GetStatsAsync(string userId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<AchievementEntry>> GetAchievementEntriesAsync(string userId, CancellationToken cancellationToken = default);
 

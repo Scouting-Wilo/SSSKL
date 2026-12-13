@@ -16,4 +16,7 @@ public interface IAuditRepository
     /// <summary>Newest first.</summary>
     Task<IList<AuditEntry>> GetPaged(AuditFilter filter, int skip, int take);
     Task<int> GetCount(AuditFilter filter);
+
+    /// <summary>Deletes the entries created before <paramref name="cutoff"/> (UTC); returns how many. Only for data retention.</summary>
+    Task<int> DeleteCreatedBefore(DateTime cutoff);
 }
