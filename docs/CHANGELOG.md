@@ -4,6 +4,11 @@
 
 ### Added
 
+- New accounts wait for approval: a self-registered Guest only reaches its own account, settings and about until an admin gives it the User role (API: 403 `code: membership_pending`; SPA: a "wacht op goedkeuring" page; app: a notice on Kassa and Meer). Admins get a notification when a new registration confirms its email, and the admin users page tags and filters pending accounts with a "Goedkeuren" button.
+- `Reviewer` role for app-store review accounts: sees what members see, can't order or change shared data (403 `code: reviewer_read_only`), can still manage and delete its own account.
+- Deleting an account archives it: personal data is anonymised and sign-in data removed, but orders, top-ups and the saldo stay for the bookkeeping. Members can only delete their account with a saldo of € 0,00 (409 otherwise); admins can archive any account, which stays in the admin user list as "Gearchiveerd".
+- Event images are re-encoded on upload: orientation applied, metadata (GPS) stripped, at most 2048 px, JPEG. HEIC/HEIF uploads are refused with a Dutch message.
+- Per-user rate limits on writes (60 a minute, kiosks 300) and on the place search (30 a minute), configurable in the `RateLimiting` section.
 - "Ontdek SSSKL": a page that shows what SSSKL can do, with the onboarding checklist, on the website and natively in the app. Members see it once by themselves (on the website and in the app together); it stays in the menu, and admins can show it to everyone again (Globale instellingen → Ontdek SSSKL).
 - Data retention: every night the API deletes notifications older than 180 days, audit entries older than two years, app push tokens not registered again for 180 days, and accounts whose email address wasn't confirmed within 7 days and that have no orders or top-ups. The periods are global settings (Administratie → Globale instellingen → Bewaartermijnen, 0 keeps forever) and are listed on Instellingen → Persoonlijke gegevens. Orders, top-ups and corrections are never deleted. `Retention:Enabled=false` turns the cleanup off.
 - Onboarding checklist for new members ("Aan de slag"): passkey, push notifications, profile picture and the calendar feed, on the POS page and on the app's Profiel tab. Steps tick themselves; closing it holds on every device (`GET /api/v1/applicationuser/me/onboarding`, `POST .../me/onboarding/dismiss`).
@@ -21,6 +26,7 @@
 
 ### Fixed
 
+- The event place search (`GET /api/v1/events/places`) was open to anonymous callers and the event `.ics` download needed signing in (an `[AllowAnonymous]` sat on the wrong action).
 - Split orders no longer lose items: the remainder is spread over the members instead of being rounded away.
 
 ## 3.11.0 - 2026-10-25

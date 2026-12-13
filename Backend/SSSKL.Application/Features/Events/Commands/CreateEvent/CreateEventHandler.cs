@@ -62,12 +62,15 @@ internal sealed class CreateEventHandler(
             return;
 
         var contentType = ContentTypeToExtensionMapper.NormalizeContentType(dto.ImageContentType.MediaType)
-            ?? throw new ArgumentException("Unsupported image content type. Only JPEG, PNG, WebP, HEIC, and HEIF are allowed.");
+            ?? throw new ArgumentException(WebImage.UnreadableMessage);
+        if (WebImage.IsHeic(contentType))
+            throw new ArgumentException(WebImage.HeicMessage);
 
-        var extension = ContentTypeToExtensionMapper.GetExtension(contentType);
-        var name = $"{dto.Title}-{Guid.NewGuid()}.{extension}";
+        // Re-encoded: metadata (GPS) stripped, orientation applied, at most 2048 px, JPEG.
+        await using var jpeg = await WebImage.ReencodeAsync(dto.ImageContent);
+        var name = $"{dto.Title}-{Guid.NewGuid()}.{WebImage.Extension}";
 
-        var blobItem = await blobStorageAgent.UploadFileToBlobAsync(name, contentType, dto.ImageContent);
+        var blobItem = await blobStorageAgent.UploadFileToBlobAsync(name, WebImage.ContentType, jpeg);
         e.Image = EventImage.ToEventImage(blobItem);
     }
 }

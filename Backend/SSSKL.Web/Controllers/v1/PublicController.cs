@@ -3,11 +3,14 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Hosting;
 using System.Reflection;
 
+using SSSKL.Web.Registrations;
+
 namespace SSSKL.Web.Controllers.v1;
 
 public sealed record VersionDto(string Version);
 
 [Authorize]
+[GuestAccess] // public site info, also for accounts waiting for approval
 [Route("v1/[controller]")]
 [ApiController]
 public class PublicController : ControllerBase

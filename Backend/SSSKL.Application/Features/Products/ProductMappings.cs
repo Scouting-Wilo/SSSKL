@@ -16,6 +16,19 @@ public static class ProductMappings
         Stock = p.Stock,
         EnableLeaderboard = p.EnableLeaderboard,
         TrackStock = p.TrackStock,
-        IsLowStock = p.IsLowStock(lowStockThreshold)
+        IsLowStock = p.IsLowStock(lowStockThreshold),
+        CategoryId = p.CategoryId,
+        CategoryName = p.Category?.Name,
+        ImageUrl = ImageUrl(p)
+    };
+
+    /// <summary>The picture's URL (served by BlobsController), or null when the product has none.</summary>
+    public static string? ImageUrl(Product p) => p.ImageId is { } id ? $"/api/v1/blob/product/image/{id}" : null;
+
+    public static ProductCategoryDto ToDto(this ProductCategory c) => new()
+    {
+        Id = c.Id,
+        Name = c.Name,
+        SortOrder = c.SortOrder
     };
 }

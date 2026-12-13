@@ -371,14 +371,15 @@ traces
 | order by timestamp desc
 ```
 
-### Rate limiting (sign-in and email endpoints)
+### Rate limiting (sign-in and email endpoints per IP, writes and place search per user)
 
 ```kusto
 traces
 | where timestamp > ago(7d)
 | where message startswith "Rate limit hit"
-| extend Path = tostring(customDimensions.Path), RemoteIp = tostring(customDimensions.RemoteIp)
-| summarize Hits = count(), LastSeen = max(timestamp) by Path, RemoteIp
+| extend Method = tostring(customDimensions.Method), Path = tostring(customDimensions.Path),
+         RemoteIp = tostring(customDimensions.RemoteIp), UserId = tostring(customDimensions.UserId)
+| summarize Hits = count(), LastSeen = max(timestamp) by Method, Path, RemoteIp, UserId
 | order by Hits desc
 ```
 

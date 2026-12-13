@@ -6,6 +6,7 @@ import { authGuard } from './core/auth/auth.guard';
 import { roleGuard } from './core/auth/role.guard';
 import { unauthGuard } from './core/auth/unauth.guard';
 import { quotesGuard } from './core/auth/quotes.guard';
+import { membershipGuard, pendingPageGuard } from './core/auth/membership.guard';
 
 const devRoutes = isDevMode() ? [
   {
@@ -69,7 +70,15 @@ export const routes: Routes = [
     path: '',
     loadComponent: () => import('./layout/main-layout/main-layout.component').then(m => m.MainLayoutComponent),
     providers: [MessageService, ConfirmationService],
+    // Accounts waiting for approval only see the pending page, settings and about.
+    canActivateChild: [membershipGuard],
     children: [
+      {
+        path: 'pending',
+        loadComponent: () => import('./features/pending/pending.component'),
+        canActivate: [authGuard, pendingPageGuard],
+        title: 'Wacht op goedkeuring - SSSKL'
+      },
       {
         path: 'leaderboard',
         loadComponent: () => import('./features/leaderboard/leaderboard.component'),

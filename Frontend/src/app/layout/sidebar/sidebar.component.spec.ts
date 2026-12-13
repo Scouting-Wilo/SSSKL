@@ -50,6 +50,12 @@ describe('SidebarComponent', () => {
     expect(http.get).not.toHaveBeenCalled();
   });
 
+  it('shows only the pending page, about and settings while the account waits for approval', () => {
+    currentUser.set({ id: 'u1', roles: ['Guest'], membershipPending: true });
+    create();
+    expect(links()).toEqual(['/pending', '/about', '/settings']);
+  });
+
   it('shows quotes when the quotes API is accessible', () => {
     currentUser.set({ id: 'u1', roles: ['User'] });
     create();

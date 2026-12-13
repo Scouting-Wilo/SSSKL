@@ -174,6 +174,7 @@ public static class InfrastructureServiceCollectionExtensions
             .AddTransient<IOrderCorrectionRepository, OrderCorrectionRepository>()
             .AddTransient<IAuditRepository, AuditRepository>()
             .AddTransient<IProductRepository, ProductRepository>()
+            .AddTransient<IProductCategoryRepository, ProductCategoryRepository>()
             .AddTransient<ITopUpRepository, TopUpRepository>()
             .AddTransient<IAnnouncementRepository, AnnouncementRepository>()
             .AddTransient<IAchievementRepository, AchievementRepository>()

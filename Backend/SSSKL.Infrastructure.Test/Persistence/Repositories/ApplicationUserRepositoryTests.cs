@@ -61,6 +61,113 @@ public class ApplicationUserRepositoryTests : RepositoryTest
 
     #endregion
 
+    #region Reviewer and archived accounts
+
+    [TestMethod]
+    public async Task ConsumerLists_LeaveOutReviewerAndArchivedAccounts()
+    {
+        await DeleteAllUsersAndRoles();
+        await SetupRolesAndUserRoles();
+
+        var member = CreateUser("member", "m@test.com", "M", "User");
+        var reviewer = CreateUser("reviewer", "r@test.com", "R", "User");
+        var archived = CreateUser("archived", "a@test.com", "A", "User");
+        archived.ArchivedOn = DateTime.UtcNow;
+        await SaveUsers(member, reviewer, archived);
+        await AddUserToRole(member, "Consumer");
+        await AddUserToRole(reviewer, "Reviewer");
+        await AddUserToRole(archived, "Consumer");
+
+        (await _sut.GetAll()).Select(u => u.UserName).Should().BeEquivalentTo(["member"]);
+        (await _sut.GetConsumerIds()).Should().BeEquivalentTo([member.Id]);
+        (await _sut.GetCount()).Should().Be(1);
+    }
+
+    [TestMethod]
+    public async Task Archive_AnonymisesTheAccountAndKeepsTheBookkeeping()
+    {
+        await SetupRolesAndUserRoles();
+        var user = CreateUser("piet", "piet@test.com", "Piet", "Jansen");
+        user.PhoneNumber = "0612345678";
+        user.Description = "Hoi";
+        user.PasswordHash = "hash";
+        user.SecurityStamp = "stamp";
+        user.TwoFactorEnabled = true;
+        user.Saldo = -12.5m;
+        user.CalendarFeedToken = "feed";
+        await SaveUsers(user);
+        await AddUserToRole(user, "Consumer");
+
+        await using (var context = await _dbContextFactory.CreateDbContextAsync())
+        {
+            var dbUser = await context.Users.SingleAsync(u => u.Id == user.Id);
+            var product = await context.Product.FirstAsync();
+            context.Order.Add(new Order { Id = Guid.NewGuid(), User = dbUser, Product = product, Paid = 1m, ProductNaam = product.Name });
+            context.TopUp.Add(new TopUp { Id = Guid.NewGuid(), User = dbUser, Saldo = 5m });
+            context.UserTokens.Add(new IdentityUserToken<string> { UserId = user.Id, LoginProvider = "[AspNetUserStore]", Name = "AuthenticatorKey", Value = "key" });
+            context.UserClaims.Add(new IdentityUserClaim<string> { UserId = user.Id, ClaimType = "x", ClaimValue = "y" });
+            context.UserLogins.Add(new IdentityUserLogin<string> { UserId = user.Id, LoginProvider = "Google", ProviderKey = "g-1" });
+            context.Notification.Add(new Notification { Id = Guid.NewGuid(), UserId = user.Id, Title = "t", Message = "m" });
+            context.PushSubscription.Add(new PushSubscription { Id = Guid.NewGuid(), UserId = user.Id, Endpoint = "https://push", P256dh = "p", Auth = "a" });
+            await context.SaveChangesAsync();
+        }
+
+        var archivedOn = new DateTime(2026, 12, 1, 12, 0, 0, DateTimeKind.Utc);
+        await _sut.Archive(user.Id, "archived-abc", archivedOn);
+
+        await using var check = await _dbContextFactory.CreateDbContextAsync();
+        var archived = await check.Users.AsNoTracking().SingleAsync(u => u.Id == user.Id);
+        archived.Name.Should().Be("Oud-lid");
+        archived.Surname.Should().BeEmpty();
+        archived.Email.Should().BeNull();
+        archived.NormalizedEmail.Should().BeNull();
+        archived.EmailConfirmed.Should().BeFalse();
+        archived.PhoneNumber.Should().BeNull();
+        archived.Description.Should().BeNull();
+        archived.UserName.Should().Be("archived-abc");
+        archived.NormalizedUserName.Should().Be("ARCHIVED-ABC");
+        archived.PasswordHash.Should().BeNull();
+        archived.SecurityStamp.Should().NotBe("stamp");
+        archived.TwoFactorEnabled.Should().BeFalse();
+        archived.LockoutEnabled.Should().BeTrue();
+        archived.LockoutEnd.Should().Be(DateTimeOffset.MaxValue);
+        archived.CalendarFeedToken.Should().BeNull();
+        archived.ArchivedOn.Should().Be(archivedOn);
+        archived.Saldo.Should().Be(-12.5m);
+
+        (await check.UserRoles.CountAsync(r => r.UserId == user.Id)).Should().Be(0);
+        (await check.UserTokens.CountAsync(t => t.UserId == user.Id)).Should().Be(0);
+        (await check.UserClaims.CountAsync(c => c.UserId == user.Id)).Should().Be(0);
+        (await check.UserLogins.CountAsync(l => l.UserId == user.Id)).Should().Be(0);
+        (await check.Notification.CountAsync(n => n.UserId == user.Id)).Should().Be(0);
+        (await check.PushSubscription.CountAsync(p => p.UserId == user.Id)).Should().Be(0);
+        (await check.Order.CountAsync(o => o.User.Id == user.Id)).Should().Be(1);
+        (await check.TopUp.CountAsync(t => t.User.Id == user.Id)).Should().Be(1);
+    }
+
+    [TestMethod]
+    public async Task Archive_UnknownUser_ThrowsNotFound()
+    {
+        await Assert.ThrowsAsync<NotFoundException>(() => _sut.Archive("nobody", "archived-x", DateTime.UtcNow));
+    }
+
+    [TestMethod]
+    public async Task HardDeletingAUserWithOrders_IsRefusedByTheDatabase()
+    {
+        await using var context = await _dbContextFactory.CreateDbContextAsync();
+        var user = await context.Users.SingleAsync(u => u.Id == TestUser.Id);
+        var product = await context.Product.FirstAsync();
+        context.Order.Add(new Order { Id = Guid.NewGuid(), User = user, Product = product, Paid = 1m, ProductNaam = product.Name });
+        await context.SaveChangesAsync();
+
+        context.Users.Remove(user);
+
+        var act = () => context.SaveChangesAsync();
+        await act.Should().ThrowAsync<Exception>();
+    }
+
+    #endregion
+
     #region GetById Tests
 
     [TestMethod]
@@ -618,7 +725,8 @@ public class ApplicationUserRepositoryTests : RepositoryTest
             new() { Id = Guid.NewGuid().ToString(), Name = "Admin", NormalizedName = "ADMIN" },
             new() { Id = Guid.NewGuid().ToString(), Name = "Consumer", NormalizedName = "CONSUMER" },
             new() { Id = Guid.NewGuid().ToString(), Name = "Kiosk", NormalizedName = "KIOSK" },
-            new() { Id = Guid.NewGuid().ToString(), Name = "Guest", NormalizedName = "GUEST" }
+            new() { Id = Guid.NewGuid().ToString(), Name = "Guest", NormalizedName = "GUEST" },
+            new() { Id = Guid.NewGuid().ToString(), Name = "Reviewer", NormalizedName = "REVIEWER" }
         };
         
         await context.Roles.AddRangeAsync(roles);

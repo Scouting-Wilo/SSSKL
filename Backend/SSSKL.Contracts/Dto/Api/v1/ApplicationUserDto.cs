@@ -9,5 +9,11 @@ public class ApplicationUserDto
     public DateTime LastOrdered { get; set; }
     public string? ProfilePictureUrl { get; set; }
     public string? Description { get; set; }
+
+    /// <summary>Only in the admin user list (<c>GET v1/applicationuser/admin</c>): waiting for approval. Null elsewhere.</summary>
+    public bool? MembershipPending { get; set; }
+
+    /// <summary>Only in the admin user list: when the account was archived (null when active or elsewhere).</summary>
+    public DateTime? ArchivedOn { get; set; }
 }
 

@@ -20,15 +20,51 @@
          Compact (phone): products above people, the pay panel docked at the bottom. Split (tablet portrait):
          products and people side by side. Wide (landscape): the pay panel moves to a column on the right. -->
     <Grid x:Name="RootGrid" RowDefinitions="*,Auto" ColumnDefinitions="*,Auto">
-        <RefreshView x:Name="ListsView" Grid.ColumnSpan="2" IsRefreshing="{Binding IsRefreshing}" Command="{Binding LoadCommand}">
+        <RefreshView x:Name="ListsView" Grid.ColumnSpan="2" IsRefreshing="{Binding IsRefreshing}" Command="{Binding LoadCommand}"
+                     IsVisible="{Binding IsMembershipPending, Converter={StaticResource Not}}">
             <ScrollView x:Name="Scroller" Scrolled="OnScrolled">
                 <Grid x:Name="ListsGrid" Padding="16" RowDefinitions="Auto,Auto" ColumnDefinitions="*" RowSpacing="12" ColumnSpacing="24">
                     <VerticalStackLayout x:Name="ProductsSection" Spacing="12">
-                        <Label Text="{x:Static loc:Texts.GuestCannotOrder}" IsVisible="{Binding IsGuest}" Style="{StaticResource Notice}" />
+                        <Label Text="{Binding CannotOrderText}" IsVisible="{Binding CannotOrder}" Style="{StaticResource Notice}" />
 
                         <Label Text="{x:Static loc:Texts.Products}" Style="{StaticResource SectionHeader}" SemanticProperties.HeadingLevel="Level2" />
                         <!-- Tiles per row follow the column's width (PosLayout.ProductColumns, set from code) -->
-                        <FlexLayout x:Name="ProductTiles" Wrap="Wrap" JustifyContent="Start" BindableLayout.ItemsSource="{Binding Products}"
+                        <!-- Category chips ("Alles" first), only when the products fall in more than one group. One
+                             scrollable row, so the tiles below never move. -->
+                        <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never" IsVisible="{Binding ShowCategories}"
+                                    Margin="0,0,0,4">
+                            <HorizontalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding Categories}">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:CategoryChipViewModel">
+                                        <controls:Pressable SemanticProperties.Description="{Binding Description}"
+                                                            Command="{Binding SelectCategoryCommand, Source={RelativeSource AncestorType={x:Type vm:PosViewModel}}, x:DataType=vm:PosViewModel}"
+                                                            CommandParameter="{Binding .}">
+                                            <Border MinimumHeightRequest="44" Padding="16,0" StrokeThickness="0" StrokeShape="RoundRectangle 22"
+                                                    BackgroundColor="{AppThemeBinding Light={StaticResource SunkenLight}, Dark={StaticResource SunkenDark}}">
+                                                <Border.Triggers>
+                                                    <DataTrigger TargetType="Border" Binding="{Binding IsActive}" Value="True">
+                                                        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource Primary50}, Dark={StaticResource Primary950}}" />
+                                                        <Setter Property="Stroke" Value="{StaticResource Primary500}" />
+                                                        <Setter Property="StrokeThickness" Value="2" />
+                                                    </DataTrigger>
+                                                </Border.Triggers>
+                                                <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
+                                                    <Label Text="{Binding Name}" FontAttributes="Bold" VerticalOptions="Center" />
+                                                    <!-- Selected products in this category -->
+                                                    <Border IsVisible="{Binding HasSelection}" MinimumWidthRequest="22" HeightRequest="22" Padding="6,0"
+                                                            StrokeThickness="0" StrokeShape="RoundRectangle 11" VerticalOptions="Center"
+                                                            BackgroundColor="{StaticResource Primary500}">
+                                                        <Label Text="{Binding SelectedCount}" TextColor="White" FontAttributes="Bold"
+                                                               FontSize="{StaticResource FontSizeCaption}" HorizontalOptions="Center" VerticalOptions="Center" />
+                                                    </Border>
+                                                </HorizontalStackLayout>
+                                            </Border>
+                                        </controls:Pressable>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </HorizontalStackLayout>
+                        </ScrollView>
+                        <FlexLayout x:Name="ProductTiles" Wrap="Wrap" JustifyContent="Start" BindableLayout.ItemsSource="{Binding VisibleProducts}"
                                     ChildAdded="OnProductTileAdded" SizeChanged="OnProductTilesSizeChanged">
                             <BindableLayout.ItemTemplate>
                                 <DataTemplate x:DataType="vm:ProductItemViewModel">
@@ -46,8 +82,14 @@
                                                     <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource Primary50}, Dark={StaticResource Primary950}}" />
                                                 </DataTrigger>
                                             </Border.Triggers>
-                                            <Grid>
-                                                <VerticalStackLayout Spacing="1" Margin="0,0,24,0" VerticalOptions="Center">
+                                            <Grid ColumnDefinitions="Auto,*">
+                                                <!-- The picture, when the product has one: fixed size, so the tile doesn't jump while it loads -->
+                                                <Border IsVisible="{Binding HasImage}" WidthRequest="44" HeightRequest="44" Margin="0,0,10,0"
+                                                        StrokeThickness="0" StrokeShape="RoundRectangle 10" VerticalOptions="Center"
+                                                        BackgroundColor="{AppThemeBinding Light={StaticResource SunkenLight}, Dark={StaticResource SunkenDark}}">
+                                                    <controls:FadeImage Source="{Binding ImageUrl}" Aspect="AspectFill" />
+                                                </Border>
+                                                <VerticalStackLayout Grid.Column="1" Spacing="1" Margin="0,0,24,0" VerticalOptions="Center">
                                                     <Label Text="{Binding Name}" FontAttributes="Bold" MaxLines="2" LineBreakMode="TailTruncation"
                                                            TextColor="{AppThemeBinding Light={StaticResource HeadingLight}, Dark={StaticResource HeadingDark}}" />
                                                     <Label Text="{Binding PriceText}" FontSize="{StaticResource FontSizeCallout}" FontAttributes="Bold"
@@ -142,9 +184,20 @@
         <!-- First load: placeholders in the page's shape; a failed first load: error with retry -->
         <controls:SkeletonView Grid.ColumnSpan="2" Kind="Tiles" IsVisible="{Binding ShowSkeleton}" />
         <controls:ErrorStateView Grid.ColumnSpan="2" IsVisible="{Binding HasLoadError}" RetryCommand="{Binding LoadCommand}" />
+        <!-- Waiting for an admin's approval: the API refuses the POS data, so no lists or pay panel -->
+        <VerticalStackLayout Grid.ColumnSpan="2" Grid.RowSpan="2" IsVisible="{Binding IsMembershipPending}" Padding="32" Spacing="12"
+                             VerticalOptions="Center" HorizontalOptions="Center" MaximumWidthRequest="480"
+                             BackgroundColor="{AppThemeBinding Light={StaticResource PageLight}, Dark={StaticResource PageDark}}">
+            <Label Text="{x:Static loc:Texts.MembershipPendingTitle}" Style="{StaticResource SectionHeader}" HorizontalTextAlignment="Center"
+                   SemanticProperties.HeadingLevel="Level2" />
+            <Label Text="{x:Static loc:Texts.MembershipPendingMessage}" HorizontalTextAlignment="Center" />
+            <Button Text="{x:Static loc:Texts.MembershipPendingCheck}" Style="{StaticResource PrimaryButton}" HorizontalOptions="Center"
+                    Command="{Binding LoadCommand}" />
+        </VerticalStackLayout>
 
         <!-- Pay panel: docked at the bottom, or a card in the right column in the Wide layout -->
-        <Border x:Name="PayPanel" Grid.Row="1" Grid.ColumnSpan="2" Style="{StaticResource BottomPanel}">
+        <Border x:Name="PayPanel" Grid.Row="1" Grid.ColumnSpan="2" Style="{StaticResource BottomPanel}"
+                IsVisible="{Binding IsMembershipPending, Converter={StaticResource Not}}">
             <Grid x:Name="PayContent" RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="*,Auto" RowSpacing="10">
                 <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
                     <Label Text="{x:Static loc:Texts.Amount}" VerticalOptions="Center" />

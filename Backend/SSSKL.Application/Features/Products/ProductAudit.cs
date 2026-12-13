@@ -11,6 +11,7 @@ internal static class ProductAudit
         ["price"] = product.Price,
         ["stock"] = product.Stock,
         ["trackStock"] = product.TrackStock,
-        ["enableLeaderboard"] = product.EnableLeaderboard
+        ["enableLeaderboard"] = product.EnableLeaderboard,
+        ["category"] = product.Category?.Name
     };
 }

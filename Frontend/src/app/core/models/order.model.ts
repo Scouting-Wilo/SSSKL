@@ -1,5 +1,5 @@
 import { ApplicationUserDto } from './application-user.model';
-import { ProductDto } from './product.model';
+import { ProductCategoryDto, ProductDto } from './product.model';
 
 export interface OrderSubmitDto {
   products: string[];
@@ -13,6 +13,8 @@ export interface OrderInitializeDto {
   products?: ProductDto[];
   /** The signed-in user's most ordered products, most ordered first; shown first at the POS. */
   frequentProductIds?: string[];
+  /** The product categories in POS order; older APIs leave it out (no grouping). */
+  categories?: ProductCategoryDto[];
 }
 
 /** The response to placing an order. */

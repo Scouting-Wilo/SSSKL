@@ -1,11 +1,13 @@
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SSSKL.Application.Features.TopUps.Commands.ChargeMembers;
 using SSSKL.Application.Features.TopUps.Commands.CreateTopUp;
 using SSSKL.Application.Features.TopUps.Commands.DeleteTopUp;
 using SSSKL.Application.Features.TopUps.Queries.GetPersonalTopUps;
 using SSSKL.Application.Features.TopUps.Queries.GetTopUpById;
 using SSSKL.Application.Features.TopUps.Queries.GetTopUps;
+using SSSKL.Application.Features.TopUps.Queries.PreviewMemberCharge;
 using SSSKL.Contracts.Dto.Api.v1;
 
 namespace SSSKL.Web.Controllers.v1;
@@ -59,6 +61,24 @@ public class TopUpController(ISender sender) : ControllerBase
 
         var topUp = await sender.Send(new CreateTopUpCommand(dto.UserName, dto.Saldo));
         return CreatedAtAction(nameof(GetById), new { id = topUp.Id }, topUp);
+    }
+
+    // POST v1/topup/charge/preview: who would be charged and who goes below the minimum saldo; changes nothing
+    [Authorize(Roles = "Admin")]
+    [HttpPost("charge/preview")]
+    public async Task<ActionResult<MemberChargePreviewDto>> PreviewCharge([FromBody] MemberChargeDto? dto)
+    {
+        if (dto == null) return BadRequest();
+        return Ok(await sender.Send(new PreviewMemberChargeQuery(dto)));
+    }
+
+    // POST v1/topup/charge: charges an amount to many members at once (negative top-ups with a description)
+    [Authorize(Roles = "Admin")]
+    [HttpPost("charge")]
+    public async Task<ActionResult<MemberChargeResultDto>> Charge([FromBody] MemberChargeDto? dto)
+    {
+        if (dto == null) return BadRequest();
+        return Ok(await sender.Send(new ChargeMembersCommand(dto)));
     }
 
     // DELETE v1/topup/{id}
