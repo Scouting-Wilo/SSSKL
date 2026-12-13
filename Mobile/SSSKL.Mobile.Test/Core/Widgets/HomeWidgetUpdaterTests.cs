@@ -168,6 +168,18 @@ public class HomeWidgetUpdaterTests
     }
 
     [TestMethod]
+    public async Task FailingWidgetClear_DoesNotFailTheSignOut()
+    {
+        _widget.When(w => w.Clear()).Throw(new InvalidOperationException("launcher"));
+        Me();
+        await _currentUser.RefreshAsync();
+
+        var signOut = () => _currentUser.Clear();
+
+        signOut.Should().NotThrow();
+    }
+
+    [TestMethod]
     public async Task RefreshEvents_SignedOut_DoesNothing()
     {
         await _sut.RefreshEventsAsync();

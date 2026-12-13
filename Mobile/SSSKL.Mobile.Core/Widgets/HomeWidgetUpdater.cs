@@ -131,8 +131,9 @@ public sealed class HomeWidgetUpdater
         {
             _widget.Clear();
         }
-        catch (Exception ex)
+        catch (InvalidOperationException ex)
         {
+            // IHomeWidget reports platform failures as InvalidOperationException.
             _logger.LogWarning(ex, "Clearing the home-screen widget failed");
         }
     }
@@ -155,9 +156,10 @@ public sealed class HomeWidgetUpdater
         {
             _widget.Save(new HomeWidgetSnapshot(user.Saldo, UtcNow, next));
         }
-        catch (Exception ex)
+        catch (InvalidOperationException ex)
         {
-            // Runs inside CurrentUserService's property setter: a widget failure must not fail the user refresh.
+            // Runs inside CurrentUserService's property setter: a widget failure (IHomeWidget reports platform
+            // failures as InvalidOperationException) must not fail the user refresh.
             _logger.LogWarning(ex, "Updating the home-screen widget failed");
         }
     }

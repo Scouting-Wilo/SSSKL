@@ -25,7 +25,7 @@ public sealed class QuickActionPlatform(ILogger<QuickActionPlatform> logger) : I
         {
             Set(actions);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (PlatformFailures.IsPlatformFailure(ex))
         {
             // A launcher that refuses shortcuts (rate limits, an odd Android build) must not break sign-in or sign-out.
             logger.LogWarning(ex, "Setting the quick actions failed");

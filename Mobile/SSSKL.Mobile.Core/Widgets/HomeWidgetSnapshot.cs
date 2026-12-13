@@ -80,6 +80,10 @@ public sealed record HomeWidgetSnapshot(decimal Saldo, DateTime UpdatedUtc, Home
 }
 
 /// <summary>The home-screen widget (Android App Widget; iOS has none yet, see docs/mobile-release.md).</summary>
+/// <remarks>
+/// Implementations report a platform failure (a launcher or storage error) as <see cref="InvalidOperationException"/>,
+/// so callers catch that one type.
+/// </remarks>
 public interface IHomeWidget
 {
     /// <summary>Stores the snapshot where the widget reads it and asks the widget to redraw.</summary>

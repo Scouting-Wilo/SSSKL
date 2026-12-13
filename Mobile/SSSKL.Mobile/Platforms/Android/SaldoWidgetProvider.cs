@@ -44,7 +44,7 @@ public sealed class SaldoWidgetProvider : AppWidgetProvider
     /// <summary>Stores the snapshot (null: signed out, removes it) and redraws every placed widget.</summary>
     internal static void Store(IReadOnlyDictionary<string, string>? entries)
     {
-        var context = Application.Context;
+        var context = Android.App.Application.Context;
         var editor = context.GetSharedPreferences(PreferencesName, FileCreationMode.Private)?.Edit();
         if (editor is null)
         {
@@ -59,7 +59,7 @@ public sealed class SaldoWidgetProvider : AppWidgetProvider
         editor.Commit();
 
         var manager = AppWidgetManager.GetInstance(context);
-        var ids = manager?.GetAppWidgetIds(new ComponentName(context, JavaName));
+        var ids = manager?.GetAppWidgetIds(new ComponentName(context.PackageName!, JavaName));
         if (manager is not null && ids is { Length: > 0 })
         {
             manager.UpdateAppWidget(ids, Render(context));
