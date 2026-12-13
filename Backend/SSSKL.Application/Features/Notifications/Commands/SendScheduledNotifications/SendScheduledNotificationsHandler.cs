@@ -20,12 +20,12 @@ internal sealed class SendScheduledNotificationsHandler(
 
     public async Task Handle(SendScheduledNotificationsCommand request, CancellationToken cancellationToken)
     {
-        // Independent: a failure in one must not skip the other.
+        // Independent: a failure in one must not skip the others. Shutting down (cancellation) still stops them all.
         try
         {
             await SendEventReminders(request.Now);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogError(ex, "Sending event reminders failed");
         }
@@ -34,7 +34,7 @@ internal sealed class SendScheduledNotificationsHandler(
         {
             await SendPollReminders(request.Now);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogError(ex, "Sending date poll reminders failed");
         }
@@ -43,7 +43,7 @@ internal sealed class SendScheduledNotificationsHandler(
         {
             await pushWarnings.RemindNegativeBalancesAsync(request.Now);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogError(ex, "Sending negative saldo reminders failed");
         }

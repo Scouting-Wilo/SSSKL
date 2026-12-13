@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { LOCALE_ID } from '@angular/core';
 import { registerLocaleData } from '@angular/common';
 import localeNl from '@angular/common/locales/nl';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
 import { MessageService } from 'primeng/api';
@@ -41,21 +41,26 @@ describe('EventPollDetailComponent', () => {
   let router: { navigate: ReturnType<typeof vi.fn> };
   let messages: { add: ReturnType<typeof vi.fn> };
 
-  function create() {
+  function create(options: { render?: boolean } = {}) {
     TestBed.configureTestingModule({
       imports: [EventPollDetailComponent],
       providers: [
         { provide: LOCALE_ID, useValue: 'nl-NL' },
         { provide: EventPollService, useValue: service },
-        { provide: Router, useValue: router },
+        options.render ? provideRouter([]) : { provide: Router, useValue: router },
         { provide: MessageService, useValue: messages },
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => 'p1' } } } },
       ],
     });
-    TestBed.overrideComponent(EventPollDetailComponent, { set: { template: '' } });
+    if (options.render) {
+      router.navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true) as never;
+    } else {
+      TestBed.overrideComponent(EventPollDetailComponent, { set: { template: '' } });
+    }
     const fixture = TestBed.createComponent(EventPollDetailComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
+    return fixture;
   }
 
   beforeEach(() => {
@@ -140,5 +145,91 @@ describe('EventPollDetailComponent', () => {
       endDateTime: '2026-12-18T21:00:00',
     });
     expect(text).toMatch(/18 dec\.? 2026, 18:00 – 21:00$/);
+  });
+  it('reports other load failures', () => {
+    service['getPoll'].mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    create();
+    expect(component.notFound()).toBe(false);
+    expect(messages.add).toHaveBeenCalledWith(expect.objectContaining({ severity: 'error' }));
+  });
+
+  it('reports failed closing and deleting', () => {
+    service['close'].mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    service['deletePoll'].mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    create();
+    component.openClose();
+    component.confirmClose();
+    expect(component.closing()).toBe(false);
+    component.deletePoll();
+    expect(messages.add).toHaveBeenCalledTimes(2);
+    expect(router.navigate).not.toHaveBeenCalled();
+  });
+
+  it('maps answers to tag colours and lists names', () => {
+    create();
+    expect(component.severityOf('Yes')).toBe('success');
+    expect(component.severityOf('Maybe')).toBe('warn');
+    expect(component.severityOf('No')).toBe('danger');
+    expect(component.names([{ userName: 'jan' }, { userName: 'piet' }])).toBe('jan, piet');
+  });
+
+  describe('rendered', () => {
+    const users = (...names: string[]) => names.map((userName) => ({ userId: userName, userName }));
+
+    it('shows an open poll with its deadline, answers per date and the manage buttons', () => {
+      service['getPoll'].mockReturnValue(of(poll({
+        description: 'Wie kookt er?',
+        deadline: '2026-12-15T12:00:00Z',
+        options: [
+          { id: 'o1', startDateTime: '2026-12-18T18:00:00Z', endDateTime: '2026-12-19T01:00:00Z', yesCount: 1, maybeCount: 1, noCount: 1,
+            yesUsers: users('jan'), maybeUsers: users('piet'), noUsers: users('klaas'), userAnswer: 'Yes' },
+          { id: 'o2', startDateTime: '2026-12-19T18:00:00Z', yesCount: 2, maybeCount: 0, noCount: 0, yesUsers: users('jan', 'piet'), maybeUsers: [], noUsers: [] },
+        ],
+      })));
+      const fixture = create({ render: true });
+      const el: HTMLElement = fixture.nativeElement;
+
+      expect(el.querySelector('h1')?.textContent).toContain('Kerstdiner');
+      expect(el.textContent).toContain('Wie kookt er?');
+      expect(el.textContent).toContain('jan, piet');
+      expect(el.textContent).toContain('klaas');
+      expect(el.querySelectorAll('li')).toHaveLength(2);
+      expect(component.status()).toBe(component.ls.t().poll_open);
+
+      component.openClose();
+      fixture.detectChanges();
+      expect(document.body.textContent).toContain(component.ls.t().poll_close_title);
+      fixture.destroy();
+    });
+
+    it('shows a poll whose voting closed and one with its event', () => {
+      service['getPoll'].mockReturnValue(of(poll({ deadline: '2026-12-01T12:00:00Z', votingClosed: true, canManage: false })));
+      let fixture = create({ render: true });
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain(component.ls.t().poll_deadline_passed);
+      fixture.destroy();
+
+      TestBed.resetTestingModule();
+      service['getPoll'].mockReturnValue(of(poll({ isClosed: true, votingClosed: true, chosenOptionId: 'o1', eventId: 'e1' })));
+      fixture = create({ render: true });
+      const el: HTMLElement = fixture.nativeElement;
+      expect(el.textContent).toContain(component.ls.t().poll_view_event);
+      expect(el.querySelector('.option-chosen')).not.toBeNull();
+      expect(component.status()).toBe(component.ls.t().poll_event_created);
+    });
+
+    it('offers to plan the event of a closed poll', () => {
+      service['getPoll'].mockReturnValue(of(poll({ isClosed: true, votingClosed: true, chosenOptionId: 'o2' })));
+      const fixture = create({ render: true });
+      expect(component.status()).toBe(component.ls.t().poll_closed);
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain(component.ls.t().poll_create_event);
+    });
+
+    it('shows not found', () => {
+      service['getPoll'].mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+      const fixture = create({ render: true });
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain(component.ls.t().poll_not_found);
+      expect(component.status()).toBe('');
+    });
   });
 });

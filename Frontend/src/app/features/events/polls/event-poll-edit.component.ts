@@ -329,7 +329,7 @@ export default class EventPollEditComponent implements OnInit {
         this.saving.set(false);
         this.messages.add({ severity: 'success', summary: this.ls.t().success, detail: this.ls.t().poll_saved });
         // In the app the poll page is native: nativePageGuard hands this navigation back to it.
-        this.router.navigate(['/events/polls', poll.id]);
+        void this.router.navigate(['/events/polls', poll.id]);
       },
       error: (err: HttpErrorResponse) => {
         this.saving.set(false);

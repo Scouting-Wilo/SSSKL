@@ -85,7 +85,7 @@ public class EventPollIntegrationTests : IntegrationTestBase
 
         // Plan the event with the poll id: the poll gets linked.
         var start = DateTime.UtcNow.Date.AddDays(14).AddHours(18);
-        var form = new MultipartFormDataContent
+        using var form = new MultipartFormDataContent
         {
             { new StringContent(title), "Title" },
             { new StringContent("<p>Wanneer kan iedereen?</p>"), "Description" },
@@ -102,7 +102,7 @@ public class EventPollIntegrationTests : IntegrationTestBase
         linked.GetProperty("isClosed").GetBoolean().Should().BeTrue();
 
         // A second event from the same poll is refused.
-        var again = new MultipartFormDataContent
+        using var again = new MultipartFormDataContent
         {
             { new StringContent(title), "Title" },
             { new StringContent("<p>x</p>"), "Description" },

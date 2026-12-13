@@ -345,7 +345,7 @@ export default class EventPollDetailComponent implements OnInit {
 
   /** The event form, filled in from the poll and its chosen date. */
   createEvent(): void {
-    this.router.navigate(['/events/new'], { queryParams: { pollId: this.id } });
+    void this.router.navigate(['/events/new'], { queryParams: { pollId: this.id } });
   }
 
   deletePoll(): void {
@@ -353,7 +353,7 @@ export default class EventPollDetailComponent implements OnInit {
     this.pollService.deletePoll(this.id).subscribe({
       next: () => {
         this.messages.add({ severity: 'success', summary: this.ls.t().success, detail: this.ls.t().poll_deleted });
-        this.router.navigate(['/events']);
+        void this.router.navigate(['/events']);
       },
       error: () => this.messages.add({ severity: 'error', summary: this.ls.t().error, detail: this.ls.t().poll_delete_failed }),
     });

@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, Router } from '@angular/router';
-import { of } from 'rxjs';
+import { ActivatedRoute, Router, provideRouter } from '@angular/router';
+import { of, throwError } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
 import { MessageService } from 'primeng/api';
 import { vi } from 'vitest';
 import EventPollEditComponent from './event-poll-edit.component';
@@ -26,21 +27,29 @@ describe('EventPollEditComponent', () => {
     ],
   };
 
-  function create(id: string | null = null) {
+  let messages: { add: ReturnType<typeof vi.fn> };
+  let roles: { getAllRoles: ReturnType<typeof vi.fn> };
+
+  function create(id: string | null = null, options: { render?: boolean } = {}) {
     TestBed.configureTestingModule({
       imports: [EventPollEditComponent],
       providers: [
         { provide: EventPollService, useValue: service },
-        { provide: RoleService, useValue: { getAllRoles: vi.fn(() => of([{ name: 'Leiding' }])) } },
-        { provide: Router, useValue: router },
-        { provide: MessageService, useValue: { add: vi.fn() } },
+        { provide: RoleService, useValue: roles },
+        options.render ? provideRouter([]) : { provide: Router, useValue: router },
+        { provide: MessageService, useValue: messages },
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => id } } } },
       ],
     });
-    TestBed.overrideComponent(EventPollEditComponent, { set: { template: '' } });
+    if (options.render) {
+      router.navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true) as never;
+    } else {
+      TestBed.overrideComponent(EventPollEditComponent, { set: { template: '' } });
+    }
     const fixture = TestBed.createComponent(EventPollEditComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
+    return fixture;
   }
 
   beforeEach(() => {
@@ -50,6 +59,8 @@ describe('EventPollEditComponent', () => {
       updatePoll: vi.fn(() => of({ id: 'p1' })),
     };
     router = { navigate: vi.fn() };
+    messages = { add: vi.fn() };
+    roles = { getAllRoles: vi.fn(() => of([{ name: 'Leiding' }])) };
   });
 
   it('starts a new poll with two empty dates and is invalid until filled in', () => {
@@ -114,5 +125,86 @@ describe('EventPollEditComponent', () => {
     service['getPoll'].mockReturnValue(of({ ...existing, isClosed: true }));
     create('p1');
     expect(component.closedMessage()).toBe(true);
+  });
+  it('marks everything touched instead of saving an invalid form', () => {
+    create();
+    component.save();
+    expect(service['createPoll']).not.toHaveBeenCalled();
+    expect(component.form.controls.title.touched).toBe(true);
+  });
+
+  it('shows the API\'s message when saving fails', () => {
+    service['updatePoll'].mockReturnValue(throwError(() => new HttpErrorResponse({ status: 400, error: { detail: 'Te veel data' } })));
+    create('p1');
+    component.save();
+    expect(component.saving()).toBe(false);
+    expect(messages.add).toHaveBeenCalledWith(expect.objectContaining({ severity: 'error', detail: 'Te veel data' }));
+
+    service['updatePoll'].mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    component.save();
+    expect(messages.add).toHaveBeenLastCalledWith(expect.objectContaining({ detail: component.ls.t().poll_save_failed }));
+  });
+
+  it('reports a failed load and works without roles', () => {
+    service['getPoll'].mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    roles.getAllRoles.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 403 })));
+    create('p1');
+    expect(messages.add).toHaveBeenCalledWith(expect.objectContaining({ severity: 'error' }));
+    expect(component.roles()).toEqual([]);
+  });
+
+  it('removes a date when there are more than two', () => {
+    create();
+    component.addOption();
+    component.removeOption(2);
+    expect(component.options.length).toBe(2);
+  });
+
+  it('goes back to the poll or the events', () => {
+    create();
+    expect(component.backLink()).toEqual(['/events']);
+    TestBed.resetTestingModule();
+    create('p1');
+    expect(component.backLink()).toEqual(['/events/polls', 'p1']);
+  });
+
+  describe('rendered', () => {
+    it('renders a new poll form with its errors', () => {
+      const fixture = create(null, { render: true });
+      const el: HTMLElement = fixture.nativeElement;
+      expect(el.querySelector('h1')?.textContent).toContain(component.ls.t().poll_new);
+      expect(el.querySelectorAll('.option')).toHaveLength(2);
+
+      const date = new Date('2026-12-18T18:00:00Z');
+      component.options.at(0).patchValue({ start: date, end: new Date('2026-12-18T17:00:00Z') });
+      component.options.at(1).patchValue({ start: new Date(date) });
+      component.form.controls.title.markAsTouched();
+      fixture.detectChanges();
+
+      expect(el.textContent).toContain(component.ls.t().required);
+      expect(el.textContent).toContain(component.ls.t().poll_option_end_before_start);
+
+      component.options.at(0).patchValue({ end: null });
+      fixture.detectChanges();
+      expect(el.textContent).toContain(component.ls.t().poll_options_duplicate);
+    });
+
+    it('renders an existing poll and saves it', () => {
+      const fixture = create('p1', { render: true });
+      const el: HTMLElement = fixture.nativeElement;
+      expect(el.querySelector('h1')?.textContent).toContain(component.ls.t().poll_edit);
+      expect((el.querySelector('#poll-title') as HTMLInputElement).value).toBe('Kerstdiner');
+
+      el.querySelector('form')!.dispatchEvent(new Event('submit'));
+
+      expect(service['updatePoll']).toHaveBeenCalled();
+      expect(router.navigate).toHaveBeenCalledWith(['/events/polls', 'p1']);
+    });
+
+    it('says a closed poll cannot be edited', () => {
+      service['getPoll'].mockReturnValue(of({ ...existing, isClosed: true }));
+      const fixture = create('p1', { render: true });
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain(component.ls.t().poll_edit_closed);
+    });
   });
 });
