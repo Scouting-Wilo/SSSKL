@@ -101,7 +101,7 @@ public static class AntiforgeryRegistrations
                 if (!await antiforgery.IsRequestValidAsync(context))
                 {
                     context.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(AntiforgeryRegistrations))
-                        .LogWarning("Rejected a cookie-authenticated {Method} {Path} without a valid antiforgery token", context.Request.Method, LogSanitizer.Clean(context.Request.Path));
+                        .LogWarning("Rejected a cookie-authenticated {Method} {Path} without a valid antiforgery token", LogSanitizer.Clean(context.Request.Method), LogSanitizer.Clean(context.Request.Path));
                     var problem = Results.Problem(
                         title: "Invalid or missing antiforgery token",
                         detail: "Send the XSRF-TOKEN cookie's value in the X-XSRF-TOKEN header.",
