@@ -198,6 +198,33 @@
         <!-- Pay panel: docked at the bottom, or a card in the right column in the Wide layout -->
         <Border x:Name="PayPanel" Grid.Row="1" Grid.ColumnSpan="2" Style="{StaticResource BottomPanel}"
                 IsVisible="{Binding IsMembershipPending, Converter={StaticResource Not}}">
+            <VerticalStackLayout>
+            <!-- Offline: Kassa shows the data it loaded last. -->
+            <HorizontalStackLayout Spacing="6" Margin="0,0,0,8" IsVisible="{Binding IsOffline}">
+                <controls:IconView Icon="{x:Static loc:Icons.CloudOff}" Size="16" VerticalOptions="Center"
+                                   Color="{AppThemeBinding Light={StaticResource MutedLight}, Dark={StaticResource MutedDark}}" />
+                <Label Text="{Binding OfflineText}" Style="{StaticResource Muted}" VerticalOptions="Center" />
+            </HorizontalStackLayout>
+            <!-- Orders waiting for a connection (or refused): a tap opens the queue sheet. -->
+            <controls:Pressable Command="{Binding OpenQueueCommand}" IsVisible="{Binding HasQueue}" Margin="0,0,0,8"
+                                SemanticProperties.Description="{Binding QueueText}">
+                <Border Style="{StaticResource Tile}" Padding="12,8">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                        <controls:IconView Icon="{x:Static loc:Icons.History}" Size="18" VerticalOptions="Center"
+                                           Color="{AppThemeBinding Light={StaticResource Primary700}, Dark={StaticResource Primary400}}" />
+                        <Label Grid.Column="1" Text="{Binding QueueText}" FontSize="{StaticResource FontSizeCallout}" FontAttributes="Bold"
+                               VerticalOptions="Center" LineBreakMode="WordWrap">
+                            <Label.Triggers>
+                                <DataTrigger TargetType="Label" Binding="{Binding QueueNeedsAttention}" Value="True">
+                                    <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Danger}, Dark={StaticResource DangerDark}}" />
+                                </DataTrigger>
+                            </Label.Triggers>
+                        </Label>
+                        <controls:IconView Grid.Column="2" Icon="{x:Static loc:Icons.ChevronRight}" Size="16" VerticalOptions="Center"
+                                           Color="{AppThemeBinding Light={StaticResource MutedLight}, Dark={StaticResource MutedDark}}" />
+                    </Grid>
+                </Border>
+            </controls:Pressable>
             <Grid x:Name="PayContent" RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="*,Auto" RowSpacing="10">
                 <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
                     <Label Text="{x:Static loc:Texts.Amount}" VerticalOptions="Center" />
@@ -250,10 +277,17 @@
                                 VerticalOptions="Center"
                                 BackgroundColor="{AppThemeBinding Light={StaticResource Primary100}, Dark={StaticResource Primary900}}">
                             <controls:IconView Icon="{x:Static loc:Icons.Check}" Size="28"
-                                               Color="{AppThemeBinding Light={StaticResource Primary700}, Dark={StaticResource Primary300}}" />
+                                               Color="{AppThemeBinding Light={StaticResource Primary700}, Dark={StaticResource Primary300}}">
+                                <controls:IconView.Triggers>
+                                    <!-- Queued for later instead of placed -->
+                                    <DataTrigger TargetType="controls:IconView" Binding="{Binding IsOrderQueued}" Value="True">
+                                        <Setter Property="Icon" Value="{x:Static loc:Icons.History}" />
+                                    </DataTrigger>
+                                </controls:IconView.Triggers>
+                            </controls:IconView>
                         </Border>
                         <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
-                            <Label Text="{x:Static loc:Texts.OrderPlaced}" FontSize="{StaticResource FontSizeTitle}" FontAttributes="Bold"
+                            <Label Text="{Binding OrderPlacedTitle}" FontSize="{StaticResource FontSizeTitle}" FontAttributes="Bold"
                                    TextColor="{AppThemeBinding Light={StaticResource HeadingLight}, Dark={StaticResource HeadingDark}}" />
                             <Label Text="{Binding OrderPlacedDetail}" LineBreakMode="TailTruncation" MaximumWidthRequest="260" />
                             <Label Text="{Binding OrderPlacedSaldo}" Style="{StaticResource Muted}"
@@ -270,6 +304,7 @@
                     </Grid>
                 </Grid>
             </Grid>
+            </VerticalStackLayout>
         </Border>
     </Grid>
 </ContentPage>

@@ -23,6 +23,7 @@ import { isEmbedded } from './core/services/embedded.service';
 import * as Sentry from '@sentry/angular';
 import { ChunkReloadErrorHandler } from './core/errors/chunk-reload-error-handler';
 import { WINDOW } from './core/services/app-update.service';
+import { OfflineOrderQueueService } from './features/pos/services/offline-order-queue.service';
 
 const MyPreset = definePreset(Aura, {
   semantic: {
@@ -76,6 +77,8 @@ export const appConfig: ApplicationConfig = {
     { provide: LOCALE_ID, useValue: 'nl-NL' },
     // Installed app only: no pinch/double-tap/keyboard zoom, like a native app
     provideAppInitializer(() => inject(PwaZoomLockService).init()),
+    // The POS's offline order queue sends what waited on every page, not only on the POS (kiosks show a screensaver).
+    provideAppInitializer(() => { inject(OfflineOrderQueueService); }),
     // Not in the mobile app's WebView: no offline caching or update reloads there.
     provideServiceWorker('ngsw-worker.js', {
       enabled: !isEmbedded(),
