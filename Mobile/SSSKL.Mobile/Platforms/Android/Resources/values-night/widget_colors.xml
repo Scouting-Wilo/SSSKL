@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The home-screen widget in dark mode (Resources/Styles/Colors.xaml: SurfaceDark, HeadingDark, MutedDark). -->
+<resources>
+    <color name="widget_background">#18181B</color>
+    <color name="widget_text">#FFFFFF</color>
+    <color name="widget_muted">#A1A1AA</color>
+    <color name="widget_accent">#34D399</color>
+</resources>

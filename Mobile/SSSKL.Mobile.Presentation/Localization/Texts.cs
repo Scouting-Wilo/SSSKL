@@ -464,4 +464,11 @@ public static class Texts
     public static string SiteSearchGroupEvents => "Evenementen";
     public static string SiteSearchGroupQuotes => "Quotes";
     public static string SiteSearchGroupProducts => "Producten";
+    // Home-screen widget (Android) and the app icon's quick actions
+    public static string WidgetSaldo => "Saldo";
+    public static string WidgetNextEvent => "Volgend evenement";
+    public static string WidgetNoEvent => "Geen evenement waar je bij bent";
+    public static string WidgetSignedOut => "Log in in de app";
+    /// <summary>When the app last wrote the widget's data, e.g. "bijgewerkt 14:03".</summary>
+    public static string WidgetUpdated(string time) => $"bijgewerkt {time}";
 }
