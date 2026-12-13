@@ -7,7 +7,7 @@ import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
 import { PasswordModule } from 'primeng/password';
 import { DividerModule } from 'primeng/divider';
-import { MessageService } from 'primeng/api';
+import { ConfirmationService, MessageService } from 'primeng/api';
 import { GlobalSettingsService } from '../services/global-settings.service';
 import { LanguageService } from '../../../core/services/language.service';
 import { MultiSelectModule } from 'primeng/multiselect';
@@ -237,6 +237,12 @@ import { finalize, forkJoin, of, catchError, map } from 'rxjs';
           </div>
         </p-card>
 
+        <!-- "Ontdek SSSKL": show the page once more to everyone -->
+        <p-card [header]="ls.t().discover_reset_title" [subheader]="ls.t().discover_reset_desc">
+          <p-button type="button" icon="pi pi-refresh" severity="secondary" [label]="ls.t().discover_reset_button"
+                    [loading]="resettingDiscover()" (onClick)="confirmResetDiscover()" />
+        </p-card>
+
         <!-- Quotes Feature Configuration -->
         <p-card header="Quotes Feature" subheader="Configureer wie de Quotes feature mag gebruiken.">
           <div class="flex flex-col gap-2">
@@ -337,6 +343,8 @@ export default class AdminGlobalSettingsComponent implements OnInit {
   private readonly settingsService = inject(GlobalSettingsService);
   private readonly fb = inject(FormBuilder);
   private readonly messageService = inject(MessageService);
+  private readonly confirmationService = inject(ConfirmationService);
+  readonly resettingDiscover = signal(false);
   ls = inject(LanguageService);
 
   saving = signal<boolean>(false);
@@ -445,6 +453,28 @@ export default class AdminGlobalSettingsComponent implements OnInit {
       error: () => {
         this.messageService.add({ severity: 'error', summary: this.ls.t().error, detail: this.ls.t().load_failed });
       }
+    });
+  }
+
+  /** Everyone who saw "Ontdek SSSKL" before now gets it once more (global setting FeatureTourResetOn). */
+  confirmResetDiscover(): void {
+    this.confirmationService.confirm({
+      header: this.ls.t().discover_reset_title,
+      message: this.ls.t().discover_reset_confirm,
+      icon: 'pi pi-refresh',
+      acceptLabel: this.ls.t().discover_reset_button,
+      rejectLabel: this.ls.t().cancel,
+      accept: () => this.resetDiscover(),
+    });
+  }
+
+  private resetDiscover(): void {
+    this.resettingDiscover.set(true);
+    this.settingsService.updateSetting('FeatureTourResetOn', { value: new Date().toISOString() }).pipe(
+      finalize(() => this.resettingDiscover.set(false))
+    ).subscribe({
+      next: () => this.messageService.add({ severity: 'success', summary: this.ls.t().success, detail: this.ls.t().discover_reset_done }),
+      error: () => this.messageService.add({ severity: 'error', summary: this.ls.t().error, detail: 'Opslaan mislukt' }),
     });
   }
 

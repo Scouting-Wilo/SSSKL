@@ -15,6 +15,7 @@ public static class DependencyInjection
 
         services.AddTransient<PosViewModel>();
         services.AddTransient<ProfileViewModel>();
+        services.AddTransient<DiscoverViewModel>();
         services.AddTransient<MoreViewModel>();
         services.AddTransient<SiteSearchViewModel>();
         services.AddTransient<SettingsViewModel>();

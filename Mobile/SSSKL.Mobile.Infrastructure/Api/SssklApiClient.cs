@@ -64,6 +64,9 @@ public sealed class SssklApiClient(HttpClient httpClient) : ISssklApi
     public Task DismissOnboardingAsync(CancellationToken cancellationToken = default) =>
         PostEmptyAsync("api/v1/ApplicationUser/me/onboarding/dismiss", cancellationToken);
 
+    public Task MarkFeatureTourSeenAsync(CancellationToken cancellationToken = default) =>
+        PostEmptyAsync("api/v1/ApplicationUser/me/feature-tour/seen", cancellationToken);
+
     public Task<UserStats> GetStatsAsync(string userId, CancellationToken cancellationToken = default) =>
         GetAsync($"api/v1/ApplicationUser/{Uri.EscapeDataString(userId)}/stats", ApiJsonContext.Default.UserStats, cancellationToken);
 

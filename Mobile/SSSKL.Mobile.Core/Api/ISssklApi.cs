@@ -26,6 +26,9 @@ public interface ISssklApi
     /// <summary>Closes the onboarding checklist on every device.</summary>
     Task DismissOnboardingAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>"Ontdek SSSKL" was seen: it no longer opens by itself, on the website or in the app.</summary>
+    Task MarkFeatureTourSeenAsync(CancellationToken cancellationToken = default);
+
     Task<UserStats> GetStatsAsync(string userId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<AchievementEntry>> GetAchievementEntriesAsync(string userId, CancellationToken cancellationToken = default);
 

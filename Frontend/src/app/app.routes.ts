@@ -89,6 +89,12 @@ export const routes: Routes = [
         title: 'Over SSSKL - SSSKL'
       },
       {
+        path: 'discover',
+        loadComponent: () => import('./features/discover/discover.component'),
+        canActivate: [authGuard, nativePageGuard],
+        title: 'Ontdek SSSKL - SSSKL'
+      },
+      {
         path: 'pos',
         loadComponent: () => import('./features/pos/pos.component'),
         canActivate: [authGuard, nativeRouteGuard('pos')],

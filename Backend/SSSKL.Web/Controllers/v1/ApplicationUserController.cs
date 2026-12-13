@@ -8,9 +8,11 @@ using SSSKL.Application.Features.Users;
 using SSSKL.Application.Features.Users.Commands.DeleteProfilePicture;
 using SSSKL.Application.Features.Users.Commands.DeleteUser;
 using SSSKL.Application.Features.Users.Commands.DismissOnboarding;
+using SSSKL.Application.Features.Users.Commands.MarkFeatureTourSeen;
 using SSSKL.Application.Features.Users.Commands.UpdateProfilePicture;
 using SSSKL.Application.Features.Users.Commands.SignOutEverywhere;
 using SSSKL.Application.Features.Users.Commands.UpdateUser;
+using SSSKL.Application.Features.Users.Queries.GetFeatureTourPending;
 using SSSKL.Application.Features.Users.Queries.GetOnboarding;
 using SSSKL.Application.Features.Users.Queries.GetPersonalData;
 using SSSKL.Application.Features.Users.Queries.GetUserDetails;
@@ -74,6 +76,7 @@ public class ApplicationUserController(ISender sender, ILogger<ApplicationUserCo
 
         var user = await sender.Send(new GetUserDetailsQuery(UserReference.ByUsername(username)));
         user.SecondFactorRequired = await secondFactor.IsMissingAsync(User);
+        user.FeatureTourPending = await sender.Send(new GetFeatureTourPendingQuery(user.Id));
         return Ok(user);
     }
 
@@ -106,6 +109,17 @@ public class ApplicationUserController(ISender sender, ILogger<ApplicationUserCo
         if (string.IsNullOrWhiteSpace(userId)) return Unauthorized();
 
         await sender.Send(new DismissOnboardingCommand(userId));
+        return NoContent();
+    }
+
+    // POST v1/applicationuser/me/feature-tour/seen - the "Ontdek SSSKL" page no longer opens by itself
+    [HttpPost("me/feature-tour/seen")]
+    public async Task<IActionResult> MarkFeatureTourSeen()
+    {
+        var userId = GetUserId();
+        if (string.IsNullOrWhiteSpace(userId)) return Unauthorized();
+
+        await sender.Send(new MarkFeatureTourSeenCommand(userId));
         return NoContent();
     }
 

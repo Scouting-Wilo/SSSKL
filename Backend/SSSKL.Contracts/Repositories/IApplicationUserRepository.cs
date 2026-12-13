@@ -40,4 +40,6 @@ public interface IApplicationUserRepository
     public Task<IList<string>> GetUnconfirmedIdsWithoutHistory(DateTime createdBefore);
     /// <summary>Records that the user closed the onboarding checklist.</summary>
     public Task SetOnboardingDismissed(string userId, DateTime dismissedOn);
+    /// <summary>Records that the user saw the "Ontdek SSSKL" page.</summary>
+    public Task SetFeatureTourSeen(string userId, DateTime seenOn);
 }
