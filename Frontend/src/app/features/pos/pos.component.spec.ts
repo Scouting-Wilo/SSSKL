@@ -2,11 +2,13 @@ import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { of, throwError } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
-import { MessageService } from 'primeng/api';
+import { ConfirmationService, MessageService } from 'primeng/api';
 import { vi } from 'vitest';
 import { Router } from '@angular/router';
 import PosComponent, { frequentFirst, KIOSK_RESET_MS, KIOSK_SCREENSAVER_MS } from './pos.component';
 import { WakeLockService } from '../../core/services/wake-lock.service';
+import { EmbeddedService } from '../../core/services/embedded.service';
+import { OfflineOrderQueueService, RETRY_DELAYS_MS } from './services/offline-order-queue.service';
 import { OrderService } from '../orders/services/order.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { AchievementPopupService } from '../achievements/services/achievement-popup.service';
@@ -16,6 +18,7 @@ describe('PosComponent', () => {
   let orderService: { initialize: ReturnType<typeof vi.fn>; submit: ReturnType<typeof vi.fn>; undo: ReturnType<typeof vi.fn> };
   let messageService: { add: ReturnType<typeof vi.fn> };
   let currentUser: ReturnType<typeof signal<any>>;
+  let embedded: boolean;
 
   const products = [
     { id: 'p1', name: 'Biertje', price: 1.5 },
@@ -33,7 +36,9 @@ describe('PosComponent', () => {
       providers: [
         { provide: OrderService, useValue: orderService },
         { provide: MessageService, useValue: messageService },
-        { provide: AuthService, useValue: { currentUser, refreshCurrentUser: vi.fn() } },
+        { provide: AuthService, useValue: { currentUser, isAuthenticated: () => true, refreshCurrentUser: vi.fn() } },
+        ConfirmationService,
+        { provide: EmbeddedService, useValue: { isEmbedded: embedded, notifyNative: vi.fn() } },
         { provide: AchievementPopupService, useValue: { checkUnseenAchievements: vi.fn() } },
       ],
     });
@@ -47,6 +52,8 @@ describe('PosComponent', () => {
   }
 
   beforeEach(() => {
+    localStorage.clear();
+    embedded = false;
     orderService = {
       initialize: vi.fn(() => of({ products, users })),
       submit: vi.fn(() => of(void 0)),
@@ -168,7 +175,8 @@ describe('PosComponent', () => {
 
     beforeEach(() => vi.spyOn(console, 'error').mockImplementation(() => {}));
 
-    it('sends the same key again when the same order is retried after a lost answer', () => {
+    it('sends the same key again when the same order is retried after a lost answer (no queue in the app)', () => {
+      embedded = true;
       orderService.submit.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 0 })));
       create();
       component.toggleProduct('p1');
@@ -200,6 +208,104 @@ describe('PosComponent', () => {
       component.submitOrder();
 
       expect(new Set([keyOfCall(0), keyOfCall(1), keyOfCall(2)]).size).toBe(3);
+    });
+  });
+
+  describe('offline queue', () => {
+    const offline = () => throwError(() => new HttpErrorResponse({ status: 0 }));
+
+    beforeEach(() => vi.spyOn(console, 'error').mockImplementation(() => {}));
+    afterEach(() => vi.useRealTimers());
+
+    it('queues an order without an answer, clears the form and sends it later with the same key', async () => {
+      vi.useFakeTimers();
+      orderService.submit.mockReturnValueOnce(offline());
+      create();
+      const queue = TestBed.inject(OfflineOrderQueueService);
+      component.toggleProduct('p1');
+      component.toggleUser('u1');
+      component.submitOrder();
+
+      expect(queue.items()).toHaveLength(1);
+      const queued = queue.items()[0];
+      expect(queued.key).toBe(orderService.submit.mock.calls[0][1]);
+      expect(queued.description).toBe('Biertje');
+      expect(queued.people).toEqual(['Ricardo', 'Alice de Vries']);
+      expect(queued.total).toBe(3);
+      expect(component.selectedProducts()).toEqual([]);
+      expect(component.isSubmitting()).toBe(false);
+      expect(component.queuedNotice()).toBe('In de wachtrij: Biertje');
+      expect(messageService.add).not.toHaveBeenCalledWith(expect.objectContaining({ severity: 'error' }));
+
+      await vi.advanceTimersByTimeAsync(RETRY_DELAYS_MS[0]);
+
+      expect(orderService.submit).toHaveBeenCalledTimes(2);
+      expect(orderService.submit.mock.calls[1][1]).toBe(queued.key);
+      expect(queue.items()).toEqual([]);
+    });
+
+    it('queues straight away while the browser is offline', () => {
+      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+      create();
+      component.toggleProduct('p1');
+      component.submitOrder();
+
+      expect(orderService.submit).not.toHaveBeenCalled();
+      expect(TestBed.inject(OfflineOrderQueueService).items()).toHaveLength(1);
+      vi.restoreAllMocks();
+    });
+
+    it('does not queue a refusal', () => {
+      orderService.submit.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409, error: { detail: 'Onvoldoende saldo' } })));
+      create();
+      component.toggleProduct('p1');
+      component.submitOrder();
+
+      expect(TestBed.inject(OfflineOrderQueueService).items()).toEqual([]);
+      expect(component.selectedProducts()).toEqual(['p1']);
+    });
+
+    it('works on the last loaded data when the API is unreachable', () => {
+      create();
+      TestBed.resetTestingModule();
+      orderService.initialize.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
+
+      create();
+
+      expect(component.isLoading()).toBe(false);
+      expect(component.products().map(p => p.id)).toEqual(['p1', 'p2']);
+      expect(component.offlineSince()).not.toBeNull();
+      expect(messageService.add).not.toHaveBeenCalledWith(expect.objectContaining({ detail: 'Laden van gegevens mislukt' }));
+    });
+
+    it('shows the queue with its count and opens the sheet', () => {
+      orderService.submit.mockReturnValue(offline());
+      const fixture = create({ render: true });
+      component.toggleProduct('p1');
+      component.submitOrder();
+      fixture.detectChanges();
+
+      const chip: HTMLButtonElement = fixture.nativeElement.querySelector('.queue-chip');
+      expect(chip.textContent).toContain('1 bestelling wacht op verbinding');
+      chip.click();
+      expect(component.queueOpen()).toBe(true);
+      expect(component.queueRows()).toHaveLength(1);
+      expect(component.queueRows()[0].canRetry).toBe(false);
+    });
+
+    it('asks before deleting a queued order', () => {
+      orderService.submit.mockReturnValue(offline());
+      create();
+      const confirm = vi.spyOn(TestBed.inject(ConfirmationService), 'confirm');
+      component.toggleProduct('p1');
+      component.submitOrder();
+      const queue = TestBed.inject(OfflineOrderQueueService);
+
+      component.deleteQueued(queue.items()[0]);
+      expect(queue.items()).toHaveLength(1);
+      confirm.mock.calls[0][0].accept!();
+
+      expect(queue.items()).toEqual([]);
     });
   });
 

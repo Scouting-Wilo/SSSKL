@@ -1,13 +1,16 @@
 import { Component, ChangeDetectionStrategy, DOCUMENT, ElementRef, inject, signal, computed, effect, untracked, viewChild, OnDestroy, OnInit, LOCALE_ID } from '@angular/core';
-import { CurrencyPipe } from '@angular/common';
+import { CurrencyPipe, DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { MessageService } from 'primeng/api';
+import { ConfirmationService, MessageService } from 'primeng/api';
+import { DialogModule } from 'primeng/dialog';
+import { ConfirmDialogModule } from 'primeng/confirmdialog';
+import { timeout } from 'rxjs';
 import { SkeletonModule } from 'primeng/skeleton';
 import { OrderService } from '../orders/services/order.service';
 import { ApplicationUserDto } from '../../core/models/application-user.model';
 import { ProductDto } from '../../core/models/product.model';
-import { OrderPlacedDto } from '../../core/models/order.model';
+import { OrderInitializeDto, OrderPlacedDto } from '../../core/models/order.model';
 import { AuthService } from '../../core/auth/auth.service';
 import { LanguageService } from '../../core/services/language.service';
 import { EmbeddedService } from '../../core/services/embedded.service';
@@ -15,11 +18,16 @@ import { WakeLockService } from '../../core/services/wake-lock.service';
 import { AchievementPopupService } from '../achievements/services/achievement-popup.service';
 import { ResolveApiUrlPipe } from '../../shared/pipes/resolve-api-url.pipe';
 import { newRequestId } from '../../shared/utils/request-id';
+import {
+  OfflineOrderQueueService, QueuedOrder, SEND_TIMEOUT_MS, isConnectionError, isFailed, isPending, isStale
+} from './services/offline-order-queue.service';
 
 /** Show the people search field once the list no longer fits comfortably on a phone screen. */
 const USER_SEARCH_THRESHOLD = 6;
 const MIN_AMOUNT = 1;
 const MAX_AMOUNT = 99;
+/** How long the "in de wachtrij" notice stays after queueing an order. */
+const QUEUED_VISIBLE_MS = 10_000;
 /** How long the undo button stays after ordering. */
 const UNDO_VISIBLE_MS = 10_000;
 /** Hide the undo button this long before the server's deadline, for slow connections. */
@@ -53,7 +61,7 @@ function initialsOf(name: string): string {
 
 @Component({
   selector: 'app-pos',
-  imports: [CurrencyPipe, SkeletonModule, ResolveApiUrlPipe],
+  imports: [CurrencyPipe, DatePipe, SkeletonModule, DialogModule, ConfirmDialogModule, ResolveApiUrlPipe],
   template: `
   <div class="pos-page text-surface-900 dark:text-surface-0">
     @if (isLoading()) {
@@ -171,6 +179,21 @@ function initialsOf(name: string): string {
             }
           </div>
 
+          @if (offlineSince(); as since) {
+            <p class="offline-note mb-2.5" role="status">
+              <i class="pi pi-wifi" aria-hidden="true"></i>
+              {{ ls.translate('pos_offline_since', { time: (since | date:'HH:mm') ?? '' }) }}
+            </p>
+          }
+          @if (queue.items().length > 0) {
+            <button type="button" class="queue-chip mb-2.5" [class.queue-chip-alert]="queue.needsAttention()"
+              aria-haspopup="dialog" (click)="openQueue()">
+              <i class="pi" [class.pi-spin]="queue.isSending()" [class.pi-spinner]="queue.isSending()" [class.pi-clock]="!queue.isSending()" aria-hidden="true"></i>
+              <span class="min-w-0 truncate">{{ queue.summaryText() }}</span>
+              <i class="pi pi-chevron-right ml-auto" aria-hidden="true"></i>
+            </button>
+          }
+
           <button type="button" class="order-btn"
             [disabled]="!canSubmit()"
             [attr.aria-busy]="isSubmitting()"
@@ -201,12 +224,59 @@ function initialsOf(name: string): string {
             </div>
           }
 
+          @if (queuedNotice(); as notice) {
+            <div class="undo-bar mt-2.5" role="status">
+              <span class="text-sm font-medium min-w-0 truncate"><i class="pi pi-clock mr-1.5" aria-hidden="true"></i>{{ notice }}</span>
+            </div>
+          }
+
           @if (isGuest()) {
             <p class="mt-2 text-sm text-center text-surface-600 dark:text-surface-300">{{ ls.t().guest_cannot_order }}</p>
           }
         </section>
       </div>
     }
+
+    <p-dialog [header]="ls.t().pos_queue_title" [modal]="true" [visible]="queueOpen()" (visibleChange)="queueOpen.set($event)"
+      [style]="{ width: '34rem' }" [breakpoints]="{ '640px': '95vw' }" [draggable]="false" [dismissableMask]="true">
+      <p class="mt-0 text-sm text-surface-600 dark:text-surface-300">{{ ls.t().pos_queue_explanation }}</p>
+      @if (queue.waitingForSignIn()) {
+        <p class="text-sm font-medium" role="status">{{ ls.t().pos_queue_signin }}</p>
+      }
+      <button type="button" class="order-btn queue-send mb-4" [disabled]="queue.isSending() || queue.items().length === 0"
+        [attr.aria-busy]="queue.isSending()" (click)="sendQueueNow()">
+        <span class="flex items-center gap-2.5">
+          <i class="pi" [class.pi-spin]="queue.isSending()" [class.pi-spinner]="queue.isSending()" [class.pi-send]="!queue.isSending()" aria-hidden="true"></i>
+          {{ ls.t().pos_queue_send_now }}
+        </span>
+      </button>
+      <ul class="flex flex-col gap-2.5 list-none m-0 p-0">
+        @for (item of queueRows(); track item.order.key) {
+          <li class="queue-row">
+            <div class="font-semibold">{{ item.order.description }} · {{ item.order.total | currency:'EUR':'symbol':'1.2-2' }}</div>
+            <div class="text-sm text-surface-600 dark:text-surface-300">
+              {{ ls.translate('pos_queue_for', { people: item.order.people.join(', '), time: (item.order.createdAt | date:'d MMM HH:mm') ?? '' }) }}
+            </div>
+            @if (item.status) {
+              <div class="text-sm font-semibold queue-status">{{ item.status }}</div>
+            }
+            <div class="flex gap-2 mt-2">
+              @if (item.canRetry) {
+                <button type="button" class="undo-btn" [disabled]="queue.isSending()" (click)="retryQueued(item.order)">
+                  <i class="pi pi-refresh" aria-hidden="true"></i>{{ ls.t().pos_queue_retry }}
+                </button>
+              }
+              <button type="button" class="undo-btn queue-delete" (click)="deleteQueued(item.order)">
+                <i class="pi pi-trash" aria-hidden="true"></i>{{ ls.t().delete }}
+              </button>
+            </div>
+          </li>
+        } @empty {
+          <li class="text-center py-4 text-surface-600 dark:text-surface-300">{{ ls.t().pos_queue_empty }}</li>
+        }
+      </ul>
+    </p-dialog>
+    <p-confirmdialog key="pos-queue" />
   </div>
   `,
   styles: [`
@@ -227,6 +297,7 @@ function initialsOf(name: string): string {
       --pos-cta-fg: #fff;
       --pos-sheet-bg: color-mix(in srgb, var(--p-surface-0) 88%, transparent);
       --pos-pay-bg: var(--p-surface-50);
+      --pos-alert: var(--p-red-700);
     }
     :host-context(.dark) {
       --pos-bg: var(--p-surface-900);
@@ -244,6 +315,7 @@ function initialsOf(name: string): string {
       --pos-cta-fg: var(--p-surface-950);
       --pos-sheet-bg: color-mix(in srgb, var(--p-surface-900) 85%, transparent);
       --pos-pay-bg: var(--p-surface-800);
+      --pos-alert: var(--p-red-300);
     }
 
     .pos-page { padding-bottom: calc(10rem + env(safe-area-inset-bottom)); }
@@ -281,6 +353,19 @@ function initialsOf(name: string): string {
     }
     .undo-btn:focus-visible { outline: 2px solid var(--pos-accent); outline-offset: 2px; }
     .undo-btn:disabled { opacity: .6; }
+    .offline-note {
+      display: flex; align-items: center; gap: .5rem; font-size: .875rem; font-weight: 500; color: var(--pos-muted-fg);
+    }
+    .queue-chip {
+      display: flex; align-items: center; gap: .5rem; width: 100%; min-height: 2.75rem; padding: .5rem .875rem;
+      border-radius: .875rem; font-size: .875rem; font-weight: 600; text-align: left;
+      background: var(--pos-muted-bg); color: var(--pos-accent-text);
+    }
+    .queue-chip-alert { color: var(--pos-alert); }
+    .queue-chip:focus-visible { outline: 2px solid var(--pos-accent); outline-offset: 2px; }
+    .queue-send { justify-content: center; }
+    .queue-row { padding: .75rem .875rem; border-radius: .875rem; box-shadow: 0 0 0 1px var(--pos-line); }
+    .queue-status, .queue-delete { color: var(--pos-alert); }
     .user-tile { display: flex; align-items: center; gap: .625rem; min-height: 3.5rem; padding: .5rem .75rem .5rem .5rem; }
 
     .check-badge, .avatar-check {
@@ -375,6 +460,7 @@ function initialsOf(name: string): string {
     '(document:pointerdown)': 'noteActivity()',
     '(document:keydown)': 'noteActivity()',
     '(document:wheel)': 'noteActivity()',
+    '(window:online)': 'onOnline()',
   },
 })
 export default class PosComponent implements OnInit, OnDestroy {
@@ -391,6 +477,26 @@ export default class PosComponent implements OnInit, OnDestroy {
   private readonly embedded = inject(EmbeddedService);
   private readonly wakeLock = inject(WakeLockService);
   private readonly paySection = viewChild<ElementRef<HTMLElement>>('paySection');
+  private readonly confirmationService = inject(ConfirmationService);
+  readonly queue = inject(OfflineOrderQueueService);
+
+  /** Set while the POS shows the data it loaded last, because the API can't be reached: when that was loaded. */
+  readonly offlineSince = signal<string | null>(null);
+  /** "In de wachtrij: 2× Bier", for a few seconds after an order went into the queue. */
+  readonly queuedNotice = signal<string | null>(null);
+  private queuedTimer: ReturnType<typeof setTimeout> | undefined;
+  readonly queueOpen = signal(false);
+
+  /** The queue sheet's rows: waiting, too old (sent by hand only) or refused (with the API's message). */
+  readonly queueRows = computed(() => {
+    const now = this.queue.now();
+    return this.queue.items().map(order => {
+      const stale = isStale(order, now);
+      const failed = isFailed(order);
+      const status = failed ? `${this.ls.t().pos_queue_failed_section}: ${order.failure}` : stale ? this.ls.t().pos_queue_stale : null;
+      return { order, status, canRetry: failed || stale };
+    });
+  });
 
   readonly minAmount = MIN_AMOUNT;
   readonly maxAmount = MAX_AMOUNT;
@@ -546,6 +652,8 @@ export default class PosComponent implements OnInit, OnDestroy {
     }
     this.pendingRequest = null;
     this.clearUndo();
+    this.queueOpen.set(false);
+    this.queuedNotice.set(null);
     this.selectedProducts.set([]);
     this.resetSelection();
     this.amount.set(MIN_AMOUNT);
@@ -574,21 +682,47 @@ export default class PosComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit() {
+    this.loadData();
+  }
+
+  /** Loads products and people; without a connection the POS works on the data it loaded last. */
+  private loadData() {
     this.orderService.initialize().subscribe({
       next: (data) => {
-        const frequent = data.frequentProductIds ?? [];
-        this.frequentIds.set(new Set(frequent));
-        this.products.set(frequentFirst(data.products ?? [], frequent));
-        this.users.set(data.users || []);
-        this.resetSelection();
-        this.isLoading.set(false);
+        this.applyData(data);
+        this.offlineSince.set(null);
+        this.queue.saveSnapshot(data);
       },
       error: (err) => {
-        this.messageService.add({ severity: 'error', summary: this.ls.t().error, detail: this.ls.t().load_failed });
-        this.isLoading.set(false);
+        const snapshot = isConnectionError(err) ? this.queue.loadSnapshot() : null;
+        if (snapshot) {
+          if (this.isLoading()) {
+            this.applyData(snapshot.data);
+          }
+          this.offlineSince.set(snapshot.savedAt);
+        } else {
+          this.messageService.add({ severity: 'error', summary: this.ls.t().error, detail: this.ls.t().load_failed });
+          this.isLoading.set(false);
+        }
         console.error(err);
       }
     });
+  }
+
+  private applyData(data: OrderInitializeDto) {
+    const frequent = data.frequentProductIds ?? [];
+    this.frequentIds.set(new Set(frequent));
+    this.products.set(frequentFirst(data.products ?? [], frequent));
+    this.users.set(data.users || []);
+    this.resetSelection();
+    this.isLoading.set(false);
+  }
+
+  /** The browser is back online: fresh data instead of the last loaded. */
+  onOnline() {
+    if (this.offlineSince()) {
+      this.loadData();
+    }
   }
 
   toggleProduct(id: string) {
@@ -630,7 +764,25 @@ export default class PosComponent implements OnInit, OnDestroy {
       this.pendingRequest = { fingerprint, key: newRequestId() };
     }
 
-    this.orderService.submit(order, this.pendingRequest.key).subscribe({
+    const queued: QueuedOrder = {
+      key: this.pendingRequest.key,
+      order,
+      description: this.orderDescription(),
+      people: this.sortedUsers().filter(u => order.users.includes(u.id)).map(u => u.displayName),
+      total: this.summary()?.total ?? 0,
+      createdAt: new Date().toISOString(),
+    };
+
+    // Offline, or orders still waiting (they go first, in order): straight into the queue.
+    const offline = this.document.defaultView?.navigator?.onLine === false;
+    const waiting = this.queue.items().some(o => isPending(o, Date.now()));
+    if (this.queue.enabled && (offline || waiting) && this.queueOrder(queued)) {
+      void this.queue.flush();
+      return;
+    }
+
+    const request = this.orderService.submit(order, this.pendingRequest.key);
+    (this.queue.enabled ? request.pipe(timeout(SEND_TIMEOUT_MS)) : request).subscribe({
       next: (placed) => {
         this.pendingRequest = null;
         this.messageService.add({ severity: 'success', summary: this.ls.t().success, detail: this.ls.t().order_placed });
@@ -641,18 +793,20 @@ export default class PosComponent implements OnInit, OnDestroy {
         // Check for newly acquired achievements after placing order
         this.popupService.checkUnseenAchievements();
 
-        this.selectedProducts.set([]);
-        this.resetSelection();
-        this.amount.set(MIN_AMOUNT);
-        this.split.set(false);
-        this.userQuery.set('');
+        this.clearForm();
       },
-      error: (err: HttpErrorResponse) => {
+      error: (err: unknown) => {
+        // No answer: it may or may not have arrived. The queue sends it again with the same key.
+        if (this.queue.enabled && isConnectionError(err) && this.queueOrder(queued)) {
+          return;
+        }
+        const status = err instanceof HttpErrorResponse ? err.status : 0;
         // Only a lost or failed answer may have been placed after all; a refusal (4xx) wasn't.
-        if (err.status > 0 && err.status < 500) {
+        if (status > 0 && status < 500) {
           this.pendingRequest = null;
         }
-        const detail = err.status === 409 && typeof err.error?.detail === 'string' ? err.error.detail : this.ls.t().order_failed;
+        const detail = err instanceof HttpErrorResponse && status === 409 && typeof err.error?.detail === 'string'
+          ? err.error.detail : this.ls.t().order_failed;
         this.messageService.add({ severity: 'error', summary: this.ls.t().error, detail });
         this.isSubmitting.set(false);
         console.error(err);
@@ -660,8 +814,96 @@ export default class PosComponent implements OnInit, OnDestroy {
     });
   }
 
+  /** Empties the form for the next order. */
+  private clearForm() {
+    this.selectedProducts.set([]);
+    this.resetSelection();
+    this.amount.set(MIN_AMOUNT);
+    this.split.set(false);
+    this.userQuery.set('');
+  }
+
+  /** Puts the order in the queue and clears the form as after a normal order. False when it can't be kept. */
+  private queueOrder(queued: QueuedOrder): boolean {
+    if (!this.queue.enqueue(queued)) {
+      return false;
+    }
+    this.pendingRequest = null;
+    this.isSubmitting.set(false);
+    this.clearUndo();
+    this.messageService.add({ severity: 'info', summary: this.ls.t().pos_queue_title, detail: this.ls.t().order_queued });
+    clearTimeout(this.queuedTimer);
+    this.queuedNotice.set(this.ls.translate('order_queued_short', { what: queued.description }));
+    this.queuedTimer = setTimeout(() => this.queuedNotice.set(null), QUEUED_VISIBLE_MS);
+    this.clearForm();
+    return true;
+  }
+
+  openQueue() {
+    this.noteActivity();
+    this.queue.now.set(Date.now());
+    this.queueOpen.set(true);
+  }
+
+  async sendQueueNow() {
+    this.noteActivity();
+    const sent = await this.queue.flush(true);
+    if (sent === 0 && this.queue.waitingForSignIn()) {
+      this.messageService.add({ severity: 'warn', summary: this.ls.t().pos_queue_title, detail: this.ls.t().pos_queue_signin });
+    } else if (sent === 0 && this.queue.pendingCount() > 0) {
+      this.messageService.add({ severity: 'warn', summary: this.ls.t().pos_queue_title, detail: this.ls.t().pos_queue_still_offline });
+    }
+  }
+
+  /** Sends a refused or too old order again, by hand (a too old one after a warning). */
+  retryQueued(order: QueuedOrder) {
+    this.noteActivity();
+    const send = async () => {
+      const result = await this.queue.retry(order.key);
+      if (result === 'sent') {
+        this.messageService.add({ severity: 'success', summary: this.ls.t().success, detail: this.queue.sentText(1) });
+      } else if (result === 'refused') {
+        const failure = this.queue.items().find(o => o.key === order.key)?.failure ?? this.ls.t().order_failed;
+        this.messageService.add({ severity: 'error', summary: this.ls.t().order_failed, detail: failure });
+      } else if (result === 'signin') {
+        this.messageService.add({ severity: 'warn', summary: this.ls.t().pos_queue_title, detail: this.ls.t().pos_queue_signin });
+      } else if (result === 'retry') {
+        this.messageService.add({ severity: 'warn', summary: this.ls.t().pos_queue_title, detail: this.ls.t().pos_queue_still_offline });
+      }
+    };
+    if (!isStale(order, Date.now())) {
+      void send();
+      return;
+    }
+    this.confirmationService.confirm({
+      key: 'pos-queue',
+      header: this.ls.t().pos_queue_stale,
+      message: this.ls.t().pos_queue_stale_hint,
+      icon: 'pi pi-exclamation-triangle',
+      acceptLabel: this.ls.t().pos_queue_retry,
+      rejectLabel: this.ls.t().cancel,
+      accept: () => void send(),
+    });
+  }
+
+  /** Removes a queued order without sending it, after a confirmation. */
+  deleteQueued(order: QueuedOrder) {
+    this.noteActivity();
+    this.confirmationService.confirm({
+      key: 'pos-queue',
+      header: this.ls.t().pos_queue_delete_title,
+      message: this.ls.translate('pos_queue_delete_confirm', { order: order.description }),
+      icon: 'pi pi-exclamation-triangle',
+      acceptLabel: this.ls.t().delete,
+      rejectLabel: this.ls.t().cancel,
+      acceptButtonStyleClass: 'p-button-danger',
+      accept: () => this.queue.remove(order.key),
+    });
+  }
+
   ngOnDestroy() {
     clearTimeout(this.undoTimer);
+    clearTimeout(this.queuedTimer);
     this.stopKioskTimers();
   }
 
@@ -689,10 +931,15 @@ export default class PosComponent implements OnInit, OnDestroy {
 
   /** "2× Bier voor Jan" style summary of the current selection, shown next to the undo button. */
   private orderLabel(): string {
+    return this.ls.translate('order_placed_short', { what: this.orderDescription() });
+  }
+
+  /** "2× Bier, Fris" for the current selection. */
+  private orderDescription(): string {
     const ids = this.selectedProductIds();
     const names = this.products().filter(p => ids.has(p.id)).map(p => p.name).join(', ');
     const amount = this.amount();
-    return this.ls.translate('order_placed_short', { what: amount > 1 ? `${amount}× ${names}` : names });
+    return amount > 1 ? `${amount}× ${names}` : names;
   }
 
   /** Shows the undo button until a few seconds before the server stops accepting the undo. */
