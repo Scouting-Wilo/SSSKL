@@ -85,6 +85,14 @@ public class NativeRoutesTests
     }
 
     [TestMethod]
+    public void Resolve_SaldoTransfer_WithOptionalRecipient()
+    {
+        NativeRoutes.Resolve("/orders/transfer").Should().Be(new NativeRoute(NativePage.SaldoTransfer));
+        NativeRoutes.Resolve("/orders/transfer?to=abc-1").Should().Be(new NativeRoute(NativePage.SaldoTransfer, UserId: "abc-1"));
+        NativeRoutes.Resolve(NativeRoutes.SaldoTransferPath).Should().Be(new NativeRoute(NativePage.SaldoTransfer));
+    }
+
+    [TestMethod]
     public void Resolve_EventPolls()
     {
         var id = Guid.NewGuid().ToString();

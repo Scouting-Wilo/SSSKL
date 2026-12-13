@@ -14,6 +14,9 @@ public interface IAdminAlerts
     /// <summary>A top-up was booked; alerts only when its size is above the <c>LargeTopUpAlertThreshold</c> setting.</summary>
     Task TopUpBookedAsync(string targetUserId, string? targetUserName, decimal amount, CancellationToken cancellationToken = default);
 
+    /// <summary>A member sent saldo to another; alerts only above the <c>LargeTopUpAlertThreshold</c> setting.</summary>
+    Task SaldoTransferredAsync(string? senderName, string? recipientName, decimal amount, CancellationToken cancellationToken = default);
+
     /// <summary>A member was deleted, by an admin or by themselves.</summary>
     Task MemberDeletedAsync(string targetUserId, string? targetUserName, CancellationToken cancellationToken = default);
 

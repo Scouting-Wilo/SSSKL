@@ -630,6 +630,37 @@ public class SssklApiClientTests
     }
 
     [TestMethod]
+    public async Task SaldoTransferCalls_UseTheirRoutesHeaderAndBody()
+    {
+        // Arrange
+        var id = Guid.NewGuid();
+        var handler = new StubHttpHandler((request, _) => request.Method == HttpMethod.Post
+            ? StubHttpHandler.Json($$"""{"id":"{{id}}","amount":2.5,"senderId":"me","senderName":"Ik","recipientId":"b","recipientName":"Bram","incoming":false}""")
+            : request.RequestUri!.AbsolutePath.EndsWith("/recipients", StringComparison.Ordinal)
+                ? StubHttpHandler.Json("""[{"id":"b","fullName":"Bram"}]""")
+                : StubHttpHandler.Json($$"""{"items":[{"id":"{{id}}","amount":1,"senderName":"Anna","incoming":true,"message":"Pizza"}],"totalCount":1}"""));
+        var sut = CreateSut(handler);
+
+        // Act
+        var sent = await sut.SendSaldoAsync(new SaldoTransferCreate { RecipientId = "b", Amount = 2.5m, Message = "Bedankt" }, "key-1",
+            TestContext.CancellationToken);
+        var recipients = await sut.GetSaldoTransferRecipientsAsync(TestContext.CancellationToken);
+        var page = await sut.GetSaldoTransfersAsync(0, 20, TestContext.CancellationToken);
+
+        // Assert
+        var requests = handler.Requests.ToList();
+        requests[0].Request.RequestUri.Should().Be("https://api.test/api/v1/SaldoTransfer");
+        requests[0].Request.Headers.GetValues("Idempotency-Key").Should().Equal("key-1");
+        requests[0].Body.Should().Be("""{"recipientId":"b","amount":2.5,"message":"Bedankt"}""");
+        sent.Id.Should().Be(id);
+        sent.RecipientName.Should().Be("Bram");
+        requests[1].Request.RequestUri.Should().Be("https://api.test/api/v1/SaldoTransfer/recipients");
+        recipients.Should().ContainSingle().Which.FullName.Should().Be("Bram");
+        requests[2].Request.RequestUri.Should().Be("https://api.test/api/v1/SaldoTransfer?skip=0&take=20");
+        page.Items.Should().ContainSingle().Which.Incoming.Should().BeTrue();
+    }
+
+    [TestMethod]
     public async Task GetEventPollAsync_ReadsThePoll()
     {
         // Arrange

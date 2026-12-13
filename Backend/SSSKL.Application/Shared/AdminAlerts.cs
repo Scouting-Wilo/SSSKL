@@ -43,6 +43,25 @@ internal sealed class AdminAlerts(
             cancellationToken);
     }
 
+    public async Task SaldoTransferredAsync(string? senderName, string? recipientName, decimal amount,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var threshold = await GetThreshold();
+            if (threshold is not > 0 || amount <= threshold) return;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogError(ex, "Reading the large top-up alert threshold failed");
+            return;
+        }
+
+        await SendAsync("Grote overboeking",
+            $"{Name(senderName)} heeft {amount.ToString("C", Dutch)} saldo naar {Name(recipientName)} gestuurd.",
+            cancellationToken);
+    }
+
     public Task MemberDeletedAsync(string targetUserId, string? targetUserName, CancellationToken cancellationToken = default) =>
         SendAsync("Account verwijderd",
             IsActor(targetUserId)

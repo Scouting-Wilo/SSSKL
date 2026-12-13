@@ -180,6 +180,25 @@ public sealed class SssklApiClient(HttpClient httpClient) : ISssklApi
     public Task<Page<TopUpItem>> GetPersonalTopUpsAsync(int skip, int take, CancellationToken cancellationToken = default) =>
         GetAsync($"api/v1/TopUp/personal?skip={skip}&take={take}", ApiJsonContext.Default.PageTopUpItem, cancellationToken);
 
+    public Task<Page<SaldoTransferItem>> GetSaldoTransfersAsync(int skip, int take, CancellationToken cancellationToken = default) =>
+        GetAsync($"api/v1/SaldoTransfer?skip={skip}&take={take}", ApiJsonContext.Default.PageSaldoTransferItem, cancellationToken);
+
+    public async Task<IReadOnlyList<SaldoTransferRecipient>> GetSaldoTransferRecipientsAsync(CancellationToken cancellationToken = default) =>
+        await GetAsync("api/v1/SaldoTransfer/recipients", ApiJsonContext.Default.ListSaldoTransferRecipient, cancellationToken);
+
+    public async Task<SaldoTransferItem> SendSaldoAsync(SaldoTransferCreate transfer, string idempotencyKey, CancellationToken cancellationToken = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "api/v1/SaldoTransfer")
+        {
+            Content = JsonContent.Create(transfer, ApiJsonContext.Default.SaldoTransferCreate)
+        };
+        request.Headers.Add("Idempotency-Key", idempotencyKey);
+        using var response = await httpClient.SendAsync(request, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync(ApiJsonContext.Default.SaldoTransferItem, cancellationToken)
+               ?? throw new ApiException(response.StatusCode, "Empty response");
+    }
+
     public Task<Page<UserSummary>> GetUsersAsync(int skip, int take, CancellationToken cancellationToken = default) =>
         GetAsync($"api/v1/ApplicationUser?skip={skip}&take={take}", ApiJsonContext.Default.PageUserSummary, cancellationToken);
 

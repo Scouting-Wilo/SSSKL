@@ -1,4 +1,5 @@
 using FluentAssertions;
+using SSSKL.Mobile.Core.Navigation;
 using SSSKL.Mobile.Domain.Models;
 using SSSKL.Mobile.Presentation.Localization;
 using SSSKL.Mobile.Presentation.Navigation;
@@ -22,7 +23,7 @@ public class MoreMenuTests
         // Assert
         sections.Select(s => s.Title).Should().Equal(Texts.SectionGeneral, Texts.SectionApp);
         Paths(sections).Should().Equal(
-            "orders/personal", "orders/saldo", "events", "quotes", "achievements",
+            "orders/personal", "orders/saldo", "orders/transfer", "events", "quotes", "achievements",
             "leaderboard", "stats", "users", "chooser", "discover", "settings", "about");
     }
 
@@ -39,7 +40,12 @@ public class MoreMenuTests
 
         // Assert
         sections.Single(s => s.Title == Texts.SectionAdmin).Entries.Select(e => e.Path).Should().Equal("admin/orders");
+        Paths(sections).Should().NotContain(NativeRoutes.SaldoTransferPath);
     }
+
+    [TestMethod]
+    public void Build_Reviewer_ListsSaldoTransfer() =>
+        Paths(MoreMenu.Build(User(RoleNames.Reviewer), canAccessQuotes: true)).Should().Contain(NativeRoutes.SaldoTransferPath);
 
     [TestMethod]
     public void Build_Admin_GetsEveryAdminPage()

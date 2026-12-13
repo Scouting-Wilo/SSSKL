@@ -68,7 +68,7 @@ describe('DiscoverComponent', () => {
     const links = tileLinks(render());
 
     expect(links).toEqual([
-      '/pos', '/orders/saldo', '/orders/personal', '/events', '/quotes', '/leaderboard',
+      '/pos', '/orders/saldo', '/orders/transfer', '/orders/personal', '/events', '/quotes', '/leaderboard',
       '/achievements', '/stats', '/users', '/notifications', '/settings?tab=security',
     ]);
   });
@@ -83,6 +83,7 @@ describe('DiscoverComponent', () => {
 
     expect(tileLinks(fixture)).not.toContain('/pos');
     expect(tileLinks(fixture)).not.toContain('/orders/saldo');
+    expect(tileLinks(fixture)).not.toContain('/orders/transfer');
     expect(el(fixture).textContent).toContain('hier zie je alles op een rij');
     expect(el(fixture).querySelector('.discover-cta')).toBeNull();
   });

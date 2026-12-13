@@ -57,5 +57,6 @@ public static class Icons
     public const string Trophy = "ti_trophy.png";
     public const string Users = "ti_users.png";
     public const string Wallet = "ti_wallet.png";
+    public const string Send = "ti_send.png";
     public const string X = "ti_x.png";
 }

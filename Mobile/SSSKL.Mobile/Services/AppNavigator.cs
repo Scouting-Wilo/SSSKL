@@ -202,6 +202,7 @@ public sealed class AppNavigator(
         { Page: NativePage.Chooser } route => PushAsync<ChooserPage>(route),
         { Page: NativePage.EventPollDetail } route => PushAsync<EventPollDetailPage>(route),
         { Page: NativePage.Discover } route => PushAsync<DiscoverPage>(route),
+        { Page: NativePage.SaldoTransfer } route => PushAsync<SaldoTransferPage>(route),
         _ => OpenWebAsync(path.TrimStart('/'))
     };
 
