@@ -74,6 +74,15 @@ public class SendSaldoHandlerTests
     }
 
     [TestMethod]
+    public async Task Send_TooLongIdempotencyKey_Throws()
+    {
+        var act = () => Handler().Handle(new SendSaldoCommand("anna", Dto(), new string('k', 101)), CancellationToken.None);
+
+        await act.Should().ThrowAsync<ArgumentException>().WithMessage(SendSaldoHandler.KeyTooLongMessage);
+        await _transfers.DidNotReceiveWithAnyArgs().Create(default!);
+    }
+
+    [TestMethod]
     public async Task Send_ToYourself_Throws()
     {
         var act = () => Handler().Handle(new SendSaldoCommand("anna", Dto(recipient: "anna")), CancellationToken.None);
