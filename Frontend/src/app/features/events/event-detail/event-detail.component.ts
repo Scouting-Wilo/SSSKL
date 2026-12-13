@@ -31,6 +31,7 @@ import {
 import { ProgressSpinnerModule } from 'primeng/progressspinner';
 import { MessageService } from 'primeng/api';
 import { Title } from '@angular/platform-browser';
+import { environment } from '../../../../environments/environment';
 import { AvatarModule } from 'primeng/avatar';
 import { ResolveApiUrlPipe } from '../../../shared/pipes/resolve-api-url.pipe';
 import { UrlService } from '../../../core/services/url.service';
@@ -763,8 +764,8 @@ export default class EventDetailComponent implements OnInit {
    * WhatsApp and the like. It sends people on to this page, and the app opens it as one of its links.
    */
   shareUrl(event: EventDto): string {
-    const path = this.urlService.resolveApiUrl(`/api/share/events/${encodeURIComponent(event.id)}`) ?? '';
-    return new URL(path, this.document.baseURI).href;
+    // /share goes to the API like /api does (Front Door, Caddy, the dev proxy)
+    return new URL(`/share/events/${encodeURIComponent(event.id)}`, environment.apiUrl || this.document.baseURI).href;
   }
 
   triggerImageUpload(): void {
