@@ -248,6 +248,9 @@ public sealed class SssklApiClient(HttpClient httpClient) : ISssklApi
     public async Task<IReadOnlyList<PlaceResult>> SearchPlacesAsync(string query, CancellationToken cancellationToken = default) =>
         await GetAsync($"api/v1/Events/places?query={Uri.EscapeDataString(query)}", ApiJsonContext.Default.ListPlaceResult, cancellationToken);
 
+    public Task<SearchResults> SearchAsync(string query, int take, CancellationToken cancellationToken = default) =>
+        GetAsync($"api/v1/search?q={Uri.EscapeDataString(query)}&take={take}", ApiJsonContext.Default.SearchResults, cancellationToken);
+
     public async Task<IReadOnlyList<RoleItem>> GetRolesAsync(CancellationToken cancellationToken = default) =>
         await GetAsync("api/v1/Roles", ApiJsonContext.Default.ListRoleItem, cancellationToken);
 

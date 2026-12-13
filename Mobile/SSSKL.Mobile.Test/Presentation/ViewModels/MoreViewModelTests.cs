@@ -4,6 +4,7 @@ using NSubstitute.ExceptionExtensions;
 using NSubstitute;
 using SSSKL.Mobile.Core.Api;
 using SSSKL.Mobile.Core.Configuration;
+using SSSKL.Mobile.Core.Navigation;
 using SSSKL.Mobile.Core.Services;
 using SSSKL.Mobile.Domain.Models;
 using SSSKL.Mobile.Presentation.Localization;
@@ -36,9 +37,11 @@ public class MoreViewModelTests
         _api.CanAccessQuotesAsync(Arg.Any<CancellationToken>()).Returns(true);
     }
 
+    private static readonly AppEndpoints Endpoints = new(new Uri("https://api.test"), new Uri("https://web.test"));
+
     private MoreViewModel CreateSut() => new(
-        _api, _currentUser, _navigator, _dialogs,
-        new AppEndpoints(new Uri("https://api.test"), new Uri("https://web.test")),
+        _api, _currentUser, _navigator, _dialogs, Endpoints,
+        new SiteSearchViewModel(_api, _navigator, TimeProvider.System, NullLogger<SiteSearchViewModel>.Instance),
         NullLogger<MoreViewModel>.Instance);
 
     [TestMethod]
@@ -59,6 +62,20 @@ public class MoreViewModelTests
         sut.Saldo.Should().Contain("2,50");
         sut.Sections.SelectMany(s => s.Entries).Should().NotContain(e => e.Path == "notifications", "Notificaties has its own tab");
         sut.Sections.SelectMany(s => s.Entries).Should().Contain(e => e.Path == "quotes");
+    }
+
+    [TestMethod]
+    public async Task LoadAsync_GivesTheSearchBarTheMenu()
+    {
+        // Arrange
+        var sut = CreateSut();
+        await sut.LoadCommand.ExecuteAsync(null);
+
+        // Act
+        sut.Search.Query = "Vinger";
+
+        // Assert
+        sut.Search.Groups.Single().Hits.Select(h => h.Path).Should().Equal(NativeRoutes.ChooserPath);
     }
 
     [TestMethod]

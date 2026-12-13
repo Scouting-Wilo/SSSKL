@@ -648,6 +648,27 @@ public class SssklApiClientTests
     }
 
     [TestMethod]
+    public async Task SearchAsync_EscapesTheQuery_AndReadsTheGroups()
+    {
+        // Arrange
+        var handler = new StubHttpHandler((_, _) => StubHttpHandler.Json("""
+            {"query":"jan & co","members":[{"id":"u1","userName":"jan","fullName":"Jan J","profilePictureUrl":null}],
+             "events":[{"id":"8d0f2f2e-8f5e-4a8e-9c69-2b1f3f0c7a11","title":"Feest","startDateTime":"2027-01-01T18:00:00Z","endDateTime":"2027-01-01T20:00:00Z","locationName":null}],
+             "quotes":[],"products":[{"id":"5b7c6a1e-1d2f-4c1a-9a43-0e7f2a5b9c22","name":"Cola","price":1.5}]}
+            """));
+
+        // Act
+        var results = await CreateSut(handler).SearchAsync("jan & co", 5, TestContext.CancellationToken);
+
+        // Assert
+        handler.Requests.Single().Request.RequestUri!.AbsoluteUri.Should().Be("https://api.test/api/v1/search?q=jan%20%26%20co&take=5");
+        results.Members.Should().Equal(new SearchMember("u1", "jan", "Jan J", null));
+        results.Events.Single().Title.Should().Be("Feest");
+        results.Quotes.Should().BeEmpty();
+        results.Products.Single().Price.Should().Be(1.5m);
+    }
+
+    [TestMethod]
     public async Task GetRolesAsync_ReadsTheRoles()
     {
         // Arrange

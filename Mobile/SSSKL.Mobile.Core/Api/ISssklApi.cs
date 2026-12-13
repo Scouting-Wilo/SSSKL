@@ -103,6 +103,11 @@ public interface ISssklApi
     Task UpdateEventAsync(Guid id, EventSave save, CancellationToken cancellationToken = default);
     /// <summary>The event form's location search; empty below 3 characters or without a search key on the server.</summary>
     Task<IReadOnlyList<PlaceResult>> SearchPlacesAsync(string query, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// The site search (the Meer tab's search bar): members, events, quotes and products the user may see,
+    /// at most <paramref name="take"/> per group; empty groups below 2 characters.
+    /// </summary>
+    Task<SearchResults> SearchAsync(string query, int take, CancellationToken cancellationToken = default);
     /// <summary>The roles an event can be limited to (without the protected ones).</summary>
     Task<IReadOnlyList<RoleItem>> GetRolesAsync(CancellationToken cancellationToken = default);
 

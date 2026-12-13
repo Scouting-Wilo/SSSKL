@@ -355,3 +355,25 @@ public sealed record DeviceUnregistration(string Token);
 /// the API's string, so a type a newer API adds still loads (it shows with its raw name).
 /// </summary>
 public sealed record NotificationPreference(string Type, bool PushEnabled);
+
+/// <summary>The site search's grouped results (SearchResultsDto, GET api/v1/search).</summary>
+public sealed record SearchResults
+{
+    public string Query { get; init; } = "";
+    public IReadOnlyList<SearchMember> Members { get; init; } = [];
+    public IReadOnlyList<SearchEvent> Events { get; init; } = [];
+    public IReadOnlyList<SearchQuote> Quotes { get; init; } = [];
+    public IReadOnlyList<SearchProduct> Products { get; init; } = [];
+}
+
+/// <summary>An active member found by the site search (no saldo).</summary>
+public sealed record SearchMember(string Id, string UserName, string FullName, string? ProfilePictureUrl);
+
+/// <summary>An event found by the site search.</summary>
+public sealed record SearchEvent(Guid Id, string Title, DateTime StartDateTime, DateTime EndDateTime, string? LocationName);
+
+/// <summary>A quote found by the site search; the snippet is a piece of its text around the match.</summary>
+public sealed record SearchQuote(Guid Id, string Snippet, DateTime DateSaid);
+
+/// <summary>A product found by the site search.</summary>
+public sealed record SearchProduct(Guid Id, string Name, decimal Price);
