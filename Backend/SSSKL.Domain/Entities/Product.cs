@@ -34,6 +34,14 @@ namespace SSSKL.Domain.Entities
         [DisplayName("Voorraad bijhouden")]
         public bool TrackStock { get; set; } = true;
 
+        /// <summary>The POS group; null: "no category".</summary>
+        public Guid? CategoryId { get; set; }
+        public ProductCategory? Category { get; set; }
+
+        /// <summary>The picture on the POS tile; null: the tile shows the name only.</summary>
+        public Guid? ImageId { get; set; }
+        public ProductImage? Image { get; set; }
+
         /// <summary>The low-stock threshold when the <c>LowStockThreshold</c> global setting isn't set.</summary>
         public const int DefaultLowStockThreshold = 5;
 

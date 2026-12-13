@@ -56,6 +56,9 @@ public static class UserMappings
         LastOrdered = u.LastOrdered,
         ProfilePictureUrl = u.ProfileImageId != null ? $"/api/v1/blob/profilepicture/image/{u.ProfileImageId}" : null,
         Description = u.Description,
-        Roles = roles
+        Roles = roles,
+        MembershipPending = SSSKL.Domain.Constants.Roles.IsMembershipPending(roles),
+        ReadOnly = SSSKL.Domain.Constants.Roles.IsReadOnly(roles),
+        ArchivedOn = u.ArchivedOn
     };
 }

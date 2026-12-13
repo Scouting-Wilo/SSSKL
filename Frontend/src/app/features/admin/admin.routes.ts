@@ -20,6 +20,13 @@ export const routes: Routes = [
         title: 'Opwaarderingen Beheren - SSSKL'
       },
       {
+        path: 'charges',
+        loadComponent: () => import('./charges/member-charge.component'),
+        canActivate: [roleGuard],
+        data: { roles: ['Admin'] },
+        title: 'Leden Belasten - SSSKL'
+      },
+      {
         path: 'orders',
         loadComponent: () => import('./orders/orders.component'),
         canActivate: [roleGuard],
