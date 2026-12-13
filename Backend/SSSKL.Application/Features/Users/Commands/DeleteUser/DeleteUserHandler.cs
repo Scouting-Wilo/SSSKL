@@ -14,7 +14,8 @@ internal sealed class DeleteUserHandler(
     UserManager<ApplicationUser> userManager,
     IUserImageRepository userImageRepository,
     IBlobStorageAgent blobAgent,
-    IAuditLog auditLog) : IRequestHandler<DeleteUserCommand>
+    IAuditLog auditLog,
+    IAdminAlerts adminAlerts) : IRequestHandler<DeleteUserCommand>
 {
     internal const string SaldoNotZeroMessage = "Je saldo moet op € 0,00 staan voordat je je account kunt verwijderen.";
     internal const string AlreadyArchivedMessage = "Dit account is al gearchiveerd.";
@@ -52,5 +53,6 @@ internal sealed class DeleteUserHandler(
             Before = before,
             After = new { archived = true, saldo = user.Saldo }
         }, cancellationToken);
+        await adminAlerts.MemberDeletedAsync(user.Id, before.userName, cancellationToken);
     }
 }
