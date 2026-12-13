@@ -90,6 +90,6 @@ describe('DiscoverComponent', () => {
   it('links to the app stores', () => {
     const hrefs = Array.from(el(render()).querySelectorAll('a[target=_blank]')).map(a => a.getAttribute('href'));
 
-    expect(hrefs.some(h => h?.includes('play.google.com'))).toBe(true);
+    expect(hrefs.some(h => !!h && new URL(h).hostname === 'play.google.com')).toBe(true);
   });
 });
