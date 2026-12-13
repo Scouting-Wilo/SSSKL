@@ -21,6 +21,7 @@ import { FormsModule } from '@angular/forms';
 import { AvatarModule } from 'primeng/avatar';
 import { ResolveApiUrlPipe } from '../../shared/pipes/resolve-api-url.pipe';
 import { CalendarFeedComponent } from './calendar-feed/calendar-feed.component';
+import { EventPollsSectionComponent } from './polls/event-polls-section.component';
 import { UserProfileDrawerService } from '../../core/services/user-profile-drawer.service';
 
 @Component({
@@ -39,6 +40,7 @@ import { UserProfileDrawerService } from '../../core/services/user-profile-drawe
     AvatarModule,
     ResolveApiUrlPipe,
     CalendarFeedComponent,
+    EventPollsSectionComponent,
   ],
   template: `
     <div class="flex flex-col gap-6">
@@ -71,6 +73,11 @@ import { UserProfileDrawerService } from '../../core/services/user-profile-drawe
           }
         </div>
       </div>
+
+      <!-- Date polls are for members only (the API refuses guests). -->
+      @if (canCreate()) {
+        <app-event-polls-section />
+      }
 
       <p-data-view
         [value]="events()"

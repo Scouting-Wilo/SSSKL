@@ -7,6 +7,7 @@ export type NotificationType =
   | 'Orders'
   | 'LowBalance'
   | 'EventReminders'
+  | 'EventPolls'
   | 'Reactions'
   | 'Quotes'
   | 'Achievements'

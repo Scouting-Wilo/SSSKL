@@ -172,6 +172,28 @@ export const routes: Routes = [
             title: 'Evenement Toevoegen - SSSKL'
           },
           {
+            // The poll form stays in the SPA (the app shows it in its WebView), so no nativePageGuard.
+            path: 'polls/new',
+            loadComponent: () => import('./features/events/polls/event-poll-edit.component'),
+            canActivate: [authGuard, roleGuard],
+            data: { roles: ['Admin', 'User'] },
+            title: 'Nieuwe peiling - SSSKL'
+          },
+          {
+            path: 'polls/:id',
+            loadComponent: () => import('./features/events/polls/event-poll-detail.component'),
+            canActivate: [authGuard, roleGuard, nativePageGuard],
+            data: { roles: ['Admin', 'User'] },
+            title: 'Datumpeiling - SSSKL'
+          },
+          {
+            path: 'polls/:id/edit',
+            loadComponent: () => import('./features/events/polls/event-poll-edit.component'),
+            canActivate: [authGuard, roleGuard],
+            data: { roles: ['Admin', 'User'] },
+            title: 'Peiling bewerken - SSSKL'
+          },
+          {
             path: ':id',
             loadComponent: () => import('./features/events/event-detail/event-detail.component'),
             canActivate: [nativePageGuard],
