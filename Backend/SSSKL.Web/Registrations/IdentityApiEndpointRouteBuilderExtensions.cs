@@ -21,6 +21,7 @@ using Microsoft.OpenApi;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Configuration;
+using SSSKL.Application.Shared;
 using SSSKL.Application.Features.Users.Commands.NotifyPendingRegistration;
 using SSSKL.Contracts.Services;
 using SSSKL.Domain.Constants;
@@ -418,6 +419,10 @@ public static class IdentityApiEndpointRouteBuilderExtensions
             if (isEnabled != wasEnabled)
             {
                 await SecurityAlerts.SendAsync(sp, user, isEnabled ? SecurityAlert.TwoFactorEnabled : SecurityAlert.TwoFactorDisabled);
+                if (!isEnabled)
+                {
+                    await SecurityAlerts.AlertAdminsIfAdminAsync(sp, userManager, user, AdminSecondFactorChange.TwoFactorDisabled);
+                }
             }
             else if (tfaRequest.ResetRecoveryCodes && recoveryCodes is not null)
             {
@@ -679,6 +684,7 @@ public static class IdentityApiEndpointRouteBuilderExtensions
              }
 
              await SecurityAlerts.SendAsync(sp, user, SecurityAlert.PasskeyRemoved);
+             await SecurityAlerts.AlertAdminsIfAdminAsync(sp, userManager, user, AdminSecondFactorChange.LastPasskeyRemoved);
              return TypedResults.NoContent();
          });
 

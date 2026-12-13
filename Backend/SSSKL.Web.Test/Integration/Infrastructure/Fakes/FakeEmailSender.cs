@@ -10,11 +10,12 @@ namespace SSSKL.Web.Test.Integration.Infrastructure.Fakes;
 public sealed record CapturedEmail(string Kind, string To, string Content);
 
 /// <summary>Captures identity emails so tests can follow confirmation and reset links.</summary>
-public sealed class FakeEmailSender : IEmailSender<ApplicationUser>, ISecurityAlertSender
+public sealed class FakeEmailSender : IEmailSender<ApplicationUser>, ISecurityAlertSender, IAdminAlertSender
 {
     public const string Confirm = "confirm";
     public const string ResetLink = "reset-link";
     public const string ResetCode = "reset-code";
+    public const string AdminAlert = "admin-alert";
 
     private readonly ConcurrentQueue<CapturedEmail> _sent = new();
 
@@ -32,6 +33,10 @@ public sealed class FakeEmailSender : IEmailSender<ApplicationUser>, ISecurityAl
     /// <summary>Security alerts are captured with the alert's name as their kind, e.g. "PasswordChanged".</summary>
     public Task SendSecurityAlertAsync(ApplicationUser user, string email, SecurityAlert alert) =>
         Capture(alert.ToString(), email, alert.ToString());
+
+    /// <summary>Admin alerts are captured as <see cref="AdminAlert"/> with the subject and message as their content.</summary>
+    public Task SendAdminAlertAsync(string email, string subject, string message) =>
+        Capture(AdminAlert, email, $"{subject}: {message}");
 
     public CapturedEmail? LastFor(string email, string kind) =>
         _sent.LastOrDefault(e => e.Kind == kind && string.Equals(e.To, email, StringComparison.OrdinalIgnoreCase));

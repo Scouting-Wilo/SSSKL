@@ -56,6 +56,9 @@
 		# iOS reads it for the app's passkeys (webcredentials); it has no extension, so name the type.
 		@aasa path /.well-known/apple-app-site-association
 		header @aasa Content-Type application/json
+		# RFC 9116 asks for text/plain; name it rather than rely on the extension.
+		@securitytxt path /.well-known/security.txt
+		header @securitytxt Content-Type "text/plain; charset=utf-8"
 		try_files {path} /index.html
 		file_server
 	}
