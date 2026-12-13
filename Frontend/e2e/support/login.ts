@@ -2,8 +2,8 @@ import { expect, type Page } from '@playwright/test';
 import { PASSWORD, USERS, type SeededUser } from './users';
 
 /**
- * Logs in through the login page. "Onthoud mij" is checked so the tokens land in localStorage,
- * which Playwright's storageState captures (sessionStorage is not captured).
+ * Logs in through the login page. "Onthoud mij" is checked so the API sets a persistent session cookie
+ * (HttpOnly), which Playwright's storageState captures like a real browser keeps it.
  */
 export async function uiLogin(page: Page, role: SeededUser, password = PASSWORD, { navigate = true } = {}): Promise<void> {
   // Pass navigate: false when already on the login page, e.g. after a guard redirect with a returnUrl.
