@@ -13,6 +13,7 @@ import { OrderService } from '../orders/services/order.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { LanguageService } from '../../core/services/language.service';
 import { AchievementPopupService } from '../achievements/services/achievement-popup.service';
+import { OnboardingService } from '../onboarding/onboarding.service';
 
 describe('PosComponent', () => {
   let component: PosComponent;
@@ -41,6 +42,7 @@ describe('PosComponent', () => {
         ConfirmationService,
         { provide: EmbeddedService, useValue: { isEmbedded: embedded, notifyNative: vi.fn() } },
         { provide: AchievementPopupService, useValue: { checkUnseenAchievements: vi.fn() } },
+        { provide: OnboardingService, useValue: { get: vi.fn(() => of({ hasPasskey: true, hasPush: true, hasProfilePicture: true, hasCalendarFeed: true, dismissed: false })), dismiss: vi.fn(() => of(void 0)) } },
       ],
     });
     if (!options.render) {

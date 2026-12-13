@@ -4,6 +4,8 @@
 
 ### Added
 
+- Data retention: every night the API deletes notifications older than 180 days, audit entries older than two years, app push tokens not registered again for 180 days, and accounts whose email address wasn't confirmed within 7 days and that have no orders or top-ups. The periods are global settings (Administratie → Globale instellingen → Bewaartermijnen, 0 keeps forever) and are listed on Instellingen → Persoonlijke gegevens. Orders, top-ups and corrections are never deleted. `Retention:Enabled=false` turns the cleanup off.
+- Onboarding checklist for new members ("Aan de slag"): passkey, push notifications, profile picture and the calendar feed, on the POS page and on the app's Profiel tab. Steps tick themselves; closing it holds on every device (`GET /api/v1/applicationuser/me/onboarding`, `POST .../me/onboarding/dismiss`).
 - "Overal uitloggen" (Instellingen → Accountbeveiliging): a new security stamp ends every session (refresh tokens at once, access tokens within the hour), forgets all push devices and emails a security alert (`POST /api/v1/applicationuser/me/sign-out-everywhere`).
 - Device list on the same tab: the app installs and browsers that get your notifications, each removable (`GET`/`DELETE /api/v1/notifications/devices`).
 - Admins need two-factor authentication or a passkey: until they set one up, admin endpoints answer 403 (`code: admin_second_factor_required`) and the SPA shows a banner with links to set it up. Member endpoints keep working. `Security:RequireAdminSecondFactor=false` turns it off.

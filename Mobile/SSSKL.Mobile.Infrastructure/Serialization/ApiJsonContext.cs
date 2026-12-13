@@ -22,6 +22,7 @@ namespace SSSKL.Mobile.Infrastructure.Serialization;
 [JsonSerializable(typeof(OrderCorrectionRequest))]
 [JsonSerializable(typeof(List<MonthlySpending>))]
 [JsonSerializable(typeof(CalendarFeed))]
+[JsonSerializable(typeof(OnboardingState))]
 [JsonSerializable(typeof(UserStats))]
 [JsonSerializable(typeof(List<AchievementEntry>))]
 [JsonSerializable(typeof(GlobalSetting))]

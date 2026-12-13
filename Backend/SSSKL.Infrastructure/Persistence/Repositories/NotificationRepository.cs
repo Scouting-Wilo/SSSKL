@@ -6,6 +6,9 @@ namespace SSSKL.Infrastructure.Persistence.Repositories;
 
 public class NotificationRepository(ApplicationDbContext dbContext) : INotificationRepository
 {
+    public Task<int> DeleteCreatedBefore(DateTime cutoff) =>
+        dbContext.Notification.Where(n => n.CreatedOn < cutoff).ExecuteDeleteAsync();
+
     public async Task<IList<Notification>> GetForUser(string userId, bool unreadOnly, int skip, int take)
     {
         var query = dbContext.Notification

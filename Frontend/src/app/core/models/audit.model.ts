@@ -1,4 +1,4 @@
-export const AUDIT_CATEGORIES = ['TopUp', 'Order', 'User', 'Product', 'Setting', 'Role', 'Notification', 'Achievement'] as const;
+export const AUDIT_CATEGORIES = ['TopUp', 'Order', 'User', 'Product', 'Setting', 'Role', 'Notification', 'Achievement', 'Maintenance'] as const;
 export type AuditCategory = (typeof AUDIT_CATEGORIES)[number];
 
 /** An audit log entry. `before`/`after` are JSON objects as text, with only the changed values on updates. */
