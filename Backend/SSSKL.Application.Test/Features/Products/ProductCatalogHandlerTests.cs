@@ -123,7 +123,8 @@ public class ProductCatalogHandlerTests
         _products.GetById(product.Id).Returns(product);
         var sut = new UpdateProductImageHandler(_products, Substitute.For<IGlobalSettingRepository>(), _blobs, _audit);
 
-        var act = () => sut.Handle(new UpdateProductImageCommand(product.Id, new MemoryStream([1, 2, 3]), "image/heic"), CancellationToken.None);
+        using var image = new MemoryStream([1, 2, 3]);
+        var act = () => sut.Handle(new UpdateProductImageCommand(product.Id, image, "image/heic"), CancellationToken.None);
 
         await act.Should().ThrowAsync<ArgumentException>();
         await _blobs.DidNotReceiveWithAnyArgs().UploadFileToBlobAsync(default!, default!, default!);
