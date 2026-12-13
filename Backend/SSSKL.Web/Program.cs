@@ -85,7 +85,7 @@ builder.Services.AddOpenApi(opt =>
 builder.Services.AddAuthenticationRegistrations(
     cookieSecurePolicy, websiteDomain, builder.Configuration.GetSection("Passkeys:AllowedOrigins").Get<string[]>());
 builder.Services.AddAntiforgeryRegistrations(cookieSecurePolicy);
-builder.Services.AddCorsRegistrations(websiteDomain);
+builder.Services.AddCorsRegistrations(websiteDomain, allowLocalhost: isIntegrationLikeEnvironment);
 
 // Persistence, blob storage, repositories, email, web push and Turnstile.
 // The SQL health check comes from EnrichSqlServerDbContext and the blob storage check from
@@ -148,6 +148,8 @@ await app.InitializeDatabaseAsync();
 app.MapDefaultEndpoints();
 
 app.UseForwardedHeaders();
+// Behind Front Door, the client address comes from X-Azure-ClientIP (Registrations/FrontDoorClientIp)
+app.UseFrontDoorClientIp(app.Configuration);
 app.UsePathBase("/");
 
 // Registered in every environment: GlobalExceptionHandler maps domain exceptions (e.g. NotFoundException → 404),

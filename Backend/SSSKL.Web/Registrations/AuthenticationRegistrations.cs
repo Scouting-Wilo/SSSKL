@@ -9,8 +9,11 @@ public static class AuthenticationRegistrations
 {
     private const string BearerOrCookieScheme = "BearerOrCookie";
 
-    /// <summary>The website's sign-in cookie lives this long after the last request (sliding expiration).</summary>
-    public static readonly TimeSpan CookieLifetime = TimeSpan.FromDays(30);
+    /// <summary>
+    /// The website's "remember me" cookie lives this long after the last request (sliding expiration), as long as the
+    /// app's refresh tokens. Without "remember me" it is a session cookie.
+    /// </summary>
+    public static readonly TimeSpan CookieLifetime = TimeSpan.FromDays(180);
 
     /// <summary>
     /// <see cref="HttpContext.Items"/> key: set before a sign-in (e.g. passkey) whose Identity API has no

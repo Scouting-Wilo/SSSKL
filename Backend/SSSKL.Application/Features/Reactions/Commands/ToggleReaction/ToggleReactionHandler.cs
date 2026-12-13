@@ -12,10 +12,10 @@ internal sealed class ToggleReactionHandler(
     IReactionRepository reactionRepository,
     IEventRepository eventRepository,
     IApplicationUserRepository applicationUserRepository,
-    IUserRoleProvider roleProvider,
     IUserNotifier userNotifier,
     IDomainEventDispatcher eventDispatcher,
-    IUserStatRepository userStatRepository) : IRequestHandler<ToggleReactionCommand>
+    IUserStatRepository userStatRepository,
+    ReactionAccess reactionAccess) : IRequestHandler<ToggleReactionCommand>
 {
     public async Task Handle(ToggleReactionCommand request, CancellationToken cancellationToken)
     {
@@ -113,23 +113,11 @@ internal sealed class ToggleReactionHandler(
 
     private async Task EnsureUserHasAccess(Guid targetId, ReactionTargetType targetType, string userId)
     {
-        // Trace back to root target if this is a reply to another reaction
-        while (targetType == ReactionTargetType.Reaction)
-        {
-            var parent = await reactionRepository.GetById(targetId) ?? throw new ArgumentException("Parent reaction not found");
-            targetId = parent.TargetId;
-            targetType = parent.TargetType;
-        }
+        if (await reactionAccess.FindRoot(targetId, targetType) is null)
+            throw new ArgumentException("Parent reaction not found");
 
-        if (targetType != ReactionTargetType.Event) return;
-
-        var evt = await eventRepository.GetById(targetId) ?? throw new ArgumentException("Event not found");
-        if (evt.RequiredRoles.Count == 0) return;
-
-        var userRoles = await roleProvider.GetRoles(userId);
-        if (!userRoles.Contains(Roles.Admin) && !evt.RequiredRoles.Any(r => userRoles.Contains(r.Name!)))
-        {
-            throw new UnauthorizedAccessException("You don't have the required role to react to this event.");
-        }
+        // Same rules as reading: the event's roles, the quotes feature and the quote's roles
+        if (!await reactionAccess.CanSee(targetId, targetType, userId))
+            throw new UnauthorizedAccessException("You don't have access to react to this.");
     }
 }

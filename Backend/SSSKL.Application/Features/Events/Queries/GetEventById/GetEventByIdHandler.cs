@@ -1,15 +1,17 @@
 using MediatR;
+using SSSKL.Application.Shared;
 using SSSKL.Contracts.Dto.Api;
 using SSSKL.Contracts.Repositories;
 
 namespace SSSKL.Application.Features.Events.Queries.GetEventById;
 
-internal sealed class GetEventByIdHandler(IEventRepository eventRepository)
+internal sealed class GetEventByIdHandler(IEventRepository eventRepository, IUserRoleProvider roleProvider)
     : IRequestHandler<GetEventByIdQuery, EventDto>
 {
     public async Task<EventDto> Handle(GetEventByIdQuery request, CancellationToken cancellationToken)
     {
-        var e = await eventRepository.GetExisting(request.Id);
+        // Role-restricted events answer 404 to everyone else, like they are left out of the lists
+        var e = await eventRepository.GetVisible(roleProvider, request.Id, request.UserId);
         return e.ToDto(request.UserId);
     }
 }

@@ -150,4 +150,16 @@ public class QuoteRepository(ApplicationDbContext dbContext) : IQuoteRepository
             .Distinct()
             .ToListAsync();
     }
+
+    public async Task<IList<Guid>> GetHiddenIds(IList<string>? userRoles, bool isAdmin)
+    {
+        if (isAdmin)
+            return [];
+
+        return await dbContext.Quote
+            .Where(q => q.VisibleToRoles.Any() &&
+                        !(userRoles != null && q.VisibleToRoles.Any(r => userRoles.Contains(r.Name!))))
+            .Select(q => q.Id)
+            .ToListAsync();
+    }
 }

@@ -54,7 +54,7 @@ public class CookieAuthIntegrationTests : IntegrationTestBase
         cookie.Should().NotBeNull();
         cookie.Should().ContainEquivalentOf("httponly").And.ContainEquivalentOf("samesite=lax").And.ContainEquivalentOf("expires=");
         var expires = DateTimeOffset.Parse(cookie!.Split(';').Single(p => p.Trim().StartsWith("expires=", StringComparison.OrdinalIgnoreCase)).Split('=')[1]);
-        expires.Should().BeCloseTo(DateTimeOffset.UtcNow.AddDays(30), TimeSpan.FromHours(1));
+        expires.Should().BeCloseTo(DateTimeOffset.UtcNow.AddDays(180), TimeSpan.FromHours(1));
 
         var me = await client.GetAsync("/api/v1/applicationuser/me", CT);
         me.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -168,7 +168,7 @@ public class CookieAuthIntegrationTests : IntegrationTestBase
     [TestMethod]
     public async Task CookieRefresh_WithoutXsrfHeader_IsRejected()
     {
-        // /refresh?useCookies=true turns the cookie session into bearer tokens, so it must be protected.
+        // A cookie-authenticated POST without the token never reaches the endpoint.
         var user = await CreateUserAsync(Roles.User);
         using var client = await CookieLoginAsync(user, sendXsrfHeader: false);
 

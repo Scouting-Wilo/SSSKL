@@ -5,12 +5,16 @@ using SSSKL.Domain.Entities;
 
 namespace SSSKL.Application.Features.Reactions.Queries.GetReactions;
 
-internal sealed class GetReactionsHandler(IReactionRepository reactionRepository)
+internal sealed class GetReactionsHandler(IReactionRepository reactionRepository, ReactionAccess reactionAccess)
     : IRequestHandler<GetReactionsQuery, IReadOnlyList<ReactionDto>>
 {
     public async Task<IReadOnlyList<ReactionDto>> Handle(GetReactionsQuery request, CancellationToken cancellationToken)
     {
         var targetType = ReactionMappings.ParseTargetType(request.TargetType);
+
+        // Comments under a restricted event or quote look like there are none, as the thing itself answers 404
+        if (!await reactionAccess.CanSee(request.TargetId, targetType, request.UserId))
+            return [];
 
         var topLevelReactions = await reactionRepository.GetByTargets(targetType, [request.TargetId]);
         var topLevelDtos = topLevelReactions.Select(r => r.ToDto()).ToList();

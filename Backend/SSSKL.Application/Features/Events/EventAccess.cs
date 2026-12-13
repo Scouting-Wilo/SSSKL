@@ -23,6 +23,25 @@ internal static class EventAccess
         return (userRoles, userRoles.Contains(Roles.Admin));
     }
 
+    /// <summary>
+    /// Whether someone with these roles may see the event: events without required roles are open to everyone
+    /// (signed out too), the others only to admins and members with one of the roles.
+    /// </summary>
+    public static bool CanSee(Event e, IList<string>? userRoles, bool isAdmin) =>
+        e.RequiredRoles.Count == 0 || isAdmin ||
+        (userRoles != null && e.RequiredRoles.Any(r => userRoles.Contains(r.Name!)));
+
+    /// <summary>The event, or <see cref="NotFoundException"/> when it doesn't exist or the user may not see it.</summary>
+    public static async Task<Event> GetVisible(this IEventRepository eventRepository, IUserRoleProvider roleProvider, Guid id, string? userId)
+    {
+        var e = await eventRepository.GetExisting(id);
+        if (e.RequiredRoles.Count == 0)
+            return e;
+
+        var (userRoles, isAdmin) = await GetUserAccess(roleProvider, userId);
+        return CanSee(e, userRoles, isAdmin) ? e : throw new NotFoundException("Event not found");
+    }
+
     /// <summary>Editing (details, image, organisers): any organiser or an admin.</summary>
     public static void EnsureCanManage(Event e, string userId, bool isAdmin, string action)
     {

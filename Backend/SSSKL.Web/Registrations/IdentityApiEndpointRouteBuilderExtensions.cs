@@ -46,6 +46,9 @@ public static class IdentityApiEndpointRouteBuilderExtensions
     /// Call <see cref="EndpointRouteBuilderExtensions.MapGroup(IEndpointRouteBuilder, string)"/> to add a prefix to all the endpoints.
     /// </param>
     /// <returns>An <see cref="IEndpointConventionBuilder"/> to further customize the added endpoints.</returns>
+    /// <summary>Validation error key when a change needs the password or an authenticator code.</summary>
+    public const string ReauthenticationRequiredCode = "ReauthenticationRequired";
+
     public static IEndpointConventionBuilder MapSssklIdentityApi(this IEndpointRouteBuilder endpoints)
     {
         ArgumentNullException.ThrowIfNull(endpoints);
@@ -155,24 +158,14 @@ public static class IdentityApiEndpointRouteBuilderExtensions
         });
 
         routeGroup.MapPost("/refresh", async Task<Results<Ok<AccessTokenResponse>, UnauthorizedHttpResult, SignInHttpResult, ChallengeHttpResult>>
-            ([FromBody] SssklRefreshRequest refreshRequest, [FromQuery] bool? useCookies, [FromServices] IServiceProvider sp, HttpContext context) =>
+            ([FromBody] SssklRefreshRequest refreshRequest, [FromServices] IServiceProvider sp) =>
         {
             var signInManager = sp.GetRequiredService<SignInManager<ApplicationUser>>();
-            var userManager = signInManager.UserManager;
 
+            // Only a refresh token can be refreshed. The website's cookie is never swapped for bearer tokens: that
+            // would let a script in the page mint a long-lived token the HttpOnly cookie is there to prevent.
             if (string.IsNullOrEmpty(refreshRequest.RefreshToken))
             {
-                // If no token is provided, we must be using cookies and the user must be authenticated.
-                if (useCookies == true && context.User.Identity?.IsAuthenticated == true)
-                {
-                    var user = await userManager.GetUserAsync(context.User);
-                    if (user != null)
-                    {
-                        var newPrincipal = await signInManager.CreateUserPrincipalAsync(user);
-                        // Return bearer token even when using cookies, as expected by the test.
-                        return TypedResults.SignIn(newPrincipal, authenticationScheme: IdentityConstants.BearerScheme);
-                    }
-                }
                 return TypedResults.Challenge();
             }
 
@@ -182,7 +175,9 @@ public static class IdentityApiEndpointRouteBuilderExtensions
             // Reject the /refresh attempt with a 401 if the token expired or the security stamp validation fails
             if (refreshTicket?.Properties?.ExpiresUtc is not { } expiresUtc ||
                 timeProvider.GetUtcNow() >= expiresUtc ||
-                await signInManager.ValidateSecurityStampAsync(refreshTicket.Principal) is not ApplicationUser u)
+                await signInManager.ValidateSecurityStampAsync(refreshTicket.Principal) is not ApplicationUser u ||
+                !await signInManager.CanSignInAsync(u) ||
+                (signInManager.UserManager.SupportsUserLockout && await signInManager.UserManager.IsLockedOutAsync(u)))
             {
                 return TypedResults.Challenge();
             }
@@ -254,15 +249,10 @@ public static class IdentityApiEndpointRouteBuilderExtensions
             }
             else
             {
-                // As with Identity UI, email and user name are one and the same. So when we update the email,
-                // we need to update the user name.
+                // SSSKL's user names are chosen at registration and shown to other members, so the user name stays:
+                // copying the address into it (as Identity UI does) would publish the address.
                 var previousEmail = user.Email;
                 result = await userManager.ChangeEmailAsync(user, changedEmail, code);
-
-                if (result.Succeeded)
-                {
-                    result = await userManager.SetUserNameAsync(user, changedEmail);
-                }
 
                 if (result.Succeeded && !string.Equals(previousEmail, changedEmail, StringComparison.OrdinalIgnoreCase))
                 {
@@ -360,7 +350,7 @@ public static class IdentityApiEndpointRouteBuilderExtensions
         var accountGroup = routeGroup.MapGroup("/manage").RequireAuthorization();
 
         accountGroup.MapPost("/2fa", async Task<Results<Ok<TwoFactorResponse>, ValidationProblem, NotFound>>
-            (ClaimsPrincipal claimsPrincipal, [FromBody] TwoFactorRequest tfaRequest, [FromServices] IServiceProvider sp) =>
+            (ClaimsPrincipal claimsPrincipal, [FromBody] SssklTwoFactorRequest tfaRequest, [FromServices] IServiceProvider sp) =>
         {
             var signInManager = sp.GetRequiredService<SignInManager<ApplicationUser>>();
             var userManager = signInManager.UserManager;
@@ -370,6 +360,15 @@ public static class IdentityApiEndpointRouteBuilderExtensions
             }
 
             var wasEnabled = await userManager.GetTwoFactorEnabledAsync(user);
+
+            // Turning 2FA off, or replacing its key or recovery codes, needs proof beyond the session: a code from the
+            // authenticator or the password. Otherwise a stolen session or token could quietly remove the second factor.
+            var weakens = tfaRequest.Enable == false || tfaRequest.ResetSharedKey || tfaRequest.ResetRecoveryCodes;
+            if (wasEnabled && weakens && !await ConfirmsIdentityAsync(signInManager, user, tfaRequest.Password, tfaRequest.TwoFactorCode))
+            {
+                return CreateValidationProblem(ReauthenticationRequiredCode,
+                    "Enter a code from your authenticator app or your password to change two-factor authentication.");
+            }
 
             if (tfaRequest.Enable == true)
             {
@@ -477,6 +476,18 @@ public static class IdentityApiEndpointRouteBuilderExtensions
                 return CreateValidationProblem(IdentityResult.Failed(userManager.ErrorDescriber.InvalidEmail(infoRequest.NewEmail)));
             }
 
+            var changesEmail = !string.IsNullOrEmpty(infoRequest.NewEmail) && infoRequest.NewEmail != await userManager.GetEmailAsync(user);
+            if (changesEmail && await userManager.HasPasswordAsync(user))
+            {
+                // A new address can reset the password, so changing it needs the current password, not just a session.
+                var signInManager = sp.GetRequiredService<SignInManager<ApplicationUser>>();
+                if (!await ConfirmsIdentityAsync(signInManager, user, infoRequest.OldPassword, twoFactorCode: null))
+                {
+                    return CreateValidationProblem(ReauthenticationRequiredCode,
+                        "Enter your current password to change your email address.");
+                }
+            }
+
             if (!string.IsNullOrEmpty(infoRequest.NewPassword))
             {
                 if (string.IsNullOrEmpty(infoRequest.OldPassword))
@@ -506,6 +517,20 @@ public static class IdentityApiEndpointRouteBuilderExtensions
 
             return TypedResults.Ok(await CreateInfoResponseAsync(user, userManager));
         });
+
+        // True when the password is right (wrong ones count towards lockout) or the code is a valid authenticator code.
+        static async Task<bool> ConfirmsIdentityAsync(SignInManager<ApplicationUser> signInManager, ApplicationUser user, string? password, string? twoFactorCode)
+        {
+            var userManager = signInManager.UserManager;
+            if (!string.IsNullOrEmpty(twoFactorCode) &&
+                await userManager.VerifyTwoFactorTokenAsync(user, userManager.Options.Tokens.AuthenticatorTokenProvider, twoFactorCode))
+            {
+                return true;
+            }
+
+            return !string.IsNullOrEmpty(password) &&
+                   (await signInManager.CheckPasswordSignInAsync(user, password, lockoutOnFailure: true)).Succeeded;
+        }
 
         async Task SendConfirmationEmailAsync(ApplicationUser user, UserManager<ApplicationUser> userManager, HttpContext context, string email, bool isChange = false)
         {
@@ -796,6 +821,20 @@ public static class IdentityApiEndpointRouteBuilderExtensions
     }
 }
 
+
+/// <summary>
+/// Identity's <see cref="TwoFactorRequest"/> plus <see cref="Password"/>: turning 2FA off or resetting its key or
+/// recovery codes needs <c>TwoFactorCode</c> (from the authenticator) or the password.
+/// </summary>
+public sealed class SssklTwoFactorRequest
+{
+    public bool? Enable { get; init; }
+    public string? TwoFactorCode { get; init; }
+    public bool ResetSharedKey { get; init; }
+    public bool ResetRecoveryCodes { get; init; }
+    public bool ForgetMachine { get; init; }
+    public string? Password { get; init; }
+}
 
 public sealed class SssklRefreshRequest
 {

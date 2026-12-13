@@ -90,7 +90,7 @@ public class CalendarTests
     public async Task GetEventCalendar_UnknownEvent_ThrowsNotFound()
     {
         var events = Substitute.For<IEventRepository>();
-        var sut = new GetEventCalendarHandler(events, _time);
+        var sut = new GetEventCalendarHandler(events, Substitute.For<IUserRoleProvider>(), _time);
 
         await sut.Invoking(s => s.Handle(new GetEventCalendarQuery(Guid.NewGuid(), null), CancellationToken.None))
             .Should().ThrowAsync<NotFoundException>();
@@ -102,7 +102,7 @@ public class CalendarTests
         var e = NewEvent();
         var events = Substitute.For<IEventRepository>();
         events.GetById(e.Id).Returns(e);
-        var sut = new GetEventCalendarHandler(events, _time);
+        var sut = new GetEventCalendarHandler(events, Substitute.For<IUserRoleProvider>(), _time);
 
         var ics = await sut.Handle(new GetEventCalendarQuery(e.Id, "https://x"), CancellationToken.None);
 

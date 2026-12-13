@@ -67,7 +67,7 @@ public class EventsController(ISender sender, ILogger<EventsController> logger, 
     [HttpGet("{id:guid}/calendar")]
     public async Task<IActionResult> GetCalendar(Guid id)
     {
-        var ics = await sender.Send(new GetEventCalendarQuery(id, WebsiteUrl()));
+        var ics = await sender.Send(new GetEventCalendarQuery(id, WebsiteUrl(), User.FindFirstValue(ClaimTypes.NameIdentifier)));
         return File(Encoding.UTF8.GetBytes(ics), IcsCalendar.ContentType, $"evenement-{id}.ics");
     }
 

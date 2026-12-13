@@ -19,11 +19,20 @@ public sealed class AdminSecondFactor(UserManager<ApplicationUser> userManager, 
 {
     public const string ProblemCode = "admin_second_factor_required";
 
+    /// <summary>
+    /// Claim <see cref="AdminSecondFactorFilter"/> adds, in place of the Admin role, to an admin without a second
+    /// factor on endpoints that check for admins inside (deleting anyone's order, editing anyone's event, ...).
+    /// </summary>
+    public const string RestrictedClaimType = "ssskl:admin_without_second_factor";
+
     public bool Enabled => configuration.GetValue("Security:RequireAdminSecondFactor", !environment.IsTestLike());
 
     /// <summary>True for an admin without 2FA or a passkey, while the rule is on.</summary>
     public async Task<bool> IsMissingAsync(ClaimsPrincipal principal)
     {
+        if (principal.HasClaim(RestrictedClaimType, "true"))
+            return true;
+
         if (!Enabled || !principal.IsInRole(Roles.Admin))
             return false;
 
@@ -39,7 +48,10 @@ public sealed class AdminSecondFactor(UserManager<ApplicationUser> userManager, 
 
 /// <summary>
 /// Refuses admin endpoints to admins that have no second factor. Member endpoints (their roles include User) and
-/// an endpoint that also allows another role the user has (e.g. <c>Admin,Kiosk</c> for a kiosk admin) stay open.
+/// an endpoint that also allows another role the user has (e.g. <c>Admin,Kiosk</c> for a kiosk admin) stay open,
+/// but there the admin acts as a member: the Admin role is taken out of the request's principal (and out of
+/// <see cref="SSSKL.Application.Shared.IUserRoleProvider"/> for this user), so checks like
+/// <c>User.IsInRole("Admin")</c> in a controller don't hand out admin powers without the second factor.
 /// </summary>
 public sealed class AdminSecondFactorFilter(AdminSecondFactor secondFactor) : IAsyncAuthorizationFilter
 {
@@ -61,8 +73,14 @@ public sealed class AdminSecondFactorFilter(AdminSecondFactor secondFactor) : IA
             roles.Contains(Roles.Admin, StringComparer.OrdinalIgnoreCase) &&
             !roles.Contains(Roles.User, StringComparer.OrdinalIgnoreCase) &&
             !roles.Any(r => !string.Equals(r, Roles.Admin, StringComparison.OrdinalIgnoreCase) && user.IsInRole(r)));
-        if (!needsAdmin || !await secondFactor.IsMissingAsync(user))
+        if (!user.IsInRole(Roles.Admin) || !await secondFactor.IsMissingAsync(user))
             return;
+
+        if (!needsAdmin)
+        {
+            context.HttpContext.User = WithoutAdminRole(user);
+            return;
+        }
 
         var problem = new ProblemDetails
         {
@@ -73,5 +91,20 @@ public sealed class AdminSecondFactorFilter(AdminSecondFactor secondFactor) : IA
         };
         problem.Extensions["code"] = AdminSecondFactor.ProblemCode;
         context.Result = new ObjectResult(problem) { StatusCode = StatusCodes.Status403Forbidden };
+    }
+
+    private static ClaimsPrincipal WithoutAdminRole(ClaimsPrincipal user)
+    {
+        var principal = new ClaimsPrincipal();
+        foreach (var identity in user.Identities)
+        {
+            var claims = identity.Claims.Where(c =>
+                !(c.Type == identity.RoleClaimType && string.Equals(c.Value, Roles.Admin, StringComparison.OrdinalIgnoreCase)));
+            var copy = new ClaimsIdentity(claims, identity.AuthenticationType, identity.NameClaimType, identity.RoleClaimType);
+            if (identity.IsAuthenticated && principal.Identities.All(i => !i.IsAuthenticated))
+                copy.AddClaim(new Claim(AdminSecondFactor.RestrictedClaimType, "true"));
+            principal.AddIdentity(copy);
+        }
+        return principal;
     }
 }

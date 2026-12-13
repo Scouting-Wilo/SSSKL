@@ -1,3 +1,4 @@
+using System.Net;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using System.Collections.Generic;
@@ -18,7 +19,7 @@ namespace SSSKL.Web.Test.Integration
         private const string TestPassword = "P@ssw0rd!";
 
         [TestMethod]
-        public async Task Login_WithCookies_Then_Refresh_Uses_HttpOnly_Cookies()
+        public async Task Login_WithCookies_Then_RefreshWithoutToken_IsRefused()
         {
             await using var factory = new SssklWebApplicationFactory().WithServices(services =>
             {
@@ -94,30 +95,13 @@ namespace SSSKL.Web.Test.Integration
             var xsrf = meResponse.Headers.GetValues("Set-Cookie").Single(c => c.StartsWith("XSRF-TOKEN=", System.StringComparison.Ordinal));
             client.DefaultRequestHeaders.Add("X-XSRF-TOKEN", System.Uri.UnescapeDataString(xsrf["XSRF-TOKEN=".Length..].Split(';')[0]));
 
-            // Call refresh endpoint using the same client so cookies are sent automatically
+            // The cookie can't be swapped for bearer tokens: /refresh only takes a refresh token
             using var refreshContent = new StringContent("{}", Encoding.UTF8, "application/json");
             var refreshResponse = await client.PostAsync("/api/v1/identity/refresh?useCookies=true", refreshContent, TestContext.CancellationToken);
             var refreshBody = await refreshResponse.Content.ReadAsStringAsync(TestContext.CancellationToken);
-            Console.WriteLine("[Test] Refresh response status: " + (int)refreshResponse.StatusCode + " body: " + refreshBody);
-            if (!refreshResponse.IsSuccessStatusCode)
-            {
-                Assert.Fail($"Refresh failed: {(int)refreshResponse.StatusCode} {refreshResponse.ReasonPhrase}. Body: {refreshBody}");
-            }
-
-            var json = await refreshResponse.Content.ReadAsStringAsync(TestContext.CancellationToken);
-            Assert.IsFalse(string.IsNullOrWhiteSpace(json), "Refresh response body was empty.");
-
-            using var doc = JsonDocument.Parse(json);
-            // Expect the refresh to return an accessToken in JSON when using cookies
-            Assert.IsTrue(doc.RootElement.TryGetProperty("accessToken", out var tokenProp) && !string.IsNullOrWhiteSpace(tokenProp.GetString()), "Refresh response did not contain an accessToken.");
-
-            // Optionally, the refresh call may also set cookies again (rotated refresh token). Ensure at least one Set-Cookie or that cookies are still present in the handler's cookie container.
-            // Check headers for Set-Cookie (may or may not be present depending on implementation)
-            if (refreshResponse.Headers.Contains("Set-Cookie"))
-            {
-                var refreshSet = refreshResponse.Headers.GetValues("Set-Cookie").ToList();
-                Assert.IsNotEmpty(refreshSet, "Refresh returned empty Set-Cookie headers.");
-            }
+            Assert.AreEqual(HttpStatusCode.Unauthorized, refreshResponse.StatusCode, refreshBody);
+            Assert.DoesNotContain("accessToken", refreshBody);
+            Assert.DoesNotContain("refreshToken", refreshBody);
         }
     }
 }
