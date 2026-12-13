@@ -10,6 +10,11 @@ public class OrderInitializeProductDto
     public decimal Price { get; set; }
     /// <summary>False: the stock isn't tracked and <see cref="Stock"/> means nothing.</summary>
     public bool TrackStock { get; set; } = true;
+    /// <summary>The POS group (one of <see cref="OrderInitializeDto.Categories"/>); null: no category.</summary>
+    public Guid? CategoryId { get; set; }
+    public string? CategoryName { get; set; }
+    /// <summary>The picture (a square JPEG); null: none.</summary>
+    public string? ImageUrl { get; set; }
 }
 
 public class OrderInitializeUserDto
@@ -32,4 +37,6 @@ public class OrderInitializeDto
     /// The signed-in user's most ordered products among <see cref="Products"/>, most ordered first. Clients show these first.
     /// </summary>
     public IList<Guid> FrequentProductIds { get; set; } = new List<Guid>();
+    /// <summary>The product categories in POS order. Clients group <see cref="Products"/> by these.</summary>
+    public IList<ProductCategoryDto> Categories { get; set; } = new List<ProductCategoryDto>();
 }

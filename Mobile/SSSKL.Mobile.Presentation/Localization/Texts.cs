@@ -235,7 +235,7 @@ public static class Texts
     // Over SSSKL
     public static string ViewOnGitHub => "Bekijk op GitHub";
     public static string DeleteAccountInfo =>
-        "Wil je jouw account verwijderen? Ga naar Instellingen, open Persoonlijke gegevens en bevestig dat je jouw account wilt verwijderen. Kun je niet meer inloggen? Stuur dan een mail naar";
+        "Wil je jouw account verwijderen? Zorg dat je saldo op € 0,00 staat, ga naar Instellingen, open Persoonlijke gegevens en bevestig dat je jouw account wilt verwijderen. Je naam, e-mailadres en inloggegevens worden dan verwijderd; je bestellingen blijven zonder naam bewaard voor de boekhouding. Kun je niet meer inloggen? Stuur dan een mail naar";
     public static string ContactEmail => "me@ricardotill.nl";
 
     public static string Error => "Fout";
@@ -261,6 +261,12 @@ public static class Texts
     public static string OrderUndone => "Bestelling ongedaan gemaakt";
     public static string UndoFailed => "Ongedaan maken is mislukt. Je kunt de bestelling nog verwijderen bij Mijn bestellingen.";
     public static string FrequentlyOrdered => "vaak besteld";
+    public static string PosCategoryAll => "Alles";
+    public static string PosCategoryOther => "Overig";
+    /// <summary>For screen readers: how many products of a Kassa category chip are selected.</summary>
+    public static string CategorySelectedCount(int count) => $"{count} gekozen";
+    /// <summary>For screen readers: the Kassa category chip that is on.</summary>
+    public static string CategoryActive => "geselecteerd";
     /// <summary>Kassa's confirmation, e.g. "2× Bier, Cola · € 5,00".</summary>
     public static string OrderPlacedDetail(string products, int amount, string total) => $"{amount}× {products} · {total}";
     public static string NewSaldo(string saldo) => $"Je saldo is nu {saldo}";
@@ -296,6 +302,11 @@ public static class Texts
     public static string QueuedFor(string people, string time) => $"voor {people} · {time}";
     /// <summary>Kassa shows the data it loaded last, e.g. "Offline: laatst bijgewerkt 14:32".</summary>
     public static string OfflineSince(string time) => $"Offline: laatst bijgewerkt {time}";
+    public static string ReadOnlyCannotOrder => "Dit account kan geen bestellingen plaatsen.";
+    public static string MembershipPendingTitle => "Je account wacht op goedkeuring";
+    public static string MembershipPendingMessage =>
+        "Bedankt voor je registratie! Een beheerder moet je account nog goedkeuren. Daarna kun je bestellen en zie je de leden, evenementen en quotes.";
+    public static string MembershipPendingCheck => "Opnieuw controleren";
     /// <summary>On the kiosk screensaver (the live display): a tap goes back to Kassa.</summary>
     public static string KioskTapToOrder => "Tik om te bestellen";
     public static string OutOfStock => "Op";

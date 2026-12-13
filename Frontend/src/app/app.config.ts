@@ -16,6 +16,7 @@ import { MessageService, ConfirmationService } from 'primeng/api';
 import { provideHttpClient, withFetch, withInterceptors, withXsrfConfiguration } from '@angular/common/http';
 import { authInterceptor } from './core/auth/auth.interceptor';
 import { apiBaseInterceptor } from './core/interceptors/api-base.interceptor';
+import { membershipProblemInterceptor } from './core/interceptors/membership-problem.interceptor';
 import { environment } from '../environments/environment';
 import { PwaZoomLockService } from './core/services/pwa-zoom-lock.service';
 import { isEmbedded } from './core/services/embedded.service';
@@ -56,7 +57,7 @@ export const appConfig: ApplicationConfig = {
     provideRouter(routes),
     provideHttpClient(
       withFetch(),
-      withInterceptors([apiBaseInterceptor, authInterceptor]),
+      withInterceptors([apiBaseInterceptor, authInterceptor, membershipProblemInterceptor]),
       withXsrfConfiguration({
         cookieName: 'XSRF-TOKEN',
         headerName: 'X-XSRF-TOKEN'

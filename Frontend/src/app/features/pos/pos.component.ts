@@ -9,7 +9,7 @@ import { timeout } from 'rxjs';
 import { SkeletonModule } from 'primeng/skeleton';
 import { OrderService } from '../orders/services/order.service';
 import { ApplicationUserDto } from '../../core/models/application-user.model';
-import { ProductDto } from '../../core/models/product.model';
+import { ProductCategoryDto, ProductDto } from '../../core/models/product.model';
 import { OrderInitializeDto, OrderPlacedDto } from '../../core/models/order.model';
 import { AuthService } from '../../core/auth/auth.service';
 import { LanguageService } from '../../core/services/language.service';
@@ -43,6 +43,31 @@ export function frequentFirst(products: ProductDto[], frequentIds: string[]): Pr
   const rank = new Map(frequentIds.map((id, i) => [id, i]));
   const frequent = products.filter(p => rank.has(p.id)).sort((a, b) => rank.get(a.id)! - rank.get(b.id)!);
   return [...frequent, ...products.filter(p => !rank.has(p.id))];
+}
+
+/** The category chip that shows every product. */
+export const ALL_PRODUCTS = 'all';
+/** The category chip for products without a category ("Overig"). */
+export const UNCATEGORIZED = 'none';
+
+/** Products in category order (the admin's order), products without a category last; stable within a category. */
+export function orderByCategory(products: ProductDto[], categories: ProductCategoryDto[]): ProductDto[] {
+  const position = new Map(categories.map((c, i) => [c.id, i]));
+  const rank = (p: ProductDto) => (p.categoryId != null && position.has(p.categoryId) ? position.get(p.categoryId)! : categories.length);
+  return products
+    .map((product, index) => ({ product, index }))
+    .sort((a, b) => rank(a.product) - rank(b.product) || a.index - b.index)
+    .map(x => x.product);
+}
+
+/** The category of a product as the POS chips see it. */
+export function categoryKey(product: ProductDto, categories: ProductCategoryDto[]): string {
+  return product.categoryId != null && categories.some(c => c.id === product.categoryId) ? product.categoryId : UNCATEGORIZED;
+}
+
+export interface CategoryChip {
+  key: string;
+  name: string;
 }
 
 interface PosUser extends ApplicationUserDto {
@@ -86,12 +111,33 @@ function initialsOf(name: string): string {
               <span class="section-meta">{{ ls.translate('selected_count', { count: selectedProducts().length }) }}</span>
             }
           </div>
+          @if (categoryChips().length > 1) {
+            <div class="chip-bar" role="group" [attr.aria-label]="ls.t().pos_categories">
+              <button type="button" class="category-chip"
+                [attr.aria-pressed]="activeCategory() === allProducts"
+                (click)="selectCategory(allProducts)">{{ ls.t().pos_category_all }}</button>
+              @for (chip of categoryChips(); track chip.key) {
+                <button type="button" class="category-chip"
+                  [attr.aria-pressed]="activeCategory() === chip.key"
+                  (click)="selectCategory(chip.key)">
+                  {{ chip.name }}
+                  @if (selectedCountByCategory().get(chip.key); as count) {
+                    <span class="chip-count">{{ count }}</span>
+                  }
+                </button>
+              }
+            </div>
+          }
           <div class="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-1 gap-2.5">
-            @for (product of products(); track product.id) {
-              <label class="tile product-tile">
+            @for (product of visibleProducts(); track product.id) {
+              <label class="tile product-tile" [class.has-image]="!!product.imageUrl">
                 <input type="checkbox" class="sr-only"
                   [checked]="selectedProductIds().has(product.id)"
                   (change)="toggleProduct(product.id)" />
+                @if (product.imageUrl) {
+                  <img class="product-img" [src]="product.imageUrl | resolveApiUrl" [alt]="product.name"
+                    width="48" height="48" loading="lazy" decoding="async" />
+                }
                 <span class="font-semibold leading-snug break-words hyphens-auto" lang="nl">{{ product.name }}</span>
                 @if (frequentIds().has(product.id)) {
                   <span class="frequent-badge" [attr.title]="ls.t().frequently_ordered">
@@ -233,7 +279,9 @@ function initialsOf(name: string): string {
             </div>
           }
 
-          @if (isGuest()) {
+          @if (isReadOnly()) {
+            <p class="mt-2 text-sm text-center text-surface-600 dark:text-surface-300">{{ ls.t().read_only_cannot_order }}</p>
+          } @else if (isGuest()) {
             <p class="mt-2 text-sm text-center text-surface-600 dark:text-surface-300">{{ ls.t().guest_cannot_order }}</p>
           }
         </section>
@@ -342,6 +390,32 @@ function initialsOf(name: string): string {
       min-height: 4.5rem; padding: .75rem .875rem;
     }
     .product-tile:has(:checked) > span:first-of-type { padding-right: 1rem; }
+    /* Fixed size, so the tiles don't jump while pictures load */
+    .product-img {
+      width: 3rem; height: 3rem; flex: none; border-radius: .625rem; object-fit: cover;
+      background: var(--pos-muted-bg);
+    }
+
+    /* Category chips: one scrollable row, so the tiles below never move when it wraps */
+    .chip-bar {
+      display: flex; gap: .5rem; overflow-x: auto; margin: 0 -.25rem .75rem; padding: .25rem;
+      scrollbar-width: none; -webkit-overflow-scrolling: touch;
+    }
+    .chip-bar::-webkit-scrollbar { display: none; }
+    .category-chip {
+      display: inline-flex; align-items: center; gap: .375rem; flex: none;
+      min-height: 2.75rem; padding: 0 1rem; border-radius: 9999px; font-weight: 600; white-space: nowrap;
+      background: var(--pos-muted-bg); color: inherit; transition: background-color .15s, color .15s;
+    }
+    .category-chip[aria-pressed='true'] {
+      background: var(--pos-chip-on-bg); color: var(--pos-chip-on-fg); box-shadow: inset 0 0 0 2px var(--pos-accent);
+    }
+    .category-chip:focus-visible { outline: 2px solid var(--pos-accent); outline-offset: 2px; }
+    .chip-count {
+      display: grid; place-items: center; min-width: 1.375rem; height: 1.375rem; padding: 0 .375rem;
+      border-radius: 9999px; font-size: .75rem; font-variant-numeric: tabular-nums;
+      background: var(--p-primary-500); color: #fff;
+    }
     .frequent-badge { position: absolute; left: .5rem; top: .375rem; font-size: .625rem; color: var(--pos-accent-text); }
     .product-tile:has(.frequent-badge) { padding-top: 1.25rem; }
     .undo-bar {
@@ -519,6 +593,10 @@ export default class PosComponent implements OnInit, OnDestroy {
   private undoTimer: ReturnType<typeof setTimeout> | undefined;
 
   readonly products = signal<ProductDto[]>([]);
+  readonly categories = signal<ProductCategoryDto[]>([]);
+  readonly allProducts = ALL_PRODUCTS;
+  /** The category chip that is on; "all" shows every product. */
+  private readonly selectedCategory = signal<string>(ALL_PRODUCTS);
   /** The signed-in user's most ordered products; they come first and get a star. */
   readonly frequentIds = signal<ReadonlySet<string>>(new Set());
   readonly users = signal<ApplicationUserDto[]>([]);
@@ -531,6 +609,8 @@ export default class PosComponent implements OnInit, OnDestroy {
 
   private readonly currentUser = computed(() => this.authService.currentUser());
   readonly isGuest = computed(() => this.currentUser()?.roles?.includes('Guest') ?? false);
+  /** A review account (Reviewer role only): the API refuses its orders. */
+  readonly isReadOnly = computed(() => this.currentUser()?.readOnly === true);
   /**
    * A shared kiosk account on a tablet at the bar: the POS clears itself for the next person and shows the
    * live display when nobody uses it. Not inside the mobile app, which has its own POS.
@@ -540,6 +620,47 @@ export default class PosComponent implements OnInit, OnDestroy {
   private kioskScreensaverTimer: ReturnType<typeof setTimeout> | undefined;
 
   readonly selectedProductIds = computed(() => new Set(this.selectedProducts()));
+
+  /** The categories that have products, in the admin's order, and "Overig" for products without one. */
+  readonly categoryChips = computed<CategoryChip[]>(() => {
+    const categories = this.categories();
+    const used = new Set(this.products().map(p => categoryKey(p, categories)));
+    const chips: CategoryChip[] = categories.filter(c => used.has(c.id)).map(c => ({ key: c.id, name: c.name }));
+    if (chips.length > 0 && used.has(UNCATEGORIZED)) {
+      chips.push({ key: UNCATEGORIZED, name: this.ls.t().pos_category_other });
+    }
+    return chips;
+  });
+
+  /** The chip that is on; back to "all" when its category no longer has products. */
+  readonly activeCategory = computed(() => {
+    const selected = this.selectedCategory();
+    return this.categoryChips().length > 1 && this.categoryChips().some(c => c.key === selected) ? selected : ALL_PRODUCTS;
+  });
+
+  /** The products of the active chip, in the order of products() (frequent first). */
+  readonly visibleProducts = computed(() => {
+    const active = this.activeCategory();
+    if (active === ALL_PRODUCTS) {
+      return this.products();
+    }
+    const categories = this.categories();
+    return this.products().filter(p => categoryKey(p, categories) === active);
+  });
+
+  /** How many selected products each chip holds, so a selection in another category stays visible. */
+  readonly selectedCountByCategory = computed(() => {
+    const categories = this.categories();
+    const selected = this.selectedProductIds();
+    const counts = new Map<string, number>();
+    for (const product of this.products()) {
+      if (selected.has(product.id)) {
+        const key = categoryKey(product, categories);
+        counts.set(key, (counts.get(key) ?? 0) + 1);
+      }
+    }
+    return counts;
+  });
   readonly selectedUserIds = computed(() => new Set(this.selectedUsers()));
 
   /** The logged-in user comes first: on a phone you mostly order for yourself. */
@@ -599,7 +720,7 @@ export default class PosComponent implements OnInit, OnDestroy {
   });
 
   readonly canSubmit = computed(() =>
-    !this.isSubmitting() && !this.isGuest() && this.summary() !== null);
+    !this.isSubmitting() && !this.isGuest() && !this.isReadOnly() && this.summary() !== null);
 
   constructor() {
     // On phones the pay section is a fixed bottom sheet. Publish its height so the global
@@ -662,6 +783,7 @@ export default class PosComponent implements OnInit, OnDestroy {
     this.amount.set(MIN_AMOUNT);
     this.split.set(false);
     this.userQuery.set('');
+    this.selectedCategory.set(ALL_PRODUCTS);
     (this.document.activeElement as HTMLElement | null)?.blur?.();
     // The main layout scrolls its content area, not the window.
     const scroller = this.host.nativeElement.closest<HTMLElement>('.content-area');
@@ -714,8 +836,10 @@ export default class PosComponent implements OnInit, OnDestroy {
 
   private applyData(data: OrderInitializeDto) {
     const frequent = data.frequentProductIds ?? [];
+    const categories = [...(data.categories ?? [])].sort((a, b) => a.sortOrder - b.sortOrder);
     this.frequentIds.set(new Set(frequent));
-    this.products.set(frequentFirst(data.products ?? [], frequent));
+    this.categories.set(categories);
+    this.products.set(frequentFirst(orderByCategory(data.products ?? [], categories), frequent));
     this.users.set(data.users || []);
     this.resetSelection();
     this.isLoading.set(false);
@@ -726,6 +850,10 @@ export default class PosComponent implements OnInit, OnDestroy {
     if (this.offlineSince()) {
       this.loadData();
     }
+  }
+
+  selectCategory(key: string) {
+    this.selectedCategory.set(key);
   }
 
   toggleProduct(id: string) {

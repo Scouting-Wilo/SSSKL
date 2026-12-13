@@ -51,13 +51,20 @@ if (builder.Environment.IsDevelopment())
 // Admin endpoints need an admin with 2FA or a passkey (Registrations/AdminSecondFactor).
 builder.Services.AddScoped<AdminSecondFactor>();
 builder.Services.AddScoped<AdminSecondFactorFilter>();
-builder.Services.AddControllers(options => options.Filters.AddService<AdminSecondFactorFilter>());
+// Accounts waiting for approval only reach [GuestAccess] endpoints; review accounts are read-only (Registrations/MembershipFilter).
+builder.Services.AddScoped<IMembershipRoles, IdentityMembershipRoles>();
+builder.Services.AddScoped<MembershipFilter>();
+builder.Services.AddControllers(options =>
+{
+    options.Filters.AddService<MembershipFilter>();
+    options.Filters.AddService<AdminSecondFactorFilter>();
+});
 
 // Uniform RFC 7807 error responses; unhandled exceptions are mapped in GlobalExceptionHandler.
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
-// Per-IP limits on login and email-sending identity endpoints
+// Per-IP limits on login and email-sending identity endpoints, per-user limits on writes
 builder.Services.AddRateLimitingRegistrations();
 builder.Services.AddFluentValidationsRegistrations();
 
@@ -161,8 +168,9 @@ app.UseHttpsRedirection();
 app.UseCookiePolicy();
 app.UseXsrfTokenCookie(secureCookie: !allowHttpCookies);
 app.UseCors(CorsRegistrations.FrontendPolicy);
-app.UseRateLimiter();
+// After authentication, so the write limits can be per user (Registrations/RateLimitingRegistrations).
 app.UseAuthentication();
+app.UseRateLimiter();
 app.UseAuthorization();
 app.UseAntiforgery();
 

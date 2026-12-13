@@ -169,7 +169,7 @@ export class RolesComponent implements OnInit {
     name: ['', [Validators.required, Validators.minLength(2)]]
   });
 
-  protected systemRoles = ['Admin', 'User', 'Guest', 'Kiosk'];
+  protected systemRoles = ['Admin', 'User', 'Guest', 'Kiosk', 'Reviewer'];
 
   ngOnInit() {
     this.loadRoles();

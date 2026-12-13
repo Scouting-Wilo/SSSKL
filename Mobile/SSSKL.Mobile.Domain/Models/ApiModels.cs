@@ -19,6 +19,10 @@ public sealed record CurrentUser
     public IReadOnlyList<string> Roles { get; init; } = [];
     /// <summary>An admin without 2FA or a passkey: admin pages refuse them (older APIs leave it out: false).</summary>
     public bool SecondFactorRequired { get; init; }
+    /// <summary>A self-registered account an admin hasn't approved yet: the API refuses it member data (older APIs: false).</summary>
+    public bool MembershipPending { get; init; }
+    /// <summary>A review account (Reviewer role only): it can look around but not order or change anything.</summary>
+    public bool ReadOnly { get; init; }
     /// <summary>
     /// "Ontdek SSSKL" wasn't seen since it was last reset: the app opens it once by itself (older APIs leave it
     /// out: false, so it never opens by itself).
@@ -35,11 +39,20 @@ public sealed record OrderInitialize
     public IReadOnlyList<OrderUser> Users { get; init; } = [];
     /// <summary>Your most ordered products, most ordered first; empty from older APIs.</summary>
     public IReadOnlyList<Guid> FrequentProductIds { get; init; } = [];
+    /// <summary>The product categories in Kassa order (lowest <see cref="ProductCategory.SortOrder"/> first); empty from older APIs.</summary>
+    public IReadOnlyList<ProductCategory> Categories { get; init; } = [];
 }
 
 /// <summary>A product on sale in the Kassa.</summary>
 /// <param name="TrackStock">False: the stock isn't tracked (older APIs leave it out: tracked).</param>
-public sealed record OrderProduct(Guid Id, string Name, int Stock, decimal Price, bool TrackStock = true);
+/// <param name="CategoryId">The Kassa group (one of <see cref="OrderInitialize.Categories"/>); null: no category.</param>
+/// <param name="ImageUrl">The picture (a square JPEG, relative to the API); null: none.</param>
+public sealed record OrderProduct(
+    Guid Id, string Name, int Stock, decimal Price, bool TrackStock = true,
+    Guid? CategoryId = null, string? CategoryName = null, string? ImageUrl = null);
+
+/// <summary>A group of products in the Kassa (ProductCategoryDto).</summary>
+public sealed record ProductCategory(Guid Id, string Name, int SortOrder);
 
 /// <summary>The answer to <c>POST order</c> (OrderPlacedDto); older APIs send no body.</summary>
 public sealed record OrderPlaced
@@ -167,6 +180,8 @@ public sealed record TopUpItem
     public Guid Id { get; init; }
     public decimal Saldo { get; init; }
     public DateTime CreatedOn { get; init; }
+    /// <summary>Why the saldo changed (e.g. "Contributie 2027" for a charge, a negative saldo); null for plain top-ups and older APIs.</summary>
+    public string? Description { get; init; }
 }
 
 /// <summary>A member as other members see them (ApplicationUserDto): saldo list and profiles.</summary>
@@ -353,6 +368,7 @@ public static class RoleNames
     public const string User = "User";
     public const string Kiosk = "Kiosk";
     public const string Guest = "Guest";
+    public const string Reviewer = "Reviewer";
 }
 
 /// <summary><c>POST notifications/devices</c>: the app's push token. Platform is "Android" or "Ios".</summary>

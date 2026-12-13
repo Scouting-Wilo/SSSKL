@@ -240,4 +240,59 @@ describe('UsersComponent (rendered)', () => {
     vi.advanceTimersByTime(3000);
     expect(messageService.add).toHaveBeenCalledWith(expect.objectContaining({ severity: 'error' }));
   });
+
+  describe('pending and archived accounts', () => {
+    const pending = { ...user, id: 'u2', userName: 'gast', fullName: '', membershipPending: true, roles: ['Guest'] } as ApplicationUserDto;
+    const archived = { ...user, id: 'u3', userName: 'oud', archivedOn: '2026-06-01T00:00:00Z' } as ApplicationUserDto;
+
+    beforeEach(() => {
+      userService.getAdminUsers.mockReturnValue(of({ items: [user, pending, archived], totalCount: 3 }));
+      component.loadUsers();
+      fixture.detectChanges();
+    });
+
+    it('hides archived accounts until asked and filters on pending ones', () => {
+      expect(component.pendingCount()).toBe(1);
+      expect(component.visibleUsers().map((u) => u.id)).toEqual(['u1', 'u2']);
+
+      component.showArchived.set(true);
+      fixture.detectChanges();
+      expect(component.visibleUsers().map((u) => u.id)).toEqual(['u1', 'u2', 'u3']);
+      expect(fixture.nativeElement.textContent).toContain(component.ls.t().user_tag_archived);
+
+      component.onlyPending.set(true);
+      fixture.detectChanges();
+      expect(component.visibleUsers().map((u) => u.id)).toEqual(['u2']);
+      expect(fixture.nativeElement.textContent).toContain(component.ls.t().user_tag_pending);
+      expect(fixture.nativeElement.textContent).toContain(component.ls.t().approve_user);
+    });
+
+    it('approves a pending account: User replaces Guest', () => {
+      userService.getUser.mockReturnValue(of({ ...details, id: 'u2', roles: ['Guest', 'Reviewer'] }));
+
+      component.confirmApprove(pending);
+
+      expect(userService.updateUser).toHaveBeenCalledWith('u2', {
+        emailConfirmed: true,
+        phoneNumberConfirmed: false,
+        roles: ['Reviewer', 'User'],
+      });
+      expect(component.approvingUserId()).toBeNull();
+      expect(messageService.add).toHaveBeenCalledWith(expect.objectContaining({ severity: 'success' }));
+      expect(userService.getAdminUsers).toHaveBeenCalledTimes(3);
+    });
+
+    it('approves an account whose details carry no roles', () => {
+      userService.getUser.mockReturnValue(of({ ...details, id: 'u2', roles: null }));
+      component.approve({ ...pending, fullName: 'Gast Gastmans' } as ApplicationUserDto);
+      expect(userService.updateUser.mock.calls[0][1].roles).toEqual(['User']);
+    });
+
+    it('reports a failed approval', () => {
+      userService.updateUser.mockReturnValue(throwError(() => new Error('x')));
+      component.approve(pending);
+      expect(component.approvingUserId()).toBeNull();
+      expect(messageService.add).toHaveBeenCalledWith(expect.objectContaining({ severity: 'error' }));
+    });
+  });
 });

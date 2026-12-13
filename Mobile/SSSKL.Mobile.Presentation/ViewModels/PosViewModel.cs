@@ -87,7 +87,18 @@ public sealed partial class PosViewModel(
     /// <summary>The signed-in user: from the API, or from the last snapshot while offline.</summary>
     private CurrentUser? Me => currentUser.User ?? _offlineUser;
 
+    /// <summary>Every product, in category order with your frequent products first.</summary>
     public ObservableCollection<ProductItemViewModel> Products { get; } = [];
+
+    /// <summary>The products of the active category chip (all of them under "Alles"), in the order of <see cref="Products"/>.</summary>
+    public ObservableCollection<ProductItemViewModel> VisibleProducts { get; } = [];
+
+    /// <summary>"Alles", the categories that have products in the admin's order, and "Overig"; empty without categories.</summary>
+    public ObservableCollection<CategoryChipViewModel> Categories { get; } = [];
+
+    /// <summary>The chip bar shows when the products fall in more than one group.</summary>
+    [ObservableProperty]
+    public partial bool ShowCategories { get; set; }
     public ObservableCollection<UserItemViewModel> VisibleUsers { get; } = [];
 
     [ObservableProperty]
@@ -167,6 +178,22 @@ public sealed partial class PosViewModel(
 
     public bool IsGuest => Me?.IsInRole(RoleNames.Guest) ?? false;
 
+    /// <summary>A review account: it sees the POS but the API refuses its orders.</summary>
+    public bool IsReadOnly => Me?.ReadOnly ?? false;
+
+    /// <summary>Guests and review accounts can't order; the notice says why.</summary>
+    public bool CannotOrder => IsGuest || IsReadOnly;
+
+    public string CannotOrderText => IsReadOnly ? Texts.ReadOnlyCannotOrder : Texts.GuestCannotOrder;
+
+    /// <summary>
+    /// The account waits for an admin's approval: the API refuses it the POS data, so the page shows a notice
+    /// instead of loading.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanSubmit))]
+    public partial bool IsMembershipPending { get; set; }
+
     /// <summary>A shared kiosk account: nobody is preselected and the idle reset and screensaver run.</summary>
     public bool IsKiosk => Me?.IsInRole(RoleNames.Kiosk) ?? false;
 
@@ -221,7 +248,7 @@ public sealed partial class PosViewModel(
         }
     }
 
-    public bool CanSubmit => !IsLoading && !IsSubmitting && !IsGuest && Summary is not null;
+    public bool CanSubmit => !IsLoading && !IsSubmitting && !CannotOrder && !IsMembershipPending && Summary is not null;
 
     [RelayCommand]
     public async Task LoadAsync()
@@ -230,8 +257,29 @@ public sealed partial class PosViewModel(
         IsLoading = true;
         try
         {
+            // A pending account (or one not loaded yet) is checked first: the API refuses pending accounts the
+            // POS data, so they get the notice without further calls.
+            var userRefreshed = false;
+            if (currentUser.User is null || currentUser.IsMembershipPending)
+            {
+                await (currentUser.User is null ? currentUser.RefreshAsync(CancellationToken.None) : RefreshUserQuietlyAsync());
+                userRefreshed = true;
+            }
+            IsMembershipPending = currentUser.IsMembershipPending;
+            if (IsMembershipPending)
+            {
+                Products.Clear();
+                Categories.Clear();
+                ShowCategories = false;
+                ApplyCategoryFilter();
+                _allUsers = [];
+                ApplyUserFilter();
+                HasLoaded = true;
+                return;
+            }
+
             // The saldo can have changed elsewhere, so refresh a cached user too (quietly: it's still usable).
-            Task userTask = currentUser.User is null ? currentUser.RefreshAsync(CancellationToken.None) : RefreshUserQuietlyAsync();
+            Task userTask = userRefreshed ? Task.CompletedTask : RefreshUserQuietlyAsync();
             var orderTask = api.GetOrderInitializeAsync(CancellationToken.None);
             // Await both together: if one fails, the other's exception is still observed (no UnobservedTaskException).
             await Task.WhenAll(userTask, orderTask);
@@ -279,11 +327,15 @@ public sealed partial class PosViewModel(
     private void ApplyData(OrderInitialize data, DateTimeOffset loadedAt)
     {
         var me = Me?.Id;
+        var categories = data.Categories.OrderBy(c => c.SortOrder).ToList();
         Products.Clear();
-        foreach (var product in FrequentFirst(data.Products, data.FrequentProductIds))
+        foreach (var product in FrequentFirst(OrderByCategory(data.Products, categories).ToList(), data.FrequentProductIds))
         {
-            Products.Add(new ProductItemViewModel(product, data.FrequentProductIds.Contains(product.Id)));
+            Products.Add(new ProductItemViewModel(product, data.FrequentProductIds.Contains(product.Id),
+                string.IsNullOrEmpty(product.ImageUrl) ? null : endpoints.ResolveApiUrl(product.ImageUrl),
+                CategoryKeyOf(product, categories)));
         }
+        BuildCategories(categories);
 
         // You come first: on a phone you mostly order for yourself.
         _allUsers = data.Users
@@ -294,6 +346,10 @@ public sealed partial class PosViewModel(
         ApplySaldo();
         ResetSelection();
         OnPropertyChanged(nameof(IsGuest));
+        OnPropertyChanged(nameof(IsReadOnly));
+        OnPropertyChanged(nameof(CannotOrder));
+        OnPropertyChanged(nameof(CannotOrderText));
+        OnPropertyChanged(nameof(CanSubmit));
         OnPropertyChanged(nameof(IsKiosk));
         _dataLoadedAt = loadedAt;
         IsOffline = false;
@@ -343,6 +399,20 @@ public sealed partial class PosViewModel(
         DismissOrderPlaced();
         product.IsSelected = !product.IsSelected;
         SelectedProductCount = Products.Count(p => p.IsSelected);
+        UpdateCategoryCounts();
+    }
+
+    /// <summary>Shows only the products of the chip (all of them for "Alles"); the selection stays.</summary>
+    [RelayCommand]
+    private void SelectCategory(CategoryChipViewModel chip)
+    {
+        NoteActivity();
+        if (chip.IsActive)
+        {
+            return;
+        }
+        haptics.Selection();
+        SetActiveCategory(chip.Key);
     }
 
     [RelayCommand]
@@ -404,9 +474,9 @@ public sealed partial class PosViewModel(
     {
         if (!CanSubmit)
         {
-            if (IsGuest)
+            if (CannotOrder)
             {
-                await dialogs.AlertAsync(Texts.Error, Texts.GuestCannotOrder);
+                await dialogs.AlertAsync(Texts.Error, CannotOrderText);
             }
             return;
         }
@@ -498,6 +568,7 @@ public sealed partial class PosViewModel(
             product.IsSelected = false;
         }
         SelectedProductCount = 0;
+        UpdateCategoryCounts();
         Amount = MinAmount;
         Split = false;
         UserQuery = "";
@@ -762,6 +833,7 @@ public sealed partial class PosViewModel(
             CanUndo = false;
             _undoOrderIds = [];
             ClearAfterOrder();
+            SetActiveCategory(CategoryChipViewModel.AllKey);
         }
         finally
         {
@@ -783,6 +855,77 @@ public sealed partial class PosViewModel(
         var rank = frequentIds.Select((id, i) => (id, i)).ToDictionary(x => x.id, x => x.i);
         return products.Where(p => rank.ContainsKey(p.Id)).OrderBy(p => rank[p.Id])
             .Concat(products.Where(p => !rank.ContainsKey(p.Id)));
+    }
+
+    /// <summary>
+    /// Products in category order (the admin's order, <paramref name="categories"/> sorted already), products without
+    /// a known category last; the API's order within a category.
+    /// </summary>
+    public static IEnumerable<OrderProduct> OrderByCategory(IReadOnlyList<OrderProduct> products, IReadOnlyList<ProductCategory> categories)
+    {
+        var position = categories.Select((c, i) => (c.Id, i)).ToDictionary(x => x.Id, x => x.i);
+        // OrderBy is stable, so the API's order stays within a category.
+        return products.OrderBy(p => p.CategoryId is { } id && position.TryGetValue(id, out var i) ? i : categories.Count);
+    }
+
+    private static string CategoryKeyOf(OrderProduct product, IReadOnlyList<ProductCategory> categories) =>
+        product.CategoryId is { } id && categories.Any(c => c.Id == id) ? id.ToString() : CategoryChipViewModel.UncategorizedKey;
+
+    /// <summary>The chips for the categories that have products; none when everything is in one group.</summary>
+    private void BuildCategories(IReadOnlyList<ProductCategory> categories)
+    {
+        var active = Categories.FirstOrDefault(c => c.IsActive)?.Key ?? CategoryChipViewModel.AllKey;
+        var used = Products.Select(p => p.CategoryKey).ToHashSet();
+        var groups = categories.Where(c => used.Contains(c.Id.ToString()))
+            .Select(c => new CategoryChipViewModel(c.Id.ToString(), c.Name))
+            .ToList();
+        if (groups.Count > 0 && used.Contains(CategoryChipViewModel.UncategorizedKey))
+        {
+            groups.Add(new CategoryChipViewModel(CategoryChipViewModel.UncategorizedKey, Texts.PosCategoryOther));
+        }
+
+        Categories.Clear();
+        ShowCategories = groups.Count > 1;
+        if (ShowCategories)
+        {
+            Categories.Add(new CategoryChipViewModel(CategoryChipViewModel.AllKey, Texts.PosCategoryAll));
+            foreach (var chip in groups)
+            {
+                Categories.Add(chip);
+            }
+        }
+        // A refresh keeps the chip, unless its category has no products any more.
+        SetActiveCategory(Categories.Any(c => c.Key == active) ? active : CategoryChipViewModel.AllKey);
+        UpdateCategoryCounts();
+    }
+
+    private void SetActiveCategory(string key)
+    {
+        foreach (var chip in Categories)
+        {
+            chip.IsActive = chip.Key == key;
+        }
+        ApplyCategoryFilter();
+    }
+
+    private void ApplyCategoryFilter()
+    {
+        var active = Categories.FirstOrDefault(c => c.IsActive)?.Key ?? CategoryChipViewModel.AllKey;
+        VisibleProducts.Clear();
+        foreach (var product in Products.Where(p => active == CategoryChipViewModel.AllKey || p.CategoryKey == active))
+        {
+            VisibleProducts.Add(product);
+        }
+    }
+
+    private void UpdateCategoryCounts()
+    {
+        foreach (var chip in Categories)
+        {
+            chip.SelectedCount = chip.Key == CategoryChipViewModel.AllKey
+                ? 0
+                : Products.Count(p => p.IsSelected && p.CategoryKey == chip.Key);
+        }
     }
 
     private void StopOrderPlacedTimer()

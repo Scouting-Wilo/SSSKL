@@ -54,8 +54,6 @@ public class EventsController(ISender sender, ILogger<EventsController> logger, 
         return Ok(await sender.Send(new GetEventByIdQuery(id, userId)));
     }
 
-    // GET v1/events/{id}/calendar - the event as an .ics file, for "add to calendar"
-    [AllowAnonymous]
     /// <summary>The event form's location search: places matching a name or address (at least 3 characters).</summary>
     [Authorize(Roles = "User,Admin")]
     [HttpGet("places")]
@@ -64,6 +62,8 @@ public class EventsController(ISender sender, ILogger<EventsController> logger, 
         return Ok(await sender.Send(new SearchPlacesQuery(query), cancellationToken));
     }
 
+    // GET v1/events/{id}/calendar - the event as an .ics file, for "add to calendar"
+    [AllowAnonymous]
     [HttpGet("{id:guid}/calendar")]
     public async Task<IActionResult> GetCalendar(Guid id)
     {
@@ -130,6 +130,10 @@ public class EventsController(ISender sender, ILogger<EventsController> logger, 
                     userId, image.FileName, image.ContentType, image.Length);
                 return BadRequest(UnsupportedImageMessage);
             }
+            if (WebImage.IsHeic(contentType))
+            {
+                return BadRequest(WebImage.HeicMessage);
+            }
 
             if (logger.IsEnabled(LogLevel.Information))
             {
@@ -141,8 +145,17 @@ public class EventsController(ISender sender, ILogger<EventsController> logger, 
             dto.ImageContent = image.OpenReadStream();
         }
 
-        var createdEvent = await sender.Send(new CreateEventCommand(dto, userId));
-        return CreatedAtAction(nameof(GetById), new { id = createdEvent.Id }, createdEvent);
+        try
+        {
+            var createdEvent = await sender.Send(new CreateEventCommand(dto, userId));
+            return CreatedAtAction(nameof(GetById), new { id = createdEvent.Id }, createdEvent);
+        }
+        catch (ArgumentException ex) when (IsImageProblem(ex))
+        {
+            // An image that can't be decoded (re-encoding failed): say so in Dutch, like the image endpoint.
+            logger.LogWarning("Event image create rejected by handler: {Reason}", ex.Message);
+            return BadRequest(ex.Message);
+        }
     }
 
     [Authorize(Roles = "User,Admin")]
@@ -183,6 +196,10 @@ public class EventsController(ISender sender, ILogger<EventsController> logger, 
                 id, LogSanitizer.Clean(userId), LogSanitizer.Clean(image.FileName), LogSanitizer.Clean(image.ContentType), bytes.Length);
             return BadRequest(UnsupportedImageMessage);
         }
+        if (WebImage.IsHeic(contentType))
+        {
+            return BadRequest(WebImage.HeicMessage);
+        }
 
         var isAdmin = User.IsInRole("Admin");
         if (logger.IsEnabled(LogLevel.Information))
@@ -206,9 +223,12 @@ public class EventsController(ISender sender, ILogger<EventsController> logger, 
                 "Event image update rejected by handler: {Reason}. EventId={EventId}, UserId={UserId}, FileName={FileName}, RawContentType={RawContentType}, NormalizedContentType={NormalizedContentType}, Length={Length}",
                 LogSanitizer.Clean(ex.Message), id, LogSanitizer.Clean(userId), LogSanitizer.Clean(image.FileName),
                 LogSanitizer.Clean(image.ContentType), LogSanitizer.Clean(contentType), bytes.Length);
-            return BadRequest(UnsupportedImageMessage);
+            return BadRequest(IsImageProblem(ex) ? ex.Message : UnsupportedImageMessage);
         }
     }
+
+    private static bool IsImageProblem(ArgumentException ex) =>
+        ex.Message is WebImage.UnreadableMessage or WebImage.HeicMessage;
 
     [Authorize(Roles = "User,Admin")]
     [HttpDelete("{id:guid}")]

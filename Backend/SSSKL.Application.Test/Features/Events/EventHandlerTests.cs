@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Time.Testing;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using NSubstitute;
+using SSSKL.Application.Util;
 using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using System.Security.Claims;
@@ -245,10 +246,10 @@ public class EventHandlerTests
         };
 
         _eventRepository.GetById(id).Returns(existing);
-        _blobStorageAgent.UploadFileToBlobAsync(Arg.Any<string>(), "image/png", Arg.Any<Stream>())
+        _blobStorageAgent.UploadFileToBlobAsync(Arg.Any<string>(), "image/jpeg", Arg.Any<Stream>())
             .Returns(new BlobStorageItem { FileName = "new.png", ContentType = "image/png", Uri = "https://new.example/new.png" });
 
-        using var stream = new MemoryStream(new byte[] { 1, 2, 3, 4 });
+        using var stream = PngStream();
 
         // Act
         await UpdateEventImage(id, creatorId, false, stream, "image/png");
@@ -325,7 +326,7 @@ public class EventHandlerTests
                 CreatedOn = DateTime.UtcNow
             });
 
-        using var stream = new MemoryStream(new byte[] { 1, 2, 3 });
+        using var stream = PngStream();
 
         // Act
         await UpdateEventImage(id, creatorId, false, stream, "image/png");
@@ -502,32 +503,32 @@ public class EventHandlerTests
     }
 
     [TestMethod]
-    public async Task CreateEvent_WithImage_ShouldUploadAndSetImage()
+    public async Task CreateEvent_WithImage_ShouldUploadItReencodedAsJpeg()
     {
         // Arrange
-        using var stream = new MemoryStream(new byte[] { 0, 1, 2 });
-        var dto = new EventCreateDto 
-        { 
-            Title = "Image Event", 
+        using var stream = PngStream();
+        var dto = new EventCreateDto
+        {
+            Title = "Image Event",
             ImageContent = stream,
             ImageContentType = new ContentType("image/png")
         };
-        
-        _blobStorageAgent.UploadFileToBlobAsync(Arg.Any<string>(), "image/png", Arg.Any<Stream>())
-            .Returns(new BlobStorageItem { Id = Guid.NewGuid(), FileName = "test.png", Uri = "http://test.com/test.png", ContentType = "image/png" });
+
+        _blobStorageAgent.UploadFileToBlobAsync(Arg.Any<string>(), "image/jpeg", Arg.Any<Stream>())
+            .Returns(new BlobStorageItem { Id = Guid.NewGuid(), FileName = "test.jpg", Uri = "http://test.com/test.jpg", ContentType = "image/jpeg" });
 
         // Act
         await CreateEvent(dto, "creator-id");
 
         // Assert
         await _eventRepository.Received(1).Add(Arg.Is<Event>(e => e.Image != null));
-        await _blobStorageAgent.Received(1).UploadFileToBlobAsync(Arg.Any<string>(), "image/png", Arg.Any<Stream>());
+        await _blobStorageAgent.Received(1).UploadFileToBlobAsync(Arg.Is<string>(n => n.EndsWith(".jpg")), "image/jpeg", Arg.Any<Stream>());
     }
 
     [TestMethod]
-    public async Task CreateEvent_WithHeicImageContentType_ShouldUploadAndSetImage()
+    public async Task CreateEvent_WithHeicImage_IsRefusedInDutch()
     {
-        // Arrange
+        // ImageSharp can't decode HEIC, so it is refused instead of stored with its metadata.
         using var stream = new MemoryStream(new byte[] { 0, 1, 2 });
         var dto = new EventCreateDto
         {
@@ -536,15 +537,49 @@ public class EventHandlerTests
             ImageContentType = new ContentType("image/heic")
         };
 
-        _blobStorageAgent.UploadFileToBlobAsync(Arg.Any<string>(), "image/heic", Arg.Any<Stream>())
-            .Returns(new BlobStorageItem { Id = Guid.NewGuid(), FileName = "test.heic", Uri = "http://test.com/test.heic", ContentType = "image/heic" });
+        var act = () => CreateEvent(dto, "creator-id");
 
-        // Act
-        await CreateEvent(dto, "creator-id");
+        await act.Should().ThrowAsync<ArgumentException>().WithMessage(WebImage.HeicMessage);
+        await _blobStorageAgent.DidNotReceive().UploadFileToBlobAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Stream>());
+    }
 
-        // Assert
-        await _eventRepository.Received(1).Add(Arg.Is<Event>(e => e.Image != null && e.Image.ContentType == "image/heic"));
-        await _blobStorageAgent.Received(1).UploadFileToBlobAsync(Arg.Any<string>(), "image/heic", Arg.Any<Stream>());
+    [TestMethod]
+    public async Task CreateEvent_WithUndecodableImage_IsRefused()
+    {
+        using var stream = new MemoryStream(new byte[] { 0, 1, 2 });
+        var dto = new EventCreateDto
+        {
+            Title = "Broken",
+            ImageContent = stream,
+            ImageContentType = new ContentType("image/png")
+        };
+
+        var act = () => CreateEvent(dto, "creator-id");
+
+        await act.Should().ThrowAsync<ArgumentException>().WithMessage(WebImage.UnreadableMessage);
+    }
+
+    [TestMethod]
+    public async Task UpdateEventImage_WithUndecodableImage_IsRefusedAndKeepsTheOldImage()
+    {
+        var id = Guid.NewGuid();
+        var e = new Event { Id = id, Title = "Kamp", CreatorId = "creator-id" };
+        _eventRepository.GetById(id).Returns(e);
+
+        using var stream = new MemoryStream([1, 2, 3]);
+        var act = () => UpdateEventImage(id, "creator-id", false, stream, "image/png");
+
+        await act.Should().ThrowAsync<ArgumentException>().WithMessage(WebImage.UnreadableMessage);
+        await _eventRepository.DidNotReceive().UpdateImage(Arg.Any<Guid>(), Arg.Any<EventImage>());
+    }
+
+    private static MemoryStream PngStream()
+    {
+        using var image = new SixLabors.ImageSharp.Image<SixLabors.ImageSharp.PixelFormats.Rgba32>(8, 6);
+        var stream = new MemoryStream();
+        SixLabors.ImageSharp.ImageExtensions.SaveAsPng(image, stream);
+        stream.Position = 0;
+        return stream;
     }
 
     [TestMethod]
@@ -563,7 +598,7 @@ public class EventHandlerTests
         var act = () => CreateEvent(dto, "creator-id");
 
         // Assert
-        await act.Should().ThrowAsync<ArgumentException>().WithMessage("*JPEG, PNG, WebP, HEIC, and HEIF*");
+        await act.Should().ThrowAsync<ArgumentException>().WithMessage(WebImage.UnreadableMessage);
     }
 
     [TestMethod]
@@ -677,7 +712,7 @@ public class EventHandlerTests
         _blobStorageAgent.UploadFileToBlobAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Stream>())
             .Returns(new BlobStorageItem { FileName = "f.png", Uri = "https://x/f.png", ContentType = "image/png" });
 
-        using var stream = new MemoryStream([1, 2, 3]);
+        using var stream = PngStream();
         await UpdateEventImage(id, "co-1", false, stream, "image/png");
 
         await _eventRepository.Received(1).UpdateImage(id, Arg.Any<EventImage>());

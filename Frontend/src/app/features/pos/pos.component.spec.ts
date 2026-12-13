@@ -5,7 +5,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { vi } from 'vitest';
 import { Router } from '@angular/router';
-import PosComponent, { frequentFirst, KIOSK_RESET_MS, KIOSK_SCREENSAVER_MS } from './pos.component';
+import PosComponent, { ALL_PRODUCTS, UNCATEGORIZED, frequentFirst, orderByCategory, KIOSK_RESET_MS, KIOSK_SCREENSAVER_MS } from './pos.component';
 import { WakeLockService } from '../../core/services/wake-lock.service';
 import { EmbeddedService } from '../../core/services/embedded.service';
 import { OfflineOrderQueueService, RETRY_DELAYS_MS } from './services/offline-order-queue.service';
@@ -141,6 +141,15 @@ describe('PosComponent', () => {
     create();
     component.toggleProduct('p1');
     component.submitOrder();
+    expect(orderService.submit).not.toHaveBeenCalled();
+  });
+
+  it('does not let read-only review accounts order', () => {
+    currentUser.set({ id: 'me', roles: ['Reviewer'], readOnly: true });
+    create();
+    component.toggleProduct('p1');
+    component.submitOrder();
+    expect(component.isReadOnly()).toBe(true);
     expect(orderService.submit).not.toHaveBeenCalled();
   });
 
@@ -624,6 +633,77 @@ describe('PosComponent', () => {
       expect(component.selectedProducts()).toEqual(['p1']);
       expect(navigate).not.toHaveBeenCalled();
       expect(acquire).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('categories and pictures', () => {
+    const categories = [
+      { id: 'fris', name: 'Fris', sortOrder: 1 },
+      { id: 'bier', name: 'Bier', sortOrder: 0 },
+    ];
+    const grouped = [
+      { id: 'cola', name: 'Cola', price: 1, categoryId: 'fris' },
+      { id: 'chips', name: 'Chips', price: 1 },
+      { id: 'pils', name: 'Pils', price: 1.5, categoryId: 'bier', imageUrl: '/api/v1/blob/product/image/x' },
+      { id: 'ijs', name: 'IJsthee', price: 1, categoryId: 'fris' },
+    ];
+
+    it('orders products by category, keeps their order within one and puts the rest last', () => {
+      const sorted = [...categories].sort((a, b) => a.sortOrder - b.sortOrder);
+      expect(orderByCategory(grouped as any, sorted).map(p => p.id)).toEqual(['pils', 'cola', 'ijs', 'chips']);
+    });
+
+    it('shows chips in category order with "Overig" last, and filters with frequent products first', () => {
+      orderService.initialize.mockReturnValue(of({ products: grouped, users, categories, frequentProductIds: ['ijs'] }));
+      create();
+
+      expect(component.categoryChips().map(c => c.key)).toEqual(['bier', 'fris', UNCATEGORIZED]);
+      expect(component.activeCategory()).toBe(ALL_PRODUCTS);
+      expect(component.visibleProducts().map(p => p.id)).toEqual(['ijs', 'pils', 'cola', 'chips']);
+
+      component.selectCategory('fris');
+      expect(component.visibleProducts().map(p => p.id)).toEqual(['ijs', 'cola']);
+      component.selectCategory(UNCATEGORIZED);
+      expect(component.visibleProducts().map(p => p.id)).toEqual(['chips']);
+    });
+
+    it('keeps the selection across categories and counts it per chip', () => {
+      orderService.initialize.mockReturnValue(of({ products: grouped, users, categories }));
+      create();
+
+      component.selectCategory('bier');
+      component.toggleProduct('pils');
+      component.selectCategory('fris');
+      component.toggleProduct('cola');
+
+      expect(component.selectedCountByCategory().get('bier')).toBe(1);
+      expect(component.summary()).toEqual({ perUser: 2.5, total: 2.5 });
+    });
+
+    it('shows no chips without categories (older APIs) or with a single group', () => {
+      create();
+      expect(component.categoryChips()).toEqual([]);
+      expect(component.visibleProducts().map(p => p.id)).toEqual(['p1', 'p2']);
+    });
+
+    it('renders the chip bar and lazy pictures with the product name as alt text', async () => {
+      orderService.initialize.mockReturnValue(of({ products: grouped, users, categories }));
+      const fixture = create({ render: true });
+      await fixture.whenStable();
+      fixture.detectChanges();
+      const el: HTMLElement = fixture.nativeElement;
+
+      const chips = Array.from(el.querySelectorAll('.category-chip')).map(c => c.textContent?.trim());
+      expect(chips).toEqual(['Alles', 'Bier', 'Fris', 'Overig']);
+      const img = el.querySelector<HTMLImageElement>('img.product-img')!;
+      expect(img.alt).toBe('Pils');
+      expect(img.getAttribute('loading')).toBe('lazy');
+      expect(el.querySelectorAll('img.product-img').length).toBe(1);
+
+      (el.querySelectorAll<HTMLButtonElement>('.category-chip')[2]).click();
+      fixture.detectChanges();
+      expect(el.querySelectorAll('.product-tile').length).toBe(2);
+      expect(el.querySelectorAll('.category-chip')[2].getAttribute('aria-pressed')).toBe('true');
     });
   });
 });
