@@ -4,7 +4,7 @@ import { signal } from '@angular/core';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { MessageService } from 'primeng/api';
-import { BehaviorSubject, of } from 'rxjs';
+import { BehaviorSubject, of, throwError } from 'rxjs';
 import SettingsComponent, { isReauthenticationError } from './settings.component';
 import { AuthService } from '../../core/auth/auth.service';
 import { WebAuthnService } from '../auth/services/webauthn.service';
@@ -131,6 +131,38 @@ describe('SettingsComponent (render)', () => {
 
       component.securityForm.setValue({ newEmail: '', oldPassword: '', newPassword: 'Nieuw-Wachtw00rd' });
       expect(component.isSecurityFormValid()).toBe(false);
+    });
+
+    it('says the password or code was wrong when the API refuses for that reason', () => {
+      const refusal = { error: { errors: { ReauthenticationRequired: ['x'] } } };
+      let failNext = false;
+      const fixture = setup({
+        embedded: false,
+        tab: 'security',
+        manage2fa: () => (failNext ? throwError(() => refusal) : of(enabled)),
+        updateIdentityInfo: () => throwError(() => refusal),
+      });
+      const component = fixture.componentInstance;
+      const messages = vi.spyOn(TestBed.inject(MessageService), 'add');
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      failNext = true;
+
+      component.securityForm.setValue({ newEmail: 'nieuw@example.com', oldPassword: 'fout', newPassword: '' });
+      component.onSecuritySubmit();
+      component.tfaConfirmControl.setValue('654321');
+      component.onDisable2FA();
+      component.onResetRecoveryCodes();
+
+      const details = messages.mock.calls.map(([message]) => message.detail);
+      expect(details).toEqual(Array(3).fill('Je huidige wachtwoord of code klopt niet.'));
+    });
+
+    it('shows the confirmation field once 2FA is on', () => {
+      const fixture = setup({ embedded: false, tab: 'security', manage2fa: () => of(enabled) });
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+      expect(root.querySelector('#tfaConfirm')).not.toBeNull();
+      expect(root.textContent).toContain('Code uit je authenticator-app of je wachtwoord');
     });
 
     it('recognises the API refusing a change without the password or code', () => {
