@@ -36,6 +36,8 @@ export interface ApplicationUserDetailedDto {
     roles: string[];
     /** An admin who must set up 2FA or a passkey before admin pages work. */
     secondFactorRequired?: boolean | null;
+    /** Not seen "Ontdek SSSKL" since it was last reset: the SPA opens it once by itself (members only). */
+    featureTourPending?: boolean | null;
 }
 
 export interface ApplicationUserSelfUpdateDto {
@@ -254,6 +256,11 @@ export class AuthService {
         return this.http.get<ApplicationUserDetailedDto>(`${this.USER_API_URL}/me`).pipe(
             tap(user => this.currentUserSignal.set(user))
         );
+    }
+
+    /** Changes fields of the signed-in user locally, after a request that changed them on the server. */
+    patchCurrentUser(patch: Partial<ApplicationUserDetailedDto>): void {
+        this.currentUserSignal.update(user => user ? { ...user, ...patch } : user);
     }
 
     refreshCurrentUser(): void {

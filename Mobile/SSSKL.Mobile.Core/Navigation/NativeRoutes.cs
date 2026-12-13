@@ -26,7 +26,9 @@ public enum NativePage
     EventEdit,
     Quotes,
     QuoteDetail,
-    Chooser
+    Chooser,
+    /// <summary>"Ontdek SSSKL": what the app can do, with the onboarding checklist.</summary>
+    Discover
 }
 
 /// <summary>An SPA route the app shows as a native page.</summary>
@@ -67,6 +69,7 @@ public static class NativeRoutes
             ["achievements"] => new NativeRoute(NativePage.Achievements, UserId: userId),
             ["achievements", var id] when Guid.TryParse(id, out _) => new NativeRoute(NativePage.AchievementDetail, id),
             ["about"] => new NativeRoute(NativePage.About),
+            ["discover"] => new NativeRoute(NativePage.Discover),
             // The quote form (quotes?new / ?edit=) stays in the SPA.
             ["events"] => new NativeRoute(NativePage.Events),
             ["events", "new"] => new NativeRoute(NativePage.EventEdit),
@@ -79,6 +82,9 @@ public static class NativeRoutes
             _ => null
         };
     }
+
+    /// <summary>The SPA route of "Ontdek SSSKL" (see <see cref="NativePage.Discover"/>).</summary>
+    public const string DiscoverPath = "discover";
 
     /// <summary>The app's path for "Vingeren" (see <see cref="NativePage.Chooser"/>).</summary>
     public const string ChooserPath = "chooser";

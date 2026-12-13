@@ -12,6 +12,7 @@ import { PushNotificationService } from './core/services/push-notification.servi
 import { SwPush } from '@angular/service-worker';
 import { vi } from 'vitest';
 import { providePrimeNG } from 'primeng/config';
+import { FeatureTourService } from './features/discover/feature-tour.service';
 import Aura from '@primeuix/themes/aura';
 import { AppUpdateService } from './core/services/app-update.service';
 import { EmbeddedService } from './core/services/embedded.service';
@@ -50,7 +51,8 @@ describe('App', () => {
           provide: PushNotificationService,
           useValue: { showPrompt: signal(false), isSupported: signal(false), isEnabled: signal(false) }
         },
-        { provide: AppUpdateService, useValue: { start: vi.fn() } }
+        { provide: AppUpdateService, useValue: { start: vi.fn() } },
+        { provide: FeatureTourService, useValue: { start: vi.fn() } }
       ]
     }).compileComponents();
   });
