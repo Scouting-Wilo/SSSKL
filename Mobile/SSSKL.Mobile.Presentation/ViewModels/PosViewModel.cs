@@ -6,9 +6,11 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using SSSKL.Mobile.Core.Api;
 using SSSKL.Mobile.Core.Configuration;
+using SSSKL.Mobile.Core.Orders;
 using SSSKL.Mobile.Core.Popups;
 using SSSKL.Mobile.Core.Services;
 using SSSKL.Mobile.Domain.Models;
+using SSSKL.Mobile.Domain.Orders;
 using SSSKL.Mobile.Presentation.Localization;
 
 namespace SSSKL.Mobile.Presentation.ViewModels;
@@ -18,6 +20,8 @@ namespace SSSKL.Mobile.Presentation.ViewModels;
 /// an amount and optionally split the cost. Same rules as Frontend features/pos. On a kiosk account (a shared
 /// tablet at the bar) it clears the selection for the next person after a minute without a touch, and shows the
 /// live display as a screensaver after two (<see cref="Activate"/>, <see cref="NoteActivity"/>).
+/// Without a connection it keeps working: it shows the data it loaded last (<see cref="PosSnapshot"/>) and puts orders
+/// that can't be sent in Core's <see cref="OrderQueue"/>, which sends them when the connection returns.
 /// </summary>
 public sealed partial class PosViewModel(
     ISssklApi api,
@@ -28,6 +32,9 @@ public sealed partial class PosViewModel(
     AppEndpoints endpoints,
     TimeProvider time,
     IAppNavigator navigator,
+    OrderQueue queue,
+    IOfflineOrderStore offlineStore,
+    INetworkStatus network,
     ILogger<PosViewModel> logger) : ObservableObject
 {
     /// <summary>On a kiosk account, the selection is cleared after this long without a touch.</summary>
@@ -62,6 +69,24 @@ public sealed partial class PosViewModel(
     /// <summary>Raised after the idle reset cleared the form, so the page can scroll back to the top.</summary>
     public event EventHandler? ResetForNextPerson;
 
+    /// <summary>The queue indicator was tapped: the page shows the queue sheet.</summary>
+    public event EventHandler? QueueRequested;
+
+    /// <summary>
+    /// The connection came back while Kassa shows its last loaded data: the page reloads (on the main thread). May be
+    /// raised on any thread.
+    /// </summary>
+    public event EventHandler? ConnectionRestored;
+
+    /// <summary>The signed-in user of the snapshot in use while offline (the API couldn't tell who it is).</summary>
+    private CurrentUser? _offlineUser;
+    /// <summary>When the products and people on screen were loaded.</summary>
+    private DateTimeOffset? _dataLoadedAt;
+    private bool _subscribed;
+
+    /// <summary>The signed-in user: from the API, or from the last snapshot while offline.</summary>
+    private CurrentUser? Me => currentUser.User ?? _offlineUser;
+
     /// <summary>Every product, in category order with your frequent products first.</summary>
     public ObservableCollection<ProductItemViewModel> Products { get; } = [];
 
@@ -95,6 +120,14 @@ public sealed partial class PosViewModel(
     /// <summary>The pay panel shows the confirmation of the order just placed (for a few seconds).</summary>
     [ObservableProperty]
     public partial bool ShowOrderPlaced { get; set; }
+
+    /// <summary>"Order geplaatst!", or "In de wachtrij" for an order that waits for a connection.</summary>
+    [ObservableProperty]
+    public partial string OrderPlacedTitle { get; set; } = Texts.OrderPlaced;
+
+    /// <summary>The confirmation is for an order that went into the queue.</summary>
+    [ObservableProperty]
+    public partial bool IsOrderQueued { get; set; }
 
     /// <summary>What was ordered, e.g. "2× Bier · € 5,00".</summary>
     [ObservableProperty]
@@ -143,10 +176,10 @@ public sealed partial class PosViewModel(
     [NotifyPropertyChangedFor(nameof(Summary), nameof(SummaryText), nameof(CanSubmit))]
     public partial int SelectedProductCount { get; set; }
 
-    public bool IsGuest => currentUser.IsGuest;
+    public bool IsGuest => Me?.IsInRole(RoleNames.Guest) ?? false;
 
     /// <summary>A review account: it sees the POS but the API refuses its orders.</summary>
-    public bool IsReadOnly => currentUser.IsReadOnly;
+    public bool IsReadOnly => Me?.ReadOnly ?? false;
 
     /// <summary>Guests and review accounts can't order; the notice says why.</summary>
     public bool CannotOrder => IsGuest || IsReadOnly;
@@ -162,7 +195,39 @@ public sealed partial class PosViewModel(
     public partial bool IsMembershipPending { get; set; }
 
     /// <summary>A shared kiosk account: nobody is preselected and the idle reset and screensaver run.</summary>
-    public bool IsKiosk => currentUser.User?.IsInRole(RoleNames.Kiosk) ?? false;
+    public bool IsKiosk => Me?.IsInRole(RoleNames.Kiosk) ?? false;
+
+    /// <summary>Kassa shows the data it loaded last, because the API can't be reached.</summary>
+    [ObservableProperty]
+    public partial bool IsOffline { get; set; }
+
+    /// <summary>"Offline: laatst bijgewerkt 14:32".</summary>
+    [ObservableProperty]
+    public partial string? OfflineText { get; set; }
+
+    /// <summary>There are queued orders (waiting, too old or failed): the indicator shows.</summary>
+    [ObservableProperty]
+    public partial bool HasQueue { get; set; }
+
+    /// <summary>The indicator, e.g. "3 bestellingen wachten op verbinding" or "1 bestelling mislukt".</summary>
+    [ObservableProperty]
+    public partial string? QueueText { get; set; }
+
+    /// <summary>Some queued orders were refused or are too old: they need someone to look at them.</summary>
+    [ObservableProperty]
+    public partial bool QueueNeedsAttention { get; set; }
+
+    /// <summary>The queue sheet's rows, oldest first. Replaced as a whole on every change.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<QueuedOrderItemViewModel> QueueItems { get; set; } = [];
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SendQueueNowCommand))]
+    public partial bool IsQueueSending { get; set; }
+
+    /// <summary>The API wants a new sign-in before the queue can be sent.</summary>
+    [ObservableProperty]
+    public partial bool IsQueueWaitingForSignIn { get; set; }
 
     public bool CanSplit => SelectedUserCount > 1;
 
@@ -219,44 +284,110 @@ public sealed partial class PosViewModel(
             // Await both together: if one fails, the other's exception is still observed (no UnobservedTaskException).
             await Task.WhenAll(userTask, orderTask);
             var data = await orderTask;
-            var me = currentUser.User?.Id;
-
-            var categories = data.Categories.OrderBy(c => c.SortOrder).ToList();
-            Products.Clear();
-            foreach (var product in FrequentFirst(OrderByCategory(data.Products, categories).ToList(), data.FrequentProductIds))
+            _offlineUser = null;
+            ApplyData(data, time.GetUtcNow());
+            if (currentUser.User is { } me)
             {
-                Products.Add(new ProductItemViewModel(product, data.FrequentProductIds.Contains(product.Id),
-                    string.IsNullOrEmpty(product.ImageUrl) ? null : endpoints.ResolveApiUrl(product.ImageUrl),
-                    CategoryKeyOf(product, categories)));
+                await SaveSnapshotAsync(new PosSnapshot(me, data, time.GetUtcNow()));
             }
-            BuildCategories(categories);
-
-            // You come first: on a phone you mostly order for yourself.
-            _allUsers = data.Users
-                .Select(u => new UserItemViewModel(u.Id, u.FullName, endpoints.ResolveApiUrl(u.ProfilePictureUrl), u.Id == me))
-                .OrderByDescending(u => u.IsSelf)
-                .ToList();
-            ShowUserSearch = _allUsers.Count > UserSearchThreshold;
-            ApplySaldo();
-            ResetSelection();
-            OnPropertyChanged(nameof(IsGuest));
-            OnPropertyChanged(nameof(IsReadOnly));
-            OnPropertyChanged(nameof(CannotOrder));
-            OnPropertyChanged(nameof(CannotOrderText));
-            OnPropertyChanged(nameof(CanSubmit));
-            OnPropertyChanged(nameof(IsKiosk));
-            HasLoaded = true;
-            NoteActivity();
         }
         catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
         {
             logger.LogWarning(ex, "Loading POS data failed");
-            HasLoadError = await LoadFailure.ReportAsync(dialogs, haptics, HasLoaded);
+            if (OrderQueue.IsConnectionFailure(ex) && !HasLoaded && await LoadSnapshotAsync() is { } snapshot)
+            {
+                // No connection and nothing on screen yet: the data loaded last, so orders can go into the queue.
+                _offlineUser = currentUser.User is null ? snapshot.User : null;
+                ApplyData(snapshot.Data, snapshot.SavedAt);
+                ShowOffline();
+            }
+            else
+            {
+                if (OrderQueue.IsConnectionFailure(ex) && HasLoaded)
+                {
+                    ShowOffline();
+                }
+                HasLoadError = await LoadFailure.ReportAsync(dialogs, haptics, HasLoaded);
+            }
         }
         finally
         {
             IsLoading = false;
             IsRefreshing = false;
+        }
+
+        if (Me is { } user)
+        {
+            await queue.UseUserAsync(user.Id);
+        }
+        SyncQueue();
+    }
+
+    /// <summary>Shows products and people (from the API, or the snapshot while offline).</summary>
+    private void ApplyData(OrderInitialize data, DateTimeOffset loadedAt)
+    {
+        var me = Me?.Id;
+        var categories = data.Categories.OrderBy(c => c.SortOrder).ToList();
+        Products.Clear();
+        foreach (var product in FrequentFirst(OrderByCategory(data.Products, categories).ToList(), data.FrequentProductIds))
+        {
+            Products.Add(new ProductItemViewModel(product, data.FrequentProductIds.Contains(product.Id),
+                string.IsNullOrEmpty(product.ImageUrl) ? null : endpoints.ResolveApiUrl(product.ImageUrl),
+                CategoryKeyOf(product, categories)));
+        }
+        BuildCategories(categories);
+
+        // You come first: on a phone you mostly order for yourself.
+        _allUsers = data.Users
+            .Select(u => new UserItemViewModel(u.Id, u.FullName, endpoints.ResolveApiUrl(u.ProfilePictureUrl), u.Id == me))
+            .OrderByDescending(u => u.IsSelf)
+            .ToList();
+        ShowUserSearch = _allUsers.Count > UserSearchThreshold;
+        ApplySaldo();
+        ResetSelection();
+        OnPropertyChanged(nameof(IsGuest));
+        OnPropertyChanged(nameof(IsReadOnly));
+        OnPropertyChanged(nameof(CannotOrder));
+        OnPropertyChanged(nameof(CannotOrderText));
+        OnPropertyChanged(nameof(CanSubmit));
+        OnPropertyChanged(nameof(IsKiosk));
+        _dataLoadedAt = loadedAt;
+        IsOffline = false;
+        OfflineText = null;
+        HasLoaded = true;
+        NoteActivity();
+    }
+
+    private void ShowOffline()
+    {
+        IsOffline = true;
+        OfflineText = _dataLoadedAt is { } at ? Texts.OfflineSince(Display.ToLocal(at.UtcDateTime).ToString("HH:mm", Display.Dutch)) : null;
+    }
+
+    private async Task<PosSnapshot?> LoadSnapshotAsync()
+    {
+        try
+        {
+            var snapshot = await offlineStore.LoadSnapshotAsync();
+            // Only your own: a snapshot of someone else (who didn't sign out) is never shown.
+            return snapshot is not null && (currentUser.User is null || snapshot.User.Id == currentUser.User.Id) ? snapshot : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            logger.LogWarning(ex, "Reading the POS snapshot failed");
+            return null;
+        }
+    }
+
+    private async Task SaveSnapshotAsync(PosSnapshot snapshot)
+    {
+        try
+        {
+            await offlineStore.SaveSnapshotAsync(snapshot);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning(ex, "Saving the POS snapshot failed");
         }
     }
 
@@ -368,29 +499,49 @@ public sealed partial class PosViewModel(
                 ? previous
                 : (Fingerprint: fingerprint, Key: Guid.NewGuid().ToString());
             _pendingRequest = pending;
+            var products = string.Join(", ", Products.Where(p => p.IsSelected).Select(p => p.Name));
+            var total = Summary?.Total ?? 0;
+            var detail = Texts.OrderPlacedDetail(products, Amount, total.ToString("C", Dutch));
+            var queued = new QueuedOrder
+            {
+                Key = pending.Key,
+                Order = order,
+                Description = Amount > 1 ? $"{Amount}× {products}" : products,
+                People = _allUsers.Where(u => u.IsSelected).Select(u => u.DisplayName).ToList(),
+                Total = total,
+                CreatedAt = time.GetUtcNow(),
+            };
 
-            var placed = await api.SubmitOrderAsync(order, pending.Key, CancellationToken.None);
+            // No network, or orders still waiting (they go first, in order): straight into the queue.
+            if ((!network.IsOnline || HasPendingQueue()) && await QueueOrderAsync(queued, detail))
+            {
+                _ = queue.SendPendingAsync();
+                return;
+            }
+
+            OrderPlaced? placed;
+            try
+            {
+                placed = await api.SubmitOrderAsync(order, pending.Key, CancellationToken.None);
+            }
+            catch (Exception ex) when (OrderQueue.IsConnectionFailure(ex))
+            {
+                // No answer: it may or may not have arrived. The queue sends it again with the same key.
+                logger.LogWarning(ex, "Submitting order failed; queueing it");
+                if (await QueueOrderAsync(queued, detail))
+                {
+                    return;
+                }
+                throw;
+            }
             _pendingRequest = null;
             haptics.Success();
             var forYourself = _allUsers.Any(u => u.IsSelf && u.IsSelected);
-            var detail = Texts.OrderPlacedDetail(
-                string.Join(", ", Products.Where(p => p.IsSelected).Select(p => p.Name)), Amount,
-                Summary?.Total.ToString("C", Dutch) ?? "");
-
-            foreach (var product in Products)
-            {
-                product.IsSelected = false;
-            }
-            SelectedProductCount = 0;
-            UpdateCategoryCounts();
-            Amount = MinAmount;
-            Split = false;
-            UserQuery = "";
-            ResetSelection();
+            ClearAfterOrder();
 
             await Task.WhenAll(RefreshUserQuietlyAsync(), achievements.CheckAsync());
             ApplySaldo();
-            ShowOrderPlacedFor(detail, forYourself ? currentUser.User?.Saldo.ToString("C", Dutch) : null, placed);
+            ShowOrderPlacedFor(detail, forYourself ? Me?.Saldo.ToString("C", Dutch) : null, placed);
         }
         catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException or FormatException)
         {
@@ -406,6 +557,159 @@ public sealed partial class PosViewModel(
         finally
         {
             IsSubmitting = false;
+        }
+    }
+
+    /// <summary>Empties the form after an order, for the next one.</summary>
+    private void ClearAfterOrder()
+    {
+        foreach (var product in Products)
+        {
+            product.IsSelected = false;
+        }
+        SelectedProductCount = 0;
+        UpdateCategoryCounts();
+        Amount = MinAmount;
+        Split = false;
+        UserQuery = "";
+        ResetSelection();
+    }
+
+    private bool HasPendingQueue()
+    {
+        var now = queue.Now;
+        return queue.Items.Any(o => OrderQueuePolicy.IsPending(o, now));
+    }
+
+    /// <summary>Puts the order in the queue and clears the form as after a normal order. False when it couldn't.</summary>
+    private async Task<bool> QueueOrderAsync(QueuedOrder order, string detail)
+    {
+        if (queue.UserId is null && Me is { } me)
+        {
+            await queue.UseUserAsync(me.Id);
+        }
+        if (!await queue.EnqueueAsync(order))
+        {
+            return false;
+        }
+        _pendingRequest = null;
+        haptics.Success();
+        ClearAfterOrder();
+        SyncQueue();
+        ShowOrderQueued(detail);
+        return true;
+    }
+
+    /// <summary>The queue indicator: opens the sheet with the queued orders.</summary>
+    [RelayCommand]
+    private void OpenQueue()
+    {
+        NoteActivity();
+        SyncQueue();
+        QueueRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    private bool CanSendQueueNow() => !IsQueueSending;
+
+    /// <summary>"Nu versturen": tries the waiting orders now, also while the device seems offline.</summary>
+    [RelayCommand(CanExecute = nameof(CanSendQueueNow))]
+    private async Task SendQueueNowAsync()
+    {
+        NoteActivity();
+        var sent = await queue.SendPendingAsync(manual: true);
+        SyncQueue();
+        if (sent > 0)
+        {
+            haptics.Success();
+            await dialogs.ToastAsync(Texts.QueueSent(sent));
+        }
+        else if (queue.IsWaitingForSignIn)
+        {
+            await dialogs.AlertAsync(Texts.QueueTitle, Texts.QueueWaitingForSignIn);
+        }
+        else if (HasPendingQueue())
+        {
+            await dialogs.ToastAsync(Texts.QueueStillOffline);
+        }
+    }
+
+    /// <summary>Sends a refused or too old order again, by hand (a too old one after a warning).</summary>
+    [RelayCommand]
+    private async Task RetryQueuedAsync(QueuedOrderItemViewModel item)
+    {
+        NoteActivity();
+        if (item.IsStale && !await dialogs.ConfirmAsync(Texts.QueueStale, Texts.QueueStaleHint, Texts.QueueRetry, Texts.Cancel))
+        {
+            return;
+        }
+        var result = await queue.RetryAsync(item.Key);
+        SyncQueue();
+        switch (result)
+        {
+            case QueuedOrderResult.Sent:
+                haptics.Success();
+                await dialogs.ToastAsync(Texts.QueueSent(1));
+                break;
+            case QueuedOrderResult.Refused:
+                haptics.Error();
+                await dialogs.AlertAsync(Texts.OrderFailed,
+                    queue.Items.FirstOrDefault(o => o.Key == item.Key)?.FailureMessage ?? Texts.OrderFailed);
+                break;
+            case QueuedOrderResult.SignInRequired:
+                await dialogs.AlertAsync(Texts.QueueTitle, Texts.QueueWaitingForSignIn);
+                break;
+            case QueuedOrderResult.Retry:
+                await dialogs.ToastAsync(Texts.QueueStillOffline);
+                break;
+        }
+    }
+
+    /// <summary>Removes a queued order without sending it, after a confirmation.</summary>
+    [RelayCommand]
+    private async Task DeleteQueuedAsync(QueuedOrderItemViewModel item)
+    {
+        NoteActivity();
+        if (!await dialogs.ConfirmAsync(Texts.ConfirmDeleteQueuedTitle, Texts.ConfirmDeleteQueued(item.Title), Texts.Delete, Texts.Cancel))
+        {
+            return;
+        }
+        await queue.RemoveAsync(item.Key);
+        SyncQueue();
+    }
+
+    /// <summary>Copies the queue's state into the indicator and the sheet.</summary>
+    private void SyncQueue()
+    {
+        var now = queue.Now;
+        var items = queue.Items;
+        var waiting = items.Count(o => !OrderQueuePolicy.IsFailed(o));
+        var failed = items.Count - waiting;
+        QueueItems = items.Select(o => new QueuedOrderItemViewModel(o, now)).ToList();
+        HasQueue = items.Count > 0;
+        QueueNeedsAttention = items.Any(o => !OrderQueuePolicy.IsPending(o, now));
+        QueueText = (waiting, failed) switch
+        {
+            (0, 0) => null,
+            (> 0, 0) => Texts.QueueWaiting(waiting),
+            (0, > 0) => Texts.QueueFailedCount(failed),
+            _ => $"{Texts.QueueWaiting(waiting)} · {Texts.QueueFailedCount(failed)}",
+        };
+        IsQueueSending = queue.IsSending;
+        IsQueueWaitingForSignIn = queue.IsWaitingForSignIn;
+    }
+
+    private void OnQueueChanged(object? sender, EventArgs e)
+    {
+        SyncQueue();
+        // Sending refreshes the user: the saldo in your row follows.
+        ApplySaldo();
+    }
+
+    private void OnNetworkChanged(object? sender, EventArgs e)
+    {
+        if (network.IsOnline && IsOffline && !IsLoading)
+        {
+            ConnectionRestored?.Invoke(this, EventArgs.Empty);
         }
     }
 
@@ -460,6 +764,13 @@ public sealed partial class PosViewModel(
     public void Activate()
     {
         _active = true;
+        if (!_subscribed)
+        {
+            _subscribed = true;
+            queue.Changed += OnQueueChanged;
+            network.Changed += OnNetworkChanged;
+        }
+        SyncQueue();
         NoteActivity();
     }
 
@@ -467,6 +778,12 @@ public sealed partial class PosViewModel(
     public void Deactivate()
     {
         _active = false;
+        if (_subscribed)
+        {
+            _subscribed = false;
+            queue.Changed -= OnQueueChanged;
+            network.Changed -= OnNetworkChanged;
+        }
         StopIdleTimer();
     }
 
@@ -515,17 +832,8 @@ public sealed partial class PosViewModel(
             ShowOrderPlaced = false;
             CanUndo = false;
             _undoOrderIds = [];
-            foreach (var product in Products)
-            {
-                product.IsSelected = false;
-            }
-            SelectedProductCount = 0;
-            UpdateCategoryCounts();
+            ClearAfterOrder();
             SetActiveCategory(CategoryChipViewModel.AllKey);
-            Amount = MinAmount;
-            Split = false;
-            UserQuery = "";
-            ResetSelection();
         }
         finally
         {
@@ -628,8 +936,26 @@ public sealed partial class PosViewModel(
         _orderPlacedTimer = null;
     }
 
+    /// <summary>The confirmation for an order that went into the queue: no saldo, no undo.</summary>
+    private void ShowOrderQueued(string detail)
+    {
+        OrderPlacedTitle = Texts.OrderQueued;
+        IsOrderQueued = true;
+        OrderPlacedDetail = detail;
+        OrderPlacedSaldo = Texts.OrderQueuedHint;
+        _undoOrderIds = [];
+        CanUndo = false;
+        ShowOrderPlaced = true;
+
+        StopOrderPlacedTimer();
+        var timer = _orderPlacedTimer = new CancellationTokenSource();
+        _ = HideOrderPlacedLaterAsync(UndoDuration, timer.Token);
+    }
+
     private void ShowOrderPlacedFor(string detail, string? saldo, OrderPlaced? placed)
     {
+        OrderPlacedTitle = Texts.OrderPlaced;
+        IsOrderQueued = false;
         OrderPlacedDetail = detail;
         OrderPlacedSaldo = saldo is null ? null : Texts.NewSaldo(saldo);
 
@@ -664,7 +990,7 @@ public sealed partial class PosViewModel(
     /// <summary>Preselect yourself (unless you are a kiosk account).</summary>
     private void ResetSelection()
     {
-        var isKiosk = currentUser.User?.IsInRole(RoleNames.Kiosk) ?? false;
+        var isKiosk = IsKiosk;
         foreach (var user in _allUsers)
         {
             user.IsSelected = user.IsSelf && !isKiosk;
@@ -676,7 +1002,7 @@ public sealed partial class PosViewModel(
     /// <summary>Your saldo, in your own row (refreshed on load and after every order).</summary>
     private void ApplySaldo()
     {
-        if (_allUsers.FirstOrDefault(u => u.IsSelf) is not { } self || currentUser.User is not { } user)
+        if (_allUsers.FirstOrDefault(u => u.IsSelf) is not { } self || Me is not { } user)
         {
             return;
         }

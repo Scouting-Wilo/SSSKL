@@ -15,6 +15,8 @@ public partial class PosPage : ContentPage
     private PosLayoutMode? _layout;
     /// <summary>Product tiles per row; every tile's FlexLayout.Basis follows it.</summary>
     private int _productColumns = 2;
+    /// <summary>The queue sheet while it shows: Kassa stays active (and keeps following the queue) behind it.</summary>
+    private OrderQueuePage? _queueSheet;
 
     public PosPage(PosViewModel viewModel)
     {
@@ -22,6 +24,8 @@ public partial class PosPage : ContentPage
         BindingContext = _viewModel = viewModel;
         _viewModel.PropertyChanged += OnViewModelChanged;
         _viewModel.ResetForNextPerson += OnResetForNextPerson;
+        _viewModel.QueueRequested += OnQueueRequested;
+        _viewModel.ConnectionRestored += OnConnectionRestored;
         SizeChanged += (_, _) => ApplyLayout(PosLayout.For(Width, Height));
     }
 
@@ -104,6 +108,28 @@ public partial class PosPage : ContentPage
         await MainThread.InvokeOnMainThreadAsync(() => Scroller.ScrollToAsync(0, 0, animated: true));
     }
 
+    /// <summary>The queue indicator was tapped: the queue sheet, over Kassa (which stays active behind it).</summary>
+    private async void OnQueueRequested(object? sender, EventArgs e)
+    {
+        if (_queueSheet is not null)
+        {
+            return;
+        }
+        var sheet = _queueSheet = new OrderQueuePage(_viewModel);
+        sheet.Closed += (_, _) => _queueSheet = null;
+        await Navigation.PushModalAsync(sheet, animated: true);
+    }
+
+    /// <summary>The connection is back while Kassa shows its last loaded data: load it fresh.</summary>
+    private void OnConnectionRestored(object? sender, EventArgs e) =>
+        MainThread.BeginInvokeOnMainThread(() =>
+        {
+            if (_viewModel.LoadCommand.CanExecute(null))
+            {
+                _viewModel.LoadCommand.Execute(null);
+            }
+        });
+
     /// <summary>Scrolling through the lists counts as using the kiosk.</summary>
     private void OnScrolled(object? sender, ScrolledEventArgs e) => _viewModel.NoteActivity();
 
@@ -140,7 +166,7 @@ public partial class PosPage : ContentPage
             return;
         }
         OrderPlacedBadge.Scale = 0.6;
-        SemanticScreenReader.Announce($"{Presentation.Localization.Texts.OrderPlaced} {_viewModel.OrderPlacedDetail}");
+        SemanticScreenReader.Announce($"{_viewModel.OrderPlacedTitle} {_viewModel.OrderPlacedDetail}");
         await Task.WhenAll(
             OrderPlacedPanel.FadeToAsync(1, 160, Easing.CubicOut),
             OrderPlacedBadge.ScaleToAsync(1, 320, Easing.SpringOut));
@@ -172,6 +198,10 @@ public partial class PosPage : ContentPage
     protected override void OnDisappearing()
     {
         base.OnDisappearing();
+        if (_queueSheet is not null)
+        {
+            return;
+        }
         _visible = false;
         UpdateKeepScreenOn();
         _viewModel.Deactivate();
