@@ -160,6 +160,12 @@ public class SaldoTransferIntegrationTests : IntegrationTestBase
         (await client.PostAsJsonAsync(Url, new { recipientId = member.Id, amount = 1m, message = new string('x', SaldoTransfer.MaxMessageLength + 1) }, CT))
             .StatusCode.Should().Be(HttpStatusCode.BadRequest);
 
+        using var empty = new HttpRequestMessage(HttpMethod.Post, Url) { Content = new StringContent("", System.Text.Encoding.UTF8, "application/json") };
+        (await client.SendAsync(empty, CT)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        using var longKey = new HttpRequestMessage(HttpMethod.Post, Url) { Content = JsonContent.Create(new { recipientId = member.Id, amount = 1m }) };
+        longKey.Headers.Add("Idempotency-Key", new string('k', 101));
+        (await client.SendAsync(longKey, CT)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
         (await GetSaldoAsync(sender.Id)).Should().Be(10m);
     }
 

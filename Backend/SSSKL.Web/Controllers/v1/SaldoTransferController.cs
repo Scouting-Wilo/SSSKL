@@ -46,12 +46,10 @@ public class SaldoTransferController(ISender sender) : ControllerBase
     [Authorize(Roles = "User,Admin")]
     [HttpPost]
     public async Task<ActionResult<SaldoTransferDto>> Create(
-        [FromBody] SaldoTransferCreateDto? dto,
+        [FromBody] SaldoTransferCreateDto dto,
         [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey = null)
     {
-        if (dto == null) return BadRequest();
-
-        // The handler checks the Idempotency-Key's length (400).
+        // [ApiController] answers 400 for a missing body; the handler checks the fields and the Idempotency-Key's length.
         var userId = GetUserId();
         if (string.IsNullOrWhiteSpace(userId)) return Unauthorized();
 
