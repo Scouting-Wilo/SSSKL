@@ -70,7 +70,7 @@ public class EventHandlerTests
         new GetEventByIdHandler(_eventRepository).Handle(new GetEventByIdQuery(id, null), CancellationToken.None);
 
     private async Task<Guid> CreateEvent(EventCreateDto dto, string creatorId) =>
-        (await new CreateEventHandler(_eventRepository, _roleRepository, _userRepository, _blobStorageAgent, _eventNotifier).Handle(new CreateEventCommand(dto, creatorId), CancellationToken.None)).Id;
+        (await new CreateEventHandler(_eventRepository, _roleRepository, _userRepository, _blobStorageAgent, _eventNotifier, Substitute.For<IEventPollRepository>(), _roleProvider).Handle(new CreateEventCommand(dto, creatorId), CancellationToken.None)).Id;
 
     private Task UpdateEvent(Guid id, EventCreateDto dto, string userId, bool isAdmin) =>
         new UpdateEventHandler(_eventRepository, _roleRepository, _userRepository, _eventNotifier).Handle(new UpdateEventCommand(id, dto, userId, isAdmin), CancellationToken.None);

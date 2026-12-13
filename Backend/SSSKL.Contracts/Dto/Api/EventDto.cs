@@ -65,6 +65,12 @@ public class EventCreateDto
 
     /// <summary>The most people that can attend; null: no limit.</summary>
     public int? MaxAttendees { get; set; }
+
+    /// <summary>
+    /// The closed date poll this event was planned with (create only). The poll gets linked to the new event;
+    /// only the poll's creator or an admin may do so.
+    /// </summary>
+    public Guid? PollId { get; set; }
 }
 
 public class EventResponseDto

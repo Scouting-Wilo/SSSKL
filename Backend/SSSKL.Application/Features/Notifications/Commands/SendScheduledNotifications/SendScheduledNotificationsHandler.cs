@@ -1,5 +1,6 @@
 using System.Globalization;
 using MediatR;
+using SSSKL.Application.Features.EventPolls;
 using SSSKL.Application.Shared;
 using SSSKL.Contracts.Repositories;
 using SSSKL.Domain.Entities;
@@ -12,6 +13,7 @@ internal sealed class SendScheduledNotificationsHandler(
     IRoleRepository roleRepository,
     IUserNotifier userNotifier,
     IPushWarnings pushWarnings,
+    IEventPollRepository pollRepository,
     ILogger<SendScheduledNotificationsHandler> logger) : IRequestHandler<SendScheduledNotificationsCommand>
 {
     internal static readonly TimeSpan ReminderLeadTime = TimeSpan.FromHours(24);
@@ -26,6 +28,15 @@ internal sealed class SendScheduledNotificationsHandler(
         catch (Exception ex)
         {
             logger.LogError(ex, "Sending event reminders failed");
+        }
+
+        try
+        {
+            await SendPollReminders(request.Now);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Sending date poll reminders failed");
         }
 
         try
@@ -67,6 +78,28 @@ internal sealed class SendScheduledNotificationsHandler(
                 await userNotifier.NotifyManyAsync(unanswered, $"Herinnering: {evt.Title}",
                     $"{evt.Title} begint {when}. Ga je ook? Laat het even weten.", link, sendPush: true, type: NotificationType.EventReminders);
             }
+        }
+    }
+
+    /// <summary>A day before an open poll's deadline: everyone who may answer and hasn't yet.</summary>
+    private async Task SendPollReminders(DateTime now)
+    {
+        var polls = await pollRepository.GetDueForReminder(now, now + ReminderLeadTime);
+        foreach (var poll in polls)
+        {
+            // Mark first, so a failure while sending never sends the reminder twice.
+            await pollRepository.MarkReminderSent(poll.Id, now);
+
+            var answered = poll.Options.SelectMany(o => o.Votes).Select(v => v.UserId).ToHashSet(StringComparer.Ordinal);
+            var unanswered = (await EventPollAccess.GetInvitedUserIds(poll, userRepository, roleRepository))
+                .Where(id => !answered.Contains(id))
+                .ToList();
+            if (unanswered.Count == 0)
+                continue;
+
+            await userNotifier.NotifyManyAsync(unanswered, $"Herinnering: {poll.Title}",
+                $"De datumpeiling sluit {DescribeStart(poll.Deadline!.Value, now)}. Geef je beschikbaarheid nog even door.",
+                EventPollAccess.Link(poll.Id), sendPush: true, type: NotificationType.EventPolls);
         }
     }
 

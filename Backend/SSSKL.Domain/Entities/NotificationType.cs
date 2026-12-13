@@ -22,5 +22,8 @@ public enum NotificationType
     /// <summary>Your saldo dropped below the threshold, and a weekly reminder while it is negative.</summary>
     LowBalance = 6,
     /// <summary>Admins: a product's stock dropped to the threshold.</summary>
-    LowStock = 7
+    LowStock = 7,
+    // 8 is kept free for AdminAlerts (added in another change).
+    /// <summary>A date poll you may answer opened, and a reminder a day before its deadline while you haven't answered.</summary>
+    EventPolls = 9
 }

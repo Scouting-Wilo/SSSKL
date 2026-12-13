@@ -178,6 +178,7 @@ public static class InfrastructureServiceCollectionExtensions
             .AddTransient<IAnnouncementRepository, AnnouncementRepository>()
             .AddTransient<IAchievementRepository, AchievementRepository>()
             .AddTransient<IEventRepository, EventRepository>()
+            .AddTransient<IEventPollRepository, EventPollRepository>()
             .AddTransient<IQuoteRepository, QuoteRepository>()
             .AddTransient<IUserStatRepository, UserStatRepository>()
             .AddTransient<IProductUserStatRepository, ProductUserStatRepository>()
