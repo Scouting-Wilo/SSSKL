@@ -19,7 +19,7 @@ public class GetOrderInitializeHandlerTests
         var user = new ApplicationUser { Id = "u1", UserName = "un1", Name = "Jan", Surname = "Jansen" };
         products.GetAllAvailable().Returns(new List<Product> { product });
         users.GetAll().Returns(new List<ApplicationUser> { user });
-        var sut = new GetOrderInitializeHandler(products, users, Substitute.For<IProductUserStatRepository>());
+        var sut = new GetOrderInitializeHandler(products, users, Substitute.For<IProductUserStatRepository>(), Substitute.For<IProductCategoryRepository>());
 
         // Act
         var result = await sut.Handle(new GetOrderInitializeQuery(), CancellationToken.None);
@@ -39,7 +39,7 @@ public class GetOrderInitializeHandlerTests
         var user = new ApplicationUser { Id = "u1", UserName = "un1", Name = "Jan", Surname = "Jansen", ProfileImageId = imageId };
         products.GetAllAvailable().Returns(new List<Product>());
         users.GetAll().Returns(new List<ApplicationUser> { user });
-        var sut = new GetOrderInitializeHandler(products, users, Substitute.For<IProductUserStatRepository>());
+        var sut = new GetOrderInitializeHandler(products, users, Substitute.For<IProductUserStatRepository>(), Substitute.For<IProductCategoryRepository>());
 
         // Act
         var result = await sut.Handle(new GetOrderInitializeQuery(), CancellationToken.None);

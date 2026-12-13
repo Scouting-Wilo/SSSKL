@@ -201,11 +201,11 @@ public class ProductRepositoryTests : RepositoryTest
     }
 
     [TestMethod]
-    public async Task Update_WhenProductNotInDb_ThrowsConcurrency()
+    public async Task Update_WhenProductNotInDb_ThrowsNotFound()
     {
         var p1 = NewProduct("name1", 30.32m, 1);
         Func<Task> act = () => _sut.Update(p1);
-        await act.Should().ThrowAsync<DbUpdateConcurrencyException>();
+        await act.Should().ThrowAsync<NotFoundException>();
         (await GetProducts()).Should().BeEmpty();
     }
 

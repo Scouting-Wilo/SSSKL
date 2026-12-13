@@ -340,4 +340,18 @@ public class OrdersAndTopUpsViewModelTests
         sut.Items.Should().ContainSingle();
         await _dialogs.DidNotReceiveWithAnyArgs().AlertAsync(default!, default!);
     }
+
+    [TestMethod]
+    public void TopUpRow_ShowsAChargeWithItsDescription()
+    {
+        var row = TopUpRow.From(new TopUpItem
+        {
+            Id = Guid.NewGuid(), Saldo = -25m, CreatedOn = new DateTime(2026, 7, 1, 12, 0, 0), Description = " Contributie 2027 ",
+        });
+
+        row.IsCharge.Should().BeTrue();
+        row.HasNote.Should().BeTrue();
+        row.Note.Should().Be("Contributie 2027");
+        row.Description.Should().Be("€ -25,00, Contributie 2027, 01-07-2026 14:00");
+    }
 }

@@ -15,6 +15,12 @@ public sealed partial class CurrentUserService(ISssklApi api) : ObservableObject
     /// <summary>After every successful refresh, also when nothing changed (e.g. the home-screen widget's "bijgewerkt").</summary>
     public event EventHandler<CurrentUser>? Refreshed;
 
+    /// <summary>A review account (Reviewer role only): the API refuses its orders and changes.</summary>
+    public bool IsReadOnly => User?.ReadOnly ?? false;
+
+    /// <summary>A self-registered account an admin hasn't approved yet: the API refuses it member data.</summary>
+    public bool IsMembershipPending => User?.MembershipPending ?? false;
+
     public async Task<CurrentUser> RefreshAsync(CancellationToken cancellationToken = default)
     {
         var user = await api.GetMeAsync(cancellationToken);
@@ -25,5 +31,10 @@ public sealed partial class CurrentUserService(ISssklApi api) : ObservableObject
 
     public void Clear() => User = null;
 
-    partial void OnUserChanged(CurrentUser? value) => OnPropertyChanged(nameof(IsGuest));
+    partial void OnUserChanged(CurrentUser? value)
+    {
+        OnPropertyChanged(nameof(IsGuest));
+        OnPropertyChanged(nameof(IsReadOnly));
+        OnPropertyChanged(nameof(IsMembershipPending));
+    }
 }

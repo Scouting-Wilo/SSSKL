@@ -15,7 +15,11 @@ public static class SafeImageLoader
     /// <summary>Loads an image after checking that its size stays within <see cref="MaxPixels"/>.</summary>
     /// <exception cref="InvalidImageContentException">The image is larger than <see cref="MaxPixels"/>.</exception>
     /// <exception cref="UnknownImageFormatException">The data is not a supported image.</exception>
-    public static async Task<Image> LoadAsync(Stream stream, CancellationToken cancellationToken = default)
+    public static Task<Image> LoadAsync(Stream stream, CancellationToken cancellationToken = default) =>
+        LoadAsync(stream, new DecoderOptions { MaxFrames = 1 }, cancellationToken);
+
+    /// <summary>Like <see cref="LoadAsync(Stream, CancellationToken)"/>, with the given decoder options.</summary>
+    public static async Task<Image> LoadAsync(Stream stream, DecoderOptions options, CancellationToken cancellationToken = default)
     {
         // Only a stream that can't seek is copied; the copy is disposed once the image has been decoded.
         await using var buffer = stream.CanSeek ? null : new MemoryStream();
@@ -35,6 +39,6 @@ public static class SafeImageLoader
         }
 
         seekable.Position = start;
-        return await Image.LoadAsync(new DecoderOptions { MaxFrames = 1 }, seekable, cancellationToken);
+        return await Image.LoadAsync(options, seekable, cancellationToken);
     }
 }

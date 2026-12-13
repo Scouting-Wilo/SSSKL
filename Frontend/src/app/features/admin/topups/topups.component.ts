@@ -10,6 +10,7 @@ import { AutoCompleteModule } from 'primeng/autocomplete';
 import { MessageService, ConfirmationService } from 'primeng/api';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { CardModule } from 'primeng/card';
+import { RouterLink } from '@angular/router';
 import { TopUpService } from '../../top-ups/services/top-up.service';
 import { ApplicationUserService } from '../../users/services/application-user.service';
 import { TopUpDto, TopUpCreateDto } from '../../../core/models/top-up.model';
@@ -29,12 +30,14 @@ import { AuthService } from '../../../core/auth/auth.service';
     InputNumberModule,
     AutoCompleteModule,
     ConfirmDialogModule,
-    CardModule
+    CardModule,
+    RouterLink
   ],
   template: `
     <div class="flex flex-wrap justify-between items-center gap-2 mb-4">
       <h1 class="text-2xl font-bold m-0 text-surface-900 dark:text-surface-0">{{ ls.t().top_ups }}</h1>
       <div class="flex gap-2">
+        <p-button icon="pi pi-receipt" [label]="ls.t().charge_members" [outlined]="true" [rounded]="true" routerLink="/admin/charges"></p-button>
         <p-button icon="pi pi-plus" severity="info" [rounded]="true" (onClick)="openCreateDialog()" [ariaLabel]="ls.t().add_top_up"></p-button>
         <p-button icon="pi pi-refresh" [rounded]="true" (onClick)="loadTopUps()" [ariaLabel]="ls.t().refresh"></p-button>
       </div>
@@ -61,7 +64,12 @@ import { AuthService } from '../../../core/auth/auth.service';
         <ng-template #body let-topUp>
           <tr>
             <td [attr.data-label]="ls.t().username">{{ topUp.userName }}</td>
-            <td class="font-medium text-primary" [attr.data-label]="ls.t().amount">{{ topUp.saldo | currency:'EUR' }}</td>
+            <td class="font-medium" [class.text-primary]="topUp.saldo >= 0" [attr.data-label]="ls.t().amount">
+              {{ topUp.saldo | currency:'EUR' }}
+              @if (topUp.description) {
+                <span class="block text-sm font-normal text-surface-600 dark:text-surface-300">{{ topUp.description }}</span>
+              }
+            </td>
             <td class="text-center" [attr.data-label]="ls.t().actions">
               <p-button icon="pi pi-trash" [rounded]="true" [text]="true" severity="danger" (onClick)="confirmDelete(topUp)" [loading]="deletingTopUpId() === topUp.id" [ariaLabel]="ls.t().delete"></p-button>
             </td>

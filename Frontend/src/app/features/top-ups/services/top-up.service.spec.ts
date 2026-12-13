@@ -43,4 +43,18 @@ describe('TopUpService', () => {
     expect(req.request.body).toEqual(topUp);
     req.flush({});
   });
+
+  it('previews and books a charge to many members', () => {
+    const dto = { userIds: ['a'], amount: 25, description: 'Contributie 2027' };
+    service.previewCharge(dto).subscribe();
+    const preview = httpMock.expectOne('/api/v1/TopUp/charge/preview');
+    expect(preview.request.method).toBe('POST');
+    expect(preview.request.body).toEqual(dto);
+    preview.flush({ minimumSaldo: null, members: [], belowMinimumCount: 0, total: 25 });
+
+    service.charge({ ...dto, allowBelowMinimum: true }).subscribe();
+    const charge = httpMock.expectOne('/api/v1/TopUp/charge');
+    expect(charge.request.body.allowBelowMinimum).toBe(true);
+    charge.flush({ count: 1, total: 25, belowMinimumCount: 0 });
+  });
 });
