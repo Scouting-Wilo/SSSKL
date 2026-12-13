@@ -4,7 +4,7 @@
 #   tag v1.4.0 on master   version=1.4.0             stable=true   → Azure deploys, Docker `latest`
 #   tag v1.4.0-rc.1        version=1.4.0-rc.1        stable=false  → Docker image 1.4.0-rc.1 only
 #   tag not on master      the job fails, so nothing is built or deployed
-#   anything else          version=0.0.0-ci.<commit> stable=false
+#   anything else          version=0.0.0-ci.g<commit> stable=false
 #
 # Release: git tag v1.4.0 && git push origin v1.4.0
 name: Version
@@ -13,7 +13,7 @@ on:
   workflow_call:
     outputs:
       version:
-        description: "App version: 1.4.0 for tag v1.4.0, otherwise 0.0.0-ci.<short commit>"
+        description: "App version: 1.4.0 for tag v1.4.0, otherwise 0.0.0-ci.g<short commit>"
         value: ${{ jobs.version.outputs.version }}
       stable:
         description: "'true' only for a vX.Y.Z tag on master"
@@ -52,7 +52,9 @@ jobs:
               echo "stable=false" >> "$GITHUB_OUTPUT"
             fi
           else
-            echo "value=0.0.0-ci.${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+            # "g" before the commit (as in git describe): an all-digit short SHA with a leading zero (0266796) isn't valid
+            # SemVer, and dotnet restore then fails without a message.
+            echo "value=0.0.0-ci.g${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
             echo "stable=false" >> "$GITHUB_OUTPUT"
           fi
           echo "App version: $(grep '^value=' "$GITHUB_OUTPUT" | cut -d= -f2)"
