@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { OnboardingService } from './onboarding.service';
@@ -25,6 +25,8 @@ interface OnboardingStep {
  * feed). Each step ticks itself once done; the card goes away when everything is done or the member closes it,
  * which the API stores so it stays closed on every device. Members only, and not inside the mobile app, which
  * shows the same list on its Profiel tab.
+ *
+ * On the "Ontdek SSSKL" page (`inPage`) the list always shows, done or closed, without a close button.
  */
 @Component({
   selector: 'app-onboarding-card',
@@ -42,8 +44,10 @@ interface OnboardingStep {
               <span class="whitespace-nowrap">({{ ls.translate('onboarding_progress', { done: doneCount(), total: steps().length }) }})</span>
             </p>
           </div>
-          <p-button icon="pi pi-times" [text]="true" [rounded]="true" severity="secondary"
-                    [ariaLabel]="ls.t().onboarding_dismiss" (onClick)="dismiss()" />
+          @if (!inPage()) {
+            <p-button icon="pi pi-times" [text]="true" [rounded]="true" severity="secondary"
+                      [ariaLabel]="ls.t().onboarding_dismiss" (onClick)="dismiss()" />
+          }
         </div>
         <ul class="list-none m-0 p-0 grid grid-cols-1 sm:grid-cols-2 gap-2">
           @for (step of steps(); track step.id) {
@@ -89,6 +93,9 @@ export class OnboardingCardComponent {
   private readonly drawer = inject(UserProfileDrawerService);
   readonly ls = inject(LanguageService);
 
+  /** On the "Ontdek SSSKL" page: always shown (also when done or closed), no close button. */
+  readonly inPage = input(false);
+
   readonly state = signal<OnboardingDto | null>(null);
   private readonly dismissed = signal(false);
 
@@ -118,6 +125,7 @@ export class OnboardingCardComponent {
 
   readonly visible = computed(() => {
     const s = this.state();
+    if (this.inPage()) return this.isMember() && !!s;
     return this.isMember() && !!s && !s.dismissed && !this.dismissed() && this.doneCount() < this.steps().length;
   });
 
