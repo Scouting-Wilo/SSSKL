@@ -64,5 +64,28 @@ describe('ProductService', () => {
 
     categories.delete('a').subscribe();
     expect(httpMock.expectOne('/api/v1/productcategory/a').request.method).toBe('DELETE');
+
+    categories.getAll().subscribe();
+    expect(httpMock.expectOne('/api/v1/productcategory').request.method).toBe('GET');
+    categories.create('Fris').subscribe();
+    const create = httpMock.expectOne(r => r.method === 'POST' && r.url === '/api/v1/productcategory');
+    expect(create.request.body).toEqual({ name: 'Fris' });
+    categories.rename('a', 'Bier').subscribe();
+    const rename = httpMock.expectOne('/api/v1/productcategory/a');
+    expect(rename.request.method).toBe('PUT');
+    expect(rename.request.body).toEqual({ name: 'Bier' });
+  });
+
+  it('deletes a picture', () => {
+    service.deleteImage('p1').subscribe();
+    expect(httpMock.expectOne('/api/v1/product/p1/image').request.method).toBe('DELETE');
+  });
+
+  it('uses defaults for a picture without a name or type', async () => {
+    service.uploadImage('p1', new File([new Uint8Array([1])], '')).subscribe();
+    await vi.waitFor(() => httpMock.expectOne('/api/v1/product/p1/image'), { timeout: 1000 }).then(req => {
+      expect(req.request.body).toEqual(expect.objectContaining({ fileName: 'product-image', contentType: 'application/octet-stream' }));
+      req.flush({});
+    });
   });
 });

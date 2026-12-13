@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
 import { vi } from 'vitest';
 import { MessageService } from 'primeng/api';
 import MemberChargeComponent, { isChargeable } from './member-charge.component';
@@ -125,5 +126,49 @@ describe('MemberChargeComponent', () => {
     component.loadPreview();
     component.form.controls.amount.setValue(12);
     expect(component.preview()).toBeNull();
+  });
+  it('shows the API\'s message when charging is refused and a failed preview', () => {
+    const fixture = create();
+    const component = fixture.componentInstance;
+    component.form.setValue({ amount: 10, description: 'Kamp' });
+    component.toggle('a');
+    topUpService.previewCharge.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })));
+    component.loadPreview();
+    expect(component.preview()).toBeNull();
+    expect(messageService.add).toHaveBeenCalledWith(expect.objectContaining({ severity: 'error' }));
+
+    topUpService.previewCharge.mockReturnValue(of({ ...preview, belowMinimumCount: 0, members: [preview.members[1]] }));
+    component.loadPreview();
+    topUpService.charge.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409, error: { detail: 'Lid gearchiveerd' } })));
+    component.confirm();
+    expect(messageService.add).toHaveBeenLastCalledWith(expect.objectContaining({ detail: 'Lid gearchiveerd' }));
+    expect(component.charging()).toBe(false);
+  });
+
+  it('deselects, clears the selection and warns about too many members', () => {
+    const fixture = create();
+    const component = fixture.componentInstance;
+    component.toggle('a');
+    component.toggle('a');
+    expect(component.selectedIds().size).toBe(0);
+    component.roleControl.setValue(null);
+    component.selectRole();
+    expect(component.selectedIds().size).toBe(0);
+
+    component.toggle('a');
+    component.clearSelection();
+    expect(component.selectedIds().size).toBe(0);
+
+    for (let i = 0; i <= component.maxMembers; i++) component.toggle('m' + i);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')).not.toBeNull();
+  });
+
+  it('says when nobody matches the search', () => {
+    const fixture = create();
+    fixture.componentInstance.searchControl.setValue('zzz');
+    fixture.detectChanges();
+    expect(fixture.componentInstance.visibleMembers()).toEqual([]);
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('li')).toHaveLength(1);
   });
 });
