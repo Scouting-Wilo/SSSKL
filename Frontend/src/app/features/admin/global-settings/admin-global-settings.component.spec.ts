@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { MessageService } from 'primeng/api';
+import { ConfirmationService, MessageService } from 'primeng/api';
 import AdminGlobalSettingsComponent from './admin-global-settings.component';
 import { GlobalSettingsService } from '../services/global-settings.service';
 import { RoleService } from '../services/role.service';
@@ -15,7 +15,10 @@ describe('AdminGlobalSettingsComponent', () => {
     sendTestEmail: ReturnType<typeof vi.fn>;
   };
 
+  let confirmation: { confirm: ReturnType<typeof vi.fn> };
+
   beforeEach(() => {
+    confirmation = { confirm: vi.fn((options: { accept: () => void }) => options.accept()) };
     settings = {
       WhatsNewContent: '<p>Nieuw</p>',
       TurnstileEnabled: 'true',
@@ -34,7 +37,8 @@ describe('AdminGlobalSettingsComponent', () => {
       providers: [
         { provide: GlobalSettingsService, useValue: settingsService },
         { provide: RoleService, useValue: { getAllRoles: vi.fn(() => of([])) } },
-        { provide: MessageService, useValue: { add: vi.fn() } }
+        { provide: MessageService, useValue: { add: vi.fn() } },
+        { provide: ConfirmationService, useValue: confirmation }
       ]
     });
   });
@@ -183,5 +187,17 @@ describe('AdminGlobalSettingsComponent', () => {
     expect(settingsService.updateSetting).toHaveBeenCalledWith('TurnstileSecretKey', { value: '0xsecret' });
     expect(component.turnstileSecretIsSet()).toBe(true);
     expect(c.turnstileSecretKey.value).toBe('');
+  });
+
+  it('resets Ontdek SSSKL for everyone after confirming, with the current time', () => {
+    const component = create();
+
+    component.confirmResetDiscover();
+
+    expect(confirmation.confirm).toHaveBeenCalled();
+    const call = settingsService.updateSetting.mock.calls.find(c => c[0] === 'FeatureTourResetOn');
+    expect(call).toBeTruthy();
+    expect(Date.parse((call![1] as { value: string }).value)).toBeGreaterThan(Date.now() - 60_000);
+    expect(component.resettingDiscover()).toBe(false);
   });
 });
