@@ -685,7 +685,7 @@ public class PosViewModelTests
         _api.GetOrderInitializeAsync(Arg.Any<CancellationToken>()).Returns(data);
         var sut = new PosViewModel(_api, new CurrentUserService(_api),
             new AchievementPopupCoordinator(_api, _presenter, new FakeTimeProvider(), NullLogger<AchievementPopupCoordinator>.Instance),
-            _dialogs, _haptics, new AppEndpoints(new Uri("https://api.test"), new Uri("https://web.test")), _time, _navigator, NullLogger<PosViewModel>.Instance);
+            _dialogs, _haptics, new AppEndpoints(new Uri("https://api.test"), new Uri("https://web.test")), _time, _navigator, Queue, _store, _network, NullLogger<PosViewModel>.Instance);
         await sut.LoadAsync();
         return sut;
     }
