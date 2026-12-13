@@ -15,7 +15,7 @@ namespace SSSKL.Web.Test.Integration;
 
 /// <summary>
 /// Role-restricted events stay hidden on every route, admins without a second factor get no admin powers through
-/// member endpoints, and account changes that could hand over an account need the password or a 2FA code.
+/// member endpoints, and account changes that could hand over an account need the password (and, for 2FA, a second factor).
 /// </summary>
 [TestClass]
 public class AccessHardeningIntegrationTests : IntegrationTestBase
@@ -152,24 +152,36 @@ public class AccessHardeningIntegrationTests : IntegrationTestBase
     }
 
     [TestMethod]
-    public async Task TurningTwoFactorOff_NeedsACodeOrThePassword()
+    public async Task TurningTwoFactorOff_NeedsThePasswordAndASecondFactor()
     {
         var user = await CreateUserAsync(Roles.User);
         var client = await LoginAsync(user);
+        string[] recoveryCodes;
         await using (var scope = Factory.Services.CreateAsyncScope())
         {
             var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-            await userManager.SetTwoFactorEnabledAsync((await userManager.FindByIdAsync(user.Id))!, true);
+            var stored = (await userManager.FindByIdAsync(user.Id))!;
+            await userManager.SetTwoFactorEnabledAsync(stored, true);
+            recoveryCodes = (await userManager.GenerateNewTwoFactorRecoveryCodesAsync(stored, 3))!.ToArray();
         }
 
-        foreach (var request in new object[] { new { enable = false }, new { resetSharedKey = true }, new { resetRecoveryCodes = true }, new { enable = false, twoFactorCode = "000000" } })
+        foreach (var request in new object[]
+                 {
+                     new { enable = false },
+                     new { resetSharedKey = true },
+                     new { resetRecoveryCodes = true },
+                     new { enable = false, twoFactorCode = recoveryCodes[0] },
+                     new { enable = false, password = Password },
+                     new { enable = false, password = Password, twoFactorCode = "000000" },
+                     new { enable = false, password = "wrong-" + Password, twoFactorCode = recoveryCodes[1] },
+                 })
         {
             var refused = await client.PostAsJsonAsync("/api/v1/identity/manage/2fa", request, CT);
             refused.StatusCode.Should().Be(HttpStatusCode.BadRequest, JsonSerializer.Serialize(request));
         }
         (await WithDbAsync(db => db.Users.AsNoTracking().SingleAsync(u => u.Id == user.Id, CT))).TwoFactorEnabled.Should().BeTrue();
 
-        var off = await client.PostAsJsonAsync("/api/v1/identity/manage/2fa", new { enable = false, password = Password }, CT);
+        var off = await client.PostAsJsonAsync("/api/v1/identity/manage/2fa", new { enable = false, password = Password, twoFactorCode = recoveryCodes[2] }, CT);
         off.StatusCode.Should().Be(HttpStatusCode.OK, await Describe(off));
         (await WithDbAsync(db => db.Users.AsNoTracking().SingleAsync(u => u.Id == user.Id, CT))).TwoFactorEnabled.Should().BeFalse();
 

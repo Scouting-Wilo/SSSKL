@@ -361,13 +361,16 @@ public static class IdentityApiEndpointRouteBuilderExtensions
 
             var wasEnabled = await userManager.GetTwoFactorEnabledAsync(user);
 
-            // Turning 2FA off, or replacing its key or recovery codes, needs proof beyond the session: a code from the
-            // authenticator or the password. Otherwise a stolen session or token could quietly remove the second factor.
+            // Turning 2FA off, or replacing its key or recovery codes, needs the password (when the account has one) and
+            // a second factor: a code from the authenticator, a recovery code or a passkey. Otherwise a stolen session
+            // or password could quietly remove the second factor.
             var weakens = tfaRequest.Enable == false || tfaRequest.ResetSharedKey || tfaRequest.ResetRecoveryCodes;
-            if (wasEnabled && weakens && !await ConfirmsIdentityAsync(signInManager, user, tfaRequest.Password, tfaRequest.TwoFactorCode))
+            if (wasEnabled && weakens &&
+                !(await ConfirmsPasswordIfSetAsync(signInManager, user, tfaRequest.Password) &&
+                  await ConfirmsSecondFactorAsync(signInManager, user, tfaRequest)))
             {
                 return CreateValidationProblem(ReauthenticationRequiredCode,
-                    "Enter a code from your authenticator app or your password to change two-factor authentication.");
+                    "Confirm with your password and a code from your authenticator app, a recovery code or a passkey to change two-factor authentication.");
             }
 
             if (tfaRequest.Enable == true)
@@ -481,7 +484,7 @@ public static class IdentityApiEndpointRouteBuilderExtensions
             {
                 // A new address can reset the password, so changing it needs the current password, not just a session.
                 var signInManager = sp.GetRequiredService<SignInManager<ApplicationUser>>();
-                if (!await ConfirmsIdentityAsync(signInManager, user, infoRequest.OldPassword, twoFactorCode: null))
+                if (!await ConfirmsPasswordAsync(signInManager, user, infoRequest.OldPassword))
                 {
                     return CreateValidationProblem(ReauthenticationRequiredCode,
                         "Enter your current password to change your email address.");
@@ -518,18 +521,47 @@ public static class IdentityApiEndpointRouteBuilderExtensions
             return TypedResults.Ok(await CreateInfoResponseAsync(user, userManager));
         });
 
-        // True when the password is right (wrong ones count towards lockout) or the code is a valid authenticator code.
-        static async Task<bool> ConfirmsIdentityAsync(SignInManager<ApplicationUser> signInManager, ApplicationUser user, string? password, string? twoFactorCode)
+        // True when the password is right; wrong ones count towards lockout.
+        static async Task<bool> ConfirmsPasswordAsync(SignInManager<ApplicationUser> signInManager, ApplicationUser user, string? password) =>
+            !string.IsNullOrEmpty(password) &&
+            (await signInManager.CheckPasswordSignInAsync(user, password, lockoutOnFailure: true)).Succeeded;
+
+        // True when the account has no password, otherwise when the given one is right.
+        static async Task<bool> ConfirmsPasswordIfSetAsync(SignInManager<ApplicationUser> signInManager, ApplicationUser user, string? password) =>
+            !await signInManager.UserManager.HasPasswordAsync(user) || await ConfirmsPasswordAsync(signInManager, user, password);
+
+        // True for a valid authenticator code, an unused recovery code (which is used up) or an assertion of one of
+        // the user's own passkeys (options from GET PasskeyRequestOptions). A failed attempt counts towards lockout.
+        static async Task<bool> ConfirmsSecondFactorAsync(SignInManager<ApplicationUser> signInManager, ApplicationUser user, SssklTwoFactorRequest request)
         {
             var userManager = signInManager.UserManager;
-            if (!string.IsNullOrEmpty(twoFactorCode) &&
-                await userManager.VerifyTwoFactorTokenAsync(user, userManager.Options.Tokens.AuthenticatorTokenProvider, twoFactorCode))
+            if (await userManager.IsLockedOutAsync(user))
             {
-                return true;
+                return false;
             }
 
-            return !string.IsNullOrEmpty(password) &&
-                   (await signInManager.CheckPasswordSignInAsync(user, password, lockoutOnFailure: true)).Succeeded;
+            var code = request.TwoFactorCode?.Replace(" ", string.Empty).Replace("-", string.Empty);
+            if (!string.IsNullOrEmpty(code))
+            {
+                if (await userManager.VerifyTwoFactorTokenAsync(user, userManager.Options.Tokens.AuthenticatorTokenProvider, code) ||
+                    (await userManager.RedeemTwoFactorRecoveryCodeAsync(user, request.TwoFactorCode!.Trim())).Succeeded)
+                {
+                    return true;
+                }
+            }
+            else if (request.PasskeyCredential is { ValueKind: JsonValueKind.Object } credential)
+            {
+                var assertion = await signInManager.PerformPasskeyAssertionAsync(credential.GetRawText());
+                if (assertion.Succeeded && assertion.User.Id == user.Id)
+                {
+                    // Keeps the sign count up to date, like a passkey sign-in does.
+                    await userManager.AddOrUpdatePasskeyAsync(user, assertion.Passkey);
+                    return true;
+                }
+            }
+
+            await userManager.AccessFailedAsync(user);
+            return false;
         }
 
         async Task SendConfirmationEmailAsync(ApplicationUser user, UserManager<ApplicationUser> userManager, HttpContext context, string email, bool isChange = false)
@@ -823,8 +855,9 @@ public static class IdentityApiEndpointRouteBuilderExtensions
 
 
 /// <summary>
-/// Identity's <see cref="TwoFactorRequest"/> plus <see cref="Password"/>: turning 2FA off or resetting its key or
-/// recovery codes needs <c>TwoFactorCode</c> (from the authenticator) or the password.
+/// Identity's <see cref="TwoFactorRequest"/> plus <see cref="Password"/> and <see cref="PasskeyCredential"/>: turning 2FA
+/// off or resetting its key or recovery codes needs the password (when the account has one) and <c>TwoFactorCode</c>
+/// (an authenticator or recovery code) or a passkey assertion.
 /// </summary>
 public sealed class SssklTwoFactorRequest
 {
@@ -834,6 +867,9 @@ public sealed class SssklTwoFactorRequest
     public bool ResetRecoveryCodes { get; init; }
     public bool ForgetMachine { get; init; }
     public string? Password { get; init; }
+
+    /// <summary>A passkey assertion (WebAuthn JSON) answering the options of <c>GET PasskeyRequestOptions</c>.</summary>
+    public JsonElement? PasskeyCredential { get; init; }
 }
 
 public sealed class SssklRefreshRequest
