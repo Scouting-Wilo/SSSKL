@@ -27,6 +27,13 @@ namespace SSSKL.Domain.Entities
         public DateTime? LowBalanceNotifiedOn { get; set; }
         /// <summary>Secret token in the user's calendar feed URL; null until they first ask for the feed.</summary>
         public string? CalendarFeedToken { get; set; }
+        /// <summary>
+        /// When the account was created (UTC). Accounts that existed before this was tracked carry the date of
+        /// the migration that added it.
+        /// </summary>
+        public DateTime CreatedOn { get; set; } = DateTime.UtcNow;
+        /// <summary>When the member closed the onboarding checklist; null while it still shows.</summary>
+        public DateTime? OnboardingDismissedOn { get; set; }
 
         
         public string FullName

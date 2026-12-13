@@ -12,7 +12,7 @@ describe('CalendarFeedComponent', () => {
   let messages: { add: ReturnType<typeof vi.fn> };
   let resolve: (u: string) => string;
 
-  function create() {
+  function create(autoOpen = false) {
     TestBed.configureTestingModule({
       imports: [CalendarFeedComponent, NoopAnimationsModule],
       providers: [
@@ -22,6 +22,7 @@ describe('CalendarFeedComponent', () => {
       ],
     });
     const fixture = TestBed.createComponent(CalendarFeedComponent);
+    fixture.componentRef.setInput('autoOpen', autoOpen);
     fixture.detectChanges();
     return fixture;
   }
@@ -48,6 +49,20 @@ describe('CalendarFeedComponent', () => {
     expect(c.webcalUrl()).toBe('webcal://api.example/api/v1/events/calendar/abc.ics');
     expect(document.querySelector<HTMLInputElement>('#calendarFeedUrl')?.value).toBe(c.feedUrl());
     expect(document.querySelector('a[href^="webcal://"]')).not.toBeNull();
+  });
+
+  it('opens straight away with autoOpen (the onboarding checklist link)', () => {
+    const c = create(true).componentInstance;
+
+    expect(c.visible()).toBe(true);
+    expect(eventService.getCalendarFeed).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays closed without autoOpen', () => {
+    const c = create().componentInstance;
+
+    expect(c.visible()).toBe(false);
+    expect(eventService.getCalendarFeed).not.toHaveBeenCalled();
   });
 
   it('uses the page origin when the API is on the same origin', () => {
