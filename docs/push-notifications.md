@@ -14,6 +14,7 @@ Every push is also an in-app notification (the Notificaties tab, `/notifications
 | `Orders` | someone orders for you | `/orders/personal` |
 | `LowBalance` | your saldo drops below the threshold, and weekly while it stays below `SaldoReminderThreshold` | `/orders/saldo` |
 | `EventReminders` | 24 hours before an event, if you said yes or haven't answered (and can see it) | `/events/<id>` |
+| `EventPolls` | a new date poll you may answer, and a day before its deadline if you haven't answered yet | `/events/polls/<id>` |
 | `Reactions` | comments on your event, replies to your comment | `/events/<id>` |
 | `Quotes` | a new quote (when its author ticks "send notification") | `/quotes` |
 | `Achievements` | you earned an achievement | `/achievements` |

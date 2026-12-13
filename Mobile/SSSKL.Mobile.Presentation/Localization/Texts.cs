@@ -203,6 +203,41 @@ public static class Texts
     public static string EventDeadlineAfterEnd => "De aanmelddeadline moet voor het einde van het evenement liggen.";
     public static string EventMaxAttendeesInvalid => "Het maximum aantal deelnemers moet een getal van minstens 1 zijn.";
 
+    // Datumpeilingen
+    public static string Polls => "Peilingen";
+    public static string PollsHint => "Kies samen een datum: geef aan wanneer je kunt.";
+    public static string NewPoll => "Nieuwe peiling";
+    public static string Poll => "Datumpeiling";
+    public static string PollNotFound => "Deze peiling bestaat niet (meer).";
+    public static string PollOpen => "Open";
+    public static string PollClosed => "Gesloten";
+    public static string PollAnswered => "Ingevuld";
+    public static string PollNotAnswered => "Nog niet ingevuld";
+    public static string PollEventCreated => "Evenement aangemaakt";
+    public static string PollBy(string name) => $"Door {name}";
+    public static string PollDeadline(string date) => $"Invullen kan tot {date}";
+    public static string PollDeadlinePassed => "De deadline is verstreken.";
+    public static string PollRespondents(int count) => count == 1 ? "1 persoon heeft gereageerd" : $"{count} mensen hebben gereageerd";
+    public static string PollAnswerHint => "Geef per datum aan of je kunt.";
+    public static string PollYes => "Ja";
+    public static string PollMaybe => "Misschien";
+    public static string PollNo => "Nee";
+    public static string PollCounts(int yes, int maybe, int no) => $"{yes} ja · {maybe} misschien · {no} nee";
+    public static string PollChosen => "Gekozen datum";
+    public static string PollMostYes => "Meeste ja";
+    public static string PollAnswerFailed => "Je antwoord opslaan is mislukt.";
+    public static string PollClose => "Sluiten en datum kiezen";
+    public static string PollCloseTitle => "Welke datum wordt het?";
+    public static string PollClosedToast => "Peiling gesloten";
+    public static string PollCloseFailed => "Sluiten mislukt.";
+    public static string PollCreateEvent => "Maak evenement";
+    public static string PollViewEvent => "Bekijk evenement";
+    public static string EditPoll => "Peiling bewerken";
+    public static string DeletePoll => "Peiling verwijderen";
+    public static string ConfirmDeletePoll => "Weet je zeker dat je deze peiling met alle antwoorden wilt verwijderen?";
+    public static string PollDeleted => "Peiling verwijderd";
+    public static string PollAnswerAccessible(string date, string answer) => $"{date}: {answer}";
+
     // Quotes
     public static string QuotesSubtitle => "Grappige dingen die mensen hebben gezegd.";
     public static string NewQuote => "Nieuwe quote";

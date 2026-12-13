@@ -26,6 +26,50 @@
                                 </Button.Behaviors>
                             </Button>
                         </Grid>
+                        <!-- Date polls (members): open ones, and closed ones whose event still has to be planned -->
+                        <VerticalStackLayout Spacing="8" IsVisible="{Binding ShowsPolls}">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                <VerticalStackLayout VerticalOptions="Center">
+                                    <Label Text="{x:Static loc:Texts.Polls}" Style="{StaticResource SectionHeader}" Margin="0" SemanticProperties.HeadingLevel="Level2" />
+                                    <Label Text="{x:Static loc:Texts.PollsHint}" Style="{StaticResource Muted}" FontSize="{StaticResource FontSizeFootnote}" />
+                                </VerticalStackLayout>
+                                <Button Grid.Column="1" Text="{x:Static loc:Texts.NewPoll}" Command="{Binding NewPollCommand}"
+                                        Style="{StaticResource SecondaryButton}" VerticalOptions="Center">
+                                    <Button.Behaviors>
+                                        <controls:PressScaleBehavior />
+                                    </Button.Behaviors>
+                                </Button>
+                            </Grid>
+                            <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding Polls}">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:EventPollRow">
+                                        <controls:Pressable SemanticProperties.Description="{Binding AccessibleText}"
+                                                            Command="{Binding OpenPollCommand, Source={RelativeSource AncestorType={x:Type vm:EventsViewModel}}, x:DataType=vm:EventsViewModel}"
+                                                            CommandParameter="{Binding .}">
+                                            <Border Style="{StaticResource Card}" Padding="14,10">
+                                                <Border.Triggers>
+                                                    <DataTrigger TargetType="Border" Binding="{Binding NeedsAnswer}" Value="True">
+                                                        <Setter Property="Stroke" Value="{AppThemeBinding Light={StaticResource Primary200}, Dark={StaticResource Primary900}}" />
+                                                        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource Primary50}, Dark={StaticResource Primary950}}" />
+                                                    </DataTrigger>
+                                                </Border.Triggers>
+                                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                                                    <controls:IconView Icon="{x:Static loc:Icons.CalendarPlus}" Size="22" VerticalOptions="Center"
+                                                                       Color="{AppThemeBinding Light={StaticResource Primary600}, Dark={StaticResource Primary400}}" />
+                                                    <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                                        <Label Text="{Binding Title}" FontAttributes="Bold" LineBreakMode="TailTruncation"
+                                                               TextColor="{AppThemeBinding Light={StaticResource HeadingLight}, Dark={StaticResource HeadingDark}}" />
+                                                        <Label Text="{Binding DetailText}" Style="{StaticResource Muted}" FontSize="{StaticResource FontSizeFootnote}" />
+                                                    </VerticalStackLayout>
+                                                    <Label Grid.Column="2" Text="{Binding StatusText}" Style="{StaticResource Muted}" FontSize="{StaticResource FontSizeFootnote}"
+                                                           FontAttributes="Bold" VerticalOptions="Center" />
+                                                </Grid>
+                                            </Border>
+                                        </controls:Pressable>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </VerticalStackLayout>
+                        </VerticalStackLayout>
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                             <!-- Upcoming or all -->
                             <controls:SegmentedControl SelectedValue="{Binding FutureOnly}" Command="{Binding SetFutureOnlyCommand}">

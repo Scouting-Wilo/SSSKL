@@ -15,6 +15,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { EditorModule } from 'primeng/editor';
 import { DatePickerModule } from 'primeng/datepicker';
 import { InputNumberModule } from 'primeng/inputnumber';
+import { EventPollService } from '../services/event-poll.service';
 import { EventService } from '../services/event.service';
 import { AuthService } from '../../../core/auth/auth.service';
 import { LanguageService } from '../../../core/services/language.service';
@@ -280,6 +281,9 @@ export default class EventEditComponent implements OnInit {
 
   private readonly roleService = inject(RoleService);
   private readonly userService = inject(ApplicationUserService);
+  private readonly pollService = inject(EventPollService);
+  /** A new event planned from this closed date poll (events/new?pollId=): filled in from it, and linked to it. */
+  pollId: string | null = null;
 
   constructor() {
     this.eventForm = this.fb.group({
@@ -324,6 +328,8 @@ export default class EventEditComponent implements OnInit {
       this.loadEvent(id);
     } else {
       this.creatorId.set(this.authService.currentUser()?.id ?? null);
+      this.pollId = this.route.snapshot.queryParamMap.get('pollId');
+      if (this.pollId) this.loadPoll(this.pollId);
     }
     this.loadRoles();
     this.loadUsers();
@@ -391,6 +397,32 @@ export default class EventEditComponent implements OnInit {
     });
   }
 
+  /** Title, description, roles and the chosen date (an hour long without an end) of the poll. */
+  loadPoll(pollId: string): void {
+    this.pollService.getPoll(pollId).subscribe({
+      next: (poll) => {
+        const option = poll.options.find((o) => o.id === poll.chosenOptionId);
+        const start = option ? new Date(option.startDateTime) : null;
+        this.eventForm.patchValue({
+          title: poll.title,
+          description: plainTextToHtml(poll.description),
+          requiredRoles: poll.requiredRoles ?? [],
+        });
+        if (start) {
+          const end = option?.endDateTime
+            ? new Date(option.endDateTime)
+            : new Date(start.getTime() + 60 * 60 * 1000);
+          this.eventForm.patchValue({ startDateTime: start, endDateTime: end }, { emitEvent: false });
+        }
+      },
+      error: () => {
+        // The form still works; the event just isn't linked to the poll.
+        this.pollId = null;
+        this.messageService.add({ severity: 'error', summary: 'Fout', detail: this.ls.t().poll_load_failed });
+      },
+    });
+  }
+
   onLocationChanged(location: LocationResult | null): void {
     if (location) {
       this.eventForm.patchValue({
@@ -453,6 +485,8 @@ export default class EventEditComponent implements OnInit {
     );
     organiserIds.forEach((userId, index) => formData.append(`OrganiserIds[${index}]`, userId));
 
+    if (!this.isEdit && this.pollId) formData.append('PollId', this.pollId);
+
     const request: Observable<any> =
       this.isEdit && this.eventId
         ? this.eventService.updateEvent(this.eventId, formData)
@@ -483,4 +517,15 @@ export default class EventEditComponent implements OnInit {
     const id = this.isEdit ? this.eventId : createdId;
     return this.embedded.isEmbedded && id ? ['/events', id] : ['/events'];
   }
+}
+
+/** The poll's plain-text description as editor HTML: escaped, a paragraph per line. */
+export function plainTextToHtml(text: string | null | undefined): string {
+  if (!text?.trim()) return '';
+  const escape = (line: string) =>
+    line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  return text
+    .split(/\r?\n/)
+    .map((line) => `<p>${line.trim() ? escape(line) : '<br>'}</p>`)
+    .join('');
 }

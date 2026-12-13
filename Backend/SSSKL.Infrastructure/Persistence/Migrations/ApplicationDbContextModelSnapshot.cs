@@ -22,6 +22,21 @@ namespace SSSKL.Infrastructure.Persistence.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("EventPollRequiredRoles", b =>
+                {
+                    b.Property<Guid>("PollId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("RoleId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("PollId", "RoleId");
+
+                    b.HasIndex("RoleId");
+
+                    b.ToTable("EventPollRequiredRoles");
+                });
+
             modelBuilder.Entity("EventRequiredRoles", b =>
                 {
                     b.Property<Guid>("EventId")
@@ -668,6 +683,105 @@ namespace SSSKL.Infrastructure.Persistence.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("EventOrganiser");
+                });
+
+            modelBuilder.Entity("SSSKL.Domain.Entities.EventPoll", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("ChosenOptionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("ClosedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("GETUTCDATE()");
+
+                    b.Property<string>("CreatorId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime?>("Deadline")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<Guid?>("EventId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("ReminderSentOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClosedOn");
+
+                    b.HasIndex("CreatorId");
+
+                    b.HasIndex("EventId");
+
+                    b.ToTable("EventPoll");
+                });
+
+            modelBuilder.Entity("SSSKL.Domain.Entities.EventPollOption", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("GETUTCDATE()");
+
+                    b.Property<DateTime?>("EndDateTime")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("PollId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("StartDateTime")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PollId");
+
+                    b.ToTable("EventPollOption");
+                });
+
+            modelBuilder.Entity("SSSKL.Domain.Entities.EventPollVote", b =>
+                {
+                    b.Property<Guid>("OptionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("UserId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<int>("Answer")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedOn")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("OptionId", "UserId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("EventPollVote");
                 });
 
             modelBuilder.Entity("SSSKL.Domain.Entities.EventResponse", b =>
@@ -1376,6 +1490,21 @@ namespace SSSKL.Infrastructure.Persistence.Migrations
                     b.HasDiscriminator().HasValue("UserImage");
                 });
 
+            modelBuilder.Entity("EventPollRequiredRoles", b =>
+                {
+                    b.HasOne("SSSKL.Domain.Entities.EventPoll", null)
+                        .WithMany()
+                        .HasForeignKey("PollId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole", null)
+                        .WithMany()
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("EventRequiredRoles", b =>
                 {
                     b.HasOne("SSSKL.Domain.Entities.Event", null)
@@ -1598,6 +1727,54 @@ namespace SSSKL.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Event");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("SSSKL.Domain.Entities.EventPoll", b =>
+                {
+                    b.HasOne("SSSKL.Domain.Entities.ApplicationUser", "Creator")
+                        .WithMany()
+                        .HasForeignKey("CreatorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SSSKL.Domain.Entities.Event", "Event")
+                        .WithMany()
+                        .HasForeignKey("EventId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Creator");
+
+                    b.Navigation("Event");
+                });
+
+            modelBuilder.Entity("SSSKL.Domain.Entities.EventPollOption", b =>
+                {
+                    b.HasOne("SSSKL.Domain.Entities.EventPoll", "Poll")
+                        .WithMany("Options")
+                        .HasForeignKey("PollId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Poll");
+                });
+
+            modelBuilder.Entity("SSSKL.Domain.Entities.EventPollVote", b =>
+                {
+                    b.HasOne("SSSKL.Domain.Entities.EventPollOption", "Option")
+                        .WithMany("Votes")
+                        .HasForeignKey("OptionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SSSKL.Domain.Entities.ApplicationUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Option");
 
                     b.Navigation("User");
                 });
@@ -1832,6 +2009,16 @@ namespace SSSKL.Infrastructure.Persistence.Migrations
                     b.Navigation("Organisers");
 
                     b.Navigation("Responses");
+                });
+
+            modelBuilder.Entity("SSSKL.Domain.Entities.EventPoll", b =>
+                {
+                    b.Navigation("Options");
+                });
+
+            modelBuilder.Entity("SSSKL.Domain.Entities.EventPollOption", b =>
+                {
+                    b.Navigation("Votes");
                 });
 
             modelBuilder.Entity("SSSKL.Domain.Entities.Product", b =>

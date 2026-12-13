@@ -11,6 +11,7 @@ internal static class NotificationTypes
         NotificationType.Orders,
         NotificationType.LowBalance,
         NotificationType.EventReminders,
+        NotificationType.EventPolls,
         NotificationType.Reactions,
         NotificationType.Quotes,
         NotificationType.Achievements

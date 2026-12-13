@@ -6,6 +6,7 @@ import { MessageService } from 'primeng/api';
 import { vi } from 'vitest';
 import EventEditComponent from './event-edit.component';
 import { EventService } from '../services/event.service';
+import { EventPollService } from '../services/event-poll.service';
 import { AuthService } from '../../../core/auth/auth.service';
 import { RoleService } from '../../admin/services/role.service';
 import { EmbeddedService } from '../../../core/services/embedded.service';
@@ -17,6 +18,7 @@ describe('EventEditComponent', () => {
   let roleService: { getAllRoles: ReturnType<typeof vi.fn> };
   let userService: { getUsers: ReturnType<typeof vi.fn> };
   let messageService: { add: ReturnType<typeof vi.fn> };
+  let pollService: { getPoll: ReturnType<typeof vi.fn> };
   let router: { navigate: ReturnType<typeof vi.fn> };
   let currentUser: ReturnType<typeof signal<any>>;
 
@@ -39,7 +41,7 @@ describe('EventEditComponent', () => {
     requiredRoles: ['Leiding'],
   };
 
-  function create(id: string | null = null, embedded = false) {
+  function create(id: string | null = null, embedded = false, pollId: string | null = null) {
     TestBed.configureTestingModule({
       imports: [EventEditComponent],
       providers: [
@@ -50,7 +52,8 @@ describe('EventEditComponent', () => {
         { provide: AuthService, useValue: { currentUser } },
         { provide: Router, useValue: router },
         { provide: MessageService, useValue: messageService },
-        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => id } } } },
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => id }, queryParamMap: { get: () => pollId } } } },
+        { provide: EventPollService, useValue: pollService },
       ],
     });
     TestBed.overrideComponent(EventEditComponent, { set: { template: '' } });
@@ -79,6 +82,21 @@ describe('EventEditComponent', () => {
       ),
     };
     messageService = { add: vi.fn() };
+    pollService = {
+      getPoll: vi.fn(() =>
+        of({
+          id: 'p1',
+          title: 'Kerstdiner',
+          description: 'Wie kookt?\n<lekker>',
+          requiredRoles: ['Leiding'],
+          chosenOptionId: 'o2',
+          options: [
+            { id: 'o1', startDateTime: '2026-12-18T18:00:00Z', endDateTime: null },
+            { id: 'o2', startDateTime: '2026-12-19T18:00:00Z', endDateTime: null },
+          ],
+        }),
+      ),
+    };
     router = { navigate: vi.fn() };
     currentUser = signal<any>({ id: 'jan-id', userName: 'jan', roles: [] });
   });
@@ -277,6 +295,39 @@ describe('EventEditComponent', () => {
       vi.advanceTimersByTime(1000);
 
       expect(router.navigate).toHaveBeenCalledWith(['/events', 'e1']);
+    });
+  });
+
+  describe('from a date poll', () => {
+    it('fills in the poll and its chosen date, an hour long without an end', () => {
+      create(null, false, 'p1');
+      expect(pollService.getPoll).toHaveBeenCalledWith('p1');
+      const value = component.eventForm.value;
+      expect(value.title).toBe('Kerstdiner');
+      expect(value.description).toBe('<p>Wie kookt?</p><p>&lt;lekker&gt;</p>');
+      expect(value.requiredRoles).toEqual(['Leiding']);
+      expect((value.startDateTime as Date).toISOString()).toBe('2026-12-19T18:00:00.000Z');
+      expect((value.endDateTime as Date).toISOString()).toBe('2026-12-19T19:00:00.000Z');
+    });
+
+    it('links the new event to the poll', () => {
+      create(null, false, 'p1');
+      component.onSubmit();
+      const formData: FormData = eventService.createEvent.mock.calls[0][0];
+      expect(formData.get('PollId')).toBe('p1');
+    });
+
+    it('does not link when the poll cannot be loaded', () => {
+      pollService.getPoll.mockReturnValue(throwError(() => new Error('x')));
+      create(null, false, 'p1');
+      expect(component.pollId).toBeNull();
+      expect(messageService.add).toHaveBeenCalled();
+    });
+
+    it('ignores pollId when editing an event', () => {
+      create('e1', false, 'p1');
+      expect(pollService.getPoll).not.toHaveBeenCalled();
+      expect(component.pollId).toBeNull();
     });
   });
 });
