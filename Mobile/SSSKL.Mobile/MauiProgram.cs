@@ -122,7 +122,7 @@ public static class MauiProgram
         services.AddSingleton<IWebDataCleaner, WebDataCleaner>();
         services.AddSingleton<INetworkStatus, NetworkStatus>();
         // Kassa's offline queue and last loaded data (Core's OrderQueue), in the app's own data folder.
-        services.AddSingleton<IOfflineOrderStore>(_ => new FileOfflineOrderStore(Path.Combine(FileSystem.AppDataDirectory, "offline")));
+        services.AddSingleton<IOfflineOrderStore>(_ => new FileOfflineOrderStore(Path.Join(FileSystem.AppDataDirectory, "offline")));
         services.AddSingleton<AppNavigator>();
         services.AddSingleton<IAppNavigator>(sp => sp.GetRequiredService<AppNavigator>());
         services.AddSingleton<WebSession>();

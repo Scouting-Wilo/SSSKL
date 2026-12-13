@@ -11,6 +11,7 @@ import { EmbeddedService } from '../../core/services/embedded.service';
 import { OfflineOrderQueueService, RETRY_DELAYS_MS } from './services/offline-order-queue.service';
 import { OrderService } from '../orders/services/order.service';
 import { AuthService } from '../../core/auth/auth.service';
+import { LanguageService } from '../../core/services/language.service';
 import { AchievementPopupService } from '../achievements/services/achievement-popup.service';
 
 describe('PosComponent', () => {
@@ -291,6 +292,133 @@ describe('PosComponent', () => {
       expect(component.queueOpen()).toBe(true);
       expect(component.queueRows()).toHaveLength(1);
       expect(component.queueRows()[0].canRetry).toBe(false);
+    });
+
+    function queueOne(options: { failure?: string | null; ageMs?: number } = {}) {
+      const queue = TestBed.inject(OfflineOrderQueueService);
+      const order = {
+        key: 'k-' + Math.random(),
+        order: { products: ['p1'], users: ['me'], amount: 1, split: false },
+        description: 'Biertje',
+        people: ['Ricardo'],
+        total: 1.5,
+        createdAt: new Date(Date.now() - (options.ageMs ?? 0)).toISOString(),
+        failure: options.failure ?? null,
+      };
+      queue.items.set([order]);
+      return { queue, order };
+    }
+
+    it('renders a refused and a too old order with their status and a retry button', () => {
+      const fixture = create({ render: true });
+      const queue = TestBed.inject(OfflineOrderQueueService);
+      const base = { order: { products: ['p1'], users: ['me'], amount: 1, split: false }, description: 'Biertje', people: ['Ricardo'], total: 1.5 };
+      queue.items.set([
+        { ...base, key: 'a', createdAt: new Date().toISOString(), failure: 'Onvoldoende saldo' },
+        { ...base, key: 'b', createdAt: new Date(Date.now() - 3 * 24 * 3600_000).toISOString(), failure: null },
+      ]);
+      queue.waitingForSignIn.set(true);
+      component.openQueue();
+      fixture.detectChanges();
+
+      const rows = component.queueRows();
+      expect(rows.map(r => r.canRetry)).toEqual([true, true]);
+      expect(rows[0].status).toContain('Onvoldoende saldo');
+      expect(rows[1].status).toBe(TestBed.inject(LanguageService).t().pos_queue_stale);
+      const text = document.body.textContent ?? '';
+      expect(text).toContain('Onvoldoende saldo');
+      expect(text).toContain(TestBed.inject(LanguageService).t().pos_queue_signin);
+      expect(document.body.querySelectorAll('.queue-status')).toHaveLength(2);
+      fixture.destroy();
+    });
+
+    it('shows since when it works on the last loaded data', () => {
+      create();
+      TestBed.resetTestingModule();
+      orderService.initialize.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
+      const fixture = create({ render: true });
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('.offline-note')).not.toBeNull();
+    });
+
+    it('reports a load failure when there is no last loaded data', () => {
+      orderService.initialize.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
+      create();
+
+      expect(component.isLoading()).toBe(false);
+      expect(messageService.add).toHaveBeenCalledWith(expect.objectContaining({ severity: 'error' }));
+    });
+
+    it('loads fresh data when the browser comes back online', () => {
+      create();
+      TestBed.resetTestingModule();
+      orderService.initialize.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
+      create();
+      expect(component.offlineSince()).not.toBeNull();
+
+      orderService.initialize.mockReturnValue(of({ products, users }));
+      component.onOnline();
+
+      expect(component.offlineSince()).toBeNull();
+      component.onOnline();
+      expect(orderService.initialize).toHaveBeenCalledTimes(3);
+    });
+
+    it('warns when sending by hand finds no connection or needs a sign-in', async () => {
+      create();
+      const { queue } = queueOne();
+      const flush = vi.spyOn(queue, 'flush').mockResolvedValue(0);
+
+      await component.sendQueueNow();
+      expect(messageService.add).toHaveBeenLastCalledWith(expect.objectContaining({ detail: TestBed.inject(LanguageService).t().pos_queue_still_offline }));
+
+      queue.waitingForSignIn.set(true);
+      await component.sendQueueNow();
+      expect(messageService.add).toHaveBeenLastCalledWith(expect.objectContaining({ detail: TestBed.inject(LanguageService).t().pos_queue_signin }));
+
+      messageService.add.mockClear();
+      queue.waitingForSignIn.set(false);
+      flush.mockResolvedValue(1);
+      await component.sendQueueNow();
+      expect(messageService.add).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['sent', 'success'],
+      ['refused', 'error'],
+      ['signin', 'warn'],
+      ['retry', 'warn'],
+    ] as const)('reports a retried order that was %s', async (result, severity) => {
+      create();
+      const { queue, order } = queueOne({ failure: 'Onvoldoende saldo' });
+      vi.spyOn(queue, 'retry').mockResolvedValue(result);
+
+      component.retryQueued(order);
+      await vi.waitFor(() => expect(messageService.add).toHaveBeenCalledWith(expect.objectContaining({ severity })));
+      expect(queue.retry).toHaveBeenCalledWith(order.key);
+    });
+
+    it('uses the queued failure as the message of a refused retry', async () => {
+      create();
+      const { queue, order } = queueOne({ failure: 'Product bestaat niet meer' });
+      vi.spyOn(queue, 'retry').mockResolvedValue('refused');
+
+      component.retryQueued(order);
+
+      await vi.waitFor(() => expect(messageService.add).toHaveBeenCalledWith(expect.objectContaining({ detail: 'Product bestaat niet meer' })));
+    });
+
+    it('asks before sending a too old order again', async () => {
+      create();
+      const confirm = vi.spyOn(TestBed.inject(ConfirmationService), 'confirm');
+      const { queue, order } = queueOne({ ageMs: 3 * 24 * 3600_000 });
+      const retry = vi.spyOn(queue, 'retry').mockResolvedValue('sent');
+
+      component.retryQueued(order);
+      expect(retry).not.toHaveBeenCalled();
+      confirm.mock.calls[0][0].accept!();
+
+      await vi.waitFor(() => expect(retry).toHaveBeenCalledWith(order.key));
     });
 
     it('asks before deleting a queued order', () => {

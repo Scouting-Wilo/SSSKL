@@ -243,4 +243,92 @@ describe('OfflineOrderQueueService', () => {
     TestBed.tick();
     expect(localStorage.getItem('ssskl.pos.snapshot.me')).toBeNull();
   });
+  it('sends again when the browser comes back online or the page becomes visible', async () => {
+    submit.mockImplementation(offline);
+    const service = create();
+    service.enqueue(order('a'));
+    submit.mockClear().mockImplementation(() => of(null));
+
+    window.dispatchEvent(new Event('online'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sentKeys()).toEqual(['a']);
+
+    submit.mockImplementation(offline);
+    service.enqueue(order('b'));
+    submit.mockClear().mockImplementation(() => of(null));
+    document.dispatchEvent(new Event('visibilitychange'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sentKeys()).toEqual(['b']);
+  });
+
+  it('reports the outcome of a retry by hand', async () => {
+    submit.mockImplementation(offline);
+    const service = create();
+    service.enqueue(order('a'));
+
+    submit.mockImplementation(() => throwError(() => new HttpErrorResponse({ status: 401, url: '/api/v1/Order' })));
+    expect(await service.retry('a')).toBe('signin');
+    expect(service.waitingForSignIn()).toBe(true);
+
+    submit.mockImplementation(offline);
+    expect(await service.retry('a')).toBe('retry');
+    expect(await service.retry('unknown')).toBeNull();
+
+    submit.mockImplementation(() => throwError(() => new HttpErrorResponse({ status: 400, url: '/api/v1/Order', error: { title: 'Ongeldig' } })));
+    expect(await service.retry('a')).toBe('refused');
+    expect(service.items()[0].failure).toBe('Ongeldig');
+
+    submit.mockImplementation(() => throwError(() => new HttpErrorResponse({ status: 422, url: '/api/v1/Order', error: {} })));
+    expect(await service.retry('a')).toBe('refused');
+    expect(service.items()[0].failure).toBe('Bestelling mislukt');
+  });
+
+  it('sends again after a pass that was busy and counts what was sent', async () => {
+    submit.mockImplementation(offline);
+    const service = create();
+    service.enqueue(order('a'));
+    service.enqueue(order('b'));
+    submit.mockClear().mockImplementation(() => of(null));
+
+    const first = service.flush(true);
+    const second = service.flush(true);
+
+    expect(await second).toBe(0);
+    expect(await first).toBe(2);
+    expect(service.summaryText()).toBe('');
+    expect(service.sentText(2)).toContain('2');
+  });
+
+  it('describes waiting and refused orders', async () => {
+    submit.mockImplementation(offline);
+    const service = create();
+    service.enqueue(order('a'));
+    service.enqueue(order('b'));
+    service.enqueue(order('c'));
+    expect(service.summaryText()).toContain('3');
+
+    submit.mockImplementation(() => refused(409, 'Onvoldoende saldo'));
+    await service.retry('a');
+    await service.retry('b');
+    expect(service.failedCount()).toBe(2);
+    expect(service.summaryText()).toContain('·');
+  });
+
+  it('ignores broken stored data', () => {
+    localStorage.setItem('ssskl.pos.queue.me', '{not json');
+    localStorage.setItem('ssskl.pos.snapshot.me', '{not json');
+    const service = create();
+
+    expect(service.items()).toEqual([]);
+    expect(service.loadSnapshot()).toBeNull();
+  });
+
+  it('keeps nothing without a user', () => {
+    currentUser.set(null);
+    authenticated.set(false);
+    const service = create();
+
+    expect(service.enqueue(order('a'))).toBe(false);
+    expect(service.loadSnapshot()).toBeNull();
+  });
 });

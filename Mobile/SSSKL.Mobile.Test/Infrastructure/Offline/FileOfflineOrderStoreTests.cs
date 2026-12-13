@@ -11,7 +11,7 @@ public class FileOfflineOrderStoreTests
     private string _directory = null!;
 
     [TestInitialize]
-    public void Setup() => _directory = Path.Combine(Path.GetTempPath(), "ssskl-offline-" + Guid.NewGuid().ToString("N"));
+    public void Setup() => _directory = Path.Join(Path.GetTempPath(), "ssskl-offline-" + Guid.NewGuid().ToString("N"));
 
     [TestCleanup]
     public void Cleanup()

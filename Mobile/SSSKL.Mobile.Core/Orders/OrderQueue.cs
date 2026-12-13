@@ -491,7 +491,8 @@ public sealed class OrderQueue
         {
             Changed?.Invoke(this, EventArgs.Empty);
         }
-        catch (Exception ex)
+        // Subscribers are UI code: log what they throw so it can't break sending, but let fatal errors through.
+        catch (Exception ex) when (ex is not (OutOfMemoryException or InsufficientExecutionStackException or AccessViolationException))
         {
             _logger.LogError(ex, "An order queue subscriber failed");
         }

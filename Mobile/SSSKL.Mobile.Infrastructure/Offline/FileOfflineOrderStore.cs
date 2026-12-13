@@ -29,14 +29,14 @@ public sealed class FileOfflineOrderStore(string directory) : IOfflineOrderStore
         return WriteAsync(path, orders.ToList(), ApiJsonContext.Default.ListQueuedOrder);
     }
 
-    public Task<PosSnapshot?> LoadSnapshotAsync() => ReadAsync(Path.Combine(directory, SnapshotFile), ApiJsonContext.Default.PosSnapshot);
+    public Task<PosSnapshot?> LoadSnapshotAsync() => ReadAsync(Path.Join(directory, SnapshotFile), ApiJsonContext.Default.PosSnapshot);
 
     public Task SaveSnapshotAsync(PosSnapshot snapshot) =>
-        WriteAsync(Path.Combine(directory, SnapshotFile), snapshot, ApiJsonContext.Default.PosSnapshot);
+        WriteAsync(Path.Join(directory, SnapshotFile), snapshot, ApiJsonContext.Default.PosSnapshot);
 
     public Task ClearSnapshotAsync()
     {
-        DeleteIfExists(Path.Combine(directory, SnapshotFile));
+        DeleteIfExists(Path.Join(directory, SnapshotFile));
         return Task.CompletedTask;
     }
 
@@ -52,7 +52,7 @@ public sealed class FileOfflineOrderStore(string directory) : IOfflineOrderStore
     private string QueueFile(string userId)
     {
         var safe = new string(userId.Where(c => char.IsAsciiLetterOrDigit(c) || c == '-').ToArray());
-        return Path.Combine(directory, $"order-queue-{(safe.Length == 0 ? "unknown" : safe)}.json");
+        return Path.Join(directory, $"order-queue-{(safe.Length == 0 ? "unknown" : safe)}.json");
     }
 
     private static async Task<T?> ReadAsync<T>(string path, JsonTypeInfo<T> type) where T : class
