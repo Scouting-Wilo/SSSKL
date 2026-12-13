@@ -8,16 +8,20 @@ import { TopUpService } from './services/top-up.service';
 import { TopUpDto } from '../../core/models/top-up.model';
 import { LanguageService } from '../../core/services/language.service';
 import { finalize } from 'rxjs';
+import { RouterLink } from '@angular/router';
 
 @Component({
   selector: 'app-personal-top-ups',
   standalone: true,
-  imports: [CommonModule, TableModule, ButtonModule, CardModule, CurrencyPipe, DatePipe],
+  imports: [CommonModule, RouterLink, TableModule, ButtonModule, CardModule, CurrencyPipe, DatePipe],
   template: `
     
     <div class="flex justify-between items-center mb-4">
       <h1 class="text-2xl font-bold m-0 text-surface-900 dark:text-surface-0">{{ ls.t().my_saldo }}</h1>
-      <p-button icon="pi pi-refresh" [rounded]="true" [text]="false" (onClick)="refreshTable()" [ariaLabel]="ls.t().refresh"></p-button>
+      <div class="flex items-center gap-2">
+        <p-button icon="pi pi-send" [label]="ls.t().saldo_transfer" [outlined]="true" routerLink="/orders/transfer"></p-button>
+        <p-button icon="pi pi-refresh" [rounded]="true" [text]="false" (onClick)="refreshTable()" [ariaLabel]="ls.t().refresh"></p-button>
+      </div>
     </div>
 
     <p-card>

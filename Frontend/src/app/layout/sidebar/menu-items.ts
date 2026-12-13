@@ -55,6 +55,7 @@ export function buildMenuItems(t: Texts, options: MenuOptions): MenuItem[] {
       ...(options.embedded ? [] : [{ label: t.order, icon: 'pi pi-shopping-cart', routerLink: '/pos' }]),
       { label: t.my_orders, icon: 'pi pi-history', routerLink: '/orders/personal' },
       { label: t.my_saldo, icon: 'pi pi-wallet', routerLink: '/orders/saldo' },
+      ...(canTransfer(options.roles) ? [{ label: t.saldo_transfer, icon: 'pi pi-send', routerLink: '/orders/transfer' }] : []),
       { label: t.events, icon: 'pi pi-calendar', routerLink: '/events' },
       ...(options.canAccessQuotes ? [{ label: t.quotes, icon: 'pi pi-comment', routerLink: '/quotes' }] : []),
       { label: t.achievements, icon: 'pi pi-verified', routerLink: '/achievements' },
@@ -104,6 +105,11 @@ export function buildMenuItems(t: Texts, options: MenuOptions): MenuItem[] {
   }
 
   return baseItems;
+}
+
+/** Members, admins and review accounts (which only look) have "Saldo overmaken"; kiosk accounts don't. */
+function canTransfer(roles: string[] | null): boolean {
+  return !!roles && roles.some(r => r === 'User' || r === 'Admin' || r === 'Reviewer');
 }
 
 /**

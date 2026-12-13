@@ -7,6 +7,10 @@
              x:Class="SSSKL.Mobile.Views.TopUpsPage"
              x:DataType="vm:TopUpsViewModel"
              Title="{x:Static loc:Texts.MySaldoPage}">
+    <ContentPage.ToolbarItems>
+        <ToolbarItem Text="{x:Static loc:Texts.SaldoTransferPage}" IconImageSource="ti_send.png" Clicked="OnTransferClicked"
+                     SemanticProperties.Description="{x:Static loc:Texts.SaldoTransferPage}" />
+    </ContentPage.ToolbarItems>
     <Grid>
         <RefreshView IsRefreshing="{Binding IsRefreshing}" Command="{Binding LoadCommand}">
             <CollectionView controls:ListAnimation.Rows="True" ItemsSource="{Binding Items}" SelectionMode="None"

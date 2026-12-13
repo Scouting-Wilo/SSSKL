@@ -10,6 +10,7 @@ internal static class NotificationTypes
     [
         NotificationType.Orders,
         NotificationType.LowBalance,
+        NotificationType.SaldoTransfers,
         NotificationType.EventReminders,
         NotificationType.EventPolls,
         NotificationType.Reactions,

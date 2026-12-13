@@ -26,5 +26,7 @@ public enum NotificationType
     /// <summary>Admins: sensitive changes such as a new admin, a large top-up or a deleted member (also emailed).</summary>
     AdminAlerts = 8,
     /// <summary>A date poll you may answer opened, and a reminder a day before its deadline while you haven't answered.</summary>
-    EventPolls = 9
+    EventPolls = 9,
+    /// <summary>Another member sent you saldo.</summary>
+    SaldoTransfers = 10
 }

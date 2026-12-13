@@ -50,7 +50,7 @@ public class DiscoverViewModelTests
         sut.Greeting.Should().StartWith("Hoi Sam!");
         sut.IsMember.Should().BeTrue();
         sut.Features.Select(f => f.Path).Should().Equal(
-            "pos", "orders/saldo", "orders/personal", "events", "quotes", "leaderboard", "achievements", "stats",
+            "pos", "orders/saldo", "orders/transfer", "orders/personal", "events", "quotes", "leaderboard", "achievements", "stats",
             "users", "notifications", NativeRoutes.ChooserPath, SettingsViewModel.SecurityPath);
         sut.ShowOnboarding.Should().BeTrue();
         sut.OnboardingProgress.Should().Be("1 van 4 gedaan");

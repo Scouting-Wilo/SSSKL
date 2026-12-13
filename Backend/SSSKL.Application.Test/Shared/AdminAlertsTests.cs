@@ -105,6 +105,16 @@ public class AdminAlertsTests
     }
 
     [TestMethod]
+    public async Task SaldoTransfer_AboveTheThreshold_Alerts_AtOrBelowDoesNot()
+    {
+        await _sut.SaldoTransferredAsync("Anna S", "Bram", 100m);
+        await ShouldNotHaveAlerted();
+
+        await _sut.SaldoTransferredAsync("Anna S", "Bram", 150m);
+        await ShouldHaveAlerted("Grote overboeking", "Anna S heeft € 150,00 saldo naar Bram gestuurd.");
+    }
+
+    [TestMethod]
     public async Task TopUp_LargeNegativeCorrection_AlsoAlerts()
     {
         await _sut.TopUpBookedAsync("u1", "dave", -150m);

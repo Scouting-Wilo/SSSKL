@@ -8,6 +8,7 @@ public static class NotificationTypeTexts
     {
         "Orders" => "Bestellingen voor jou",
         "LowBalance" => "Laag saldo",
+        "SaldoTransfers" => "Saldo ontvangen",
         "EventReminders" => "Herinneringen voor evenementen",
         "EventPolls" => "Datumpeilingen",
         "Reactions" => "Reacties",
@@ -22,6 +23,7 @@ public static class NotificationTypeTexts
     {
         "Orders" => "Als iemand anders iets voor je bestelt.",
         "LowBalance" => "Als je saldo laag wordt, en wekelijks zolang het negatief is.",
+        "SaldoTransfers" => "Als een ander lid je saldo stuurt.",
         "EventReminders" => "Een dag van tevoren, als je komt of nog niet hebt gereageerd.",
         "EventPolls" => "Als er een datumpeiling start, en een dag voor de deadline als je nog niet hebt gereageerd.",
         "Reactions" => "Reacties op je evenementen en antwoorden op je reacties.",
