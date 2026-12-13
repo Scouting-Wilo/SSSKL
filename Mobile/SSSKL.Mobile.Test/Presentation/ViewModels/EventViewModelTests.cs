@@ -7,6 +7,7 @@ using NSubstitute;
 using SSSKL.Mobile.Core.Api;
 using SSSKL.Mobile.Core.Configuration;
 using SSSKL.Mobile.Core.Services;
+using SSSKL.Mobile.Core.Widgets;
 using SSSKL.Mobile.Domain.Models;
 using SSSKL.Mobile.Presentation.Localization;
 using SSSKL.Mobile.Presentation.ViewModels;
@@ -28,6 +29,7 @@ public class EventViewModelTests
     private readonly IShareService _share = Substitute.For<IShareService>();
     private readonly IExternalLauncher _launcher = Substitute.For<IExternalLauncher>();
     private readonly IMapsApp _maps = Substitute.For<IMapsApp>();
+    private readonly IHomeWidget _homeWidget = Substitute.For<IHomeWidget>();
     private readonly AppEndpoints _endpoints = new(new Uri("https://api.test"), new Uri("https://web.test"));
     private CurrentUserService _currentUser = null!;
 
@@ -51,7 +53,9 @@ public class EventViewModelTests
     {
         var comments = new CommentsViewModel(_api, _currentUser, _navigator, _dialogs, _endpoints, NullLogger<CommentsViewModel>.Instance);
         var sut = new EventDetailViewModel(_api, _currentUser, _navigator, _dialogs, _photoPicker, _share, _launcher, _maps, _endpoints,
-            new FakeTimeProvider(Now), comments, NullLogger<EventDetailViewModel>.Instance);
+            new FakeTimeProvider(Now), comments,
+            new HomeWidgetUpdater(_api, _currentUser ?? new CurrentUserService(_api), _homeWidget, new FakeTimeProvider(Now), NullLogger<HomeWidgetUpdater>.Instance),
+            NullLogger<EventDetailViewModel>.Instance);
         sut.Initialize(EventId);
         return sut;
     }
@@ -150,6 +154,7 @@ public class EventViewModelTests
         var sut = Detail();
         await sut.LoadCommand.ExecuteAsync(null);
         sut.CanRsvp.Should().BeTrue();
+        _api.ClearReceivedCalls();
 
         // Act
         await sut.RsvpCommand.ExecuteAsync(EventResponse.Accepted);
@@ -158,6 +163,8 @@ public class EventViewModelTests
         await _api.Received(1).RespondToEventAsync(EventId, EventResponse.Accepted, Arg.Any<CancellationToken>());
         await _dialogs.Received(1).ToastAsync(Texts.RsvpAccepted);
         sut.IsAccepted.Should().BeTrue();
+        // The home-screen widget looks up your next event again.
+        await _api.Received().GetEventsAsync(0, HomeWidgetUpdater.EventsToScan, true, Arg.Any<CancellationToken>());
     }
 
     [TestMethod]

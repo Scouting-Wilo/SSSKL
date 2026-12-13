@@ -8,6 +8,7 @@ using SSSKL.Mobile.Core.Api;
 using SSSKL.Mobile.Core.Configuration;
 using SSSKL.Mobile.Core.Navigation;
 using SSSKL.Mobile.Core.Services;
+using SSSKL.Mobile.Core.Widgets;
 using SSSKL.Mobile.Domain.Models;
 using SSSKL.Mobile.Presentation.Localization;
 
@@ -30,6 +31,7 @@ public sealed partial class EventDetailViewModel(
     AppEndpoints endpoints,
     TimeProvider time,
     CommentsViewModel comments,
+    HomeWidgetUpdater homeWidget,
     ILogger<EventDetailViewModel> logger) : ObservableObject
 {
     /// <summary>Event images above this size are rejected client-side, like profile pictures.</summary>
@@ -209,6 +211,8 @@ public sealed partial class EventDetailViewModel(
         try
         {
             await api.RespondToEventAsync(_id, status);
+            // The home-screen widget shows the next event you said yes to. Logs its own failures.
+            _ = homeWidget.RefreshEventsAsync();
             await dialogs.ToastAsync(status == EventResponse.Accepted ? Texts.RsvpAccepted : Texts.RsvpDeclined);
             Apply(await api.GetEventAsync(_id), currentUser.User);
         }

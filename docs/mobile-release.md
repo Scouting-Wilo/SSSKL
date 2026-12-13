@@ -87,6 +87,18 @@ Or in Obtainium: *Add app* → `https://github.com/Scouting-Wilo/SSSKL`.
 
 **Signing:** the `.apk` is signed with the **upload key**, but Play App Signing re-signs Play installs with Google's app signing key. Android only updates an app with the same signature, so a user can't switch between Play and Obtainium without uninstalling (that wipes the app's login). The `android-github` job summary shows the certificate's SHA-256 fingerprint, for anyone who wants to verify the download (e.g. with AppVerifier).
 
+## Quick actions and the home-screen widget
+
+**Quick actions** (long-press on the app icon: Kassa, Mijn saldo, Evenementen, Vingeren) work on both platforms and need no store or signing setup: Android dynamic shortcuts (Android 7.1+) and iOS home screen quick actions. The app sets them after sign-in and removes them on sign-out (Presentation's `Navigation/QuickActionMenu`, `Services/QuickActionPlatform`).
+
+**Widget: Android only.** The Android App Widget (*SSSKL saldo*: the saldo, the next event you said yes to and when the app last updated it) needs nothing in Play Console. Mention it in the Play listing's description if you like; a widget screenshot is optional.
+
+**iOS widget: not built yet.** A WidgetKit widget is a Swift app extension built with Xcode, which the .NET for iOS build can't produce or test on Linux, so the app doesn't ship one and writes no snapshot on iOS (`Services/HomeWidget` does nothing there). What's left:
+1. A **Widget Extension** target (Swift, WidgetKit) with its own bundle ID, e.g. `nl.scoutingwilo.ssskl.widget`, built with Xcode and embedded in the .NET app bundle (`PlugIns/`, e.g. with an `AdditionalAppExtensions` item in `SSSKL.Mobile.csproj`). It reads the snapshot and shows it like the Android widget. Its taps (`widgetURL`/`Link`) open a URL the app must route to Core's `LaunchActions`: a universal link (`/events/<id>` already opens in the app; `/orders/saldo` would have to join `AppLinks.HandledPrefixes` and the site's `apple-app-site-association`) or a custom URL scheme handled in MauiProgram's `SceneOpenUrl`.
+2. An **App Group** (e.g. `group.nl.scoutingwilo.ssskl`) on both App IDs, with the `com.apple.security.application-groups` entitlement in `Platforms/iOS/Device.entitlements` and `DeviceDevelopment.entitlements`. Adding it before the App ID has the capability breaks signing, which is why it isn't there yet.
+3. **Provisioning**: regenerate the app's App Store profile after adding the capability, and create one for the extension's App ID; `mobile-release.yml` then has to download and sign both.
+4. In the app: write Core's `HomeWidgetSnapshot.ToEntries()` to `NSUserDefaults` of the App Group (`new NSUserDefaults("group.nl.scoutingwilo.ssskl", NSUserDefaultsType.SuiteName)`) in `Services/HomeWidget`, remove it in `Clear()`, and call `WidgetCenter.reloadAllTimelines()` (from Swift, or through a small binding) so the widget redraws.
+
 ## Store screenshots and graphics
 
 `Mobile/screenshots/screenshots.sh` generates the phone screenshots for both stores into `Mobile/screenshots/output/<platform>/<theme>/`:

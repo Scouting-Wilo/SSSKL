@@ -12,10 +12,14 @@ public sealed partial class CurrentUserService(ISssklApi api) : ObservableObject
 
     public bool IsGuest => User?.IsInRole(RoleNames.Guest) ?? false;
 
+    /// <summary>After every successful refresh, also when nothing changed (e.g. the home-screen widget's "bijgewerkt").</summary>
+    public event EventHandler<CurrentUser>? Refreshed;
+
     public async Task<CurrentUser> RefreshAsync(CancellationToken cancellationToken = default)
     {
         var user = await api.GetMeAsync(cancellationToken);
         User = user;
+        Refreshed?.Invoke(this, user);
         return user;
     }
 
