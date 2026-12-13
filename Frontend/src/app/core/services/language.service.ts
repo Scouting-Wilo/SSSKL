@@ -399,6 +399,44 @@ export class LanguageService {
     'minimum_saldo_help': 'Bestellingen die iemands saldo onder dit bedrag brengen, worden geweigerd. Bijvoorbeeld -10. Leeg laten voor geen grens.',
     'order_self_delete_hours': 'Zelf verwijderen tot (uren)',
     'order_self_delete_hours_help': 'Zo lang na het bestellen kunnen leden een eigen bestelling zelf verwijderen (standaard 24). Daarna vragen ze een beheerder om een correctie. 0 laat alleen het ongedaan maken direct na het bestellen toe.',
+
+    // Data retention (admin settings and the personal data tab)
+    'retention_settings_title': 'Bewaartermijnen',
+    'retention_settings_desc': 'Elke nacht worden oudere gegevens automatisch verwijderd. 0 bewaart ze voor altijd; leeg gebruikt de standaard. Bestellingen, opwaarderingen en correcties worden nooit verwijderd.',
+    'retention_notifications_days': 'Notificaties (dagen)',
+    'retention_notifications_days_help': 'Gelezen en ongelezen notificaties ouder dan dit worden verwijderd (standaard 180).',
+    'retention_audit_days': 'Logboek (dagen)',
+    'retention_audit_days_help': 'Regels in het logboek van beheeracties ouder dan dit worden verwijderd (standaard 730, twee jaar).',
+    'retention_push_tokens_days': 'App-pushregistraties (dagen)',
+    'retention_push_tokens_days_help': 'Telefoons waarop de app zo lang niet is geopend, krijgen geen pushmeldingen meer (standaard 180).',
+    'retention_unconfirmed_days': 'Onbevestigde accounts (dagen)',
+    'retention_unconfirmed_days_help': 'Accounts waarvan het e-mailadres zo lang na registratie nog niet is bevestigd en die nog niets hebben besteld of opgewaardeerd, worden verwijderd (standaard 7).',
+    'retention_info_title': 'Hoe lang we gegevens bewaren',
+    'retention_info_intro': 'Oude gegevens worden elke nacht automatisch opgeruimd:',
+    'retention_info_notifications': 'Notificaties worden na {days} dagen verwijderd.',
+    'retention_info_audit': 'Het logboek van beheeracties (zoals opwaarderingen en correcties) wordt na {days} dagen verwijderd.',
+    'retention_info_push_tokens': 'Een telefoon waarop je de app {days} dagen niet hebt geopend, krijgt geen pushmeldingen meer.',
+    'retention_info_unconfirmed': 'Een account waarvan het e-mailadres na {days} dagen nog niet is bevestigd en waarmee nog niets is besteld, wordt verwijderd.',
+    'retention_info_forever_notifications': 'Notificaties worden niet automatisch verwijderd.',
+    'retention_info_forever_audit': 'Het logboek van beheeracties wordt niet automatisch verwijderd.',
+    'retention_info_forever_push_tokens': 'Pushregistraties van de app worden niet automatisch verwijderd.',
+    'retention_info_forever_unconfirmed': 'Onbevestigde accounts worden niet automatisch verwijderd.',
+    'retention_info_orders': 'Je bestellingen en opwaarderingen bewaren we zolang je account bestaat.',
+
+    // Onboarding checklist for new members
+    'onboarding_title': 'Aan de slag',
+    'onboarding_desc': 'Haal meer uit SSSKL met deze stappen:',
+    'onboarding_progress': '{done} van {total} gedaan',
+    'onboarding_passkey': 'Voeg een passkey toe',
+    'onboarding_passkey_desc': 'Inloggen zonder wachtwoord, met je vingerafdruk of gezicht.',
+    'onboarding_push': 'Zet pushmeldingen aan',
+    'onboarding_push_desc': 'Hoor het meteen bij een laag saldo of een nieuw evenement.',
+    'onboarding_picture': 'Kies een profielfoto',
+    'onboarding_picture_desc': 'Zo herkennen anderen je op de kassa.',
+    'onboarding_calendar': 'Abonneer op de agenda',
+    'onboarding_calendar_desc': 'Alle evenementen in de agenda van je telefoon.',
+    'onboarding_done': 'Gedaan',
+    'onboarding_dismiss': 'Verbergen',
     'saldo_reminder_threshold_help': 'Zolang het saldo van een lid onder dit bedrag staat, krijgt het elke week een herinnering (standaard 0, dus bij een negatief saldo). Bijvoorbeeld -20 voor alleen grote schulden.',
 
     // Push Dialog
@@ -577,6 +615,7 @@ export class LanguageService {
     'audit_category_Role': 'Rollen',
     'audit_category_Notification': 'Notificaties',
     'audit_category_Achievement': 'Achievements',
+    'audit_category_Maintenance': 'Onderhoud',
     'audit_action_TopUp.Created': 'Opgewaardeerd',
     'audit_action_TopUp.Deleted': 'Opwaardering verwijderd',
     'audit_action_TopUp.BulkCharged': 'Leden belast',
@@ -601,6 +640,7 @@ export class LanguageService {
     'audit_action_Role.Deleted': 'Rol verwijderd',
     'audit_action_Notification.Sent': 'Notificatie verstuurd',
     'audit_action_Achievement.Awarded': 'Achievement toegekend',
+    'audit_action_Maintenance.Retention': 'Oude gegevens opgeruimd',
   };
 
   // Signal for getting translations

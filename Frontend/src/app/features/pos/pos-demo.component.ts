@@ -6,6 +6,7 @@ import PosComponent from './pos.component';
 import { OrderService } from '../orders/services/order.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { AchievementPopupService } from '../achievements/services/achievement-popup.service';
+import { OnboardingService } from '../onboarding/onboarding.service';
 import { ApplicationUserDto } from '../../core/models/application-user.model';
 import { ProductDto } from '../../core/models/product.model';
 import { OrderSubmitDto } from '../../core/models/order.model';
@@ -52,6 +53,8 @@ const FAKE_USERS: ApplicationUserDto[] = NAMES.map((fullName, i) => ({
       },
     },
     { provide: AchievementPopupService, useValue: { checkUnseenAchievements: () => undefined } },
+    // No onboarding checklist on the demo (it has no API).
+    { provide: OnboardingService, useValue: { get: () => of({ hasPasskey: true, hasPush: true, hasProfilePicture: true, hasCalendarFeed: true, dismissed: true }), dismiss: () => of(void 0) } },
     // A regular member is "logged in", so they get preselected like in production.
     { provide: AuthService, useValue: { currentUser: signal({ id: 'me', roles: ['User'] }), refreshCurrentUser: () => undefined } },
   ],

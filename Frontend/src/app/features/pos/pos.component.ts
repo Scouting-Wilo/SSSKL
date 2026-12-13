@@ -15,6 +15,7 @@ import { WakeLockService } from '../../core/services/wake-lock.service';
 import { AchievementPopupService } from '../achievements/services/achievement-popup.service';
 import { ResolveApiUrlPipe } from '../../shared/pipes/resolve-api-url.pipe';
 import { newRequestId } from '../../shared/utils/request-id';
+import { OnboardingCardComponent } from '../onboarding/onboarding-card.component';
 
 /** Show the people search field once the list no longer fits comfortably on a phone screen. */
 const USER_SEARCH_THRESHOLD = 6;
@@ -78,9 +79,11 @@ function initialsOf(name: string): string {
 
 @Component({
   selector: 'app-pos',
-  imports: [CurrencyPipe, SkeletonModule, ResolveApiUrlPipe],
+  imports: [CurrencyPipe, SkeletonModule, ResolveApiUrlPipe, OnboardingCardComponent],
   template: `
   <div class="pos-page text-surface-900 dark:text-surface-0">
+    <!-- New members: passkey, push, picture, calendar (hides itself when done, dismissed or not a member) -->
+    <div class="w-full max-w-7xl mx-auto"><app-onboarding-card /></div>
     @if (isLoading()) {
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-8" [attr.aria-label]="ls.t().loading" aria-busy="true">
         <div class="lg:col-span-3 grid grid-cols-3 lg:grid-cols-1 gap-2.5">

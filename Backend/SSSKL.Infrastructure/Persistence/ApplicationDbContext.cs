@@ -109,6 +109,14 @@ namespace SSSKL.Infrastructure.Persistence
             builder.Entity<ApplicationUser>()
                 .HasIndex(u => u.CalendarFeedToken)
                 .IsUnique();
+            // Existing accounts get the migration's date; the retention cleanup filters on it.
+            builder.Entity<ApplicationUser>()
+                .Property(u => u.CreatedOn)
+                .HasDefaultValueSql("GETUTCDATE()")
+                .HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+            builder.Entity<ApplicationUser>()
+                .Property(u => u.OnboardingDismissedOn)
+                .HasConversion(v => v, v => v.HasValue ? DateTime.SpecifyKind(v.Value, DateTimeKind.Utc) : v);
             builder.Entity<Product>()
                 .Property(s => s.CreatedOn )
                 .HasDefaultValueSql("GETDATE()");

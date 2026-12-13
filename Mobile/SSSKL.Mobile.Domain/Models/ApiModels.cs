@@ -76,6 +76,12 @@ public sealed record ProductSpending(string ProductName, int Amount, decimal Tot
 /// <summary>Your personal calendar feed (CalendarFeedDto).</summary>
 public sealed record CalendarFeed(string Path);
 
+/// <summary>
+/// <c>GET applicationuser/me/onboarding</c>: the onboarding checklist's steps on the server's side, and whether the
+/// member closed it (on any device).
+/// </summary>
+public sealed record OnboardingState(bool HasPasskey, bool HasPush, bool HasProfilePicture, bool HasCalendarFeed, bool Dismissed);
+
 public sealed record OrderUser(string Id, string FullName, string? ProfilePictureUrl);
 
 public sealed record OrderSubmit(IReadOnlyList<Guid> Products, IReadOnlyList<Guid> Users, int Amount, bool Split);

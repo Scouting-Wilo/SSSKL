@@ -32,6 +32,13 @@ namespace SSSKL.Domain.Entities
         /// account can't sign in, but orders, top-ups and the saldo stay for the bookkeeping. Null for active accounts.
         /// </summary>
         public DateTime? ArchivedOn { get; set; }
+        /// <summary>
+        /// When the account was created (UTC). Accounts that existed before this was tracked carry the date of
+        /// the migration that added it.
+        /// </summary>
+        public DateTime CreatedOn { get; set; } = DateTime.UtcNow;
+        /// <summary>When the member closed the onboarding checklist; null while it still shows.</summary>
+        public DateTime? OnboardingDismissedOn { get; set; }
 
         
         public string FullName

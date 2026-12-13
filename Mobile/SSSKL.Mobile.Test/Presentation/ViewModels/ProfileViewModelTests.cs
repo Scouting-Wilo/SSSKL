@@ -25,6 +25,7 @@ public class ProfileViewModelTests
         _photoPicker,
         Substitute.For<IAppNavigator>(),
         new AppEndpoints(new Uri("https://api.test"), new Uri("https://web.test")),
+        ProfileOnboardingTests.CreatePush(_api, Substitute.For<SSSKL.Mobile.Core.Push.IPushPlatform>(), new SSSKL.Mobile.Test.Util.InMemorySettingsStore()),
         NullLogger<ProfileViewModel>.Instance);
 
     [TestMethod]

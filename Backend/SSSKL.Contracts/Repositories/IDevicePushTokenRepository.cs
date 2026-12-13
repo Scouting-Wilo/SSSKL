@@ -19,4 +19,7 @@ public interface IDevicePushTokenRepository
 
     /// <summary>Removes tokens the push service rejected (uninstalled app, expired token).</summary>
     Task DeleteTokens(IEnumerable<string> tokens);
+
+    /// <summary>Deletes tokens the app hasn't registered again since <paramref name="cutoff"/> (UTC); returns how many.</summary>
+    Task<int> DeleteNotUpdatedSince(DateTime cutoff);
 }

@@ -38,9 +38,12 @@ public static class AuditActions
     public const string NotificationSent = "Notification.Sent";
     public const string AchievementAwarded = "Achievement.Awarded";
 
+    /// <summary>The nightly data retention cleanup deleted old records (counts per kind in <c>After</c>).</summary>
+    public const string MaintenanceRetention = "Maintenance.Retention";
+
     /// <summary>The categories, in the order the admin page lists them.</summary>
     public static readonly IReadOnlyList<string> Categories =
-        ["TopUp", "Order", "User", "Product", "Setting", "Role", "Notification", "Achievement"];
+        ["TopUp", "Order", "User", "Product", "Setting", "Role", "Notification", "Achievement", "Maintenance"];
 
     public static string CategoryOf(string action)
     {
