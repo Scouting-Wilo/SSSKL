@@ -26,13 +26,16 @@ public enum NativePage
     EventEdit,
     Quotes,
     QuoteDetail,
-    Chooser
+    Chooser,
+    /// <summary>A date poll: answer it, and (creator, admin) close it and plan the event. Its form stays in the SPA.</summary>
+    EventPollDetail
 }
 
 /// <summary>An SPA route the app shows as a native page.</summary>
 /// <param name="Id">The route's id segment (a user or achievement id), for pages that show one item.</param>
 /// <param name="UserId">The <c>?userId=</c> of stats and achievements: another user's (null: your own).</param>
-public sealed record NativeRoute(NativePage Page, string? Id = null, string? UserId = null);
+/// <param name="PollId">The <c>?pollId=</c> of a new event: the closed date poll it is planned from.</param>
+public sealed record NativeRoute(NativePage Page, string? Id = null, string? UserId = null, string? PollId = null);
 
 /// <summary>
 /// Which SPA routes the app shows natively. Menu entries, notification links (<c>LinkUri</c>, e.g.
@@ -69,7 +72,9 @@ public static class NativeRoutes
             ["about"] => new NativeRoute(NativePage.About),
             // The quote form (quotes?new / ?edit=) stays in the SPA.
             ["events"] => new NativeRoute(NativePage.Events),
-            ["events", "new"] => new NativeRoute(NativePage.EventEdit),
+            ["events", "new"] => new NativeRoute(NativePage.EventEdit, PollId: GuidOrNull(QueryValue(query, "pollId"))),
+            // The poll form (events/polls/new, events/polls/{id}/edit) stays in the SPA.
+            ["events", "polls", var id] when Guid.TryParse(id, out _) => new NativeRoute(NativePage.EventPollDetail, id),
             ["events", var id] when Guid.TryParse(id, out _) => new NativeRoute(NativePage.EventDetail, id),
             ["events", var id, "edit"] when Guid.TryParse(id, out _) => new NativeRoute(NativePage.EventEdit, id),
             ["quotes"] when QueryValue(query, "new") is null && QueryValue(query, "edit") is null => new NativeRoute(NativePage.Quotes),
@@ -100,6 +105,8 @@ public static class NativeRoutes
         }
         return null;
     }
+
+    private static string? GuidOrNull(string? value) => Guid.TryParse(value, out _) ? value : null;
 
     private static string? NullIfEmpty(string value) => value.Length == 0 ? null : value;
 

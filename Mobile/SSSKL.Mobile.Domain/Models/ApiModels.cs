@@ -228,6 +228,8 @@ public sealed record EventSave
     public IReadOnlyList<string> RequiredRoles { get; init; } = [];
     /// <summary>Every organiser, the creator included (the API keeps the organisers when the list is left out).</summary>
     public IReadOnlyList<string> OrganiserIds { get; init; } = [];
+    /// <summary>The closed date poll the event is planned from (create only); the API links the poll to the event.</summary>
+    public Guid? PollId { get; init; }
 }
 
 /// <summary>A place from the event form's location search (PlaceDto).</summary>
@@ -244,6 +246,62 @@ public static class EventResponse
 }
 
 public sealed record EventRsvp(string Status);
+
+/// <summary>A date poll for planning an event (EventPollDto). Times are UTC.</summary>
+public sealed record EventPollItem
+{
+    public Guid Id { get; init; }
+    public string Title { get; init; } = "";
+    /// <summary>Plain text.</summary>
+    public string Description { get; init; } = "";
+    public string CreatorId { get; init; } = "";
+    public string CreatorName { get; init; } = "";
+    public string? CreatorProfilePictureUrl { get; init; }
+    public DateTime CreatedOn { get; init; }
+    public DateTime? Deadline { get; init; }
+    public IReadOnlyList<string> RequiredRoles { get; init; } = [];
+    public bool IsClosed { get; init; }
+    public DateTime? ClosedOn { get; init; }
+    /// <summary>Closed or past the deadline: answers can't be changed.</summary>
+    public bool VotingClosed { get; init; }
+    public Guid? ChosenOptionId { get; init; }
+    /// <summary>The event planned from the poll.</summary>
+    public Guid? EventId { get; init; }
+    /// <summary>You may edit, close and delete it (the creator or an admin).</summary>
+    public bool CanManage { get; init; }
+    public bool HasAnswered { get; init; }
+    public int RespondentCount { get; init; }
+    /// <summary>By start.</summary>
+    public IReadOnlyList<EventPollOptionItem> Options { get; init; } = [];
+}
+
+/// <summary>A date option of a poll, with the answers (EventPollOptionDto).</summary>
+public sealed record EventPollOptionItem
+{
+    public Guid Id { get; init; }
+    public DateTime StartDateTime { get; init; }
+    public DateTime? EndDateTime { get; init; }
+    public int YesCount { get; init; }
+    public int MaybeCount { get; init; }
+    public int NoCount { get; init; }
+    public IReadOnlyList<EventMember> YesUsers { get; init; } = [];
+    public IReadOnlyList<EventMember> MaybeUsers { get; init; } = [];
+    public IReadOnlyList<EventMember> NoUsers { get; init; } = [];
+    /// <summary>Your answer (<see cref="EventPollAnswer"/>), or null.</summary>
+    public string? UserAnswer { get; init; }
+}
+
+/// <summary>The API's EventPollAnswer values (sent as strings): Ja, Misschien, Nee.</summary>
+public static class EventPollAnswer
+{
+    public const string Yes = "Yes";
+    public const string Maybe = "Maybe";
+    public const string No = "No";
+}
+
+public sealed record EventPollAnswerBody(string Answer);
+
+public sealed record EventPollCloseBody(Guid OptionId);
 
 /// <summary>A quote (QuoteDto).</summary>
 public sealed record QuoteItem

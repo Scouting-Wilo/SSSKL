@@ -43,6 +43,10 @@ internal static class EventForm
         {
             Add($"OrganiserIds[{i}]", save.OrganiserIds[i]);
         }
+        if (save.PollId is { } pollId)
+        {
+            Add("PollId", pollId.ToString());
+        }
         return form;
     }
 

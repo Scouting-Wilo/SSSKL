@@ -84,6 +84,19 @@ public class NativeRoutesTests
     }
 
     [TestMethod]
+    public void Resolve_EventPolls()
+    {
+        var id = Guid.NewGuid().ToString();
+
+        NativeRoutes.Resolve($"/events/polls/{id}").Should().Be(new NativeRoute(NativePage.EventPollDetail, id));
+        NativeRoutes.Resolve($"/events/new?pollId={id}").Should().Be(new NativeRoute(NativePage.EventEdit, PollId: id));
+        NativeRoutes.Resolve("/events/new?pollId=nope").Should().Be(new NativeRoute(NativePage.EventEdit));
+        // The poll form stays in the SPA.
+        NativeRoutes.Resolve("/events/polls/new").Should().BeNull();
+        NativeRoutes.Resolve($"/events/polls/{id}/edit").Should().BeNull();
+    }
+
+    [TestMethod]
     [DataRow("/events/not-a-guid/edit")]
     [DataRow("/quotes?new=1")]
     [DataRow("/quotes?new")]

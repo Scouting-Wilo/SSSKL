@@ -32,6 +32,7 @@ public static class DependencyInjection
         services.AddTransient<EventEditViewModel>();
         services.AddTransient<QuotesViewModel>();
         services.AddTransient<QuoteDetailViewModel>();
+        services.AddTransient<EventPollDetailViewModel>();
         services.AddTransient<ChooserViewModel>();
         return services;
     }
