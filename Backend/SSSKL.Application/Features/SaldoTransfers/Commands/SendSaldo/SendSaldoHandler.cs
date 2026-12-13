@@ -29,10 +29,14 @@ internal sealed class SendSaldoHandler(
     public const string SenderNotAllowedMessage = "Alleen leden kunnen saldo overmaken.";
     public const string RecipientNotAllowedMessage = "Dit lid kan geen saldo ontvangen.";
     public const string SelfMessage = "Je kunt geen saldo naar jezelf sturen.";
+    public const int MaxIdempotencyKeyLength = 100;
+    public const string KeyTooLongMessage = "Idempotency-Key may be at most 100 characters.";
     public const string KeyReusedMessage = "Deze Idempotency-Key is al gebruikt voor een andere overboeking.";
 
     public async Task<SaldoTransferDto> Handle(SendSaldoCommand request, CancellationToken cancellationToken)
     {
+        if (request.IdempotencyKey?.Length > MaxIdempotencyKeyLength) throw new ArgumentException(KeyTooLongMessage);
+
         var dto = request.Transfer;
         var validation = await validator.ValidateAsync(dto, cancellationToken);
         if (!validation.IsValid)

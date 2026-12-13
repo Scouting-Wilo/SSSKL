@@ -184,16 +184,14 @@ public sealed partial class SaldoTransferViewModel(
         }
 
         var fingerprint = $"{recipient.Id}|{amount.ToString(CultureInfo.InvariantCulture)}|{message}";
-        if (_pending?.Fingerprint != fingerprint)
-        {
-            _pending = (fingerprint, Guid.NewGuid().ToString());
-        }
+        var key = _pending is { } pending && pending.Fingerprint == fingerprint ? pending.Key : Guid.NewGuid().ToString();
+        _pending = (fingerprint, key);
 
         IsSending = true;
         try
         {
             var sent = await api.SendSaldoAsync(new SaldoTransferCreate { RecipientId = recipient.Id, Amount = amount, Message = message },
-                _pending.Value.Key);
+                key);
             _pending = null;
             haptics.Success();
             Items.Insert(0, SaldoTransferRow.From(sent));

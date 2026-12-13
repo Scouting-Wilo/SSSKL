@@ -19,8 +19,6 @@ namespace SSSKL.Web.Controllers.v1;
 [ApiController]
 public class SaldoTransferController(ISender sender) : ControllerBase
 {
-    private const int MaxIdempotencyKeyLength = 100;
-
     // GET v1/saldotransfer?skip=0&take=15 - the transfers you sent or received, newest first
     [Authorize(Roles = "User,Admin,Reviewer")]
     [HttpGet]
@@ -52,9 +50,8 @@ public class SaldoTransferController(ISender sender) : ControllerBase
         [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey = null)
     {
         if (dto == null) return BadRequest();
-        if (idempotencyKey?.Length > MaxIdempotencyKeyLength)
-            return BadRequest($"Idempotency-Key may be at most {MaxIdempotencyKeyLength} characters.");
 
+        // The handler checks the Idempotency-Key's length (400).
         var userId = GetUserId();
         if (string.IsNullOrWhiteSpace(userId)) return Unauthorized();
 
