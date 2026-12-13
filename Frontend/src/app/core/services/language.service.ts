@@ -24,6 +24,24 @@ export class LanguageService {
     'edit': 'Bewerken',
     'never': 'Nooit',
 
+    // Site search (header dialog)
+    'site_search': 'Zoeken',
+    'site_search_open': 'Zoeken (Ctrl+K)',
+    'site_search_label': 'Zoek op de site',
+    'site_search_placeholder': 'Zoek leden, evenementen, quotes, producten of pagina\'s',
+    'site_search_results': 'Zoekresultaten',
+    'site_search_hint': 'Typ minstens 2 tekens om leden, evenementen, quotes en producten te zoeken.',
+    'site_search_loading': 'Zoeken...',
+    'site_search_no_results': 'Niets gevonden voor "{query}".',
+    'site_search_result_count': '{count} resultaten',
+    'site_search_failed': 'Zoeken is mislukt. Probeer het opnieuw.',
+    'site_search_keys': '↑ ↓ kiezen · Enter openen · Esc sluiten',
+    'site_search_group_page': 'Pagina\'s',
+    'site_search_group_member': 'Leden',
+    'site_search_group_event': 'Evenementen',
+    'site_search_group_quote': 'Quotes',
+    'site_search_group_product': 'Producten',
+
     // Layout
     'welcome': 'Welkom',
     'login': 'Inloggen',
