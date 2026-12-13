@@ -42,6 +42,40 @@ public class ApplicationUserRepository(
         if (updated == 0) throw new NotFoundException("ApplicationUser not found");
     }
 
+    public async Task<IList<string>> GetUnconfirmedIdsWithoutHistory(DateTime createdBefore)
+    {
+        await using var context = await dbContextFactory.CreateDbContextAsync();
+        return await context.Users
+            .Where(u => !u.EmailConfirmed && u.CreatedOn < createdBefore && u.Saldo == 0)
+            .Where(u => !context.Order.Any(o => o.User.Id == u.Id || o.PlacedById == u.Id))
+            .Where(u => !context.TopUp.Any(t => t.User.Id == u.Id))
+            .Where(u => !context.OrderCorrection.Any(c => c.UserId == u.Id || c.HandledById == u.Id))
+            // Restricted foreign keys: deleting these users would fail anyway.
+            .Where(u => !context.Quote.Any(q => q.CreatedById == u.Id))
+            .Where(u => !context.QuoteAuthor.Any(a => a.ApplicationUserId == u.Id))
+            .Where(u => !context.Event.Any(e => e.CreatorId == u.Id))
+            .Select(u => u.Id)
+            .ToListAsync();
+    }
+
+    public async Task SetOnboardingDismissed(string userId, DateTime dismissedOn)
+    {
+        await using var context = await dbContextFactory.CreateDbContextAsync();
+        var updated = await context.Users
+            .Where(u => u.Id == userId)
+            .ExecuteUpdateAsync(s => s.SetProperty(u => u.OnboardingDismissedOn, dismissedOn));
+        if (updated == 0) throw new NotFoundException("ApplicationUser not found");
+    }
+
+    public async Task SetFeatureTourSeen(string userId, DateTime seenOn)
+    {
+        await using var context = await dbContextFactory.CreateDbContextAsync();
+        var updated = await context.Users
+            .Where(u => u.Id == userId)
+            .ExecuteUpdateAsync(s => s.SetProperty(u => u.FeatureTourSeenOn, seenOn));
+        if (updated == 0) throw new NotFoundException("ApplicationUser not found");
+    }
+
     public async Task<IList<string>> GetAllIds()
     {
         await using var context = await dbContextFactory.CreateDbContextAsync();

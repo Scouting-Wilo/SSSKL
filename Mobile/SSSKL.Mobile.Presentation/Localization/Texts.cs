@@ -314,6 +314,53 @@ public static class Texts
     public static string NoAchievements => "Nog geen achievements behaald.";
     public static string NoAchievementsTitle => "Nog geen achievements";
     public static string NoAchievementsHint => "Behaalde achievements verschijnen hier.";
+    // Onboarding checklist (Profiel tab), like the SPA's "Aan de slag" card
+    public static string OnboardingTitle => "Aan de slag";
+    public static string OnboardingDescription => "Haal meer uit SSSKL met deze stappen.";
+    public static string OnboardingProgress(int done, int total) => $"{done} van {total} gedaan";
+    public static string OnboardingPasskey => "Voeg een passkey toe";
+    public static string OnboardingPasskeyDescription => "Inloggen zonder wachtwoord, met je vingerafdruk of gezicht.";
+    public static string OnboardingPush => "Zet pushmeldingen aan";
+    public static string OnboardingPushDescription => "Hoor het meteen bij een laag saldo of een nieuw evenement.";
+    public static string OnboardingPicture => "Kies een profielfoto";
+    public static string OnboardingPictureDescription => "Zo herkennen anderen je op de kassa.";
+    public static string OnboardingCalendar => "Abonneer op de agenda";
+    public static string OnboardingCalendarDescription => $"Alle evenementen in de agenda van je telefoon: kies \"{CalendarSubscribe}\" bij Evenementen.";
+    public static string OnboardingDone => "Gedaan";
+    public static string OnboardingDismiss => "Verbergen";
+
+    // "Ontdek SSSKL", like the SPA's discover page
+    public static string Discover => "Ontdek SSSKL";
+    public static string DiscoverKicker => "Welkom bij SSSKL";
+    public static string DiscoverTitle => "Ontdek wat je met SSSKL kunt";
+    public static string DiscoverIntro => "Bestellen, je saldo, evenementen, quotes en meer: hier zie je alles op een rij.";
+    public static string DiscoverIntroNamed(string name) => $"Hoi {name}! {DiscoverIntro}";
+    public static string DiscoverStart => "Naar de kassa";
+    public static string DiscoverFeaturesTitle => "Wat kan er allemaal?";
+    public static string DiscoverPos => "Bestellen";
+    public static string DiscoverPosDescription => "Tik een drankje of snack aan en het staat op je rekening. Bestel ook voor anderen of deel de kosten.";
+    public static string DiscoverSaldo => "Je saldo";
+    public static string DiscoverSaldoDescription => "Zie je saldo en elke opwaardering. Bij een laag saldo krijg je vanzelf een seintje.";
+    public static string DiscoverOrders => "Mijn bestellingen";
+    public static string DiscoverOrdersDescription => "Alles wat je bestelde op een rij. Per ongeluk besteld? Maak het snel ongedaan.";
+    public static string DiscoverEvents => "Evenementen";
+    public static string DiscoverEventsDescription => "Zie wat er gepland staat, meld je aan en zet alles in de agenda van je telefoon.";
+    public static string DiscoverQuotes => "Quotes";
+    public static string DiscoverQuotesDescription => "Bewaar de beste uitspraken van de groep, reageer en stem op je favoriet.";
+    public static string DiscoverLeaderboard => "Leaderboard";
+    public static string DiscoverLeaderboardDescription => "Wie staat er bovenaan? Ranglijsten per product, ook live op een scherm.";
+    public static string DiscoverAchievements => "Achievements";
+    public static string DiscoverAchievementsDescription => "Verdien badges voor mijlpalen en verzamel ze allemaal.";
+    public static string DiscoverStats => "Statistieken";
+    public static string DiscoverStatsDescription => "Je favoriete producten, je langste reeks en wat je in totaal besteedde.";
+    public static string DiscoverUsers => "Leden";
+    public static string DiscoverUsersDescription => "Zie wie er allemaal bij zijn en bekijk elkaars profiel.";
+    public static string DiscoverNotifications => "Notificaties";
+    public static string DiscoverNotificationsDescription => "Mededelingen, reacties en nieuwe evenementen, ook als pushmelding.";
+    public static string DiscoverChooserDescription => "Iedereen een vinger op het scherm en de app kiest wie er moet. Of maakt teams.";
+    public static string DiscoverPasskeys => "Passkeys";
+    public static string DiscoverPasskeysDescription => "Log in met je vingerafdruk of gezicht, zonder wachtwoord.";
+
     public static string ProfilePicture => "Profielfoto";
     public static string ChangeProfilePicture => "Profielfoto wijzigen";
     public static string RemoveProfilePicture => "Profielfoto verwijderen";

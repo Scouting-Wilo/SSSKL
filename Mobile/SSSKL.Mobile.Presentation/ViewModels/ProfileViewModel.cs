@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using SSSKL.Mobile.Core.Api;
 using SSSKL.Mobile.Core.Configuration;
+using SSSKL.Mobile.Core.Push;
 using SSSKL.Mobile.Core.Services;
 using SSSKL.Mobile.Domain.Models;
 using SSSKL.Mobile.Presentation.Localization;
@@ -17,8 +18,9 @@ public sealed record AchievementItem(string Name, string Description, string? Im
 }
 
 /// <summary>
-/// Your own profile: picture, saldo, stats, description and achievements. The description is edited as plain
-/// text (see <see cref="DescriptionText"/>); name and phone number are in the native settings.
+/// Your own profile: picture, saldo, stats, description and achievements, and for new members the onboarding
+/// checklist (<see cref="OnboardingChecklist"/>). The description is edited as plain text (see
+/// <see cref="DescriptionText"/>); name and phone number are in the native settings.
 /// </summary>
 public sealed partial class ProfileViewModel(
     ISssklApi api,
@@ -27,6 +29,7 @@ public sealed partial class ProfileViewModel(
     IPhotoPicker photoPicker,
     IAppNavigator navigator,
     AppEndpoints endpoints,
+    PushRegistration push,
     ILogger<ProfileViewModel> logger) : ObservableObject
 {
     /// <summary>Profile pictures above this size are rejected client-side, like the SPA does.</summary>
@@ -35,6 +38,17 @@ public sealed partial class ProfileViewModel(
     private static readonly CultureInfo Dutch = CultureInfo.GetCultureInfo("nl-NL");
 
     public ObservableCollection<AchievementItem> Achievements { get; } = [];
+
+    /// <summary>The onboarding checklist's steps, done ones included (they show a tick).</summary>
+    public ObservableCollection<OnboardingStepItem> OnboardingSteps { get; } = [];
+
+    [ObservableProperty]
+    public partial bool ShowOnboarding { get; set; }
+
+    [ObservableProperty]
+    public partial string OnboardingProgress { get; set; } = "";
+
+    private bool _isMember;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowSkeleton))]
@@ -114,10 +128,12 @@ public sealed partial class ProfileViewModel(
         {
             var user = await currentUser.RefreshAsync();
             ApplyUser(user);
+            _isMember = OnboardingChecklist.IsFor(user);
 
             var statsTask = api.GetStatsAsync(user.Id);
             var achievementsTask = api.GetAchievementEntriesAsync(user.Id);
-            await Task.WhenAll(statsTask, achievementsTask);
+            var onboardingTask = LoadOnboardingAsync();
+            await Task.WhenAll(statsTask, achievementsTask, onboardingTask);
 
             TotalOrders = statsTask.Result.TotalOrders;
             CurrentStreak = statsTask.Result.CurrentStreak;
@@ -272,6 +288,82 @@ public sealed partial class ProfileViewModel(
 
     [RelayCommand]
     private Task OpenAsync(string path) => navigator.OpenAsync(path);
+
+    /// <summary>Loads the checklist; it never fails the page: on an error it just stays hidden.</summary>
+    private async Task LoadOnboardingAsync()
+    {
+        if (!_isMember)
+        {
+            ShowOnboarding = false;
+            return;
+        }
+        try
+        {
+            var state = await api.GetOnboardingAsync();
+            var steps = OnboardingChecklist.Build(state, push.IsAvailable, push.IsRegistered);
+            OnboardingSteps.Clear();
+            foreach (var step in steps)
+            {
+                OnboardingSteps.Add(step);
+            }
+            OnboardingProgress = Texts.OnboardingProgress(steps.Count(s => s.IsDone), steps.Count);
+            ShowOnboarding = OnboardingChecklist.ShouldShow(state, steps);
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            logger.LogWarning(ex, "Loading the onboarding checklist failed");
+            ShowOnboarding = false;
+        }
+    }
+
+    /// <summary>A tap on a step: does it here (picture, push) or opens the page where it is done.</summary>
+    [RelayCommand]
+    private async Task OpenOnboardingStepAsync(OnboardingStepItem step)
+    {
+        if (step.IsDone)
+        {
+            return;
+        }
+        switch (step.Kind)
+        {
+            case OnboardingStepKind.Passkey:
+                await navigator.OpenAsync(SettingsViewModel.SecurityPath);
+                break;
+            case OnboardingStepKind.Push:
+                if (await push.GetPermissionAsync() == PushPermission.Blocked)
+                {
+                    // Only the system settings can allow notifications again.
+                    push.OpenSystemSettings();
+                    return;
+                }
+                await push.RegisterAsync();
+                await LoadOnboardingAsync();
+                break;
+            case OnboardingStepKind.Picture:
+                await ChangePictureAsync();
+                await LoadOnboardingAsync();
+                break;
+            case OnboardingStepKind.Calendar:
+                await navigator.OpenAsync("events");
+                break;
+        }
+    }
+
+    /// <summary>Hides the checklist at once; the API keeps it closed on every device.</summary>
+    [RelayCommand]
+    private async Task DismissOnboardingAsync()
+    {
+        ShowOnboarding = false;
+        try
+        {
+            await api.DismissOnboardingAsync();
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            // It only shows again at the next visit.
+            logger.LogWarning(ex, "Dismissing the onboarding checklist failed");
+        }
+    }
 
     [RelayCommand]
     private Task OpenAchievementAsync(AchievementItem achievement) => navigator.OpenAsync($"achievements/{achievement.AchievementId}");

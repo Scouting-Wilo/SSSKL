@@ -234,7 +234,7 @@ describe('EventDetailComponent', () => {
     vi.stubGlobal('navigator', { share });
     component.share();
     expect(share).toHaveBeenCalledWith(
-      expect.objectContaining({ title: 'Kamp', url: 'https://api/api/share/events/e1' }),
+      expect.objectContaining({ title: 'Kamp', url: new URL('/share/events/e1', document.baseURI).href }),
     );
   });
 
@@ -245,7 +245,7 @@ describe('EventDetailComponent', () => {
     component.share();
     await Promise.resolve();
     await Promise.resolve();
-    expect(writeText).toHaveBeenCalledWith('https://api/api/share/events/e1');
+    expect(writeText).toHaveBeenCalledWith(new URL('/share/events/e1', document.baseURI).href);
     expect(messageService.add).toHaveBeenCalledWith(expect.objectContaining({ summary: 'Gekopieerd' }));
   });
 

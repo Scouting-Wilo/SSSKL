@@ -6,7 +6,7 @@ import {
   computed,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterModule } from '@angular/router';
+import { ActivatedRoute, RouterModule } from '@angular/router';
 import { CardModule } from 'primeng/card';
 import { DataViewModule, DataViewLazyLoadEvent } from 'primeng/dataview';
 import { ButtonModule } from 'primeng/button';
@@ -53,7 +53,7 @@ import { UserProfileDrawerService } from '../../core/services/user-profile-drawe
         </div>
         <div class="flex flex-wrap items-center gap-3">
           @if (authService.isAuthenticated()) {
-            <app-calendar-feed />
+            <app-calendar-feed [autoOpen]="openCalendar" />
           }
           <p-toggle-button
             [(ngModel)]="futureOnly"
@@ -252,6 +252,9 @@ export default class EventsComponent {
   readonly authService = inject(AuthService);
   drawerService = inject(UserProfileDrawerService);
   ls = inject(LanguageService);
+
+  /** ?calendar=1 (from the onboarding checklist) opens the calendar feed dialog. */
+  readonly openCalendar = inject(ActivatedRoute).snapshot.queryParamMap.get('calendar') === '1';
 
   events = signal<EventDto[]>([]);
   totalRecords = signal<number>(0);

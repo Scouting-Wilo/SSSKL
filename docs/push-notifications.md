@@ -29,6 +29,8 @@ Thresholds are global settings (admin → Globale instellingen): `LowBalanceThre
 
 Event reminders and the weekly saldo reminder are sent by `ScheduledNotificationsService` in the API every 10 minutes (`SendScheduledNotificationsCommand`). Each reminder is marked before it is sent (`Event.ReminderSentOn`, `ApplicationUser.LowBalanceNotifiedOn`), so it goes out once. With more than one API instance, turn the scheduler off on all but one: `Notifications__Scheduler__Enabled=false`.
 
+App push tokens that the app hasn't registered again (it does on every start) for `RetentionPushTokensDays` days (default 180) are deleted by the nightly data retention cleanup (`DataRetentionService`). Browser subscriptions have no "last seen" time, so they are only removed when the push service rejects them (410/404) or the user turns push off.
+
 ## Setting up Android (FCM)
 
 1. Create a Firebase project (console.firebase.google.com) and add an Android app with package `nl.scoutingwilo.ssskl`.
