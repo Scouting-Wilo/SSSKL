@@ -78,7 +78,7 @@ public class SettingHandlerTests
     [TestMethod]
     public async Task GetSetting_WriteOnlyKey_ThrowsUnauthorizedEvenForAdmins()
     {
-        var act = () => Get(GlobalSettingsKeys.WriteOnlyKeys[0], isAdmin: true);
+        var act = () => Get(GlobalSettingsKeys.EmailSmtpPassword, isAdmin: true);
 
         await act.Should().ThrowAsync<UnauthorizedAccessException>();
     }
@@ -91,6 +91,75 @@ public class SettingHandlerTests
         var act = () => Get(sensitive, isAdmin: false);
 
         await act.Should().ThrowAsync<UnauthorizedAccessException>();
+    }
+
+    [TestMethod]
+    [DataRow("emailsmtppassword")]
+    [DataRow("EMAILSMTPPASSWORD")]
+    [DataRow("turnstilesecretkey")]
+    [DataRow("TurnstileSECRETKey")]
+    public async Task GetSetting_WriteOnlyKeyInOtherCasing_ThrowsUnauthorizedEvenForAdmins(string key)
+    {
+        await Update(GlobalSettingsKeys.Normalize(key), "secret");
+
+        var act = () => Get(key, isAdmin: true);
+
+        await act.Should().ThrowAsync<UnauthorizedAccessException>();
+    }
+
+    [TestMethod]
+    [DataRow("googlemapsapikey")]
+    [DataRow("GOOGLEMAPSAPIKEY")]
+    [DataRow("emailsmtpusername")]
+    [DataRow("emailSmtpServer")]
+    public async Task GetSetting_SensitiveKeyInOtherCasingAsNonAdmin_ThrowsUnauthorized(string key)
+    {
+        await Update(GlobalSettingsKeys.Normalize(key), "secret");
+
+        var act = () => Get(key, isAdmin: false);
+
+        await act.Should().ThrowAsync<UnauthorizedAccessException>();
+    }
+
+    [TestMethod]
+    public async Task GetSetting_SensitiveKeyInOtherCasingAsAdmin_ReturnsValue()
+    {
+        await Update(GlobalSettingsKeys.GoogleMapsApiKey, "maps-key");
+
+        var result = await Get("googlemapsapikey", isAdmin: true);
+
+        result!.Value.Should().Be("maps-key");
+    }
+
+    [TestMethod]
+    public async Task UpdateSetting_KnownKeyInOtherCasing_StoresCanonicalKeyVerbatim()
+    {
+        await Update("emailsmtppassword", "<b>secret</b>");
+
+        var rows = await _context.GlobalSetting.AsNoTracking().ToListAsync(TestContext.CancellationToken);
+        rows.Should().ContainSingle();
+        rows[0].Key.Should().Be(GlobalSettingsKeys.EmailSmtpPassword);
+        rows[0].Value.Should().Be("<b>secret</b>");
+    }
+
+    [TestMethod]
+    public async Task UpdateSetting_ExistingKeyInOtherCasing_UpdatesSameRow()
+    {
+        _context.GlobalSetting.Add(new GlobalSetting { Key = "Custom-Key", Value = "old" });
+        await _context.SaveChangesAsync(TestContext.CancellationToken);
+
+        await Update("custom-key", "new");
+
+        var rows = await _context.GlobalSetting.AsNoTracking().ToListAsync(TestContext.CancellationToken);
+        rows.Should().ContainSingle();
+        rows[0].Value.Should().Be("new");
+    }
+
+    [TestMethod]
+    public void Normalize_UnknownKey_ReturnsKeyUnchanged()
+    {
+        GlobalSettingsKeys.Normalize("WhatsNewContent").Should().Be("WhatsNewContent");
+        GlobalSettingsKeys.Normalize("minimumsaldo").Should().Be(GlobalSettingsKeys.MinimumSaldo);
     }
 
     [TestMethod]
@@ -139,7 +208,7 @@ public class SettingHandlerTests
     [TestMethod]
     public async Task UpdateSetting_SensitiveKey_StoresValueVerbatim()
     {
-        var sensitive = GlobalSettingsKeys.SensitiveKeys[0];
+        var sensitive = GlobalSettingsKeys.EmailSmtpServer;
 
         await Update(sensitive, "<b>secret</b>");
 
