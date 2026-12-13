@@ -71,6 +71,18 @@ public class AuthorizationMatrixTests : IntegrationTestBase
         yield return ["POST", "/api/v1/events", Roles.Guest, HttpStatusCode.Forbidden];
         yield return ["POST", $"/api/v1/events/{id}/rsvp", Roles.Guest, HttpStatusCode.Forbidden];
         yield return ["GET", "/api/v1/search?q=test", Roles.Guest, HttpStatusCode.Forbidden];
+        // Guests wait for approval: member data is closed to them (MembershipFilter).
+        yield return ["GET", "/api/v1/applicationuser", Roles.Guest, HttpStatusCode.Forbidden];
+        yield return ["GET", $"/api/v1/applicationuser/{id}/profile", Roles.Guest, HttpStatusCode.Forbidden];
+        yield return ["GET", "/api/v1/events", Roles.Guest, HttpStatusCode.Forbidden];
+        yield return ["GET", "/api/v1/announcement", Roles.Guest, HttpStatusCode.Forbidden];
+        // Review accounts are read-only.
+        yield return ["POST", "/api/v1/order", Roles.Reviewer, HttpStatusCode.Forbidden];
+        yield return ["POST", "/api/v1/quote", Roles.Reviewer, HttpStatusCode.Forbidden];
+        yield return ["POST", "/api/v1/events", Roles.Reviewer, HttpStatusCode.Forbidden];
+        yield return ["GET", "/api/v1/order", Roles.Reviewer, HttpStatusCode.Forbidden];
+        // The place search spends the Google quota: members and admins only.
+        yield return ["GET", "/api/v1/events/places?query=Wilo", Anonymous, HttpStatusCode.Unauthorized];
     }
 
     public static string RowName(System.Reflection.MethodInfo _, object?[]? data) =>

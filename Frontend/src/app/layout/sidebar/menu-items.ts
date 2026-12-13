@@ -12,6 +12,8 @@ export interface MenuOptions {
   canAccessQuotes: boolean;
   /** The signed-in user's roles; null while the user isn't loaded. */
   roles: string[] | null;
+  /** A self-registered account waiting for approval: the API refuses it everything else. */
+  membershipPending?: boolean;
 }
 
 /** The sidebar menu: groups of pages. The site search matches pages from it too. */
@@ -29,6 +31,18 @@ export function buildMenuItems(t: Texts, options: MenuOptions): MenuItem[] {
           routerLinkActiveOptions: { exact: true },
         },
         { label: t.leaderboard, icon: 'pi pi-chart-bar', routerLink: '/leaderboard' },
+      ],
+    });
+    return baseItems;
+  }
+
+  if (options.membershipPending) {
+    baseItems.push({
+      label: t.general,
+      items: [
+        { label: t.membership_pending_menu, icon: 'pi pi-hourglass', routerLink: '/pending' },
+        { label: t.about, icon: 'pi pi-info-circle', routerLink: '/about' },
+        { label: t.settings, icon: 'pi pi-cog', routerLink: '/settings' },
       ],
     });
     return baseItems;
@@ -66,6 +80,7 @@ export function buildMenuItems(t: Texts, options: MenuOptions): MenuItem[] {
       adminItems.push(
         { label: t.products, icon: 'pi pi-box', routerLink: '/admin/products' },
         { label: t.top_ups, icon: 'pi pi-wallet', routerLink: '/admin/topups' },
+        { label: t.charge_members, icon: 'pi pi-receipt', routerLink: '/admin/charges' },
         { label: t.users, icon: 'pi pi-users', routerLink: '/admin/users' },
         { label: t.roles, icon: 'pi pi-id-card', routerLink: '/admin/roles' },
         { label: t.achievements, icon: 'pi pi-verified', routerLink: '/admin/achievements' },

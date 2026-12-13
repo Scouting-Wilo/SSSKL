@@ -35,6 +35,10 @@ export interface ApplicationUserDetailedDto {
     roles: string[];
     /** An admin who must set up 2FA or a passkey before admin pages work. */
     secondFactorRequired?: boolean | null;
+    /** A self-registered account that an admin hasn't approved yet: only the pending page, settings and about. */
+    membershipPending?: boolean;
+    /** A review account (Reviewer role only): can look around but not order or change anything. */
+    readOnly?: boolean;
     /** Not seen "Ontdek SSSKL" since it was last reset: the SPA opens it once by itself (members only). */
     featureTourPending?: boolean | null;
 }
@@ -174,6 +178,11 @@ export class AuthService {
         return this.http.get<ApplicationUserDetailedDto>(`${this.USER_API_URL}/me`).pipe(
             tap(user => this.currentUserSignal.set(user))
         );
+    }
+
+    /** Loads GET /me again, e.g. to see whether a pending account has been approved. */
+    reloadCurrentUser(): Observable<ApplicationUserDetailedDto> {
+        return this.fetchCurrentUser();
     }
 
     /** Changes fields of the signed-in user locally, after a request that changed them on the server. */

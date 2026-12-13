@@ -16,6 +16,11 @@ public class BlobsController(ISender sender) : ControllerBase
     [ResponseCache(Duration = 2592000, Location = ResponseCacheLocation.Any)]
     public Task<IActionResult> GetEventImage(Guid id) => GetImage(id);
 
+    [HttpGet("product/image/{id}")]
+    [AllowAnonymous]
+    [ResponseCache(Duration = 2592000, Location = ResponseCacheLocation.Any)]
+    public Task<IActionResult> GetProductImage(Guid id) => GetImage(id);
+
     [HttpGet("achievement/image/{id}")]
     [AllowAnonymous]
     [ResponseCache(Duration = 2592000, Location = ResponseCacheLocation.Any)]

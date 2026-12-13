@@ -113,6 +113,23 @@
                     </Grid>
                 </Border>
 
+                <!-- Self-registered accounts wait for an admin's approval; until then the API refuses member data -->
+                <Border IsVisible="{Binding MembershipPending}" Padding="14" StrokeThickness="0" StrokeShape="RoundRectangle 12"
+                        BackgroundColor="{AppThemeBinding Light={StaticResource NoticeLight}, Dark={StaticResource NoticeDark}}"
+                        Margin="0,6,0,0">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                        <controls:IconView Icon="{x:Static loc:Icons.Users}" Size="24" VerticalOptions="Start"
+                                           Color="{AppThemeBinding Light={StaticResource HeadingLight}, Dark={StaticResource HeadingDark}}" />
+                        <VerticalStackLayout Grid.Column="1" Spacing="2">
+                            <Label Text="{x:Static loc:Texts.MembershipPendingTitle}" FontAttributes="Bold"
+                                   SemanticProperties.HeadingLevel="Level2"
+                                   TextColor="{AppThemeBinding Light={StaticResource HeadingLight}, Dark={StaticResource HeadingDark}}" />
+                            <Label Text="{x:Static loc:Texts.MembershipPendingMessage}"
+                                   TextColor="{AppThemeBinding Light={StaticResource TextLight}, Dark={StaticResource TextDark}}" />
+                        </VerticalStackLayout>
+                    </Grid>
+                </Border>
+
                 <!-- Every SPA feature, grouped like its side menu -->
                 <VerticalStackLayout Spacing="6" IsVisible="{Binding Search.IsInactive}" BindableLayout.ItemsSource="{Binding Sections}">
                     <BindableLayout.ItemTemplate>

@@ -1,3 +1,4 @@
+using SSSKL.Mobile.Core.Navigation;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute.ExceptionExtensions;
@@ -169,6 +170,22 @@ public class MoreViewModelTests
 
         // Assert
         sut.SecondFactorRequired.Should().Be(required);
+    }
+
+    [TestMethod]
+    public async Task LoadAsync_PendingAccount_ShowsTheBannerAndOnlyTheChooser()
+    {
+        // Arrange
+        _api.GetMeAsync(Arg.Any<CancellationToken>())
+            .Returns(Jan with { Roles = [RoleNames.Guest], MembershipPending = true });
+        var sut = CreateSut();
+
+        // Act
+        await sut.LoadCommand.ExecuteAsync(null);
+
+        // Assert
+        sut.MembershipPending.Should().BeTrue();
+        sut.Sections.SelectMany(s => s.Entries).Select(e => e.Path).Should().Equal(NativeRoutes.ChooserPath);
     }
 
     [TestMethod]

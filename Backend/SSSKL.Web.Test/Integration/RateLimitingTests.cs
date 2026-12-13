@@ -34,6 +34,79 @@ public class RateLimitingTests
     }
 
     [TestMethod]
+    public async Task Writes_AfterThePerUserLimit_Return429WithRetryAfter()
+    {
+        await using var factory = new SssklWebApplicationFactory().WithSetting("RateLimiting:WritePermitLimit", "60");
+        var helper = new Helper(factory, TestContext);
+        var client = await helper.LoginAsNewUserAsync(SSSKL.Domain.Constants.Roles.User);
+        var other = await helper.LoginAsNewUserAsync(SSSKL.Domain.Constants.Roles.User);
+
+        for (var i = 0; i < 60; i++)
+        {
+            var ok = await client.PostAsync("/api/v1/notifications/read-all", null, TestContext.CancellationToken);
+            Assert.AreNotEqual(HttpStatusCode.TooManyRequests, ok.StatusCode, $"write {i + 1} was limited");
+        }
+
+        var limited = await client.PostAsync("/api/v1/notifications/read-all", null, TestContext.CancellationToken);
+        Assert.AreEqual(HttpStatusCode.TooManyRequests, limited.StatusCode);
+        Assert.IsTrue(limited.Headers.Contains("Retry-After"));
+
+        // Reads and other users are not affected.
+        Assert.AreEqual(HttpStatusCode.OK, (await client.GetAsync("/api/v1/notifications/unread-count", TestContext.CancellationToken)).StatusCode);
+        Assert.AreNotEqual(HttpStatusCode.TooManyRequests,
+            (await other.PostAsync("/api/v1/notifications/read-all", null, TestContext.CancellationToken)).StatusCode);
+    }
+
+    [TestMethod]
+    public async Task KioskAccounts_GetAHigherWriteLimit()
+    {
+        await using var factory = new SssklWebApplicationFactory()
+            .WithSetting("RateLimiting:WritePermitLimit", "2")
+            .WithSetting("RateLimiting:KioskWritePermitLimit", "5");
+        var helper = new Helper(factory, TestContext);
+        var kiosk = await helper.LoginAsNewUserAsync(SSSKL.Domain.Constants.Roles.Kiosk);
+
+        for (var i = 0; i < 5; i++)
+        {
+            Assert.AreNotEqual(HttpStatusCode.TooManyRequests,
+                (await kiosk.PostAsync("/api/v1/notifications/read-all", null, TestContext.CancellationToken)).StatusCode, $"write {i + 1} was limited");
+        }
+        Assert.AreEqual(HttpStatusCode.TooManyRequests,
+            (await kiosk.PostAsync("/api/v1/notifications/read-all", null, TestContext.CancellationToken)).StatusCode);
+    }
+
+    [TestMethod]
+    public async Task PlaceSearch_HasItsOwnPerUserLimit_AndNeedsSigningIn()
+    {
+        await using var factory = new SssklWebApplicationFactory().WithSetting("RateLimiting:PlacesPermitLimit", "2");
+        var helper = new Helper(factory, TestContext);
+        var client = await helper.LoginAsNewUserAsync(SSSKL.Domain.Constants.Roles.User);
+
+        Assert.AreEqual(HttpStatusCode.Unauthorized,
+            (await factory.CreateClient().GetAsync("/api/v1/events/places?query=Wilo", TestContext.CancellationToken)).StatusCode);
+        for (var i = 0; i < 2; i++)
+        {
+            Assert.AreNotEqual(HttpStatusCode.TooManyRequests,
+                (await client.GetAsync("/api/v1/events/places?query=Wilo", TestContext.CancellationToken)).StatusCode);
+        }
+        Assert.AreEqual(HttpStatusCode.TooManyRequests,
+            (await client.GetAsync("/api/v1/events/places?query=Wilo", TestContext.CancellationToken)).StatusCode);
+    }
+
+    // RateLimitingTests creates a factory per test, so it borrows the base class helpers through this wrapper.
+    private sealed class Helper(SssklWebApplicationFactory factory, TestContext context) : IntegrationTestBase
+    {
+        protected override SssklWebApplicationFactory Factory => factory;
+
+        public async Task<HttpClient> LoginAsNewUserAsync(string role)
+        {
+            TestContext = context;
+            var (client, _) = await CreateAuthenticatedClientAsync(role);
+            return client;
+        }
+    }
+
+    [TestMethod]
     public async Task UnlistedEndpoints_AreNotLimited()
     {
         await using var factory = CreateFactory();

@@ -21,6 +21,7 @@ internal static class E2ESeeder
         ("e2e-user2", "Tweede", "E2E", Roles.User, 10m),
         ("e2e-kiosk", "Kiosk", "E2E", Roles.Kiosk, 0m),
         ("e2e-guest", "Gast", "E2E", Roles.Guest, 0m),
+        ("e2e-reviewer", "Reviewer", "E2E", Roles.Reviewer, 0m),
     ];
 
     private static readonly (string Name, decimal Price, int Stock)[] Products =

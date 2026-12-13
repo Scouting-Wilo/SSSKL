@@ -39,6 +39,7 @@ public class E2EEnvironmentTests : IntegrationTestBase
     [DataRow("e2e-user2", Roles.User)]
     [DataRow("e2e-kiosk", Roles.Kiosk)]
     [DataRow("e2e-guest", Roles.Guest)]
+    [DataRow("e2e-reviewer", Roles.Reviewer)]
     public async Task Startup_SeedsUsersWithRoles(string userName, string role)
     {
         await using var scope = Factory.Services.CreateAsyncScope();
@@ -81,7 +82,7 @@ public class E2EEnvironmentTests : IntegrationTestBase
             await E2ESeeder.SeedAsync(scope.ServiceProvider);
         }
 
-        (await WithDbAsync(db => db.Users.CountAsync(u => u.UserName!.StartsWith("e2e-"), CT))).Should().Be(5);
+        (await WithDbAsync(db => db.Users.CountAsync(u => u.UserName!.StartsWith("e2e-"), CT))).Should().Be(6);
         (await WithDbAsync(db => db.Product.CountAsync(p => p.Name.StartsWith("E2E "), CT))).Should().Be(3);
         (await WithDbAsync(db => db.Event.CountAsync(e => e.Title == "E2E Kampvuuravond", CT))).Should().Be(1);
     }

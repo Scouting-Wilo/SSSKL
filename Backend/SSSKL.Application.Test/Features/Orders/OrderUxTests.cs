@@ -199,7 +199,7 @@ public class OrderUxTests
             new() { ProductId = p[4].Id, TotalOrders = 4 },
             new() { ProductId = p[5].Id, TotalOrders = 2 },
         });
-        var sut = new GetOrderInitializeHandler(products, users, stats);
+        var sut = new GetOrderInitializeHandler(products, users, stats, Substitute.For<IProductCategoryRepository>());
 
         var result = await sut.Handle(new GetOrderInitializeQuery("u1"), CancellationToken.None);
 
@@ -214,7 +214,7 @@ public class OrderUxTests
         var stats = Substitute.For<IProductUserStatRepository>();
         products.GetAllAvailable().Returns(new List<Product> { new() { Name = "P", TrackStock = false } });
         users.GetAll().Returns(new List<ApplicationUser>());
-        var sut = new GetOrderInitializeHandler(products, users, stats);
+        var sut = new GetOrderInitializeHandler(products, users, stats, Substitute.For<IProductCategoryRepository>());
 
         var result = await sut.Handle(new GetOrderInitializeQuery(), CancellationToken.None);
 

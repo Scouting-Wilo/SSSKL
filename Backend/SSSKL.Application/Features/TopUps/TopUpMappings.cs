@@ -10,6 +10,7 @@ public static class TopUpMappings
         Id = t.Id,
         UserName = t.User?.UserName,
         Saldo = t.Saldo,
-        CreatedOn = t.CreatedOn
+        CreatedOn = t.CreatedOn,
+        Description = t.Description
     };
 }

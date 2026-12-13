@@ -55,6 +55,10 @@ public sealed partial class MoreViewModel(
     [ObservableProperty]
     public partial bool SecondFactorRequired { get; set; }
 
+    /// <summary>A self-registered account an admin hasn't approved yet: shows the "wacht op goedkeuring" banner.</summary>
+    [ObservableProperty]
+    public partial bool MembershipPending { get; set; }
+
     public bool HasPicture => PictureUrl is not null;
 
     /// <summary>
@@ -123,6 +127,7 @@ public sealed partial class MoreViewModel(
         Saldo = user.Saldo.ToString("C", Dutch);
         IsSaldoNegative = user.Saldo < 0;
         SecondFactorRequired = user.SecondFactorRequired;
+        MembershipPending = user.MembershipPending;
 
         var sections = MoreMenu.Build(user, _canAccessQuotes);
         Search.SetMenu(sections, user.IsInRole(RoleNames.Admin));

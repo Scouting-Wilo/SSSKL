@@ -255,6 +255,7 @@ export class SidebarComponent {
       embedded: this.embedded,
       canAccessQuotes: this.canAccessQuotes(),
       roles: this.authService.currentUser()?.roles ?? null,
+      membershipPending: this.authService.currentUser()?.membershipPending ?? false,
     }),
   );
 }

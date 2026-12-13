@@ -296,7 +296,7 @@ public class ApplicationUserControllerTests
         var result = await _sut.DeleteMe();
 
         result.Should().BeOfType<NoContentResult>();
-        await _sender.Received(1).Send(new DeleteUserCommand(UserReference.ByUsername("me")), Arg.Any<CancellationToken>());
+        await _sender.Received(1).Send(new DeleteUserCommand(UserReference.ByUsername("me"), SelfService: true), Arg.Any<CancellationToken>());
     }
 
     [TestMethod]
