@@ -47,7 +47,7 @@ public class AccessHardeningIntegrationTests : IntegrationTestBase
     {
         var organiser = await AdminWithSecondFactorAsync();
         var start = DateTime.UtcNow.Date.AddDays(7).AddHours(19);
-        var form = new MultipartFormDataContent
+        using var form = new MultipartFormDataContent
         {
             { new StringContent("Leidingoverleg"), "Title" },
             { new StringContent("<p>Alleen leiding</p>"), "Description" },

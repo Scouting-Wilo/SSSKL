@@ -365,9 +365,10 @@ public static class IdentityApiEndpointRouteBuilderExtensions
             // a second factor: a code from the authenticator, a recovery code or a passkey. Otherwise a stolen session
             // or password could quietly remove the second factor.
             var weakens = tfaRequest.Enable == false || tfaRequest.ResetSharedKey || tfaRequest.ResetRecoveryCodes;
-            if (wasEnabled && weakens &&
-                !(await ConfirmsPasswordIfSetAsync(signInManager, user, tfaRequest.Password) &&
-                  await ConfirmsSecondFactorAsync(signInManager, user, tfaRequest)))
+            var mayWeaken = !wasEnabled ||
+                            (await ConfirmsPasswordIfSetAsync(signInManager, user, tfaRequest.Password) &&
+                             await ConfirmsSecondFactorAsync(signInManager, user, tfaRequest));
+            if (weakens && !mayWeaken)
             {
                 return CreateValidationProblem(ReauthenticationRequiredCode,
                     "Confirm with your password and a code from your authenticator app, a recovery code or a passkey to change two-factor authentication.");
@@ -395,7 +396,7 @@ public static class IdentityApiEndpointRouteBuilderExtensions
 
                 await userManager.SetTwoFactorEnabledAsync(user, true);
             }
-            else if (tfaRequest.Enable == false || tfaRequest.ResetSharedKey)
+            else if (mayWeaken && (tfaRequest.Enable == false || tfaRequest.ResetSharedKey))
             {
                 await userManager.SetTwoFactorEnabledAsync(user, false);
             }

@@ -4,6 +4,7 @@ public static class CorsRegistrations
 {
     public const string FrontendPolicy = "AllowFrontend";
 
+    /// <summary>Registers the CORS policy that lets the site's own hosts call the API with credentials.</summary>
     /// <param name="allowLocalhost">Development and the test environments: the SPA's dev servers on localhost.</param>
     public static IServiceCollection AddCorsRegistrations(this IServiceCollection services, string websiteDomain, bool allowLocalhost = false)
     {
