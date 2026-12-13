@@ -401,13 +401,13 @@ public static class IdentityApiEndpointRouteBuilderExtensions
                 await userManager.SetTwoFactorEnabledAsync(user, false);
             }
 
-            if (tfaRequest.ResetSharedKey)
+            if (mayWeaken && tfaRequest.ResetSharedKey)
             {
                 await userManager.ResetAuthenticatorKeyAsync(user);
             }
 
             string[]? recoveryCodes = null;
-            if (tfaRequest.ResetRecoveryCodes || (tfaRequest.Enable == true && await userManager.CountRecoveryCodesAsync(user) == 0))
+            if ((mayWeaken && tfaRequest.ResetRecoveryCodes) || (tfaRequest.Enable == true && await userManager.CountRecoveryCodesAsync(user) == 0))
             {
                 var recoveryCodesEnumerable = await userManager.GenerateNewTwoFactorRecoveryCodesAsync(user, 10);
                 recoveryCodes = recoveryCodesEnumerable?.ToArray();
