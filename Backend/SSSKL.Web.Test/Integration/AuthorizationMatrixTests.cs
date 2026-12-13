@@ -68,6 +68,12 @@ public class AuthorizationMatrixTests : IntegrationTestBase
         yield return ["GET", "/api/v1/roles", Roles.Guest, HttpStatusCode.Forbidden];
         yield return ["POST", "/api/v1/events", Roles.Guest, HttpStatusCode.Forbidden];
         yield return ["POST", $"/api/v1/events/{id}/rsvp", Roles.Guest, HttpStatusCode.Forbidden];
+        // Date polls are for members only.
+        yield return ["GET", "/api/v1/eventpolls", Anonymous, HttpStatusCode.Unauthorized];
+        yield return ["GET", "/api/v1/eventpolls", Roles.Guest, HttpStatusCode.Forbidden];
+        yield return ["POST", "/api/v1/eventpolls", Roles.Guest, HttpStatusCode.Forbidden];
+        yield return ["PUT", $"/api/v1/eventpolls/{id}/options/{id}/answer", Roles.Guest, HttpStatusCode.Forbidden];
+        yield return ["GET", "/api/v1/eventpolls", Roles.Kiosk, HttpStatusCode.Forbidden];
         // Guests wait for approval: member data is closed to them (MembershipFilter).
         yield return ["GET", "/api/v1/applicationuser", Roles.Guest, HttpStatusCode.Forbidden];
         yield return ["GET", $"/api/v1/applicationuser/{id}/profile", Roles.Guest, HttpStatusCode.Forbidden];

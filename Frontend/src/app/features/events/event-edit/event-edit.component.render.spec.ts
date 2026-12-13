@@ -7,6 +7,7 @@ import { MessageService } from 'primeng/api';
 import { vi } from 'vitest';
 import EventEditComponent from './event-edit.component';
 import { EventService } from '../services/event.service';
+import { EventPollService } from '../services/event-poll.service';
 import { AuthService } from '../../../core/auth/auth.service';
 import { RoleService } from '../../admin/services/role.service';
 import { EmbeddedService } from '../../../core/services/embedded.service';
@@ -57,7 +58,8 @@ describe('EventEditComponent (render)', () => {
         },
         { provide: AuthService, useValue: { currentUser: signal({ id: 'jan-id', userName: 'jan', roles: [] }) } },
         { provide: MessageService, useValue: { add: vi.fn() } },
-        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => id } } } },
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => id }, queryParamMap: { get: () => null } } } },
+        { provide: EventPollService, useValue: { getPoll: vi.fn() } },
         { provide: GoogleMapsService, useValue: { load: () => of(false), getMapId: () => of(undefined) } },
         { provide: ThemeService, useValue: { isDark: () => false } },
         { provide: UrlService, useValue: { resolveApiUrl: (u: string | null | undefined) => (u ? `https://api${u}` : undefined) } },

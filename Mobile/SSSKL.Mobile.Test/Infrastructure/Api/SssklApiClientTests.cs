@@ -607,7 +607,78 @@ public class SssklApiClientTests
             .And.Contain("2026-11-18T19:00:00.000Z").And.Contain("name=MaxAttendees").And.Contain("12")
             .And.Contain("52.0907").And.Contain("5.1214")
             .And.Contain("name=\"RequiredRoles[0]\"").And.Contain("name=\"OrganiserIds[1]\"")
-            .And.NotContain("ResponseDeadline");
+            .And.NotContain("ResponseDeadline").And.NotContain("PollId");
+    }
+
+    [TestMethod]
+    public async Task CreateEventAsync_FromAPoll_SendsThePollId()
+    {
+        // Arrange
+        var pollId = Guid.NewGuid();
+        var handler = new StubHttpHandler((_, _) => StubHttpHandler.Json($$"""{"id":"{{Guid.NewGuid()}}","title":"Kamp"}""", HttpStatusCode.Created));
+        var save = new EventSave
+        {
+            Title = "Kamp", Description = "<p>Leuk</p>", PollId = pollId,
+            StartDateTime = new DateTime(2026, 11, 18, 19, 0, 0, DateTimeKind.Utc), EndDateTime = new DateTime(2026, 11, 18, 22, 0, 0, DateTimeKind.Utc)
+        };
+
+        // Act
+        await CreateSut(handler).CreateEventAsync(save, TestContext.CancellationToken);
+
+        // Assert
+        handler.Requests.Single().Body.Should().Contain("name=PollId").And.Contain(pollId.ToString());
+    }
+
+    [TestMethod]
+    public async Task GetEventPollAsync_ReadsThePoll()
+    {
+        // Arrange
+        var id = Guid.NewGuid();
+        var option = Guid.NewGuid();
+        var handler = new StubHttpHandler((_, _) => StubHttpHandler.Json($$"""
+            {"id":"{{id}}","title":"Kerstdiner","description":"","creatorId":"u1","creatorName":"Jan","deadline":"2026-12-01T18:00:00Z",
+             "isClosed":false,"votingClosed":false,"canManage":true,"hasAnswered":true,"respondentCount":3,"requiredRoles":[],
+             "options":[{"id":"{{option}}","startDateTime":"2026-12-19T18:00:00Z","endDateTime":null,"yesCount":2,"maybeCount":1,"noCount":0,
+               "yesUsers":[{"userId":"u2","userName":"Anna","profilePictureUrl":null}],"maybeUsers":[],"noUsers":[],"userAnswer":"Maybe"}]}
+            """));
+
+        // Act
+        var poll = await CreateSut(handler).GetEventPollAsync(id, TestContext.CancellationToken);
+
+        // Assert
+        handler.Requests.Single().Request.RequestUri.Should().Be($"https://api.test/api/v1/EventPolls/{id}");
+        poll.CanManage.Should().BeTrue();
+        poll.RespondentCount.Should().Be(3);
+        poll.Options.Should().ContainSingle().Which.UserAnswer.Should().Be(EventPollAnswer.Maybe);
+        poll.Options[0].YesUsers.Should().ContainSingle().Which.UserName.Should().Be("Anna");
+    }
+
+    [TestMethod]
+    public async Task EventPollCalls_UseTheirRoutesAndBodies()
+    {
+        // Arrange
+        var id = Guid.NewGuid();
+        var option = Guid.NewGuid();
+        var handler = new StubHttpHandler((request, _) => request.RequestUri!.Query.Contains("skip")
+            ? StubHttpHandler.Json("""{"items":[],"totalCount":0}""")
+            : StubHttpHandler.Json($$"""{"id":"{{id}}","title":"Kerstdiner"}"""));
+        var sut = CreateSut(handler);
+
+        // Act
+        await sut.AnswerEventPollAsync(id, option, EventPollAnswer.No, TestContext.CancellationToken);
+        await sut.CloseEventPollAsync(id, option, TestContext.CancellationToken);
+        await sut.GetEventPollsAsync(0, 20, TestContext.CancellationToken);
+        await sut.DeleteEventPollAsync(id, TestContext.CancellationToken);
+
+        // Assert
+        var requests = handler.Requests.ToList();
+        requests[0].Request.Method.Should().Be(HttpMethod.Put);
+        requests[0].Request.RequestUri.Should().Be($"https://api.test/api/v1/EventPolls/{id}/options/{option}/answer");
+        requests[0].Body.Should().Be("""{"answer":"No"}""");
+        requests[1].Request.RequestUri.Should().Be($"https://api.test/api/v1/EventPolls/{id}/close");
+        requests[1].Body.Should().Be($$"""{"optionId":"{{option}}"}""");
+        requests[2].Request.RequestUri.Should().Be("https://api.test/api/v1/EventPolls?skip=0&take=20");
+        requests[3].Request.Method.Should().Be(HttpMethod.Delete);
     }
 
     [TestMethod]

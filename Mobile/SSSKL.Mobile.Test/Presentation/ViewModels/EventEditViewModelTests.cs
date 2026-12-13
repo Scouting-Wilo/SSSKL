@@ -538,4 +538,37 @@ public class EventEditViewModelTests
         }
         condition().Should().BeTrue();
     }
+    [TestMethod]
+    public async Task New_FromAPoll_FillsTheFormAndSendsThePollId()
+    {
+        // Arrange
+        var pollId = Guid.NewGuid();
+        var optionId = Guid.NewGuid();
+        _api.GetEventPollAsync(pollId, Arg.Any<CancellationToken>()).Returns(new EventPollItem
+        {
+            Id = pollId, Title = "Kerstdiner", Description = "Gezellig eten", IsClosed = true, ChosenOptionId = optionId,
+            RequiredRoles = ["Bevers"],
+            Options =
+            [
+                new EventPollOptionItem { Id = Guid.NewGuid(), StartDateTime = new DateTime(2026, 12, 18, 18, 0, 0, DateTimeKind.Utc) },
+                new EventPollOptionItem { Id = optionId, StartDateTime = new DateTime(2026, 12, 19, 18, 0, 0, DateTimeKind.Utc) }
+            ]
+        });
+        _api.CreateEventAsync(Arg.Any<EventSave>(), Arg.Any<CancellationToken>()).Returns(Event());
+        var sut = new EventEditViewModel(_api, _currentUser, _navigator, _dialogs, _maps, _endpoints, _time, NullLogger<EventEditViewModel>.Instance);
+        sut.Initialize(null, pollId);
+
+        // Act
+        await sut.LoadAsync();
+        await sut.SaveCommand.ExecuteAsync(null);
+
+        // Assert
+        sut.Title.Should().Be("Kerstdiner");
+        sut.Description.Should().Be("Gezellig eten");
+        sut.StartDate.Should().Be(new DateTime(2026, 12, 19));
+        sut.StartTime.Should().Be(TimeSpan.FromHours(19));
+        sut.EndTime.Should().Be(TimeSpan.FromHours(20));
+        sut.Roles.Single(r => r.Name == "Bevers").IsSelected.Should().BeTrue();
+        await _api.Received(1).CreateEventAsync(Arg.Is<EventSave>(s => s.PollId == pollId && s.Title == "Kerstdiner"), Arg.Any<CancellationToken>());
+    }
 }

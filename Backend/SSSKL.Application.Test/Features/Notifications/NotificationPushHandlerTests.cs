@@ -84,7 +84,7 @@ public class NotificationPushHandlerTests
         events.GetDueForReminder(Arg.Any<DateTime>(), Arg.Any<DateTime>()).ThrowsAsync(new InvalidOperationException("db"));
         var warnings = Substitute.For<IPushWarnings>();
         var sut = new SendScheduledNotificationsHandler(events, Substitute.For<IApplicationUserRepository>(), Substitute.For<IRoleRepository>(),
-            Substitute.For<IUserNotifier>(), warnings, NullLogger<SendScheduledNotificationsHandler>.Instance);
+            Substitute.For<IUserNotifier>(), warnings, Substitute.For<IEventPollRepository>(), NullLogger<SendScheduledNotificationsHandler>.Instance);
         var now = DateTime.UtcNow;
 
         await sut.Handle(new SendScheduledNotificationsCommand(now), CancellationToken.None);
@@ -105,7 +105,7 @@ public class NotificationPushHandlerTests
         users.GetConsumerIds().Returns(["yes", "no", "maybe"]);
         var notifier = Substitute.For<IUserNotifier>();
         var sut = new SendScheduledNotificationsHandler(events, users, Substitute.For<IRoleRepository>(), notifier,
-            Substitute.For<IPushWarnings>(), NullLogger<SendScheduledNotificationsHandler>.Instance);
+            Substitute.For<IPushWarnings>(), Substitute.For<IEventPollRepository>(), NullLogger<SendScheduledNotificationsHandler>.Instance);
 
         await sut.Handle(new SendScheduledNotificationsCommand(now), CancellationToken.None);
 

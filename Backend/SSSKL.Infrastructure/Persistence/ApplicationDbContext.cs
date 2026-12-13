@@ -24,6 +24,9 @@ namespace SSSKL.Infrastructure.Persistence
         public DbSet<EventResponse> EventResponse { get; set; } = default!;
         public DbSet<EventImage> EventImage { get; set; } = default!;
         public DbSet<EventOrganiser> EventOrganiser { get; set; } = default!;
+        public DbSet<EventPoll> EventPoll { get; set; } = default!;
+        public DbSet<EventPollOption> EventPollOption { get; set; } = default!;
+        public DbSet<EventPollVote> EventPollVote { get; set; } = default!;
         public DbSet<UserImage> UserImage { get; set; } = default!;
         public DbSet<GlobalSetting> GlobalSetting { get; set; } = default!;
         public DbSet<Reaction> Reaction { get; set; } = default!;
@@ -276,6 +279,8 @@ namespace SSSKL.Infrastructure.Persistence
                 .Property(e => e.Status)
                 .HasConversion<int>();
 
+            ConfigureEventPolls(builder);
+
             builder.Entity<EventImage>()
                 .Property(s => s.CreatedOn)
                 .HasDefaultValueSql("GETUTCDATE()")
@@ -500,6 +505,70 @@ namespace SSSKL.Infrastructure.Persistence
             builder.Entity<QuoteVote>()
                 .HasIndex(p => new { p.QuoteId, p.UserId })
                 .IsUnique();
+        }
+
+        private static void ConfigureEventPolls(ModelBuilder builder)
+        {
+            builder.Entity<EventPoll>(poll =>
+            {
+                poll.Property(p => p.Title).IsRequired().HasMaxLength(200);
+                poll.Property(p => p.Description).IsRequired().HasMaxLength(2000);
+                poll.Property(p => p.CreatedOn)
+                    .HasDefaultValueSql("GETUTCDATE()")
+                    .HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+                poll.Property(p => p.Deadline)
+                    .HasConversion(v => v, v => v.HasValue ? DateTime.SpecifyKind(v.Value, DateTimeKind.Utc) : v);
+                poll.Property(p => p.ClosedOn)
+                    .HasConversion(v => v, v => v.HasValue ? DateTime.SpecifyKind(v.Value, DateTimeKind.Utc) : v);
+                poll.HasOne(p => p.Creator)
+                    .WithMany()
+                    .HasForeignKey(p => p.CreatorId)
+                    .IsRequired()
+                    .OnDelete(DeleteBehavior.Restrict);
+                poll.HasOne(p => p.Event)
+                    .WithMany()
+                    .HasForeignKey(p => p.EventId)
+                    .IsRequired(false)
+                    .OnDelete(DeleteBehavior.SetNull);
+                poll.HasMany(p => p.RequiredRoles)
+                    .WithMany()
+                    .UsingEntity<Dictionary<string, object>>(
+                        "EventPollRequiredRoles",
+                        j => j.HasOne<IdentityRole>().WithMany().HasForeignKey("RoleId"),
+                        j => j.HasOne<EventPoll>().WithMany().HasForeignKey("PollId"));
+                poll.HasIndex(p => p.ClosedOn);
+            });
+
+            builder.Entity<EventPollOption>(option =>
+            {
+                option.Property(o => o.CreatedOn)
+                    .HasDefaultValueSql("GETUTCDATE()")
+                    .HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+                option.Property(o => o.StartDateTime)
+                    .HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+                option.Property(o => o.EndDateTime)
+                    .HasConversion(v => v, v => v.HasValue ? DateTime.SpecifyKind(v.Value, DateTimeKind.Utc) : v);
+                option.HasOne(o => o.Poll)
+                    .WithMany(p => p.Options)
+                    .HasForeignKey(o => o.PollId)
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            builder.Entity<EventPollVote>(vote =>
+            {
+                vote.HasKey(v => new { v.OptionId, v.UserId });
+                vote.Property(v => v.Answer).HasConversion<int>();
+                vote.Property(v => v.UpdatedOn)
+                    .HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+                vote.HasOne(v => v.Option)
+                    .WithMany(o => o.Votes)
+                    .HasForeignKey(v => v.OptionId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                vote.HasOne(v => v.User)
+                    .WithMany()
+                    .HasForeignKey(v => v.UserId)
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
         }
     }
 }

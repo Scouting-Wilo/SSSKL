@@ -24,5 +24,7 @@ public enum NotificationType
     /// <summary>Admins: a product's stock dropped to the threshold.</summary>
     LowStock = 7,
     /// <summary>Admins: sensitive changes such as a new admin, a large top-up or a deleted member (also emailed).</summary>
-    AdminAlerts = 8
+    AdminAlerts = 8,
+    /// <summary>A date poll you may answer opened, and a reminder a day before its deadline while you haven't answered.</summary>
+    EventPolls = 9
 }

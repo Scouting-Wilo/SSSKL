@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:controls="clr-namespace:SSSKL.Mobile.Controls"
+             xmlns:vm="clr-namespace:SSSKL.Mobile.Presentation.ViewModels;assembly=SSSKL.Mobile.Presentation"
+             xmlns:loc="clr-namespace:SSSKL.Mobile.Presentation.Localization;assembly=SSSKL.Mobile.Presentation"
+             xmlns:models="clr-namespace:SSSKL.Mobile.Domain.Models;assembly=SSSKL.Mobile.Domain"
+             x:Class="SSSKL.Mobile.Views.EventPollDetailPage"
+             x:DataType="vm:EventPollDetailViewModel"
+             Title="{x:Static loc:Texts.Poll}">
+    <Grid>
+        <RefreshView IsRefreshing="{Binding IsRefreshing}" Command="{Binding LoadCommand}">
+            <ScrollView>
+                <VerticalStackLayout Padding="16,8,16,32" Spacing="16">
+                    <Label Text="{x:Static loc:Texts.PollNotFound}" IsVisible="{Binding IsNotFound}" Style="{StaticResource Muted}"
+                           HorizontalTextAlignment="Center" Margin="16,48" />
+
+                    <VerticalStackLayout Spacing="16" IsVisible="{Binding IsFound}">
+                        <!-- Title, who asks, status -->
+                        <VerticalStackLayout Spacing="6">
+                            <Label Text="{Binding Title}" FontSize="{StaticResource FontSizeLargeTitle}" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1"
+                                   TextColor="{AppThemeBinding Light={StaticResource HeadingLight}, Dark={StaticResource HeadingDark}}" />
+                            <Label Text="{Binding CreatorText}" Style="{StaticResource Muted}" />
+                            <HorizontalStackLayout Spacing="8">
+                                <Border StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="8,2"
+                                        BackgroundColor="{AppThemeBinding Light={StaticResource Primary50}, Dark={StaticResource Primary950}}">
+                                    <Label Text="{Binding StatusText}" FontSize="{StaticResource FontSizeFootnote}" FontAttributes="Bold"
+                                           TextColor="{AppThemeBinding Light={StaticResource Primary700}, Dark={StaticResource Primary300}}" />
+                                </Border>
+                                <Label Text="{Binding RespondentsText}" Style="{StaticResource Muted}" FontSize="{StaticResource FontSizeFootnote}" VerticalOptions="Center" />
+                            </HorizontalStackLayout>
+                            <Label Text="{Binding Description}" IsVisible="{Binding HasDescription}" LineBreakMode="WordWrap" Margin="0,6,0,0"
+                                   TextColor="{AppThemeBinding Light={StaticResource TextLight}, Dark={StaticResource TextDark}}" />
+                        </VerticalStackLayout>
+
+                        <!-- The event planned from it -->
+                        <Button Text="{x:Static loc:Texts.PollViewEvent}" Command="{Binding OpenEventCommand}" IsVisible="{Binding HasEvent}"
+                                Style="{StaticResource PrimaryButton}">
+                            <Button.Behaviors>
+                                <controls:PressScaleBehavior />
+                            </Button.Behaviors>
+                        </Button>
+                        <Button Text="{x:Static loc:Texts.PollCreateEvent}" Command="{Binding CreateEventCommand}" IsVisible="{Binding CanCreateEvent}"
+                                Style="{StaticResource PrimaryButton}">
+                            <Button.Behaviors>
+                                <controls:PressScaleBehavior />
+                            </Button.Behaviors>
+                        </Button>
+
+                        <!-- The dates: Ja / Misschien / Nee per date -->
+                        <VerticalStackLayout Spacing="10">
+                            <Label Text="{x:Static loc:Texts.PollAnswerHint}" Style="{StaticResource SectionHeader}" Margin="0" SemanticProperties.HeadingLevel="Level2" />
+                            <HorizontalStackLayout Spacing="8" IsVisible="{Binding HasDeadline}">
+                                <controls:IconView Icon="{x:Static loc:Icons.Calendar}" Size="16" VerticalOptions="Center"
+                                                   Color="{AppThemeBinding Light={StaticResource Primary700}, Dark={StaticResource Primary300}}" />
+                                <Label Text="{Binding DeadlineText}" FontAttributes="Bold" VerticalOptions="Center" LineBreakMode="WordWrap" />
+                            </HorizontalStackLayout>
+                            <VerticalStackLayout Spacing="10" BindableLayout.ItemsSource="{Binding Options}">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:EventPollOptionRow">
+                                        <Border Style="{StaticResource Card}" Padding="14,12" SemanticProperties.Description="{Binding AccessibleText}">
+                                            <Border.Triggers>
+                                                <DataTrigger TargetType="Border" Binding="{Binding IsChosen}" Value="True">
+                                                    <Setter Property="Stroke" Value="{AppThemeBinding Light={StaticResource Primary600}, Dark={StaticResource Primary400}}" />
+                                                    <Setter Property="StrokeThickness" Value="2" />
+                                                </DataTrigger>
+                                            </Border.Triggers>
+                                            <VerticalStackLayout Spacing="8">
+                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                    <Label Text="{Binding DateText}" FontAttributes="Bold" LineBreakMode="WordWrap"
+                                                           TextColor="{AppThemeBinding Light={StaticResource HeadingLight}, Dark={StaticResource HeadingDark}}" />
+                                                    <Label Grid.Column="1" Text="{x:Static loc:Texts.PollChosen}" IsVisible="{Binding IsChosen}" FontAttributes="Bold"
+                                                           FontSize="{StaticResource FontSizeFootnote}" VerticalOptions="Center"
+                                                           TextColor="{AppThemeBinding Light={StaticResource Primary700}, Dark={StaticResource Primary300}}" />
+                                                    <Label Grid.Column="1" Text="{x:Static loc:Texts.PollMostYes}" IsVisible="{Binding IsBest}"
+                                                           FontSize="{StaticResource FontSizeFootnote}" VerticalOptions="Center" Style="{StaticResource Muted}" />
+                                                </Grid>
+                                                <Label Text="{Binding CountsText}" Style="{StaticResource Muted}" FontSize="{StaticResource FontSizeFootnote}" />
+                                                <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8" IsVisible="{Binding CanAnswer}">
+                                                    <Button Text="{x:Static loc:Texts.PollYes}" Command="{Binding AnswerCommand}"
+                                                            CommandParameter="{x:Static models:EventPollAnswer.Yes}" Style="{StaticResource LinkButton}">
+                                                        <Button.Triggers>
+                                                            <DataTrigger TargetType="Button" Binding="{Binding IsYes}" Value="True">
+                                                                <Setter Property="BackgroundColor" Value="#166534" />
+                                                                <Setter Property="TextColor" Value="White" />
+                                                                <Setter Property="BorderColor" Value="#166534" />
+                                                            </DataTrigger>
+                                                        </Button.Triggers>
+                                                    </Button>
+                                                    <Button Grid.Column="1" Text="{x:Static loc:Texts.PollMaybe}" Command="{Binding AnswerCommand}"
+                                                            CommandParameter="{x:Static models:EventPollAnswer.Maybe}" Style="{StaticResource LinkButton}">
+                                                        <Button.Triggers>
+                                                            <DataTrigger TargetType="Button" Binding="{Binding IsMaybe}" Value="True">
+                                                                <Setter Property="BackgroundColor" Value="#92400E" />
+                                                                <Setter Property="TextColor" Value="White" />
+                                                                <Setter Property="BorderColor" Value="#92400E" />
+                                                            </DataTrigger>
+                                                        </Button.Triggers>
+                                                    </Button>
+                                                    <Button Grid.Column="2" Text="{x:Static loc:Texts.PollNo}" Command="{Binding AnswerCommand}"
+                                                            CommandParameter="{x:Static models:EventPollAnswer.No}" Style="{StaticResource LinkButton}">
+                                                        <Button.Triggers>
+                                                            <DataTrigger TargetType="Button" Binding="{Binding IsNo}" Value="True">
+                                                                <Setter Property="BackgroundColor" Value="#991B1B" />
+                                                                <Setter Property="TextColor" Value="White" />
+                                                                <Setter Property="BorderColor" Value="#991B1B" />
+                                                            </DataTrigger>
+                                                        </Button.Triggers>
+                                                    </Button>
+                                                </Grid>
+                                                <Label Text="{Binding YesNamesText}" IsVisible="{Binding HasYes}" Style="{StaticResource Muted}"
+                                                       FontSize="{StaticResource FontSizeFootnote}" LineBreakMode="WordWrap" />
+                                                <Label Text="{Binding MaybeNamesText}" IsVisible="{Binding HasMaybe}" Style="{StaticResource Muted}"
+                                                       FontSize="{StaticResource FontSizeFootnote}" LineBreakMode="WordWrap" />
+                                                <Label Text="{Binding NoNamesText}" IsVisible="{Binding HasNo}" Style="{StaticResource Muted}"
+                                                       FontSize="{StaticResource FontSizeFootnote}" LineBreakMode="WordWrap" />
+                                            </VerticalStackLayout>
+                                        </Border>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </VerticalStackLayout>
+                        </VerticalStackLayout>
+
+                        <!-- Its creator and admins -->
+                        <Border Style="{StaticResource Group}" IsVisible="{Binding ShowsManage}">
+                            <VerticalStackLayout>
+                                <controls:MenuRow IsFirst="True" Icon="{x:Static loc:Icons.CircleCheck}" Title="{x:Static loc:Texts.PollClose}"
+                                                  IsVisible="{Binding CanClose}" ShowChevron="False" Command="{Binding CloseCommand}" />
+                                <controls:MenuRow Icon="{x:Static loc:Icons.Pencil}" Title="{x:Static loc:Texts.EditPoll}"
+                                                  IsVisible="{Binding CanClose}" Command="{Binding EditCommand}" />
+                                <controls:MenuRow Icon="{x:Static loc:Icons.Trash}" Title="{x:Static loc:Texts.DeletePoll}"
+                                                  IsDestructive="True" ShowChevron="False" Command="{Binding DeleteCommand}" />
+                            </VerticalStackLayout>
+                        </Border>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </ScrollView>
+        </RefreshView>
+        <ActivityIndicator IsRunning="{Binding IsLoading}" IsVisible="{Binding IsLoading}" HorizontalOptions="Center" VerticalOptions="Center" />
+    </Grid>
+</ContentPage>
