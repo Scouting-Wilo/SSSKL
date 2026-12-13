@@ -12,7 +12,10 @@ public class GlobalSettingRepository(ApplicationDbContext dbContext, IGlobalSett
 
     public async Task Upsert(string key, string value)
     {
-        var setting = await dbContext.GlobalSetting.FirstOrDefaultAsync(s => s.Key == key);
+        // Keys are read case-insensitively, so update the row whatever its casing instead of adding a second one
+        // (SQL Server's collation ignores case, SQLite's doesn't)
+        var lowerKey = key.ToLowerInvariant();
+        var setting = await dbContext.GlobalSetting.FirstOrDefaultAsync(s => s.Key.ToLower() == lowerKey);
 
         if (setting == null)
         {
