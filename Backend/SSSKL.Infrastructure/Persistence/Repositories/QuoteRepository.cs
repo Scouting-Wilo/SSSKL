@@ -38,6 +38,26 @@ public class QuoteRepository(ApplicationDbContext dbContext) : IQuoteRepository
         return (items, totalCount);
     }
 
+    public async Task<IList<Quote>> Search(string term, int take, IList<string>? userRoles, bool isAdmin)
+    {
+        var lower = term.ToLowerInvariant();
+        var query = dbContext.Quote
+            .AsNoTracking()
+            .Where(q => q.Text.ToLower().Contains(lower));
+
+        if (!isAdmin)
+        {
+            query = query.Where(q => !q.VisibleToRoles.Any() ||
+                                     (userRoles != null && q.VisibleToRoles.Any(r => userRoles.Contains(r.Name!))));
+        }
+
+        return await query
+            .OrderByDescending(q => q.DateSaid)
+            .ThenBy(q => q.Id)
+            .Take(take)
+            .ToListAsync();
+    }
+
     public async Task<Quote?> GetById(Guid id)
     {
         return await dbContext.Quote

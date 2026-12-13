@@ -15,23 +15,38 @@ internal sealed class QuoteAccess(IGlobalSettingRepository globalSettingReposito
     /// <summary>Throws when the quotes feature is restricted to roles the user doesn't have.</summary>
     public async Task EnsureUserHasAccess(string? userId)
     {
+        switch (await GetAccess(userId))
+        {
+            case FeatureAccess.NeedsSignIn:
+                throw new UnauthorizedAccessException("Authentication required for Quotes feature.");
+            case FeatureAccess.Denied:
+                throw new UnauthorizedAccessException("You do not have the required roles to use the Quotes feature.");
+        }
+    }
+
+    /// <summary>Whether the user may use the quotes feature (see <see cref="EnsureUserHasAccess"/>).</summary>
+    public async Task<bool> UserHasAccess(string? userId) => await GetAccess(userId) == FeatureAccess.Allowed;
+
+    private async Task<FeatureAccess> GetAccess(string? userId)
+    {
         var setting = await globalSettingRepository.GetByKey(GlobalSettingKey);
         if (setting == null || string.IsNullOrWhiteSpace(setting.Value))
         {
             // No setting configured: the feature isn't restricted.
-            return;
+            return FeatureAccess.Allowed;
         }
 
-        if (userId == null) throw new UnauthorizedAccessException("Authentication required for Quotes feature.");
+        if (userId == null) return FeatureAccess.NeedsSignIn;
 
         var allowedRoles = setting.Value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         var userRoles = await roleProvider.GetRoles(userId);
 
-        if (!userRoles.Contains(Roles.Admin) && !allowedRoles.Any(r => userRoles.Contains(r)))
-        {
-            throw new UnauthorizedAccessException("You do not have the required roles to use the Quotes feature.");
-        }
+        return userRoles.Contains(Roles.Admin) || allowedRoles.Any(r => userRoles.Contains(r))
+            ? FeatureAccess.Allowed
+            : FeatureAccess.Denied;
     }
+
+    private enum FeatureAccess { Allowed, NeedsSignIn, Denied }
 
     /// <summary>Only the creator, an admin or one of the authors may change or delete a quote.</summary>
     public async Task EnsureUserCanModify(Quote quote, string userId)

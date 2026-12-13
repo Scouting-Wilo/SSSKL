@@ -15,10 +15,45 @@
         <ScrollView>
             <VerticalStackLayout Padding="16,4,16,32" Spacing="6">
 
+                <!-- Search members, events, quotes, products and this menu (like the SPA header's search) -->
+                <SearchBar Text="{Binding Search.Query}" Placeholder="{x:Static loc:Texts.SiteSearchPlaceholder}"
+                           SemanticProperties.Description="{x:Static loc:Texts.Search}" Margin="-8,0,-8,4" />
+
+                <ActivityIndicator IsRunning="{Binding Search.IsSearching}" IsVisible="{Binding Search.IsSearching}"
+                                   HorizontalOptions="Center" />
+
+                <!-- Results, grouped; they replace the menu while something is typed -->
+                <VerticalStackLayout Spacing="6" IsVisible="{Binding Search.IsActive}"
+                                     BindableLayout.ItemsSource="{Binding Search.Groups}">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="vm:SearchHitGroup">
+                            <VerticalStackLayout Spacing="6">
+                                <Label Text="{Binding Title}" Style="{StaticResource GroupCaption}" SemanticProperties.HeadingLevel="Level2" />
+                                <Border Style="{StaticResource Group}">
+                                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Hits}">
+                                        <BindableLayout.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:SearchHit">
+                                                <controls:MenuRow Icon="{Binding Icon}"
+                                                                  Title="{Binding Title}"
+                                                                  Subtitle="{Binding Detail}"
+                                                                  IsFirst="{Binding IsFirst}"
+                                                                  CommandParameter="{Binding .}"
+                                                                  Command="{Binding Search.OpenCommand, Source={RelativeSource AncestorType={x:Type vm:MoreViewModel}}, x:DataType=vm:MoreViewModel}" />
+                                            </DataTemplate>
+                                        </BindableLayout.ItemTemplate>
+                                    </VerticalStackLayout>
+                                </Border>
+                            </VerticalStackLayout>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+                <Label Text="{Binding Search.Message}" IsVisible="{Binding Search.HasMessage}" Style="{StaticResource Muted}"
+                       HorizontalTextAlignment="Center" Margin="0,8" />
+
                 <!-- Who is signed in; opens the profile tab. Pressable, not a TouchBehavior in XAML: toolkit
                      behaviors don't get the page's BindingContext (so a bound Command stays null), and on the
                      themed Border it would pin the light background after switching to dark mode. -->
-                <controls:Pressable Command="{Binding OpenProfileCommand}"
+                <controls:Pressable Command="{Binding OpenProfileCommand}" IsVisible="{Binding Search.IsInactive}"
                                     SemanticProperties.Description="{Binding DisplayName}"
                                     SemanticProperties.Hint="{x:Static loc:Texts.ViewProfile}">
                     <Border Style="{StaticResource Group}">
@@ -96,7 +131,7 @@
                 </Border>
 
                 <!-- Every SPA feature, grouped like its side menu -->
-                <VerticalStackLayout Spacing="6" BindableLayout.ItemsSource="{Binding Sections}">
+                <VerticalStackLayout Spacing="6" IsVisible="{Binding Search.IsInactive}" BindableLayout.ItemsSource="{Binding Sections}">
                     <BindableLayout.ItemTemplate>
                         <DataTemplate x:DataType="nav:MenuSection">
                             <VerticalStackLayout Spacing="6">
@@ -120,7 +155,7 @@
                     </BindableLayout.ItemTemplate>
                 </VerticalStackLayout>
 
-                <Border Style="{StaticResource Group}" Margin="0,18,0,0">
+                <Border Style="{StaticResource Group}" Margin="0,18,0,0" IsVisible="{Binding Search.IsInactive}">
                     <controls:MenuRow Icon="{x:Static loc:Icons.Logout}" Title="{x:Static loc:Texts.Logout}"
                                       IsDestructive="True" ShowChevron="False" IsFirst="True"
                                       Command="{Binding LogoutCommand}" />

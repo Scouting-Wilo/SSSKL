@@ -519,6 +519,16 @@ public static class Texts
     public static string PersonalData => "Persoonlijke gegevens";
     public static string AppVersion => "Versie";
 
+    // Site search (Meer tab)
+    public static string SiteSearchPlaceholder => "Zoek leden, evenementen, quotes, producten…";
+    public static string SiteSearchHint => "Typ minstens 2 tekens om leden, evenementen, quotes en producten te zoeken.";
+    public static string SiteSearchFailed => "Zoeken is mislukt. Probeer het opnieuw.";
+    public static string SiteSearchNoResults(string query) => $"Niets gevonden voor „{query}”.";
+    public static string SiteSearchGroupPages => "Pagina's";
+    public static string SiteSearchGroupMembers => "Leden";
+    public static string SiteSearchGroupEvents => "Evenementen";
+    public static string SiteSearchGroupQuotes => "Quotes";
+    public static string SiteSearchGroupProducts => "Producten";
     // Home-screen widget (Android) and the app icon's quick actions
     public static string WidgetSaldo => "Saldo";
     public static string WidgetNextEvent => "Volgend evenement";

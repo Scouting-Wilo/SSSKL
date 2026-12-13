@@ -21,4 +21,9 @@ public interface IEventRepository
     /// <summary>Events starting in [from, to) whose reminder hasn't been sent, with their responses and required roles.</summary>
     Task<IList<Event>> GetDueForReminder(DateTime from, DateTime to);
     Task MarkReminderSent(Guid eventId, DateTime sentOn);
+    /// <summary>
+    /// Events the user may see whose title or place contains <paramref name="term"/> (case-insensitive):
+    /// upcoming and running ones first (soonest first), then past ones (latest first). No related data loaded.
+    /// </summary>
+    Task<IList<Event>> Search(string term, int take, IList<string>? userRoles, bool isAdmin);
 }

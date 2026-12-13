@@ -17,7 +17,7 @@ import { HttpClient } from '@angular/common/http';
 import { AuthService } from '../../core/auth/auth.service';
 import { LanguageService } from '../../core/services/language.service';
 import { BrandingComponent } from '../../shared/components/branding/branding.component';
-import { catchError, of } from 'rxjs';
+import { buildMenuItems, probeQuotesAccess } from './menu-items';
 import { ResolveApiUrlPipe } from '../../shared/pipes/resolve-api-url.pipe';
 import { UserProfileDrawerService } from '../../core/services/user-profile-drawer.service';
 import { EmbeddedService } from '../../core/services/embedded.service';
@@ -239,20 +239,7 @@ export class SidebarComponent {
   }
 
   private checkQuotesAccess() {
-    // Probe the quotes API to determine if this user has access.
-    // 200 = accessible, 403 = role-restricted, anything else = allow through.
-    this.http
-      .get('/api/v1/quote', { params: { skip: '0', take: '1' } })
-      .pipe(
-        catchError((err) => {
-          if (err.status === 403) this.canAccessQuotes.set(false);
-          else this.canAccessQuotes.set(true); // network errors etc. — allow
-          return of(null);
-        }),
-      )
-      .subscribe((res) => {
-        if (res !== null) this.canAccessQuotes.set(true);
-      });
+    probeQuotesAccess(this.http).subscribe((canAccess) => this.canAccessQuotes.set(canAccess));
   }
 
   openOwnProfile() {
@@ -262,99 +249,13 @@ export class SidebarComponent {
       this.closed.emit();
     }
   }
-  items = computed<MenuItem[]>(() => {
-    const t = this.ls.t();
-    const baseItems: MenuItem[] = [];
-
-    if (!this.authService.isAuthenticated()) {
-      baseItems.push({
-        label: t.main,
-        items: [
-          {
-            label: t.homepage,
-            icon: 'pi pi-home',
-            routerLink: '/',
-            routerLinkActiveOptions: { exact: true },
-          },
-          { label: t.leaderboard, icon: 'pi pi-chart-bar', routerLink: '/leaderboard' },
-        ],
-      });
-    }
-
-    if (this.authService.isAuthenticated() && this.authService.currentUser()?.membershipPending) {
-      // Waiting for approval: the API refuses everything else.
-      baseItems.push({
-        label: t.general,
-        items: [
-          { label: t.membership_pending_menu, icon: 'pi pi-hourglass', routerLink: '/pending' },
-          { label: t.about, icon: 'pi pi-info-circle', routerLink: '/about' },
-          { label: t.settings, icon: 'pi pi-cog', routerLink: '/settings' },
-        ],
-      });
-      return baseItems;
-    }
-
-    if (this.authService.isAuthenticated()) {
-      baseItems.push({
-        label: t.general,
-        items: [
-          // The mobile app has a native POS tab.
-          ...(this.embedded ? [] : [{ label: t.order, icon: 'pi pi-shopping-cart', routerLink: '/pos' }]),
-          { label: t.my_orders, icon: 'pi pi-history', routerLink: '/orders/personal' },
-          { label: t.my_saldo, icon: 'pi pi-wallet', routerLink: '/orders/saldo' },
-          { label: t.events, icon: 'pi pi-calendar', routerLink: '/events' },
-          ...(this.canAccessQuotes()
-            ? [{ label: t.quotes, icon: 'pi pi-comment', routerLink: '/quotes' }]
-            : []),
-          { label: t.achievements, icon: 'pi pi-verified', routerLink: '/achievements' },
-          { label: t.leaderboard, icon: 'pi pi-chart-bar', routerLink: '/leaderboard' },
-          { label: t.user_overview, icon: 'pi pi-users', routerLink: '/users' },
-          { label: t.discover_menu, icon: 'pi pi-sparkles', routerLink: '/discover' },
-          { label: t.about, icon: 'pi pi-info-circle', routerLink: '/about' },
-          { label: t.settings, icon: 'pi pi-cog', routerLink: '/settings' },
-        ],
-      });
-
-      const currentUser = this.authService.currentUser();
-      if (currentUser) {
-        const roles = currentUser.roles || [];
-        const isAdmin = roles.includes('Admin');
-        const isKiosk = roles.includes('Kiosk');
-
-        const adminItems: MenuItem[] = [];
-
-        if (isAdmin || isKiosk) {
-          adminItems.push({ label: t.orders, icon: 'pi pi-list', routerLink: '/admin/orders' });
-        }
-
-        if (isAdmin) {
-          adminItems.push(
-            { label: t.products, icon: 'pi pi-box', routerLink: '/admin/products' },
-            { label: t.top_ups, icon: 'pi pi-wallet', routerLink: '/admin/topups' },
-            { label: t.charge_members, icon: 'pi pi-receipt', routerLink: '/admin/charges' },
-            { label: t.users, icon: 'pi pi-users', routerLink: '/admin/users' },
-            { label: t.roles, icon: 'pi pi-id-card', routerLink: '/admin/roles' },
-            { label: t.achievements, icon: 'pi pi-verified', routerLink: '/admin/achievements' },
-            { label: t.announcements, icon: 'pi pi-megaphone', routerLink: '/admin/announcements' },
-            { label: t.send_notification, icon: 'pi pi-bell', routerLink: '/admin/notifications' },
-            { label: t.audit_log, icon: 'pi pi-history', routerLink: '/admin/audit' },
-            {
-              label: t.global_settings,
-              icon: 'pi pi-info-circle',
-              routerLink: '/admin/global-settings',
-            },
-          );
-        }
-
-        if (adminItems.length > 0) {
-          baseItems.push({
-            label: t.admin,
-            items: adminItems,
-          });
-        }
-      }
-    }
-
-    return baseItems;
-  });
+  items = computed<MenuItem[]>(() =>
+    buildMenuItems(this.ls.t(), {
+      authenticated: this.authService.isAuthenticated(),
+      embedded: this.embedded,
+      canAccessQuotes: this.canAccessQuotes(),
+      roles: this.authService.currentUser()?.roles ?? null,
+      membershipPending: this.authService.currentUser()?.membershipPending ?? false,
+    }),
+  );
 }

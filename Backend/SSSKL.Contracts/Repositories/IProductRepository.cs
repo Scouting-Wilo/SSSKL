@@ -15,6 +15,11 @@ public interface IProductRepository
     /// <summary>Deletes the product and its image record (not the blob file).</summary>
     Task Delete(Guid id);
     /// <summary>
+    /// Products whose name contains <paramref name="term"/> (case-insensitive), by name;
+    /// with <paramref name="availableOnly"/> only those the POS offers (untracked or in stock).
+    /// </summary>
+    Task<IList<Product>> Search(string term, int take, bool availableOnly);
+    /// <summary>
     /// Replaces the product's image record with <paramref name="image"/> (null: removes it) and returns the old one,
     /// whose blob file the caller deletes. Throws NotFoundException for an unknown product.
     /// </summary>

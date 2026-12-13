@@ -73,6 +73,24 @@ public class ProductRepository(IDbContextFactory<ApplicationDbContext> dbContext
         return list;
     }
 
+    public async Task<IList<Product>> Search(string term, int take, bool availableOnly)
+    {
+        var lower = term.ToLowerInvariant();
+        await using var context = await dbContextFactory.CreateDbContextAsync();
+        var query = context.Product
+            .AsNoTracking()
+            .Where(p => p.Name.ToLower().Contains(lower));
+        if (availableOnly)
+        {
+            query = query.Where(p => !p.TrackStock || p.Stock > 0);
+        }
+        return await query
+            .OrderBy(p => p.Name)
+            .ThenBy(p => p.Id)
+            .Take(take)
+            .ToListAsync();
+    }
+
     public async Task Create(Product obj)
     {
         await using var context = await dbContextFactory.CreateDbContextAsync();
