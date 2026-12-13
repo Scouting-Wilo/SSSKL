@@ -11,6 +11,7 @@ import { ThemeService } from '../../core/services/theme.service';
 import { PushNotificationService } from '../../core/services/push-notification.service';
 import { EmbeddedService } from '../../core/services/embedded.service';
 import { NotificationPreferencesService } from '../../core/services/notification-preferences.service';
+import { GlobalSettingsService } from '../admin/services/global-settings.service';
 
 describe('SettingsComponent (render)', () => {
   // PrimeNG's tab list measures itself; jsdom has no ResizeObserver.
@@ -54,6 +55,7 @@ describe('SettingsComponent (render)', () => {
         },
         { provide: EmbeddedService, useValue: { isEmbedded: options.embedded } },
         { provide: NotificationPreferencesService, useValue: { get: () => of([]), update: () => of([]) } },
+        { provide: GlobalSettingsService, useValue: { getSetting: () => of(null) } },
       ],
     });
     const fixture = TestBed.createComponent(SettingsComponent);

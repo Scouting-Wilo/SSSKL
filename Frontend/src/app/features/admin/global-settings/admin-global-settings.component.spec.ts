@@ -127,6 +127,24 @@ describe('AdminGlobalSettingsComponent', () => {
     expect(settingsService.updateSetting).toHaveBeenCalledWith('OrderSelfDeleteHours', { value: '48' });
   });
 
+  it('saves retention periods in whole days and rejects other values', () => {
+    const component = create();
+    const { retentionNotificationsDays, retentionAuditDays } = component.globalSettingsForm.controls;
+    retentionNotificationsDays.setValue('-1');
+    retentionAuditDays.setValue('half jaar');
+    expect(retentionNotificationsDays.valid).toBe(false);
+    expect(retentionAuditDays.valid).toBe(false);
+
+    retentionNotificationsDays.setValue('90');
+    retentionAuditDays.setValue('0');
+    retentionNotificationsDays.markAsDirty();
+    retentionAuditDays.markAsDirty();
+    component.save();
+
+    expect(settingsService.updateSetting).toHaveBeenCalledWith('RetentionNotificationsDays', { value: '90' });
+    expect(settingsService.updateSetting).toHaveBeenCalledWith('RetentionAuditDays', { value: '0' });
+  });
+
   it('keeps stored secrets when their field is left empty', () => {
     const component = create();
     const c = component.globalSettingsForm.controls;

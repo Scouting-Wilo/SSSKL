@@ -284,6 +284,21 @@ public static class Texts
     public static string NoAchievements => "Nog geen achievements behaald.";
     public static string NoAchievementsTitle => "Nog geen achievements";
     public static string NoAchievementsHint => "Behaalde achievements verschijnen hier.";
+    // Onboarding checklist (Profiel tab), like the SPA's "Aan de slag" card
+    public static string OnboardingTitle => "Aan de slag";
+    public static string OnboardingDescription => "Haal meer uit SSSKL met deze stappen.";
+    public static string OnboardingProgress(int done, int total) => $"{done} van {total} gedaan";
+    public static string OnboardingPasskey => "Voeg een passkey toe";
+    public static string OnboardingPasskeyDescription => "Inloggen zonder wachtwoord, met je vingerafdruk of gezicht.";
+    public static string OnboardingPush => "Zet pushmeldingen aan";
+    public static string OnboardingPushDescription => "Hoor het meteen bij een laag saldo of een nieuw evenement.";
+    public static string OnboardingPicture => "Kies een profielfoto";
+    public static string OnboardingPictureDescription => "Zo herkennen anderen je op de kassa.";
+    public static string OnboardingCalendar => "Abonneer op de agenda";
+    public static string OnboardingCalendarDescription => $"Alle evenementen in de agenda van je telefoon: kies \"{CalendarSubscribe}\" bij Evenementen.";
+    public static string OnboardingDone => "Gedaan";
+    public static string OnboardingDismiss => "Verbergen";
+
     public static string ProfilePicture => "Profielfoto";
     public static string ChangeProfilePicture => "Profielfoto wijzigen";
     public static string RemoveProfilePicture => "Profielfoto verwijderen";

@@ -7,9 +7,11 @@ using SixLabors.ImageSharp;
 using SSSKL.Application.Features.Users;
 using SSSKL.Application.Features.Users.Commands.DeleteProfilePicture;
 using SSSKL.Application.Features.Users.Commands.DeleteUser;
+using SSSKL.Application.Features.Users.Commands.DismissOnboarding;
 using SSSKL.Application.Features.Users.Commands.UpdateProfilePicture;
 using SSSKL.Application.Features.Users.Commands.SignOutEverywhere;
 using SSSKL.Application.Features.Users.Commands.UpdateUser;
+using SSSKL.Application.Features.Users.Queries.GetOnboarding;
 using SSSKL.Application.Features.Users.Queries.GetPersonalData;
 using SSSKL.Application.Features.Users.Queries.GetUserDetails;
 using SSSKL.Application.Features.Users.Queries.GetUserProfile;
@@ -85,6 +87,27 @@ public class ApplicationUserController(ISender sender, ILogger<ApplicationUserCo
         if (string.IsNullOrWhiteSpace(userId)) return Unauthorized();
 
         await sender.Send(new SignOutEverywhereCommand(userId));
+        return NoContent();
+    }
+
+    // GET v1/applicationuser/me/onboarding - the onboarding checklist (passkey, push, picture, calendar feed)
+    [HttpGet("me/onboarding")]
+    public async Task<ActionResult<OnboardingDto>> GetOnboarding()
+    {
+        var userId = GetUserId();
+        if (string.IsNullOrWhiteSpace(userId)) return Unauthorized();
+
+        return Ok(await sender.Send(new GetOnboardingQuery(userId)));
+    }
+
+    // POST v1/applicationuser/me/onboarding/dismiss - closes the checklist on every device
+    [HttpPost("me/onboarding/dismiss")]
+    public async Task<IActionResult> DismissOnboarding()
+    {
+        var userId = GetUserId();
+        if (string.IsNullOrWhiteSpace(userId)) return Unauthorized();
+
+        await sender.Send(new DismissOnboardingCommand(userId));
         return NoContent();
     }
 

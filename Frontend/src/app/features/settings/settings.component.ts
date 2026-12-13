@@ -30,10 +30,11 @@ const TABS = ['profile', 'security', 'twofactor', 'personaldata'] as const;
 type SettingsTab = (typeof TABS)[number];
 
 import { DevicesCardComponent } from './devices-card.component';
+import { RetentionInfoComponent } from './retention-info.component';
 @Component({
   selector: 'app-settings',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, FormsModule, ButtonModule, InputTextModule, TagModule, TabsModule, ConfirmDialogModule, SelectButtonModule, CardModule, DialogModule, FileUploadModule, ToggleSwitchModule, NotificationPreferencesComponent, DevicesCardComponent],
+  imports: [CommonModule, ReactiveFormsModule, FormsModule, ButtonModule, InputTextModule, TagModule, TabsModule, ConfirmDialogModule, SelectButtonModule, CardModule, DialogModule, FileUploadModule, ToggleSwitchModule, NotificationPreferencesComponent, DevicesCardComponent, RetentionInfoComponent],
   providers: [ConfirmationService],
   template: `
     <div class="max-w-3xl mx-auto">
@@ -376,6 +377,8 @@ import { DevicesCardComponent } from './devices-card.component';
                      </p-button>
                    </div>
                  </div>
+
+                 <app-retention-info />
 
                  <div class="p-4 bg-red-50 dark:bg-red-950/20 rounded-lg border border-red-200 dark:border-red-800">
                    <h3 class="text-xl font-semibold mb-4 flex items-center gap-2 text-red-700 dark:text-red-400">

@@ -26,7 +26,8 @@ Business metrics (meter `SSSKL`):
 | `sssklv2.topups.amount` | counter (EUR) | | Amount added by top-ups |
 | `sssklv2.push.sent` | counter | `outcome` (`success`, `expired`, `failed`, `not_configured`), `channel` (`web`, `android`, `ios`, `native`) | Push deliveries: web push and the app (FCM/APNs). `not_configured`: the platform's credentials are missing |
 | `sssklv2.side_effects.failed` | counter | `source` | Failures after a change was committed (domain event handlers, notifications, live updates) |
-| `sssklv2.jobs.duration` | histogram (s) | `job`, `outcome` | Background job durations |
+| `sssklv2.retention.deleted` | counter | `kind` (`notifications`, `audit_entries`, `push_tokens`, `unconfirmed_accounts`) | Records deleted by the nightly data retention cleanup |
+| `sssklv2.jobs.duration` | histogram (s) | `job`, `outcome` | Background job durations (`order_csv_export`, `stats_recalculation`, `data_retention`) |
 
 The exporter sends counters as the increase per export interval, so add the values up with `sum(value)`. For a histogram, `valueSum / valueCount` is the average.
 
@@ -318,7 +319,7 @@ traces
 | order by Errors desc
 ```
 
-### Background jobs (CSV export, stats recalculation)
+### Background jobs (CSV export, stats recalculation, data retention)
 
 ```kusto
 customMetrics
@@ -344,6 +345,29 @@ traces
 | where timestamp > ago(30d)
 | where message has "job" and severityLevel >= 3
 | project timestamp, message, JobId = tostring(customDimensions.JobId)
+| order by timestamp desc
+```
+
+### Data retention cleanup
+
+What the nightly cleanup (`DataRetentionService`, 03:00 UTC and 10 minutes after each start) deleted per day:
+
+```kusto
+customMetrics
+| where timestamp > ago(30d)
+| where name == "sssklv2.retention.deleted"
+| extend Kind = tostring(customDimensions["kind"])
+| summarize Deleted = sum(value) by Kind, bin(timestamp, 1d)
+| order by timestamp desc
+```
+
+Each run logs its counts; failed steps and accounts that couldn't be deleted are logged too:
+
+```kusto
+traces
+| where timestamp > ago(30d)
+| where message startswith "Data retention"
+| project timestamp, severityLevel, message
 | order by timestamp desc
 ```
 
@@ -507,6 +531,7 @@ These queries are good candidates for log alert rules (**Alerts → Create → A
 |---|---|---|
 | Server errors | `requests \| where toint(resultCode) >= 500` | more than 5 rows in 15 minutes |
 | Side-effect failures | `customMetrics \| where name == "sssklv2.side_effects.failed" \| summarize sum(value)` | sum above 0 in 1 hour |
+| Data retention failed | `traces \| where message startswith "Data retention" and severityLevel >= 3` | at least 1 row in 1 day |
 | Failed background job | `customMetrics \| where name == "sssklv2.jobs.duration" and tostring(customDimensions["outcome"]) == "failed"` | at least 1 row |
 | Turnstile key rejected | `traces \| where message has "Turnstile secret key"` | at least 1 row |
 | MediatR license | `traces \| where message has "MediatR" and message has "licens"` | at least 1 row in 1 day |

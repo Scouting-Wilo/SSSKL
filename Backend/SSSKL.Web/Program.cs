@@ -134,6 +134,13 @@ if (!builder.Environment.IsTestLike() && builder.Configuration.GetValue("Notific
     builder.Services.AddHostedService<ScheduledNotificationsService>();
 }
 
+// Nightly data retention cleanup (periods in the Retention* global settings). Not in the test environments;
+// Retention:Enabled=false turns it off.
+if (!builder.Environment.IsTestLike() && builder.Configuration.GetValue("Retention:Enabled", true))
+{
+    builder.Services.AddHostedService<DataRetentionService>();
+}
+
 var app = builder.Build();
 
 await app.InitializeDatabaseAsync();
