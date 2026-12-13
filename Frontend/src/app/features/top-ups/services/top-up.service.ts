@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { PaginatedTopUps, TopUpDto, TopUpCreateDto } from '../../../core/models/top-up.model';
+import { PaginatedTopUps, TopUpDto, TopUpCreateDto, MemberChargeDto, MemberChargePreviewDto, MemberChargeResultDto } from '../../../core/models/top-up.model';
 
 @Injectable({
   providedIn: 'root'
@@ -28,5 +28,15 @@ export class TopUpService {
 
   deleteTopUp(id: string): Observable<void> {
     return this.http.delete<void>(`${this.API_URL}/${id}`);
+  }
+
+  /** Who would be charged and who goes below the minimum saldo; changes nothing. */
+  previewCharge(dto: MemberChargeDto): Observable<MemberChargePreviewDto> {
+    return this.http.post<MemberChargePreviewDto>(`${this.API_URL}/charge/preview`, dto);
+  }
+
+  /** Charges the amount to every member at once; 409 when someone goes below the minimum without allowBelowMinimum. */
+  charge(dto: MemberChargeDto): Observable<MemberChargeResultDto> {
+    return this.http.post<MemberChargeResultDto>(`${this.API_URL}/charge`, dto);
   }
 }
