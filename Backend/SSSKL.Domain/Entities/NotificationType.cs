@@ -23,7 +23,8 @@ public enum NotificationType
     LowBalance = 6,
     /// <summary>Admins: a product's stock dropped to the threshold.</summary>
     LowStock = 7,
-    // 8 is kept free for AdminAlerts (added in another change).
+    /// <summary>Admins: sensitive changes such as a new admin, a large top-up or a deleted member (also emailed).</summary>
+    AdminAlerts = 8,
     /// <summary>A date poll you may answer opened, and a reminder a day before its deadline while you haven't answered.</summary>
     EventPolls = 9
 }

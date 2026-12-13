@@ -41,7 +41,7 @@ public class NotifyPendingRegistrationHandlerTests
             "Nieuwe registratie: Piet Jansen wacht op goedkeuring.",
             "/admin/users",
             true,
-            NotificationType.General);
+            NotificationType.AdminAlerts);
     }
 
     [TestMethod]

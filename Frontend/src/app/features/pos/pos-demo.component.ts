@@ -1,6 +1,7 @@
 import { Component, ChangeDetectionStrategy, DOCUMENT, inject, signal } from '@angular/core';
 import { of, delay } from 'rxjs';
-import { MessageService } from 'primeng/api';
+import { ConfirmationService, MessageService } from 'primeng/api';
+import { OfflineOrderQueueService } from './services/offline-order-queue.service';
 import { ToastModule } from 'primeng/toast';
 import PosComponent from './pos.component';
 import { OrderService } from '../orders/services/order.service';
@@ -56,7 +57,10 @@ const FAKE_USERS: ApplicationUserDto[] = NAMES.map((fullName, i) => ({
     // No onboarding checklist on the demo (it has no API).
     { provide: OnboardingService, useValue: { get: () => of({ hasPasskey: true, hasPush: true, hasProfilePicture: true, hasCalendarFeed: true, dismissed: true }), dismiss: () => of(void 0) } },
     // A regular member is "logged in", so they get preselected like in production.
-    { provide: AuthService, useValue: { currentUser: signal({ id: 'me', roles: ['User'] }), refreshCurrentUser: () => undefined } },
+    { provide: AuthService, useValue: { currentUser: signal({ id: 'me', roles: ['User'] }), isAuthenticated: () => true, refreshCurrentUser: () => undefined } },
+    // Its own queue on the fake services above.
+    OfflineOrderQueueService,
+    ConfirmationService,
   ],
   template: `
     <p-toast position="bottom-left" />

@@ -79,6 +79,8 @@ public sealed class SssklWebApplicationFactory : WebApplicationFactory<Program>
             services.AddSingleton<IEmailSender<ApplicationUser>>(Emails);
             services.RemoveAll<ISecurityAlertSender>();
             services.AddSingleton<ISecurityAlertSender>(Emails);
+            services.RemoveAll<IAdminAlertSender>();
+            services.AddSingleton<IAdminAlertSender>(Emails);
             services.RemoveAll<IWebPushService>();
             services.AddSingleton<IWebPushService>(Push);
             services.RemoveAll<INativePushService>();

@@ -17,7 +17,7 @@ internal static class NotificationTypes
         NotificationType.Achievements
     ];
 
-    /// <summary>General messages always push; low stock only concerns admins.</summary>
+    /// <summary>General messages always push; low stock and admin alerts only concern admins.</summary>
     public static IReadOnlyList<NotificationType> ConfigurableFor(IEnumerable<string> roles) =>
-        roles.Contains(Roles.Admin) ? [.. ForEveryone, NotificationType.LowStock] : ForEveryone;
+        roles.Contains(Roles.Admin) ? [.. ForEveryone, NotificationType.LowStock, NotificationType.AdminAlerts] : ForEveryone;
 }

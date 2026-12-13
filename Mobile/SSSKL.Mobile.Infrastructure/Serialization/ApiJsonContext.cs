@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using System.Text.Json;
 using SSSKL.Mobile.Domain.Auth;
 using SSSKL.Mobile.Domain.Models;
+using SSSKL.Mobile.Domain.Orders;
 
 namespace SSSKL.Mobile.Infrastructure.Serialization;
 
@@ -56,5 +57,7 @@ namespace SSSKL.Mobile.Infrastructure.Serialization;
 [JsonSerializable(typeof(int))]
 [JsonSerializable(typeof(bool))]
 [JsonSerializable(typeof(TokenSet))]
+[JsonSerializable(typeof(List<QueuedOrder>))]
+[JsonSerializable(typeof(PosSnapshot))]
 [JsonSerializable(typeof(string))]
 public sealed partial class ApiJsonContext : JsonSerializerContext;

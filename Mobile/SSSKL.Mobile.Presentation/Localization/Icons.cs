@@ -51,6 +51,8 @@ public static class Icons
     public const string Speakerphone = "ti_speakerphone.png";
     public const string Star = "ti_star.png";
     public const string Sun = "ti_sun.png";
+    /// <summary>The Kassa tab's icon (a shopping cart).</summary>
+    public const string TabPos = "tab_pos.png";
     public const string Trash = "ti_trash.png";
     public const string Trophy = "ti_trophy.png";
     public const string Users = "ti_users.png";

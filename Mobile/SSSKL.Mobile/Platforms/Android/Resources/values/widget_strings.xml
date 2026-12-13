@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The home-screen widget's name and description in the widget picker, and the texts of its first layout and
+     preview. What it shows once placed comes from Presentation's Texts (Platforms/Android/SaldoWidgetProvider.cs). -->
+<resources>
+    <string name="widget_saldo_label">SSSKL saldo</string>
+    <string name="widget_saldo_description">Je saldo en het volgende evenement waar je bij bent</string>
+    <string name="widget_saldo_title">Saldo</string>
+    <string name="widget_saldo_signed_out">Log in in de app</string>
+    <string name="widget_preview_saldo">€ 12,50</string>
+    <string name="widget_preview_updated">bijgewerkt 14:03</string>
+    <string name="widget_preview_event_label">Volgend evenement</string>
+    <string name="widget_preview_event_title">Kampvuuravond</string>
+    <string name="widget_preview_event_date">za 14 nov, 20:00</string>
+</resources>

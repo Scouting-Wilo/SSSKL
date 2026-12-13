@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Kassa's queue sheet: the orders that wait for a connection, are too old to send by themselves, or were refused.
+     Shares Kassa's view model (PosViewModel). -->
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:controls="clr-namespace:SSSKL.Mobile.Controls"
+             xmlns:vm="clr-namespace:SSSKL.Mobile.Presentation.ViewModels;assembly=SSSKL.Mobile.Presentation"
+             xmlns:loc="clr-namespace:SSSKL.Mobile.Presentation.Localization;assembly=SSSKL.Mobile.Presentation"
+             x:Class="SSSKL.Mobile.Views.OrderQueuePage"
+             x:DataType="vm:PosViewModel"
+             Title="{x:Static loc:Texts.QueueTitle}"
+             Shell.NavBarIsVisible="False">
+    <Grid RowDefinitions="Auto,Auto,*">
+        <!-- Sheet header: title and close button -->
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Padding="16,8"
+              BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceLight}, Dark={StaticResource SurfaceDark}}">
+            <Label Text="{x:Static loc:Texts.QueueTitle}" Style="{StaticResource Title}" VerticalOptions="Center"
+                   SemanticProperties.HeadingLevel="Level1" />
+            <Button Grid.Column="1" Text="{x:Static loc:Texts.Close}" Style="{StaticResource SecondaryButton}"
+                    VerticalOptions="Center" Clicked="OnCloseClicked" />
+        </Grid>
+        <BoxView Grid.Row="0" HeightRequest="1" VerticalOptions="End"
+                 Color="{AppThemeBinding Light={StaticResource BorderLight}, Dark={StaticResource BorderDark}}" />
+
+        <VerticalStackLayout Grid.Row="1" Padding="16,16,16,8" Spacing="12">
+            <Label Text="{x:Static loc:Texts.QueueExplanation}" Style="{StaticResource Muted}" />
+            <Label Text="{x:Static loc:Texts.QueueWaitingForSignIn}" Style="{StaticResource Notice}" IsVisible="{Binding IsQueueWaitingForSignIn}" />
+            <Grid>
+                <Button Text="{x:Static loc:Texts.QueueSendNow}" Command="{Binding SendQueueNowCommand}" Style="{StaticResource PrimaryButton}" />
+                <ActivityIndicator IsRunning="{Binding IsQueueSending}" IsVisible="{Binding IsQueueSending}" Color="White"
+                                   HorizontalOptions="End" Margin="0,0,16,0" />
+            </Grid>
+        </VerticalStackLayout>
+
+        <CollectionView Grid.Row="2" ItemsSource="{Binding QueueItems}" Margin="16,0">
+            <CollectionView.ItemsLayout>
+                <LinearItemsLayout Orientation="Vertical" ItemSpacing="8" />
+            </CollectionView.ItemsLayout>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="vm:QueuedOrderItemViewModel">
+                    <Border Style="{StaticResource Tile}" SemanticProperties.Description="{Binding Description}">
+                        <VerticalStackLayout Spacing="4">
+                            <Label Text="{Binding Title}" FontAttributes="Bold"
+                                   TextColor="{AppThemeBinding Light={StaticResource HeadingLight}, Dark={StaticResource HeadingDark}}" />
+                            <Label Text="{Binding Subtitle}" Style="{StaticResource Muted}" />
+                            <Label Text="{Binding Status}" IsVisible="{Binding HasStatus}" FontAttributes="Bold"
+                                   TextColor="{AppThemeBinding Light={StaticResource Danger}, Dark={StaticResource DangerDark}}" />
+                            <HorizontalStackLayout Spacing="8" Margin="0,4,0,0">
+                                <Button Text="{x:Static loc:Texts.QueueRetry}" IsVisible="{Binding CanRetry}" Style="{StaticResource SecondaryButton}"
+                                        Command="{Binding RetryQueuedCommand, Source={RelativeSource AncestorType={x:Type vm:PosViewModel}}, x:DataType=vm:PosViewModel}"
+                                        CommandParameter="{Binding .}" />
+                                <Button Text="{x:Static loc:Texts.Delete}" Style="{StaticResource DangerButton}"
+                                        Command="{Binding DeleteQueuedCommand, Source={RelativeSource AncestorType={x:Type vm:PosViewModel}}, x:DataType=vm:PosViewModel}"
+                                        CommandParameter="{Binding .}" />
+                            </HorizontalStackLayout>
+                        </VerticalStackLayout>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+            <CollectionView.EmptyView>
+                <controls:EmptyStateView Icon="{x:Static loc:Icons.CircleCheck}" Title="{x:Static loc:Texts.QueueEmpty}" />
+            </CollectionView.EmptyView>
+        </CollectionView>
+    </Grid>
+</ContentPage>

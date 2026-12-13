@@ -14,6 +14,7 @@ public static class NotificationTypeTexts
         "Quotes" => "Nieuwe quotes",
         "Achievements" => "Achievements",
         "LowStock" => "Lage voorraad (beheer)",
+        "AdminAlerts" => "Beveiligingsmeldingen (beheer)",
         _ => type
     };
 
@@ -27,6 +28,7 @@ public static class NotificationTypeTexts
         "Quotes" => "Als er een quote wordt toegevoegd.",
         "Achievements" => "Als je een achievement behaalt.",
         "LowStock" => "Als een product bijna op is.",
+        "AdminAlerts" => "Bij een nieuwe beheerder, een grote opwaardering, een verwijderd account of als een beheerder tweestapsverificatie of de laatste passkey weghaalt. De e-mail komt altijd.",
         _ => ""
     };
 }

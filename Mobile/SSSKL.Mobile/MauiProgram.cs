@@ -5,10 +5,14 @@ using Microsoft.Maui.LifecycleEvents;
 using SSSKL.Mobile.Controls;
 using SSSKL.Mobile.Core.Auth;
 using SSSKL.Mobile.Core.Configuration;
+using SSSKL.Mobile.Core.Orders;
+using SSSKL.Mobile.Core.Navigation;
 using SSSKL.Mobile.Core.Push;
 using SSSKL.Mobile.Core.Services;
+using SSSKL.Mobile.Core.Widgets;
 using SSSKL.Mobile.Core;
 using SSSKL.Mobile.Infrastructure;
+using SSSKL.Mobile.Infrastructure.Offline;
 using SSSKL.Mobile.Presentation;
 using SSSKL.Mobile.Services;
 using SSSKL.Mobile.Views;
@@ -27,15 +31,27 @@ public static class MauiProgram
             .UseMauiMaps()
             // Tapping the open tab again goes back to its root page (Controls/TabReselect).
             .ConfigureMauiHandlers(handlers => handlers.AddHandler<Shell, SssklShellRenderer>())
-            // Universal links / App Links to the site open the matching page (Core's Navigation/AppLinks).
+            // Universal links / App Links to the site open the matching page (Core's Navigation/AppLinks), and so do
+            // the app icon's quick actions and taps on the home-screen widget (Core's Navigation/LaunchActions).
             .ConfigureLifecycleEvents(events =>
             {
 #if ANDROID
                 events.AddAndroid(android => android
-                    .OnCreate((activity, _) => AppLinkReceiver.Receive(activity.Intent))
-                    .OnNewIntent((_, intent) => AppLinkReceiver.Receive(intent)));
+                    .OnCreate((activity, savedInstanceState) =>
+                    {
+                        AppLinkReceiver.Receive(activity.Intent);
+                        LaunchActionReceiver.Receive(activity.Intent, restored: savedInstanceState is not null);
+                    })
+                    .OnNewIntent((_, intent) =>
+                    {
+                        AppLinkReceiver.Receive(intent);
+                        LaunchActionReceiver.Receive(intent);
+                    }));
 #elif IOS
                 events.AddiOS(ios => ios
+                    // A quick action on the app icon; MauiUISceneDelegate also hands over the one that started the app
+                    // (once the window is up). Answers whether it was one of ours.
+                    .PerformActionForShortcutItem((_, item, completionHandler) => completionHandler(LaunchActionReceiver.Receive(item)))
                     // A cold start: the link comes with the scene's connection options.
                     .SceneWillConnect((_, _, options) =>
                     {
@@ -117,7 +133,12 @@ public static class MauiProgram
         services.AddSingleton<IShareService, ShareService>();
         services.AddSingleton<IExternalLauncher, ExternalLauncher>();
         services.AddSingleton<IMapsApp, MapsApp>();
+        services.AddSingleton<IQuickActionPlatform, QuickActionPlatform>();
+        services.AddSingleton<IHomeWidget, HomeWidget>();
         services.AddSingleton<IWebDataCleaner, WebDataCleaner>();
+        services.AddSingleton<INetworkStatus, NetworkStatus>();
+        // Kassa's offline queue and last loaded data (Core's OrderQueue), in the app's own data folder.
+        services.AddSingleton<IOfflineOrderStore>(_ => new FileOfflineOrderStore(Path.Join(FileSystem.AppDataDirectory, "offline")));
         services.AddSingleton<AppNavigator>();
         services.AddSingleton<IAppNavigator>(sp => sp.GetRequiredService<AppNavigator>());
         services.AddSingleton<WebSession>();

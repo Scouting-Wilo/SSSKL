@@ -307,6 +307,36 @@ public static class Texts
     public static string NewSaldo(string saldo) => $"Je saldo is nu {saldo}";
     public static string OrderFailed => "Bestelling mislukt";
     public static string GuestCannotOrder => "Gasten kunnen geen bestellingen plaatsen.";
+    // Kassa's offline queue
+    /// <summary>The pay panel's confirmation of an order that went into the queue.</summary>
+    public static string OrderQueued => "In de wachtrij";
+    public static string OrderQueuedHint => "Wordt verstuurd zodra er weer verbinding is.";
+    /// <summary>The indicator on Kassa, e.g. "3 bestellingen wachten op verbinding".</summary>
+    public static string QueueWaiting(int count) => count == 1 ? "1 bestelling wacht op verbinding" : $"{count} bestellingen wachten op verbinding";
+    public static string QueueFailedCount(int count) => count == 1 ? "1 bestelling mislukt" : $"{count} bestellingen mislukt";
+    public static string QueueTitle => "Wachtrij";
+    public static string QueueExplanation =>
+        "Bestellingen zonder verbinding worden op dit apparaat bewaard en automatisch verstuurd zodra er weer verbinding is. " +
+        "Saldo en limieten worden pas gecontroleerd als een bestelling verstuurd wordt.";
+    public static string QueueSendNow => "Nu versturen";
+    public static string QueueSending => "Bezig met versturen…";
+    public static string QueueRetry => "Opnieuw versturen";
+    public static string QueueWaitingSection => "Wachten op verbinding";
+    public static string QueueFailedSection => "Mislukt";
+    public static string QueueStale => "Te oud, controleer handmatig";
+    public static string QueueStaleHint =>
+        "Deze bestelling is ouder dan 36 uur en wordt niet meer automatisch verstuurd. Controleer bij Mijn bestellingen " +
+        "of hij al geboekt is voordat je hem opnieuw verstuurt.";
+    public static string QueueWaitingForSignIn => "Log opnieuw in om de wachtrij te versturen.";
+    public static string QueueEmpty => "Er wachten geen bestellingen.";
+    public static string QueueStillOffline => "Nog geen verbinding. Het wordt later opnieuw geprobeerd.";
+    public static string QueueSent(int count) => count == 1 ? "1 bestelling uit de wachtrij verstuurd" : $"{count} bestellingen uit de wachtrij verstuurd";
+    public static string ConfirmDeleteQueuedTitle => "Uit de wachtrij verwijderen";
+    public static string ConfirmDeleteQueued(string order) => $"{order} wordt niet verstuurd en niet afgerekend. Weet je het zeker?";
+    /// <summary>A queued order's line, e.g. "voor Jan, Piet · 14:32".</summary>
+    public static string QueuedFor(string people, string time) => $"voor {people} · {time}";
+    /// <summary>Kassa shows the data it loaded last, e.g. "Offline: laatst bijgewerkt 14:32".</summary>
+    public static string OfflineSince(string time) => $"Offline: laatst bijgewerkt {time}";
     public static string ReadOnlyCannotOrder => "Dit account kan geen bestellingen plaatsen.";
     public static string MembershipPendingTitle => "Je account wacht op goedkeuring";
     public static string MembershipPendingMessage =>
@@ -488,4 +518,12 @@ public static class Texts
     public static string Off => "Uit";
     public static string PersonalData => "Persoonlijke gegevens";
     public static string AppVersion => "Versie";
+
+    // Home-screen widget (Android) and the app icon's quick actions
+    public static string WidgetSaldo => "Saldo";
+    public static string WidgetNextEvent => "Volgend evenement";
+    public static string WidgetNoEvent => "Geen evenement waar je bij bent";
+    public static string WidgetSignedOut => "Log in in de app";
+    /// <summary>When the app last wrote the widget's data, e.g. "bijgewerkt 14:03".</summary>
+    public static string WidgetUpdated(string time) => $"bijgewerkt {time}";
 }
