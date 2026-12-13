@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, inject, input, signal } from '@angular/core';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
@@ -69,7 +69,7 @@ import { CalendarFeedDto } from '../../../core/models/event.model';
     </p-dialog>
   `,
 })
-export class CalendarFeedComponent {
+export class CalendarFeedComponent implements OnInit {
   private readonly eventService = inject(EventService);
   private readonly urlService = inject(UrlService);
   private readonly messageService = inject(MessageService);
@@ -79,6 +79,13 @@ export class CalendarFeedComponent {
   readonly feedUrl = signal<string | null>(null);
   readonly error = signal(false);
   readonly resetting = signal(false);
+
+  /** Opens the dialog straight away (the onboarding checklist links to /events?calendar=1). */
+  readonly autoOpen = input(false);
+
+  ngOnInit(): void {
+    if (this.autoOpen()) this.open();
+  }
 
   /** The same feed as webcal://, which calendar apps open as a subscription. */
   webcalUrl(): string {

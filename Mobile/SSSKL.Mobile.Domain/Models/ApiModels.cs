@@ -19,6 +19,11 @@ public sealed record CurrentUser
     public IReadOnlyList<string> Roles { get; init; } = [];
     /// <summary>An admin without 2FA or a passkey: admin pages refuse them (older APIs leave it out: false).</summary>
     public bool SecondFactorRequired { get; init; }
+    /// <summary>
+    /// "Ontdek SSSKL" wasn't seen since it was last reset: the app opens it once by itself (older APIs leave it
+    /// out: false, so it never opens by itself).
+    /// </summary>
+    public bool FeatureTourPending { get; init; }
 
     public string DisplayName => string.IsNullOrWhiteSpace(FullName) ? UserName : FullName;
     public bool IsInRole(string role) => Roles.Contains(role, StringComparer.Ordinal);
@@ -62,6 +67,12 @@ public sealed record ProductSpending(string ProductName, int Amount, decimal Tot
 
 /// <summary>Your personal calendar feed (CalendarFeedDto).</summary>
 public sealed record CalendarFeed(string Path);
+
+/// <summary>
+/// <c>GET applicationuser/me/onboarding</c>: the onboarding checklist's steps on the server's side, and whether the
+/// member closed it (on any device).
+/// </summary>
+public sealed record OnboardingState(bool HasPasskey, bool HasPush, bool HasProfilePicture, bool HasCalendarFeed, bool Dismissed);
 
 public sealed record OrderUser(string Id, string FullName, string? ProfilePictureUrl);
 

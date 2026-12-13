@@ -28,4 +28,13 @@ public interface IApplicationUserRepository
     public Task<ApplicationUser?> FindByCalendarFeedToken(string token);
     /// <summary>Stores a new calendar feed token for the user; the old feed URL stops working.</summary>
     public Task SetCalendarFeedToken(string userId, string token);
+    /// <summary>
+    /// Accounts created before <paramref name="createdBefore"/> (UTC) whose email address was never confirmed and that
+    /// have no history: no saldo, orders, top-ups, order corrections, quotes or events. Safe to delete.
+    /// </summary>
+    public Task<IList<string>> GetUnconfirmedIdsWithoutHistory(DateTime createdBefore);
+    /// <summary>Records that the user closed the onboarding checklist.</summary>
+    public Task SetOnboardingDismissed(string userId, DateTime dismissedOn);
+    /// <summary>Records that the user saw the "Ontdek SSSKL" page.</summary>
+    public Task SetFeatureTourSeen(string userId, DateTime seenOn);
 }
