@@ -8,6 +8,7 @@ export const USERS = {
   user2: { userName: 'e2e-user2', fullName: 'Tweede E' },
   kiosk: { userName: 'e2e-kiosk', fullName: 'Kiosk E' },
   guest: { userName: 'e2e-guest', fullName: 'Gast E' },
+  reviewer: { userName: 'e2e-reviewer', fullName: 'Reviewer E' },
 } as const;
 
 export type SeededUser = keyof typeof USERS;

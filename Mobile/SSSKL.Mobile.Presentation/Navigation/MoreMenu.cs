@@ -37,6 +37,13 @@ public static class MoreMenu
 {
     public static IReadOnlyList<MenuSection> Build(CurrentUser user, bool canAccessQuotes)
     {
+        // Waiting for approval: the API refuses member data, so only the app-only chooser is left (the SPA's
+        // menu then shows just its pending page, settings and about; settings and about are on the Meer page).
+        if (user.MembershipPending)
+        {
+            return [new(Texts.SectionGeneral, [new(Texts.Chooser, Icons.HandFinger, NativeRoutes.ChooserPath)])];
+        }
+
         var general = new List<MenuEntry>
         {
             new(Texts.MyOrders, Icons.History, "orders/personal"),

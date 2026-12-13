@@ -14,6 +14,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { UserProfileDrawerService } from '../../core/services/user-profile-drawer.service';
 import { SidebarComponent } from '../sidebar/sidebar.component';
+import { MembershipProblemService } from '../../core/interceptors/membership-problem.interceptor';
 
 describe('MainLayoutComponent (render, mobile app)', () => {
   it('leaves the header and menu to the app', () => {
@@ -77,5 +78,70 @@ describe('MainLayoutComponent (render, mobile app)', () => {
     fixture.debugElement.query(By.directive(SidebarComponent)).triggerEventHandler('closed');
 
     expect(fixture.componentInstance.isSidebarOpen()).toBe(false);
+  });
+
+  describe('membership', () => {
+    function setup(user: { membershipPending?: boolean } | null) {
+      @Component({ template: '' })
+      class Blank {}
+      TestBed.configureTestingModule({
+        imports: [MainLayoutComponent, NoopAnimationsModule],
+        providers: [
+          provideRouter([
+            { path: 'pending', component: Blank },
+            { path: 'settings/profile', component: Blank },
+            { path: 'pos', component: Blank },
+          ]),
+          MessageService,
+          ConfirmationService,
+          { provide: EmbeddedService, useValue: { isEmbedded: true } },
+          { provide: AuthService, useValue: { currentUser: signal(user), isInitialized: signal(true) } },
+        ],
+      });
+      const router = TestBed.inject(Router);
+      const messages = { add: vi.spyOn(TestBed.inject(MessageService), 'add') };
+      return { router, messages };
+    }
+
+    it('shows the API\'s membership refusal as a toast, or a default text without one', () => {
+      const { messages } = setup(null);
+      const fixture = TestBed.createComponent(MainLayoutComponent);
+      fixture.detectChanges();
+      const problems = TestBed.inject(MembershipProblemService);
+
+      problems.report({ code: 'reviewer_read_only', detail: 'Alleen lezen' });
+      problems.report({ code: 'membership_pending', detail: '' });
+
+      expect(messages.add).toHaveBeenCalledWith(expect.objectContaining({ severity: 'warn', detail: 'Alleen lezen' }));
+      expect(messages.add).toHaveBeenCalledTimes(2);
+      expect(messages.add.mock.calls[1][0].detail).toBeTruthy();
+    });
+
+    it('sends a pending account to the pending page', async () => {
+      const { router } = setup({ membershipPending: true });
+      await router.navigateByUrl('/pos');
+      const navigate = vi.spyOn(router, 'navigate');
+      const fixture = TestBed.createComponent(MainLayoutComponent);
+      fixture.detectChanges();
+      expect(navigate).toHaveBeenCalledWith(['/pending']);
+    });
+
+    it('lets a pending account stay on the pages it may see', async () => {
+      const { router } = setup({ membershipPending: true });
+      await router.navigateByUrl('/settings/profile?tab=1');
+      const navigate = vi.spyOn(router, 'navigate');
+      const fixture = TestBed.createComponent(MainLayoutComponent);
+      fixture.detectChanges();
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('leaves members where they are', async () => {
+      const { router } = setup({ membershipPending: false });
+      await router.navigateByUrl('/pos');
+      const navigate = vi.spyOn(router, 'navigate');
+      const fixture = TestBed.createComponent(MainLayoutComponent);
+      fixture.detectChanges();
+      expect(navigate).not.toHaveBeenCalled();
+    });
   });
 });

@@ -68,7 +68,7 @@ public class AuditedHandlerTests
         var products = Substitute.For<IProductRepository>();
         var product = new Product { Name = "Cola", Description = "", Price = 1.5m, Stock = 10, EnableLeaderboard = true };
         products.GetById(product.Id).Returns(product);
-        var sut = new UpdateProductHandler(products, _audit);
+        var sut = new UpdateProductHandler(products, Substitute.For<IProductCategoryRepository>(), _audit);
 
         await sut.Handle(new UpdateProductCommand(product.Id, new ProductUpdateDto
         {
@@ -88,7 +88,7 @@ public class AuditedHandlerTests
         var product = new Product { Name = "Cola", Description = "", Price = 1.5m, Stock = 10, EnableLeaderboard = true };
         products.GetById(product.Id).Returns(product);
 
-        await new UpdateProductHandler(products, _audit).Handle(new UpdateProductCommand(product.Id, new ProductUpdateDto
+        await new UpdateProductHandler(products, Substitute.For<IProductCategoryRepository>(), _audit).Handle(new UpdateProductCommand(product.Id, new ProductUpdateDto
         {
             Id = product.Id, Name = "Cola", Price = 1.5m, Stock = 10, EnableLeaderboard = true
         }), CancellationToken.None);

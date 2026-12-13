@@ -28,6 +28,11 @@ namespace SSSKL.Domain.Entities
         /// <summary>Secret token in the user's calendar feed URL; null until they first ask for the feed.</summary>
         public string? CalendarFeedToken { get; set; }
         /// <summary>
+        /// When the account was archived (deleted by the member or an admin): personal data is anonymised and the
+        /// account can't sign in, but orders, top-ups and the saldo stay for the bookkeeping. Null for active accounts.
+        /// </summary>
+        public DateTime? ArchivedOn { get; set; }
+        /// <summary>
         /// When the account was created (UTC). Accounts that existed before this was tracked carry the date of
         /// the migration that added it.
         /// </summary>

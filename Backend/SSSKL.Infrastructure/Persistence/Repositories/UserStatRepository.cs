@@ -30,8 +30,9 @@ public class UserStatRepository(ApplicationDbContext context, IProductUserStatRe
             .Where(order => order.User.Id == userId)
             .OrderBy(order => order.CreatedOn)
             .ToListAsync();
+        // Charges (negative, booked by an admin for many members) aren't top-ups for the stats and achievements
         var topUps = await context.TopUp
-            .Where(topUp => topUp.User.Id == userId)
+            .Where(topUp => topUp.User.Id == userId && topUp.Saldo > 0)
             .OrderBy(topUp => topUp.CreatedOn)
             .ToListAsync();
         var quoteDates = await context.Quote

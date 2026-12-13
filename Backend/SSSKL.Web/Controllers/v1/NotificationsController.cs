@@ -19,11 +19,14 @@ using SSSKL.Contracts.Dto;
 using SSSKL.Contracts.Dto.Api.v1;
 using SSSKL.Domain.Constants;
 
+using SSSKL.Web.Registrations;
+
 namespace SSSKL.Web.Controllers.v1;
 
 [ApiController]
 [Route("v1/[controller]")]
 [Authorize]
+[GuestAccess] // accounts waiting for approval keep their own notifications and settings
 public class NotificationsController(ISender sender, IConfiguration configuration) : ControllerBase
 {
     [HttpGet("vapid-public-key")]

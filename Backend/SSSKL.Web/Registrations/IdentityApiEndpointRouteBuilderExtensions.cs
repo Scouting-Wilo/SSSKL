@@ -22,6 +22,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Configuration;
 using SSSKL.Application.Shared;
+using SSSKL.Application.Features.Users.Commands.NotifyPendingRegistration;
 using SSSKL.Contracts.Services;
 using SSSKL.Domain.Constants;
 using SSSKL.Domain.Entities;
@@ -213,7 +214,14 @@ public static class IdentityApiEndpointRouteBuilderExtensions
 
             if (string.IsNullOrEmpty(changedEmail))
             {
+                var wasConfirmed = user.EmailConfirmed;
                 result = await userManager.ConfirmEmailAsync(user, code);
+
+                // A new registration: the admins approve it by giving the User role (admin users page).
+                if (result.Succeeded && !wasConfirmed)
+                {
+                    await NotifyAdminsOfRegistrationAsync(sp, user.Id);
+                }
             }
             else
             {
@@ -647,6 +655,20 @@ public static class IdentityApiEndpointRouteBuilderExtensions
          });
 
          return new IdentityEndpointsConventionBuilder(routeGroup);
+    }
+
+    /// <summary>Best effort: a failing notification must not fail the email confirmation.</summary>
+    private static async Task NotifyAdminsOfRegistrationAsync(IServiceProvider sp, string userId)
+    {
+        try
+        {
+            await sp.GetRequiredService<MediatR.ISender>().Send(new NotifyPendingRegistrationCommand(userId));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            sp.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(IdentityApiEndpointRouteBuilderExtensions))
+                .LogError(ex, "Notifying the admins of a new registration failed");
+        }
     }
 
     private static ValidationProblem CreateValidationProblem(string errorCode, string errorDescription) =>

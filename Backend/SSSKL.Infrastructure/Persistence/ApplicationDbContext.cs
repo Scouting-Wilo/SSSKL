@@ -8,6 +8,8 @@ namespace SSSKL.Infrastructure.Persistence
     public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : IdentityDbContext<ApplicationUser>(options)
     {
         public DbSet<Product> Product { get; set; } = default!;
+        public DbSet<ProductCategory> ProductCategory { get; set; } = default!;
+        public DbSet<ProductImage> ProductImage { get; set; } = default!;
         public DbSet<OldUserMigration> OldUserMigration { get; set; } = default!;
         public DbSet<Order> Order { get; set; } = default!;
         public DbSet<TopUp> TopUp { get; set; } = default!;
@@ -44,10 +46,16 @@ namespace SSSKL.Infrastructure.Persistence
                 .Property(s => s.CreatedOn )
                 .HasDefaultValueSql("GETDATE()");
 
+            // Users are archived (anonymised), never deleted, so their orders and top-ups stay for the bookkeeping.
+            // Restrict makes the database refuse a hard delete of a user who still has them.
             builder.Entity<ApplicationUser>()
                 .HasMany<Order>(e => e.Orders)
                 .WithOne(e => e.User)
-                .OnDelete(DeleteBehavior.Cascade);
+                .OnDelete(DeleteBehavior.Restrict);
+            builder.Entity<ApplicationUser>()
+                .HasMany<TopUp>(e => e.TopUps)
+                .WithOne(e => e.User)
+                .OnDelete(DeleteBehavior.Restrict);
             builder.Entity<ApplicationUser>()
                 .Property(s => s.LastOrdered )
                 .HasDefaultValueSql("GETDATE()");
@@ -74,6 +82,24 @@ namespace SSSKL.Infrastructure.Persistence
             builder.Entity<Product>()
                 .Property(p => p.TrackStock)
                 .HasDefaultValue(true);
+            // Deleting a category moves its products to "no category"; the image row goes with the product
+            // (its handler deletes the blob file).
+            builder.Entity<Product>()
+                .HasOne(p => p.Category)
+                .WithMany()
+                .HasForeignKey(p => p.CategoryId)
+                .OnDelete(DeleteBehavior.SetNull);
+            builder.Entity<Product>()
+                .HasOne(p => p.Image)
+                .WithMany()
+                .HasForeignKey(p => p.ImageId)
+                .OnDelete(DeleteBehavior.SetNull);
+            builder.Entity<ProductCategory>()
+                .Property(c => c.Name)
+                .HasMaxLength(Domain.Entities.ProductCategory.MaxNameLength);
+            builder.Entity<ProductCategory>()
+                .HasIndex(c => c.Name)
+                .IsUnique();
             builder.Entity<Order>()
                 .Property(o => o.PlacedById)
                 .HasMaxLength(450);
@@ -110,6 +136,9 @@ namespace SSSKL.Infrastructure.Persistence
             builder.Entity<TopUp>()
                 .Property(s => s.CreatedOn )
                 .HasDefaultValueSql("GETDATE()");
+            builder.Entity<TopUp>()
+                .Property(t => t.Description)
+                .HasMaxLength(Domain.Entities.TopUp.MaxDescriptionLength);
             
             builder.Entity<AchievementImage>()
                 .HasIndex(p => p.Id)

@@ -37,6 +37,9 @@ public sealed class SssklWebApplicationFactory : WebApplicationFactory<Program>
         _settings["Storage:ServiceUri"] = "";
         _settings["RateLimiting:SignInPermitLimit"] = "10000";
         _settings["RateLimiting:EmailPermitLimit"] = "10000";
+        _settings["RateLimiting:WritePermitLimit"] = "100000";
+        _settings["RateLimiting:KioskWritePermitLimit"] = "100000";
+        _settings["RateLimiting:PlacesPermitLimit"] = "100000";
     }
 
     /// <summary>Overrides a configuration value. Call before the first request.</summary>

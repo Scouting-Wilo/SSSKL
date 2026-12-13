@@ -19,7 +19,7 @@ public interface IApplicationUserRepository
     public Task<IList<string>> GetAllIds();
     public Task<ApplicationUser> GetByUsername(string username);
     public Task<IList<ApplicationUser>> GetAllForAdmin();
-    /// <summary>Ids of members who order (not kiosk or guest accounts).</summary>
+    /// <summary>Ids of members who order (not kiosk, guest, reviewer or archived accounts).</summary>
     public Task<IList<string>> GetConsumerIds();
     /// <summary>Users with a saldo below <paramref name="threshold"/> whose last low-saldo push is older than <paramref name="notifiedBefore"/> (or never sent).</summary>
     public Task<IList<string>> GetIdsWithSaldoBelowNotNotifiedSince(decimal threshold, DateTime notifiedBefore);
@@ -28,6 +28,14 @@ public interface IApplicationUserRepository
     public Task<ApplicationUser?> FindByCalendarFeedToken(string token);
     /// <summary>Stores a new calendar feed token for the user; the old feed URL stops working.</summary>
     public Task SetCalendarFeedToken(string userId, string token);
+    /// <summary>
+    /// Archives the account in one transaction: anonymises the personal data (name "Oud-lid", no email, phone or
+    /// description, user name <paramref name="anonymousUserName"/>), removes the password, passkeys, 2FA data,
+    /// logins, roles, push subscriptions, device tokens, notifications and calendar feed token, changes the
+    /// security stamp (so tokens and cookies stop working) and locks the account out for good. Orders, top-ups,
+    /// order corrections, the saldo and the stats stay.
+    /// </summary>
+    public Task Archive(string userId, string anonymousUserName, DateTime archivedOn);
     /// <summary>
     /// Accounts created before <paramref name="createdBefore"/> (UTC) whose email address was never confirmed and that
     /// have no history: no saldo, orders, top-ups, order corrections, quotes or events. Safe to delete.

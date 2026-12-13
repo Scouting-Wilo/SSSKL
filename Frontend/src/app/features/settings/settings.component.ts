@@ -782,10 +782,13 @@ export default class SettingsComponent {
           },
           error: (err) => {
             this.isDeletingAccount.set(false);
+            // 409: the saldo isn't zero yet; the API explains it in Dutch.
+            const detail = err?.status === 409 && typeof err.error?.detail === 'string' ? err.error.detail : this.ls.t().error;
             this.messageService.add({
-              severity: 'error',
+              severity: err?.status === 409 ? 'warn' : 'error',
               summary: this.ls.t().error,
-              detail: this.ls.t().error
+              detail,
+              life: err?.status === 409 ? 8000 : undefined
             });
             console.error('Failed to delete account:', err);
           }

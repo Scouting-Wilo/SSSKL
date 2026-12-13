@@ -30,9 +30,12 @@ public class PosViewModelTests
     private readonly IAppNavigator _navigator = Substitute.For<IAppNavigator>();
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 6, 1, 12, 0, 0, TimeSpan.Zero));
 
-    private async Task<PosViewModel> CreateLoadedSutAsync(params string[] roles)
+    private Task<PosViewModel> CreateLoadedSutAsync(params string[] roles) =>
+        CreateLoadedSutAsync(new CurrentUser { Id = MeId, FullName = "Ik Zelf", Saldo = -2.50m, Roles = roles.Length == 0 ? [RoleNames.User] : roles });
+
+    private async Task<PosViewModel> CreateLoadedSutAsync(CurrentUser me)
     {
-        _api.GetMeAsync(Arg.Any<CancellationToken>()).Returns(new CurrentUser { Id = MeId, FullName = "Ik Zelf", Saldo = -2.50m, Roles = roles.Length == 0 ? [RoleNames.User] : roles });
+        _api.GetMeAsync(Arg.Any<CancellationToken>()).Returns(me);
         _api.GetOrderInitializeAsync(Arg.Any<CancellationToken>()).Returns(new OrderInitialize
         {
             Products = [Beer, Cola],
@@ -214,6 +217,54 @@ public class PosViewModelTests
         sut.CanSubmit.Should().BeFalse();
         await _api.DidNotReceiveWithAnyArgs().SubmitOrderAsync(default!, default);
         await _dialogs.Received(1).AlertAsync(Texts.Error, Texts.GuestCannotOrder);
+    }
+
+    [TestMethod]
+    public async Task SubmitAsync_ReadOnlyReviewer_DoesNotOrder()
+    {
+        // Arrange
+        var sut = await CreateLoadedSutAsync(new CurrentUser { Id = MeId, FullName = "Apple Review", Roles = [RoleNames.Reviewer], ReadOnly = true });
+        sut.ToggleProductCommand.Execute(sut.Products[0]);
+
+        // Act
+        await sut.SubmitCommand.ExecuteAsync(null);
+
+        // Assert
+        sut.CannotOrder.Should().BeTrue();
+        sut.CannotOrderText.Should().Be(Texts.ReadOnlyCannotOrder);
+        sut.CanSubmit.Should().BeFalse();
+        await _api.DidNotReceiveWithAnyArgs().SubmitOrderAsync(default!, default);
+        await _dialogs.Received(1).AlertAsync(Texts.Error, Texts.ReadOnlyCannotOrder);
+    }
+
+    [TestMethod]
+    public async Task LoadAsync_PendingAccount_ShowsTheNoticeWithoutLoadingThePos()
+    {
+        // Act
+        var sut = await CreateLoadedSutAsync(new CurrentUser { Id = MeId, FullName = "Nieuw Lid", Roles = [RoleNames.Guest], MembershipPending = true });
+
+        // Assert
+        sut.IsMembershipPending.Should().BeTrue();
+        sut.HasLoadError.Should().BeFalse();
+        sut.Products.Should().BeEmpty();
+        sut.CanSubmit.Should().BeFalse();
+        await _api.DidNotReceive().GetOrderInitializeAsync(Arg.Any<CancellationToken>());
+    }
+
+    [TestMethod]
+    public async Task LoadAsync_ApprovedSinceTheLastCheck_LoadsThePos()
+    {
+        // Arrange
+        var sut = await CreateLoadedSutAsync(new CurrentUser { Id = MeId, FullName = "Nieuw Lid", Roles = [RoleNames.Guest], MembershipPending = true });
+        _api.GetMeAsync(Arg.Any<CancellationToken>()).Returns(new CurrentUser { Id = MeId, FullName = "Nieuw Lid", Roles = [RoleNames.User] });
+
+        // Act
+        await sut.LoadAsync();
+
+        // Assert
+        sut.IsMembershipPending.Should().BeFalse();
+        sut.Products.Should().HaveCount(2);
+        await _api.Received(1).GetOrderInitializeAsync(Arg.Any<CancellationToken>());
     }
 
     private string?[] SentKeys() => _api.ReceivedCalls()
@@ -424,6 +475,109 @@ public class PosViewModelTests
         var c = new OrderProduct(Guid.NewGuid(), "C", 1, 1m);
 
         PosViewModel.FrequentFirst([a, b, c], [c.Id, Guid.NewGuid(), a.Id]).Select(p => p.Name).Should().Equal("C", "A", "B");
+    }
+
+    private async Task<PosViewModel> CreateSutWithCategoriesAsync(OrderInitialize data)
+    {
+        _api.GetMeAsync(Arg.Any<CancellationToken>()).Returns(new CurrentUser { Id = MeId, FullName = "Ik Zelf", Roles = [RoleNames.User] });
+        _api.GetOrderInitializeAsync(Arg.Any<CancellationToken>()).Returns(data);
+        var sut = new PosViewModel(_api, new CurrentUserService(_api),
+            new AchievementPopupCoordinator(_api, _presenter, new FakeTimeProvider(), NullLogger<AchievementPopupCoordinator>.Instance),
+            _dialogs, _haptics, new AppEndpoints(new Uri("https://api.test"), new Uri("https://web.test")), _time, _navigator, NullLogger<PosViewModel>.Instance);
+        await sut.LoadAsync();
+        return sut;
+    }
+
+    private static readonly ProductCategory Fris = new(Guid.NewGuid(), "Fris", 1);
+    private static readonly ProductCategory Bieren = new(Guid.NewGuid(), "Bier", 0);
+
+    private static OrderInitialize CategorizedData(IReadOnlyList<Guid>? frequent = null) => new()
+    {
+        Products =
+        [
+            new OrderProduct(Guid.NewGuid(), "Cola", 10, 1m, CategoryId: Fris.Id, CategoryName: "Fris"),
+            new OrderProduct(Guid.NewGuid(), "Chips", 10, 1m),
+            new OrderProduct(Guid.NewGuid(), "Pils", 10, 1.5m, CategoryId: Bieren.Id, CategoryName: "Bier", ImageUrl: "/api/v1/blob/product/image/1"),
+            new OrderProduct(Guid.NewGuid(), "IJsthee", 10, 1m, CategoryId: Fris.Id, CategoryName: "Fris"),
+        ],
+        Users = [new OrderUser(MeId, "Ik Zelf", null)],
+        Categories = [Fris, Bieren],
+        FrequentProductIds = frequent ?? [],
+    };
+
+    [TestMethod]
+    public void OrderByCategory_FollowsTheCategoryOrderAndPutsTheRestLast()
+    {
+        var data = CategorizedData();
+
+        PosViewModel.OrderByCategory(data.Products, [Bieren, Fris]).Select(p => p.Name)
+            .Should().Equal("Pils", "Cola", "IJsthee", "Chips");
+    }
+
+    [TestMethod]
+    public async Task LoadAsync_GroupsProductsInCategoryChips()
+    {
+        var data = CategorizedData();
+        var sut = await CreateSutWithCategoriesAsync(data with { FrequentProductIds = [data.Products[3].Id] });
+
+        sut.ShowCategories.Should().BeTrue();
+        sut.Categories.Select(c => c.Name).Should().Equal(Texts.PosCategoryAll, "Bier", "Fris", Texts.PosCategoryOther);
+        sut.Categories[0].IsActive.Should().BeTrue();
+        // Frequent products first, then in category order
+        sut.VisibleProducts.Select(p => p.Name).Should().Equal("IJsthee", "Pils", "Cola", "Chips");
+        sut.Products.Single(p => p.Name == "Pils").ImageUrl.Should().Be("https://api.test/api/v1/blob/product/image/1");
+        sut.Products.Single(p => p.Name == "Cola").HasImage.Should().BeFalse();
+
+        sut.SelectCategoryCommand.Execute(sut.Categories[2]);
+
+        sut.VisibleProducts.Select(p => p.Name).Should().Equal("IJsthee", "Cola");
+        sut.Categories[2].IsActive.Should().BeTrue();
+        sut.Categories[0].IsActive.Should().BeFalse();
+
+        sut.SelectCategoryCommand.Execute(sut.Categories[3]);
+        sut.VisibleProducts.Select(p => p.Name).Should().Equal("Chips");
+    }
+
+    [TestMethod]
+    public async Task SelectCategory_KeepsTheSelectionAndCountsItPerChip()
+    {
+        var sut = await CreateSutWithCategoriesAsync(CategorizedData());
+
+        sut.SelectCategoryCommand.Execute(sut.Categories[1]);
+        sut.ToggleProductCommand.Execute(sut.VisibleProducts.Single());
+        sut.SelectCategoryCommand.Execute(sut.Categories[2]);
+        sut.ToggleProductCommand.Execute(sut.VisibleProducts[0]);
+
+        sut.SelectedProductCount.Should().Be(2);
+        sut.Categories[1].SelectedCount.Should().Be(1);
+        sut.Categories[2].SelectedCount.Should().Be(1);
+        sut.Categories[2].Description.Should().Be("Fris, 1 gekozen, geselecteerd");
+        sut.Categories[0].HasSelection.Should().BeFalse();
+        sut.Summary!.Total.Should().Be(2.5m);
+    }
+
+    [TestMethod]
+    public async Task LoadAsync_WithoutCategories_ShowsNoChips()
+    {
+        var sut = await CreateLoadedSutAsync();
+
+        sut.ShowCategories.Should().BeFalse();
+        sut.Categories.Should().BeEmpty();
+        sut.VisibleProducts.Select(p => p.Name).Should().Equal("Bier", "Cola");
+    }
+
+    [TestMethod]
+    public async Task LoadAsync_WithEverythingInOneCategory_ShowsNoChips()
+    {
+        var sut = await CreateSutWithCategoriesAsync(new OrderInitialize
+        {
+            Products = [new OrderProduct(Guid.NewGuid(), "Cola", 10, 1m, CategoryId: Fris.Id)],
+            Users = [new OrderUser(MeId, "Ik Zelf", null)],
+            Categories = [Fris, Bieren],
+        });
+
+        sut.ShowCategories.Should().BeFalse();
+        sut.VisibleProducts.Should().ContainSingle();
     }
 
     [TestMethod]

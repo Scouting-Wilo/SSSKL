@@ -36,6 +36,7 @@ public class UserHandlerTests
     private IBlobStorageAgent _mockBlobAgent = null!;
     private IUserImageRepository _mockUserImageRepository = null!;
     private IAdminAlerts _adminAlerts = null!;
+    private IRoleRepository _mockRoleRepository = null!;
 
     [TestInitialize]
     public void TestInitialize()
@@ -62,6 +63,8 @@ public class UserHandlerTests
         
         _mockUserImageRepository = Substitute.For<IUserImageRepository>();
         _adminAlerts = Substitute.For<IAdminAlerts>();
+        _mockRoleRepository = Substitute.For<IRoleRepository>();
+        _mockRoleRepository.GetUserIdsInRoles(Arg.Any<IEnumerable<string>>()).Returns(new List<string>());
 
 
         // Like the real repository, look users up in the same store as the UserManager and throw when missing
@@ -86,13 +89,14 @@ public class UserHandlerTests
         new UpdateUserHandler(_mockUserRepository, _fakeUserManager, Substitute.For<IAuditLog>(), _adminAlerts)
             .Handle(new UpdateUserCommand(UserReference.ById(id), dto, null, IsAdmin: true), CancellationToken.None);
 
-    private Task DeleteUser(string id) =>
-        new DeleteUserHandler(_mockUserRepository, _fakeUserManager, Substitute.For<IAuditLog>(), _adminAlerts).Handle(new DeleteUserCommand(UserReference.ById(id)), CancellationToken.None);
+    private Task DeleteUser(string id, bool selfService = false) =>
+        new DeleteUserHandler(_mockUserRepository, _fakeUserManager, _mockUserImageRepository, _mockBlobAgent, Substitute.For<IAuditLog>(), _adminAlerts)
+            .Handle(new DeleteUserCommand(UserReference.ById(id), selfService), CancellationToken.None);
 
     private Task<IList<string>> GetUserRoles(string id) => new UserRoleProvider(_fakeUserManager).GetRoles(id);
 
     private Task<PaginationObject<ApplicationUserDto>> GetUsers(int skip, int take, bool forAdmin = false) =>
-        new GetUsersHandler(_mockUserRepository).Handle(new GetUsersQuery(skip, take, forAdmin), CancellationToken.None);
+        new GetUsersHandler(_mockUserRepository, _mockRoleRepository).Handle(new GetUsersQuery(skip, take, forAdmin), CancellationToken.None);
 
     private Task UpdateProfilePictureAsync(string userId, Stream stream) =>
         new UpdateProfilePictureHandler(_mockUserRepository, _fakeUserManager, _mockUserImageRepository, _mockBlobAgent)
@@ -772,20 +776,7 @@ public class UserHandlerTests
     }
 
     [TestMethod]
-    public async Task DeleteUser_WhenDeleteFails_ThrowsInvalidOperation()
-    {
-        var id = "user1";
-        var user = CreateApplicationUser(id);
-        ((FakeUserManager)_fakeUserManager).FindByIdFunc = _ => Task.FromResult<ApplicationUser?>(user);
-        ((FakeUserManager)_fakeUserManager).DeleteFunc = _ => Task.FromResult(IdentityResult.Failed(new IdentityError { Description = "Cannot delete" }));
-
-        Func<Task> act = async () => await DeleteUser(id);
-
-        await act.Should().ThrowAsync<InvalidOperationException>();
-    }
-
-    [TestMethod]
-    public async Task DeleteUser_WhenValid_DeletesSuccessfully()
+    public async Task DeleteUser_ArchivesInsteadOfDeleting()
     {
         var id = "user1";
         var user = CreateApplicationUser(id);
@@ -799,7 +790,73 @@ public class UserHandlerTests
 
         await DeleteUser(id);
 
-        deleteInvoked.Should().BeTrue();
+        deleteInvoked.Should().BeFalse();
+        await _mockUserRepository.Received(1).Archive(id, Arg.Is<string>(n => n.StartsWith("archived-")), Arg.Any<DateTime>());
+    }
+
+    [TestMethod]
+    public async Task DeleteUser_SelfServiceWithSaldo_IsRefusedWithConflict()
+    {
+        var user = CreateApplicationUser("user1");
+        user.Saldo = -2.5m;
+        ((FakeUserManager)_fakeUserManager).FindByIdFunc = _ => Task.FromResult<ApplicationUser?>(user);
+
+        Func<Task> act = async () => await DeleteUser("user1", selfService: true);
+
+        (await act.Should().ThrowAsync<ConflictException>()).Which.Message
+            .Should().Be("Je saldo moet op € 0,00 staan voordat je je account kunt verwijderen.");
+        await _mockUserRepository.DidNotReceive().Archive(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<DateTime>());
+    }
+
+    [TestMethod]
+    public async Task DeleteUser_SelfServiceWithZeroSaldo_Archives()
+    {
+        var user = CreateApplicationUser("user1");
+        user.Saldo = 0m;
+        ((FakeUserManager)_fakeUserManager).FindByIdFunc = _ => Task.FromResult<ApplicationUser?>(user);
+
+        await DeleteUser("user1", selfService: true);
+
+        await _mockUserRepository.Received(1).Archive("user1", Arg.Any<string>(), Arg.Any<DateTime>());
+    }
+
+    [TestMethod]
+    public async Task DeleteUser_ByAdmin_ArchivesWhateverTheSaldo()
+    {
+        var user = CreateApplicationUser("user1");
+        user.Saldo = -40m;
+        ((FakeUserManager)_fakeUserManager).FindByIdFunc = _ => Task.FromResult<ApplicationUser?>(user);
+
+        await DeleteUser("user1");
+
+        await _mockUserRepository.Received(1).Archive("user1", Arg.Any<string>(), Arg.Any<DateTime>());
+    }
+
+    [TestMethod]
+    public async Task DeleteUser_RemovesTheProfilePictureBlob()
+    {
+        var user = CreateApplicationUser("user1");
+        var image = new UserImage { Id = Guid.NewGuid(), FileName = "pic.png" };
+        user.ProfileImageId = image.Id;
+        ((FakeUserManager)_fakeUserManager).FindByIdFunc = _ => Task.FromResult<ApplicationUser?>(user);
+        _mockUserImageRepository.GetById(image.Id).Returns(image);
+
+        await DeleteUser("user1");
+
+        await _mockBlobAgent.Received(1).DeleteFileToBlobAsync("pic.png");
+        await _mockUserImageRepository.Received(1).Delete(image);
+    }
+
+    [TestMethod]
+    public async Task DeleteUser_AlreadyArchived_IsAConflict()
+    {
+        var user = CreateApplicationUser("user1");
+        user.ArchivedOn = DateTime.UtcNow;
+        ((FakeUserManager)_fakeUserManager).FindByIdFunc = _ => Task.FromResult<ApplicationUser?>(user);
+
+        Func<Task> act = async () => await DeleteUser("user1");
+
+        await act.Should().ThrowAsync<ConflictException>();
     }
 
     [TestMethod]
@@ -979,6 +1036,40 @@ public class UserHandlerTests
         result.Items.Should().ContainSingle().Which.Id.Should().Be("u1");
         result.TotalCount.Should().Be(100);
         await _mockUserRepository.DidNotReceive().GetAllPaged(Arg.Any<int>(), Arg.Any<int>());
+    }
+
+    [TestMethod]
+    public async Task GetUsers_ForAdmin_FlagsPendingAndArchivedAccounts()
+    {
+        var pending = CreateApplicationUser("pending");
+        var member = CreateApplicationUser("member");
+        var memberAlsoGuest = CreateApplicationUser("both");
+        var archived = CreateApplicationUser("archived");
+        archived.ArchivedOn = new DateTime(2026, 1, 2, 0, 0, 0, DateTimeKind.Utc);
+        _mockUserRepository.GetAllForAdminPaged(0, 50).Returns(new List<ApplicationUser> { pending, member, memberAlsoGuest, archived });
+        _mockRoleRepository.GetUserIdsInRoles(Arg.Is<IEnumerable<string>>(r => r.SequenceEqual(new[] { Roles.Guest })))
+            .Returns(new List<string> { "pending", "both" });
+        _mockRoleRepository.GetUserIdsInRoles(Arg.Is<IEnumerable<string>>(r => r.Contains(Roles.User)))
+            .Returns(new List<string> { "member", "both" });
+
+        var result = await GetUsers(0, 50, forAdmin: true);
+
+        result.Items.Single(u => u.Id == "pending").MembershipPending.Should().BeTrue();
+        result.Items.Single(u => u.Id == "member").MembershipPending.Should().BeFalse();
+        result.Items.Single(u => u.Id == "both").MembershipPending.Should().BeFalse();
+        result.Items.Single(u => u.Id == "archived").ArchivedOn.Should().Be(archived.ArchivedOn);
+        result.Items.Single(u => u.Id == "member").ArchivedOn.Should().BeNull();
+    }
+
+    [TestMethod]
+    public async Task GetUsers_ForMembers_LeavesTheAdminFlagsOut()
+    {
+        _mockUserRepository.GetAllPaged(0, 10).Returns(new List<ApplicationUser> { CreateApplicationUser("u1") });
+
+        var result = await GetUsers(0, 10);
+
+        result.Items.Single().MembershipPending.Should().BeNull();
+        await _mockRoleRepository.DidNotReceive().GetUserIdsInRoles(Arg.Any<IEnumerable<string>>());
     }
 
     [TestMethod]

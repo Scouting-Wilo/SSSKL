@@ -104,7 +104,7 @@ import { ReactionListComponent } from '../../../shared/components/reaction-list/
               <input
                 #eventImageInput
                 type="file"
-                accept="image/png, image/jpeg, image/webp, image/heic, image/heif"
+                accept="image/png, image/jpeg, image/webp"
                 class="hidden"
                 (change)="onImageFileSelected($event)"
               />
@@ -803,6 +803,18 @@ export default class EventDetailComponent implements OnInit {
       return;
     }
 
+    // The server can't read HEIC/HEIF. With this accept list iOS hands over a JPEG, but a file picked another
+    // way can still be HEIC: explain instead of failing on upload.
+    if (isHeicFile(file)) {
+      input.value = '';
+      this.messageService.add({
+        severity: 'warn',
+        summary: this.ls.t().error,
+        detail: this.ls.t().event_image_heic_unsupported,
+      });
+      return;
+    }
+
     this.selectedImageFile.set(file);
     this.imagePreview.set(URL.createObjectURL(file));
   }
@@ -827,12 +839,14 @@ export default class EventDetailComponent implements OnInit {
         this.closeImageModal();
         this.loadEvent(currentEvent.id);
       },
-      error: () => {
+      error: (err: { status?: number; error?: unknown }) => {
         this.uploadingImage.set(false);
+        // A 400 carries a Dutch reason (an unreadable or HEIC image).
+        const reason = err?.status === 400 && typeof err.error === 'string' ? err.error : null;
         this.messageService.add({
           severity: 'error',
           summary: 'Fout',
-          detail: 'Afbeelding uploaden mislukt',
+          detail: reason ?? 'Afbeelding uploaden mislukt',
         });
       },
     });
@@ -928,4 +942,10 @@ export default class EventDetailComponent implements OnInit {
 
     return fixed;
   }
+}
+
+/** HEIC/HEIF photos (iPhone), which the server can't decode. */
+export function isHeicFile(file: File): boolean {
+  const type = file.type.toLowerCase();
+  return type === 'image/heic' || type === 'image/heif' || /\.(heic|heif)$/i.test(file.name);
 }
