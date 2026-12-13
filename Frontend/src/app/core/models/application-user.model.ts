@@ -26,6 +26,8 @@ export interface ApplicationUserDetailedDto {
   description?: string;
   /** Only from GET /me: an admin who must set up 2FA or a passkey before admin pages work. */
   secondFactorRequired?: boolean | null;
+  /** Only on /me: "Ontdek SSSKL" hasn't been seen since it was last reset. */
+  featureTourPending?: boolean | null;
 }
 
 export interface ApplicationUserUpdateDto {

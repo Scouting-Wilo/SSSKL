@@ -70,6 +70,12 @@ public class DevicePushTokenRepository(IDbContextFactory<ApplicationDbContext> d
         await context.DevicePushToken.Where(t => t.UserId == userId).ExecuteDeleteAsync();
     }
 
+    public async Task<int> DeleteNotUpdatedSince(DateTime cutoff)
+    {
+        await using var context = await dbContextFactory.CreateDbContextAsync();
+        return await context.DevicePushToken.Where(t => t.UpdatedOn < cutoff).ExecuteDeleteAsync();
+    }
+
     public async Task DeleteTokens(IEnumerable<string> tokens)
     {
         var list = tokens.Distinct(StringComparer.Ordinal).ToList();

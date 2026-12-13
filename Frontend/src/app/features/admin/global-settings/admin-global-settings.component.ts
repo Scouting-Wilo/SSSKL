@@ -7,7 +7,7 @@ import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
 import { PasswordModule } from 'primeng/password';
 import { DividerModule } from 'primeng/divider';
-import { MessageService } from 'primeng/api';
+import { ConfirmationService, MessageService } from 'primeng/api';
 import { GlobalSettingsService } from '../services/global-settings.service';
 import { LanguageService } from '../../../core/services/language.service';
 import { MultiSelectModule } from 'primeng/multiselect';
@@ -203,6 +203,46 @@ import { finalize, forkJoin, of, catchError, map } from 'rxjs';
           </div>
         </p-card>
 
+        <!-- Data retention -->
+        <p-card [header]="ls.t().retention_settings_title" [subheader]="ls.t().retention_settings_desc">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="flex flex-col gap-2">
+              <label for="retentionNotificationsDays" class="font-bold">{{ ls.t().retention_notifications_days }}</label>
+              <input pInputText id="retentionNotificationsDays" formControlName="retentionNotificationsDays" inputmode="numeric" placeholder="180"
+                     aria-describedby="retentionNotificationsDaysHelp" class="w-full md:w-48"
+                     [attr.aria-invalid]="globalSettingsForm.controls.retentionNotificationsDays.invalid" />
+              <small id="retentionNotificationsDaysHelp" class="text-surface-500">{{ ls.t().retention_notifications_days_help }}</small>
+            </div>
+            <div class="flex flex-col gap-2">
+              <label for="retentionAuditDays" class="font-bold">{{ ls.t().retention_audit_days }}</label>
+              <input pInputText id="retentionAuditDays" formControlName="retentionAuditDays" inputmode="numeric" placeholder="730"
+                     aria-describedby="retentionAuditDaysHelp" class="w-full md:w-48"
+                     [attr.aria-invalid]="globalSettingsForm.controls.retentionAuditDays.invalid" />
+              <small id="retentionAuditDaysHelp" class="text-surface-500">{{ ls.t().retention_audit_days_help }}</small>
+            </div>
+            <div class="flex flex-col gap-2">
+              <label for="retentionPushTokensDays" class="font-bold">{{ ls.t().retention_push_tokens_days }}</label>
+              <input pInputText id="retentionPushTokensDays" formControlName="retentionPushTokensDays" inputmode="numeric" placeholder="180"
+                     aria-describedby="retentionPushTokensDaysHelp" class="w-full md:w-48"
+                     [attr.aria-invalid]="globalSettingsForm.controls.retentionPushTokensDays.invalid" />
+              <small id="retentionPushTokensDaysHelp" class="text-surface-500">{{ ls.t().retention_push_tokens_days_help }}</small>
+            </div>
+            <div class="flex flex-col gap-2">
+              <label for="retentionUnconfirmedAccountDays" class="font-bold">{{ ls.t().retention_unconfirmed_days }}</label>
+              <input pInputText id="retentionUnconfirmedAccountDays" formControlName="retentionUnconfirmedAccountDays" inputmode="numeric" placeholder="7"
+                     aria-describedby="retentionUnconfirmedAccountDaysHelp" class="w-full md:w-48"
+                     [attr.aria-invalid]="globalSettingsForm.controls.retentionUnconfirmedAccountDays.invalid" />
+              <small id="retentionUnconfirmedAccountDaysHelp" class="text-surface-500">{{ ls.t().retention_unconfirmed_days_help }}</small>
+            </div>
+          </div>
+        </p-card>
+
+        <!-- "Ontdek SSSKL": show the page once more to everyone -->
+        <p-card [header]="ls.t().discover_reset_title" [subheader]="ls.t().discover_reset_desc">
+          <p-button type="button" icon="pi pi-refresh" severity="secondary" [label]="ls.t().discover_reset_button"
+                    [loading]="resettingDiscover()" (onClick)="confirmResetDiscover()" />
+        </p-card>
+
         <!-- Quotes Feature Configuration -->
         <p-card header="Quotes Feature" subheader="Configureer wie de Quotes feature mag gebruiken.">
           <div class="flex flex-col gap-2">
@@ -277,7 +317,11 @@ export default class AdminGlobalSettingsComponent implements OnInit {
     lowBalanceThreshold: 'LowBalanceThreshold',
     saldoReminderThreshold: 'SaldoReminderThreshold',
     minimumSaldo: 'MinimumSaldo',
-    orderSelfDeleteHours: 'OrderSelfDeleteHours'
+    orderSelfDeleteHours: 'OrderSelfDeleteHours',
+    retentionNotificationsDays: 'RetentionNotificationsDays',
+    retentionAuditDays: 'RetentionAuditDays',
+    retentionPushTokensDays: 'RetentionPushTokensDays',
+    retentionUnconfirmedAccountDays: 'RetentionUnconfirmedAccountDays'
   } as const;
 
   /** Euro amounts such as "5", "-20" or "2,50". */
@@ -285,6 +329,9 @@ export default class AdminGlobalSettingsComponent implements OnInit {
 
   /** Whole hours such as "0" or "24". */
   private static readonly hoursPattern = /^\s*\d{1,4}\s*$/;
+
+  /** Whole days such as "0" (keep forever) or "730". */
+  private static readonly daysPattern = /^\s*\d{1,5}\s*$/;
 
   private static readonly writeOnly = new Set<string>(['emailSmtpPassword', 'turnstileSecretKey']);
 
@@ -296,6 +343,8 @@ export default class AdminGlobalSettingsComponent implements OnInit {
   private readonly settingsService = inject(GlobalSettingsService);
   private readonly fb = inject(FormBuilder);
   private readonly messageService = inject(MessageService);
+  private readonly confirmationService = inject(ConfirmationService);
+  readonly resettingDiscover = signal(false);
   ls = inject(LanguageService);
 
   saving = signal<boolean>(false);
@@ -321,7 +370,11 @@ export default class AdminGlobalSettingsComponent implements OnInit {
     lowBalanceThreshold: ['', Validators.pattern(AdminGlobalSettingsComponent.moneyPattern)],
     saldoReminderThreshold: ['', Validators.pattern(AdminGlobalSettingsComponent.moneyPattern)],
     minimumSaldo: ['', Validators.pattern(AdminGlobalSettingsComponent.moneyPattern)],
-    orderSelfDeleteHours: ['', Validators.pattern(AdminGlobalSettingsComponent.hoursPattern)]
+    orderSelfDeleteHours: ['', Validators.pattern(AdminGlobalSettingsComponent.hoursPattern)],
+    retentionNotificationsDays: ['', Validators.pattern(AdminGlobalSettingsComponent.daysPattern)],
+    retentionAuditDays: ['', Validators.pattern(AdminGlobalSettingsComponent.daysPattern)],
+    retentionPushTokensDays: ['', Validators.pattern(AdminGlobalSettingsComponent.daysPattern)],
+    retentionUnconfirmedAccountDays: ['', Validators.pattern(AdminGlobalSettingsComponent.daysPattern)]
   });
 
   availableRoles = signal<Role[]>([]);
@@ -363,7 +416,11 @@ export default class AdminGlobalSettingsComponent implements OnInit {
       lowBalanceThreshold: get('LowBalanceThreshold'),
       saldoReminderThreshold: get('SaldoReminderThreshold'),
       minimumSaldo: get('MinimumSaldo'),
-      orderSelfDeleteHours: get('OrderSelfDeleteHours')
+      orderSelfDeleteHours: get('OrderSelfDeleteHours'),
+      retentionNotificationsDays: get('RetentionNotificationsDays'),
+      retentionAuditDays: get('RetentionAuditDays'),
+      retentionPushTokensDays: get('RetentionPushTokensDays'),
+      retentionUnconfirmedAccountDays: get('RetentionUnconfirmedAccountDays')
     }).subscribe({
       next: (results) => {
         this.passwordIsSet.set(results.emailPassExists);
@@ -385,13 +442,39 @@ export default class AdminGlobalSettingsComponent implements OnInit {
           lowBalanceThreshold: results.lowBalanceThreshold.value,
           saldoReminderThreshold: results.saldoReminderThreshold.value,
           minimumSaldo: results.minimumSaldo.value,
-          orderSelfDeleteHours: results.orderSelfDeleteHours.value
+          orderSelfDeleteHours: results.orderSelfDeleteHours.value,
+          retentionNotificationsDays: results.retentionNotificationsDays.value,
+          retentionAuditDays: results.retentionAuditDays.value,
+          retentionPushTokensDays: results.retentionPushTokensDays.value,
+          retentionUnconfirmedAccountDays: results.retentionUnconfirmedAccountDays.value
         });
         this.globalSettingsForm.markAsPristine();
       },
       error: () => {
         this.messageService.add({ severity: 'error', summary: this.ls.t().error, detail: this.ls.t().load_failed });
       }
+    });
+  }
+
+  /** Everyone who saw "Ontdek SSSKL" before now gets it once more (global setting FeatureTourResetOn). */
+  confirmResetDiscover(): void {
+    this.confirmationService.confirm({
+      header: this.ls.t().discover_reset_title,
+      message: this.ls.t().discover_reset_confirm,
+      icon: 'pi pi-refresh',
+      acceptLabel: this.ls.t().discover_reset_button,
+      rejectLabel: this.ls.t().cancel,
+      accept: () => this.resetDiscover(),
+    });
+  }
+
+  private resetDiscover(): void {
+    this.resettingDiscover.set(true);
+    this.settingsService.updateSetting('FeatureTourResetOn', { value: new Date().toISOString() }).pipe(
+      finalize(() => this.resettingDiscover.set(false))
+    ).subscribe({
+      next: () => this.messageService.add({ severity: 'success', summary: this.ls.t().success, detail: this.ls.t().discover_reset_done }),
+      error: () => this.messageService.add({ severity: 'error', summary: this.ls.t().error, detail: 'Opslaan mislukt' }),
     });
   }
 

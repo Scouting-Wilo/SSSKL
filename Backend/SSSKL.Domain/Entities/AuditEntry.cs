@@ -3,7 +3,8 @@ namespace SSSKL.Domain.Entities;
 /// <summary>
 /// One money or admin action: who did what to which record, with the values before and after.
 /// Names are copied and there are no foreign keys, so the log still reads correctly after users or
-/// products are deleted. Entries are never changed or deleted by the app.
+/// products are deleted. Entries are never changed; the nightly data retention cleanup deletes them after
+/// the <c>RetentionAuditDays</c> global setting (default two years).
 /// </summary>
 public class AuditEntry : BaseModel
 {

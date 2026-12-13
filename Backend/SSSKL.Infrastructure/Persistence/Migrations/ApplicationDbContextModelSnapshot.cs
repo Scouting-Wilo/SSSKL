@@ -355,6 +355,11 @@ namespace SSSKL.Infrastructure.Persistence.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<DateTime>("CreatedOn")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("GETUTCDATE()");
+
                     b.Property<string>("Description")
                         .HasColumnType("nvarchar(max)");
 
@@ -364,6 +369,9 @@ namespace SSSKL.Infrastructure.Persistence.Migrations
 
                     b.Property<bool>("EmailConfirmed")
                         .HasColumnType("bit");
+
+                    b.Property<DateTime?>("FeatureTourSeenOn")
+                        .HasColumnType("datetime2");
 
                     b.Property<DateTime>("LastOrdered")
                         .ValueGeneratedOnAdd()
@@ -390,6 +398,9 @@ namespace SSSKL.Infrastructure.Persistence.Migrations
                     b.Property<string>("NormalizedUserName")
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
+
+                    b.Property<DateTime?>("OnboardingDismissedOn")
+                        .HasColumnType("datetime2");
 
                     b.Property<string>("PasswordHash")
                         .HasColumnType("nvarchar(max)");

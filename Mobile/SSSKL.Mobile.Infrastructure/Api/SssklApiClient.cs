@@ -58,6 +58,15 @@ public sealed class SssklApiClient(HttpClient httpClient) : ISssklApi
     public Task<CalendarFeed> GetCalendarFeedAsync(CancellationToken cancellationToken = default) =>
         GetAsync("api/v1/Events/calendar/feed", ApiJsonContext.Default.CalendarFeed, cancellationToken);
 
+    public Task<OnboardingState> GetOnboardingAsync(CancellationToken cancellationToken = default) =>
+        GetAsync("api/v1/ApplicationUser/me/onboarding", ApiJsonContext.Default.OnboardingState, cancellationToken);
+
+    public Task DismissOnboardingAsync(CancellationToken cancellationToken = default) =>
+        PostEmptyAsync("api/v1/ApplicationUser/me/onboarding/dismiss", cancellationToken);
+
+    public Task MarkFeatureTourSeenAsync(CancellationToken cancellationToken = default) =>
+        PostEmptyAsync("api/v1/ApplicationUser/me/feature-tour/seen", cancellationToken);
+
     public Task<UserStats> GetStatsAsync(string userId, CancellationToken cancellationToken = default) =>
         GetAsync($"api/v1/ApplicationUser/{Uri.EscapeDataString(userId)}/stats", ApiJsonContext.Default.UserStats, cancellationToken);
 

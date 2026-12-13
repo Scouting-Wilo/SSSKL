@@ -154,6 +154,7 @@ public static class MauiProgram
         services.AddTransient<AchievementDetailPage>();
         services.AddTransient<UserProfilePage>();
         services.AddTransient<AboutPage>();
+        services.AddTransient<DiscoverPage>();
         services.AddTransient<EventsPage>();
         services.AddTransient<EventDetailPage>();
         services.AddTransient<EventEditPage>();

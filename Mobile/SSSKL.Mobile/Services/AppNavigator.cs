@@ -48,6 +48,8 @@ public sealed class AppNavigator(
     /// <summary>The welcome page (signed out) is the root: quick actions and widget taps just open the app.</summary>
     private volatile bool _showingLogin;
     private bool _signingIn;
+    /// <summary>"Ontdek SSSKL" opened by itself already (once per app run; the API keeps it seen after that).</summary>
+    private bool _featureTourOpened;
     /// <summary>Drops taps that arrive while a page is being pushed (a double tap would push it twice).</summary>
     private bool _navigating;
 
@@ -195,6 +197,7 @@ public sealed class AppNavigator(
         { Page: NativePage.Quotes } route => PushAsync<QuotesPage>(route),
         { Page: NativePage.QuoteDetail } route => PushAsync<QuoteDetailPage>(route),
         { Page: NativePage.Chooser } route => PushAsync<ChooserPage>(route),
+        { Page: NativePage.Discover } route => PushAsync<DiscoverPage>(route),
         _ => OpenWebAsync(path.TrimStart('/'))
     };
 
@@ -433,7 +436,26 @@ public sealed class AppNavigator(
         {
             logger.LogError(ex, "Checking unseen achievements failed");
         }
+        await MainThread.InvokeOnMainThreadAsync(OpenFeatureTourAsync);
         await pushRegistration;
+    }
+
+    /// <summary>
+    /// Opens "Ontdek SSSKL" once for a member who hasn't seen it (<see cref="FeatureTour"/>), unless a tapped push
+    /// or a link already opened a page. Main thread.
+    /// </summary>
+    private async Task OpenFeatureTourAsync()
+    {
+        if (_featureTourOpened || _shell is null || Shell.Current != _shell || !FeatureTour.ShouldOpen(currentUser.User))
+        {
+            return;
+        }
+        if (_shell.Navigation.NavigationStack.Count > 1)
+        {
+            return;
+        }
+        _featureTourOpened = true;
+        await OpenAsync(NativeRoutes.DiscoverPath);
     }
 
     /// <summary>Opens the page of a tapped push, when signed in with the tabs showing. Main thread.</summary>
