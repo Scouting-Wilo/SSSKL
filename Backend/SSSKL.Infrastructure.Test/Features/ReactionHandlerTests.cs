@@ -3,6 +3,8 @@ using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using NSubstitute;
+using SSSKL.Application.Features.Quotes;
+using SSSKL.Application.Features.Reactions;
 using SSSKL.Application.Features.Reactions.Commands.DeleteReaction;
 using SSSKL.Application.Features.Reactions.Commands.ToggleReaction;
 using SSSKL.Application.Features.Reactions.Queries.GetReactions;
@@ -51,15 +53,22 @@ public class ReactionHandlerTests : RepositoryTest
 
     // The tests below were written against ReactionService; these helpers send the same calls to the handlers.
 
+    private ReactionAccess Access()
+    {
+        var quotes = new QuoteRepository(_dbContext);
+        var settings = Substitute.For<IGlobalSettingRepository>();
+        return new ReactionAccess(_reactionRepository, _eventRepository, quotes, _roleProvider, new QuoteAccess(settings, _roleProvider));
+    }
+
     private Task ToggleReaction(Guid targetId, string targetType, string content, string userId) =>
-        new ToggleReactionHandler(_reactionRepository, _eventRepository, _applicationUserRepository, _roleProvider, _userNotifier, _mockEventDispatcher, _mockUserStatRepository)
+        new ToggleReactionHandler(_reactionRepository, _eventRepository, _applicationUserRepository, _userNotifier, _mockEventDispatcher, _mockUserStatRepository, Access())
             .Handle(new ToggleReactionCommand(targetId, targetType, content, userId), CancellationToken.None);
 
-    private Task<IReadOnlyList<ReactionDto>> GetReactionsForTarget(Guid targetId, string targetType) =>
-        new GetReactionsHandler(_reactionRepository).Handle(new GetReactionsQuery(targetId, targetType), CancellationToken.None);
+    private Task<IReadOnlyList<ReactionDto>> GetReactionsForTarget(Guid targetId, string targetType, string? userId = null) =>
+        new GetReactionsHandler(_reactionRepository, Access()).Handle(new GetReactionsQuery(targetId, targetType, userId), CancellationToken.None);
 
-    private Task<IReadOnlyList<ReactionDto>> GetTimeline(int skip, int take) =>
-        new GetReactionTimelineHandler(_reactionRepository).Handle(new GetReactionTimelineQuery(skip, take), CancellationToken.None);
+    private Task<IReadOnlyList<ReactionDto>> GetTimeline(int skip, int take, string? userId = null) =>
+        new GetReactionTimelineHandler(_reactionRepository, Access()).Handle(new GetReactionTimelineQuery(skip, take, userId), CancellationToken.None);
 
     private Task DeleteReaction(Guid id, string userId, bool isAdmin) =>
         new DeleteReactionHandler(_reactionRepository, _mockUserStatRepository).Handle(new DeleteReactionCommand(id, userId, isAdmin), CancellationToken.None);
@@ -154,7 +163,7 @@ public class ReactionHandlerTests : RepositoryTest
     public async Task GetReactionsForTarget_ShouldReturnMappedDtos()
     {
         // Arrange
-        var targetId = Guid.NewGuid();
+        var targetId = (await CreateTestEvent()).Id;
         var reaction = new Reaction
         {
             TargetId = targetId,
@@ -332,7 +341,7 @@ public class ReactionHandlerTests : RepositoryTest
     public async Task GetReactionsForTarget_WithMultipleLevels_ShouldReturnFlattenedRepliesWithTargetNames()
     {
         // Arrange
-        var eventId = Guid.NewGuid();
+        var eventId = (await CreateTestEvent()).Id;
         var l1Id = Guid.NewGuid();
         var l2Id = Guid.NewGuid();
         
@@ -359,6 +368,58 @@ public class ReactionHandlerTests : RepositoryTest
         reply2.TargetUserName.Should().Be(TestUser.UserName);
         reply3.TargetUserName.Should().Be(TestUser.UserName);
         reply3.TargetId.Should().Be(l2Id);
+    }
+
+    private async Task<Event> CreateRestrictedEvent()
+    {
+        var role = new IdentityRole { Name = "Role" + Guid.NewGuid().ToString("N")[..8] };
+        _dbContext.Roles.Add(role);
+        var evt = new Event
+        {
+            Id = Guid.NewGuid(),
+            Title = "Restricted",
+            Description = "desc",
+            CreatorId = TestUser.Id,
+            RequiredRoles = new List<IdentityRole> { role }
+        };
+        _dbContext.Event.Add(evt);
+        await _dbContext.SaveChangesAsync(TestContext.CancellationToken);
+        return evt;
+    }
+
+    [TestMethod]
+    public async Task GetReactionsForTarget_RestrictedEvent_IsEmptyWithoutTheRole_AndShownToAdmins()
+    {
+        var evt = await CreateRestrictedEvent();
+        var comment = new Reaction { Id = Guid.NewGuid(), TargetId = evt.Id, TargetType = ReactionTargetType.Event, UserId = TestUser.Id, Content = "geheim", CreatedOn = DateTime.UtcNow };
+        var reply = new Reaction { TargetId = comment.Id, TargetType = ReactionTargetType.Reaction, UserId = TestUser.Id, Content = "antwoord", CreatedOn = DateTime.UtcNow };
+        _dbContext.Reaction.AddRange(comment, reply);
+        await _dbContext.SaveChangesAsync(TestContext.CancellationToken);
+        _roleProvider.GetRoles("member").Returns(new List<string> { Roles.User });
+        _roleProvider.GetRoles("admin").Returns(new List<string> { Roles.Admin });
+
+        (await GetReactionsForTarget(evt.Id, "Event")).Should().BeEmpty();
+        (await GetReactionsForTarget(evt.Id, "Event", "member")).Should().BeEmpty();
+        (await GetReactionsForTarget(comment.Id, "Reaction", "member")).Should().BeEmpty();
+        (await GetReactionsForTarget(evt.Id, "Event", "admin")).Should().ContainSingle();
+    }
+
+    [TestMethod]
+    public async Task GetTimeline_LeavesOutReactionsUnderEventsTheReaderMayNotSee()
+    {
+        var open = await CreateTestEvent();
+        var restricted = await CreateRestrictedEvent();
+        var comment = new Reaction { Id = Guid.NewGuid(), TargetId = restricted.Id, TargetType = ReactionTargetType.Event, UserId = TestUser.Id, Content = "geheim", CreatedOn = DateTime.UtcNow };
+        var reply = new Reaction { Id = Guid.NewGuid(), TargetId = comment.Id, TargetType = ReactionTargetType.Reaction, UserId = TestUser.Id, Content = "antwoord", CreatedOn = DateTime.UtcNow };
+        var deeper = new Reaction { TargetId = reply.Id, TargetType = ReactionTargetType.Reaction, UserId = TestUser.Id, Content = "dieper", CreatedOn = DateTime.UtcNow };
+        var visible = new Reaction { TargetId = open.Id, TargetType = ReactionTargetType.Event, UserId = TestUser.Id, Content = "open", CreatedOn = DateTime.UtcNow };
+        _dbContext.Reaction.AddRange(comment, reply, deeper, visible);
+        await _dbContext.SaveChangesAsync(TestContext.CancellationToken);
+        _roleProvider.GetRoles("member").Returns(new List<string> { Roles.User });
+        _roleProvider.GetRoles("admin").Returns(new List<string> { Roles.Admin });
+
+        (await GetTimeline(0, 10, "member")).Select(r => r.Content).Should().BeEquivalentTo(["open"]);
+        (await GetTimeline(0, 10, "admin")).Should().HaveCount(4);
     }
 
     private async Task<Event> CreateTestEvent()

@@ -95,7 +95,7 @@ public class AdminAlertsIntegrationTests : IntegrationTestBase
                 await userManager.SetTwoFactorEnabledAsync((await userManager.FindByIdAsync(user.Id))!, true);
             }
 
-            var response = await client.PostAsJsonAsync("/api/v1/identity/manage/2fa", new { enable = false }, CT);
+            var response = await client.PostAsJsonAsync("/api/v1/identity/manage/2fa", new { enable = false, password = Password }, CT);
             response.StatusCode.Should().Be(HttpStatusCode.OK, await Describe(response));
         }
 

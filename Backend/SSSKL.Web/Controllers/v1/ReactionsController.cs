@@ -29,13 +29,13 @@ public class ReactionsController(ISender sender) : ControllerBase
     [HttpGet("{targetId:guid}/{targetType}")]
     public async Task<ActionResult<IEnumerable<ReactionDto>>> Get(Guid targetId, string targetType)
     {
-        return Ok(await sender.Send(new GetReactionsQuery(targetId, targetType)));
+        return Ok(await sender.Send(new GetReactionsQuery(targetId, targetType, User.FindFirstValue(ClaimTypes.NameIdentifier))));
     }
 
     [HttpGet("timeline")]
     public async Task<ActionResult<IEnumerable<ReactionDto>>> GetTimeline([FromQuery] int skip = 0, [FromQuery] int take = 10)
     {
-        return Ok(await sender.Send(new GetReactionTimelineQuery(skip, take)));
+        return Ok(await sender.Send(new GetReactionTimelineQuery(skip, take, User.FindFirstValue(ClaimTypes.NameIdentifier))));
     }
 
     [HttpDelete("{id:guid}")]

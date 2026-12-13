@@ -1,10 +1,11 @@
 import { TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 import { signal } from '@angular/core';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { MessageService } from 'primeng/api';
 import { BehaviorSubject, of } from 'rxjs';
-import SettingsComponent from './settings.component';
+import SettingsComponent, { isReauthenticationError } from './settings.component';
 import { AuthService } from '../../core/auth/auth.service';
 import { WebAuthnService } from '../auth/services/webauthn.service';
 import { ThemeService } from '../../core/services/theme.service';
@@ -27,7 +28,7 @@ describe('SettingsComponent (render)', () => {
   const queryParams = (tab?: string) => convertToParamMap(tab ? { tab } : {});
   let query: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
 
-  function setup(options: { embedded: boolean; tab?: string }) {
+  function setup(options: { embedded: boolean; tab?: string; manage2fa?: (request: unknown) => unknown; updateIdentityInfo?: (request: unknown) => unknown }) {
     query = new BehaviorSubject(queryParams(options.tab));
     TestBed.configureTestingModule({
       imports: [SettingsComponent, NoopAnimationsModule],
@@ -43,7 +44,8 @@ describe('SettingsComponent (render)', () => {
           useValue: {
             currentUser: signal({ id: 'u1', name: 'Jan', surname: 'Jansen', roles: ['User'] }),
             getIdentityInfo: () => of({ email: 'jan@example.com', isEmailConfirmed: true }),
-            manage2fa: () => of({ isTwoFactorEnabled: false, sharedKey: 'KEY', recoveryCodesLeft: 0 }),
+            manage2fa: options.manage2fa ?? (() => of({ isTwoFactorEnabled: false, sharedKey: 'KEY', recoveryCodesLeft: 0 })),
+            updateIdentityInfo: options.updateIdentityInfo ?? (() => of({ email: 'jan@example.com', isEmailConfirmed: true })),
             getPasskeys: () => of([]),
           },
         },
@@ -100,5 +102,41 @@ describe('SettingsComponent (render)', () => {
     const root = fixture.nativeElement as HTMLElement;
     expect(root.querySelector('h1')?.textContent).toContain('Persoonlijke Gegevens');
     expect(root.querySelector('p-tabpanel[data-p-active="true"]')?.getAttribute('value')).toBe('personaldata');
+  });
+
+  describe('account changes that need the password or a 2FA code', () => {
+    const enabled = { isTwoFactorEnabled: true, sharedKey: 'KEY', recoveryCodesLeft: 8 };
+
+    it('sends six digits as an authenticator code and anything else as the password when turning 2FA off', () => {
+      const manage2fa = vi.fn((_request: unknown) => of(enabled));
+      const component = setup({ embedded: false, tab: 'security', manage2fa }).componentInstance;
+
+      component.tfaConfirmControl.setValue('123456');
+      component.onDisable2FA();
+      expect(manage2fa).toHaveBeenLastCalledWith({ enable: false, twoFactorCode: '123456' });
+
+      component.tfaConfirmControl.setValue('Geheim-Wachtw00rd');
+      component.onResetRecoveryCodes();
+      expect(manage2fa).toHaveBeenLastCalledWith({ resetRecoveryCodes: true, password: 'Geheim-Wachtw00rd' });
+    });
+
+    it('lets a new email address go with only the current password', () => {
+      const component = setup({ embedded: false, tab: 'security' }).componentInstance;
+
+      component.securityForm.setValue({ newEmail: 'nieuw@example.com', oldPassword: 'Geheim-Wachtw00rd', newPassword: '' });
+      expect(component.isSecurityFormValid()).toBe(true);
+
+      component.securityForm.setValue({ newEmail: '', oldPassword: 'Geheim-Wachtw00rd', newPassword: '' });
+      expect(component.isSecurityFormValid()).toBe(false);
+
+      component.securityForm.setValue({ newEmail: '', oldPassword: '', newPassword: 'Nieuw-Wachtw00rd' });
+      expect(component.isSecurityFormValid()).toBe(false);
+    });
+
+    it('recognises the API refusing a change without the password or code', () => {
+      expect(isReauthenticationError({ error: { errors: { ReauthenticationRequired: ['x'] } } })).toBe(true);
+      expect(isReauthenticationError({ error: { errors: { InvalidEmail: ['x'] } } })).toBe(false);
+      expect(isReauthenticationError(null)).toBe(false);
+    });
   });
 });

@@ -64,7 +64,10 @@ export interface InfoResponse {
 
 export interface TwoFactorRequest {
     enable?: boolean | null;
+    /** A code from the authenticator app: enables 2FA, or (like `password`) confirms turning it off or a reset. */
     twoFactorCode?: string | null;
+    /** The current password: confirms turning 2FA off or resetting its key or recovery codes. */
+    password?: string | null;
     resetSharedKey?: boolean;
     resetRecoveryCodes?: boolean;
     forgetMachine?: boolean;
@@ -187,7 +190,7 @@ export class AuthService {
         });
     }
 
-    /** `useCookies` gives a persistent cookie (30 days, sliding), `useSessionCookies` one that ends with the browser. */
+    /** `useCookies` gives a persistent cookie (180 days, sliding), `useSessionCookies` one that ends with the browser. */
     private cookieParams(persistent: boolean): Record<string, string> {
         return persistent ? { useCookies: 'true' } : { useSessionCookies: 'true' };
     }

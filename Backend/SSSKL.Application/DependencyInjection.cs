@@ -34,6 +34,7 @@ public static class ApplicationServiceCollectionExtensions
             .AddTransient<IAuditLog, AuditLog>()
             .AddTransient<IAdminAlerts, AdminAlerts>()
             .AddTransient<QuoteAccess>()
+            .AddTransient<Features.Reactions.ReactionAccess>()
             .AddScoped<IDomainEventDispatcher, DomainEventDispatcher>();
     }
 }

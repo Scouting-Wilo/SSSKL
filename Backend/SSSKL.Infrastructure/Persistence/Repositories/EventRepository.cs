@@ -28,7 +28,8 @@ public class EventRepository(IDbContextFactory<ApplicationDbContext> dbContextFa
             query = query.Where(e => e.EndDateTime >= now);
         }
 
-        if (!isAdmin && string.IsNullOrEmpty(requiredRole))
+        // The role filter always applies: requiredRole only narrows within what the user may see.
+        if (!isAdmin)
         {
             query = query.Where(e => !e.RequiredRoles.Any() ||
                                      (userRoles != null && e.RequiredRoles.Any(r => userRoles.Contains(r.Name!))));
@@ -105,7 +106,8 @@ public class EventRepository(IDbContextFactory<ApplicationDbContext> dbContextFa
             query = query.Where(e => e.EndDateTime >= DateTime.UtcNow);
         }
 
-        if (!isAdmin && string.IsNullOrEmpty(requiredRole))
+        // The role filter always applies: requiredRole only narrows within what the user may see.
+        if (!isAdmin)
         {
             query = query.Where(e => !e.RequiredRoles.Any() ||
                                      (userRoles != null && e.RequiredRoles.Any(r => userRoles.Contains(r.Name!))));
@@ -314,5 +316,18 @@ public class EventRepository(IDbContextFactory<ApplicationDbContext> dbContextFa
         await context.Event
             .Where(e => e.Id == eventId)
             .ExecuteUpdateAsync(s => s.SetProperty(e => e.ReminderSentOn, sentOn));
+    }
+
+    public async Task<IList<Guid>> GetHiddenIds(IList<string>? userRoles, bool isAdmin)
+    {
+        if (isAdmin)
+            return [];
+
+        await using var context = await dbContextFactory.CreateDbContextAsync();
+        return await context.Event
+            .Where(e => e.RequiredRoles.Any() &&
+                        !(userRoles != null && e.RequiredRoles.Any(r => userRoles.Contains(r.Name!))))
+            .Select(e => e.Id)
+            .ToListAsync();
     }
 }

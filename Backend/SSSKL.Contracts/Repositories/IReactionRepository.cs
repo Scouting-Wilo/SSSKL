@@ -8,7 +8,11 @@ public interface IReactionRepository
     Task<Reaction?> Find(Guid targetId, ReactionTargetType targetType, string userId, string content);
     // Includes User and ProfileImage, ordered by CreatedOn
     Task<IList<Reaction>> GetByTargets(ReactionTargetType targetType, IEnumerable<Guid> targetIds);
-    Task<IList<Reaction>> GetTimeline(int skip, int take);
+    /// <summary>
+    /// The newest reactions, leaving out those on <paramref name="hiddenRootIds"/> (events or quotes the reader may
+    /// not see) and on any quote when <paramref name="hideQuotes"/>, replies to them included.
+    /// </summary>
+    Task<IList<Reaction>> GetTimeline(int skip, int take, IReadOnlyCollection<Guid> hiddenRootIds, bool hideQuotes);
     Task<int> CountByTarget(ReactionTargetType targetType, Guid targetId);
     Task<IDictionary<Guid, int>> CountByTargets(ReactionTargetType targetType, IEnumerable<Guid> targetIds);
     Task Add(Reaction reaction);

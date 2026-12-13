@@ -10,6 +10,7 @@ internal sealed class GetEventSharePageHandler(IEventRepository eventRepository)
     public async Task<string?> Handle(GetEventSharePageQuery request, CancellationToken cancellationToken)
     {
         var e = await eventRepository.GetById(request.Id);
-        return e == null ? null : EventSharePage.Render(e, request.WebsiteUrl.TrimEnd('/'), request.ShareUrl);
+        // Crawlers are signed out: a role-restricted event gets no preview (the link then redirects to the site)
+        return e == null || e.RequiredRoles.Count > 0 ? null : EventSharePage.Render(e, request.WebsiteUrl.TrimEnd('/'), request.ShareUrl);
     }
 }

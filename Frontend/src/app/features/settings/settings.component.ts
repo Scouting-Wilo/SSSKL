@@ -1,5 +1,5 @@
 import { Component, ChangeDetectionStrategy, inject, effect, signal, computed } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators, FormGroup } from '@angular/forms';
+import { FormBuilder, ReactiveFormsModule, Validators, FormGroup, FormControl } from '@angular/forms';
 import { AuthService, InfoResponse, TwoFactorResponse } from '../../core/auth/auth.service';
 import { PasskeyDto } from '../../core/models/passkey.model';
 import { WebAuthnService } from '../auth/services/webauthn.service';
@@ -197,7 +197,8 @@ import { RetentionInfoComponent } from './retention-info.component';
                    <form [formGroup]="securityForm" (ngSubmit)="onSecuritySubmit()" class="flex flex-col gap-5">
                      <div class="flex flex-col gap-2">
                        <label for="newEmail" class="font-semibold cursor-pointer">{{ ls.t().new_email }}</label>
-                       <input pInputText id="newEmail" type="email" formControlName="newEmail" class="w-full text-lg p-3" [placeholder]="ls.t().email_placeholder" />
+                       <input pInputText id="newEmail" type="email" formControlName="newEmail" class="w-full text-lg p-3" [placeholder]="ls.t().email_placeholder" aria-describedby="newEmailHint" />
+                       <small id="newEmailHint" class="text-surface-500">{{ ls.t().email_change_needs_password }}</small>
                      </div>
                      
                      <div class="flex flex-col gap-2 mt-4">
@@ -337,17 +338,25 @@ import { RetentionInfoComponent } from './retention-info.component';
                             </div>
                          }
                          
+                         <div class="flex flex-col gap-2 mt-4 max-w-sm">
+                            <label for="tfaConfirm" class="font-semibold">{{ ls.t().tfa_confirm_label }}</label>
+                            <input pInputText id="tfaConfirm" type="password" autocomplete="current-password" [formControl]="tfaConfirmControl" class="w-full p-3" aria-describedby="tfaConfirmHint" />
+                            <small id="tfaConfirmHint" class="text-surface-500">{{ ls.t().tfa_confirm_hint }}</small>
+                         </div>
+
                          <div class="flex gap-3 mt-4">
                             <p-button 
                                severity="danger" 
                                [label]="ls.t().disable_tfa" 
                                (onClick)="onDisable2FA()"
+                               [disabled]="!tfaConfirmControl.value"
                                [loading]="isTwoFactorLoading()">
                             </p-button>
                             <p-button 
                                severity="secondary" 
                                [label]="ls.t().reset_recovery" 
                                (onClick)="onResetRecoveryCodes()"
+                               [disabled]="!tfaConfirmControl.value"
                                [loading]="isTwoFactorLoading()">
                             </p-button>
                          </div>
@@ -482,6 +491,9 @@ export default class SettingsComponent {
     newPassword: ['']
   });
 
+  /** Code from the authenticator or the password: the API needs it to turn 2FA off or reset its codes. */
+  tfaConfirmControl = new FormControl('', { nonNullable: true });
+
   twoFactorForm: FormGroup = this.fb.group({
     code: ['', [Validators.required, Validators.minLength(6), Validators.maxLength(6)]]
   });
@@ -610,8 +622,9 @@ export default class SettingsComponent {
     // Form is not "valid" to submit if all fields are empty
     if (!newEmail && !oldPassword && !newPassword) return false;
 
-    // If changing password, it needs both old and new
-    if ((oldPassword && !newPassword) || (!oldPassword && newPassword)) return false;
+    // A new password needs the old one; the old one alone is only for confirming a new email address
+    if (!oldPassword && newPassword) return false;
+    if (oldPassword && !newPassword && !newEmail) return false;
 
     return true;
   }
@@ -644,7 +657,7 @@ export default class SettingsComponent {
         this.messageService.add({
           severity: 'error',
           summary: this.ls.t().error,
-          detail: this.ls.t().security_update_failed
+          detail: isReauthenticationError(err) ? this.ls.t().reauthentication_failed : this.ls.t().security_update_failed
         });
         console.error('Failed to update security settings:', err);
       }
@@ -680,12 +693,19 @@ export default class SettingsComponent {
     });
   }
 
+  /** The confirmation as the API wants it: six digits are an authenticator code, anything else the password. */
+  private tfaConfirmation(): { twoFactorCode?: string; password?: string } {
+    const value = this.tfaConfirmControl.value.trim();
+    return /^\d{6}$/.test(value) ? { twoFactorCode: value } : { password: this.tfaConfirmControl.value };
+  }
+
   onDisable2FA() {
     this.isTwoFactorLoading.set(true);
-    this.authService.manage2fa({ enable: false }).subscribe({
+    this.authService.manage2fa({ enable: false, ...this.tfaConfirmation() }).subscribe({
       next: (info) => {
         this.twoFactorInfo.set(info);
         this.isTwoFactorLoading.set(false);
+        this.tfaConfirmControl.reset();
         this.messageService.add({
           severity: 'success',
           summary: this.ls.t().success,
@@ -697,7 +717,7 @@ export default class SettingsComponent {
         this.messageService.add({
           severity: 'error',
           summary: this.ls.t().error,
-          detail: this.ls.t().error
+          detail: isReauthenticationError(err) ? this.ls.t().reauthentication_failed : this.ls.t().error
         });
       }
     });
@@ -705,10 +725,11 @@ export default class SettingsComponent {
 
   onResetRecoveryCodes() {
     this.isTwoFactorLoading.set(true);
-    this.authService.manage2fa({ resetRecoveryCodes: true }).subscribe({
+    this.authService.manage2fa({ resetRecoveryCodes: true, ...this.tfaConfirmation() }).subscribe({
       next: (info) => {
         this.twoFactorInfo.set(info);
         this.isTwoFactorLoading.set(false);
+        this.tfaConfirmControl.reset();
         this.messageService.add({
           severity: 'success',
           summary: this.ls.t().success,
@@ -720,7 +741,7 @@ export default class SettingsComponent {
         this.messageService.add({
           severity: 'error',
           summary: this.ls.t().error,
-          detail: this.ls.t().error
+          detail: isReauthenticationError(err) ? this.ls.t().reauthentication_failed : this.ls.t().error
         });
       }
     });
@@ -863,4 +884,10 @@ export default class SettingsComponent {
   }
 
 
+}
+
+/** The API's 400 when a change needs the current password or an authenticator code that was missing or wrong. */
+export function isReauthenticationError(err: unknown): boolean {
+  const errors = (err as { error?: { errors?: Record<string, unknown> } } | null)?.error?.errors;
+  return !!errors && 'ReauthenticationRequired' in errors;
 }

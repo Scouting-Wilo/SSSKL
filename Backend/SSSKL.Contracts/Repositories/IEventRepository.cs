@@ -26,4 +26,6 @@ public interface IEventRepository
     /// upcoming and running ones first (soonest first), then past ones (latest first). No related data loaded.
     /// </summary>
     Task<IList<Event>> Search(string term, int take, IList<string>? userRoles, bool isAdmin);
+    /// <summary>Ids of the role-restricted events a user with these roles may not see (none for admins).</summary>
+    Task<IList<Guid>> GetHiddenIds(IList<string>? userRoles, bool isAdmin);
 }
