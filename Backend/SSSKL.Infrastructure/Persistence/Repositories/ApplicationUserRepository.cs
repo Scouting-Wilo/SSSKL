@@ -50,6 +50,7 @@ public class ApplicationUserRepository(
             .Where(u => !u.EmailConfirmed && u.CreatedOn < createdBefore && u.Saldo == 0)
             .Where(u => !context.Order.Any(o => o.User.Id == u.Id || o.PlacedById == u.Id))
             .Where(u => !context.TopUp.Any(t => t.User.Id == u.Id))
+            .Where(u => !context.SaldoTransfer.Any(t => t.SenderId == u.Id || t.RecipientId == u.Id))
             .Where(u => !context.OrderCorrection.Any(c => c.UserId == u.Id || c.HandledById == u.Id))
             // Restricted foreign keys: deleting these users would fail anyway.
             .Where(u => !context.Quote.Any(q => q.CreatedById == u.Id))

@@ -30,12 +30,15 @@ public enum NativePage
     /// <summary>A date poll: answer it, and (creator, admin) close it and plan the event. Its form stays in the SPA.</summary>
     EventPollDetail,
     /// <summary>"Ontdek SSSKL": what the app can do, with the onboarding checklist.</summary>
-    Discover
+    Discover,
+    /// <summary>"Saldo overmaken": send saldo to another member (<c>?to=</c> picks them), and what you sent and received.</summary>
+    SaldoTransfer
 }
 
 /// <summary>An SPA route the app shows as a native page.</summary>
 /// <param name="Id">The route's id segment (a user or achievement id), for pages that show one item.</param>
-/// <param name="UserId">The <c>?userId=</c> of stats and achievements: another user's (null: your own).</param>
+/// <param name="UserId">The <c>?userId=</c> of stats and achievements: another user's (null: your own); for
+/// <see cref="NativePage.SaldoTransfer"/> the <c>?to=</c> recipient.</param>
 /// <param name="PollId">The <c>?pollId=</c> of a new event: the closed date poll it is planned from.</param>
 public sealed record NativeRoute(NativePage Page, string? Id = null, string? UserId = null, string? PollId = null);
 
@@ -64,6 +67,7 @@ public static class NativeRoutes
             ["settings"] when QueryValue(query, "tab") is null => new NativeRoute(NativePage.Settings),
             ["orders", "personal"] or ["personal"] => new NativeRoute(NativePage.Orders),
             ["orders", "saldo"] => new NativeRoute(NativePage.TopUps),
+            ["orders", "transfer"] => new NativeRoute(NativePage.SaldoTransfer, UserId: QueryValue(query, "to")),
             ["users"] => new NativeRoute(NativePage.SaldoList),
             // Not an SPA route (the SPA shows profiles in a drawer); the app's own link to a member's profile.
             ["users", var id] => new NativeRoute(NativePage.UserProfile, id),
@@ -87,6 +91,9 @@ public static class NativeRoutes
             _ => null
         };
     }
+
+    /// <summary>The SPA route of "Saldo overmaken" (see <see cref="NativePage.SaldoTransfer"/>).</summary>
+    public const string SaldoTransferPath = "orders/transfer";
 
     /// <summary>The SPA route of "Ontdek SSSKL" (see <see cref="NativePage.Discover"/>).</summary>
     public const string DiscoverPath = "discover";

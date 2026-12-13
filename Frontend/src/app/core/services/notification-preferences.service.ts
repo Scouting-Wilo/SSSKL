@@ -6,6 +6,7 @@ import { Observable } from 'rxjs';
 export type NotificationType =
   | 'Orders'
   | 'LowBalance'
+  | 'SaldoTransfers'
   | 'EventReminders'
   | 'EventPolls'
   | 'Reactions'

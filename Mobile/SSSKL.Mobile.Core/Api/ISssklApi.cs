@@ -82,6 +82,18 @@ public interface ISssklApi
 
     Task<Page<TopUpItem>> GetPersonalTopUpsAsync(int skip, int take, CancellationToken cancellationToken = default);
 
+    /// <summary>The saldo transfers you sent or received, newest first.</summary>
+    Task<Page<SaldoTransferItem>> GetSaldoTransfersAsync(int skip, int take, CancellationToken cancellationToken = default);
+
+    /// <summary>The members you can send saldo to, by name.</summary>
+    Task<IReadOnlyList<SaldoTransferRecipient>> GetSaldoTransferRecipientsAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Sends saldo; 409 (<see cref="ApiException"/>) when your saldo isn't enough.
+    /// <paramref name="idempotencyKey"/> is sent as Idempotency-Key: the same key again returns the first transfer.
+    /// </summary>
+    Task<SaldoTransferItem> SendSaldoAsync(SaldoTransferCreate transfer, string idempotencyKey, CancellationToken cancellationToken = default);
+
     /// <summary>All members with their saldo (the saldo list).</summary>
     Task<Page<UserSummary>> GetUsersAsync(int skip, int take, CancellationToken cancellationToken = default);
 

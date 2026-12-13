@@ -143,6 +143,13 @@ export const routes: Routes = [
             loadComponent: () => import('./features/top-ups/personal-top-ups.component'),
             canActivate: [nativePageGuard],
             title: 'Mijn Saldo - SSSKL'
+          },
+          {
+            path: 'transfer',
+            loadComponent: () => import('./features/saldo-transfer/saldo-transfer.component'),
+            canActivate: [roleGuard, nativePageGuard],
+            data: { roles: ['Admin', 'User', 'Reviewer'] },
+            title: 'Saldo overmaken - SSSKL'
           }
         ]
       },
