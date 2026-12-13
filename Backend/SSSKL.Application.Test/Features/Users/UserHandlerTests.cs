@@ -972,21 +972,22 @@ public class UserHandlerTests
     }
 
     [TestMethod]
-    public async Task DeleteUser_AlertsAdminsAfterDeleting()
+    public async Task DeleteUser_AlertsAdminsAfterArchiving()
     {
         var user = CreateApplicationUser("user1", "user1");
-        var deleted = false;
+        var archived = false;
         var fake = (FakeUserManager)_fakeUserManager;
         fake.FindByIdFunc = _ => Task.FromResult<ApplicationUser?>(user);
-        fake.DeleteFunc = _ =>
-        {
-            deleted = true;
-            return Task.FromResult(IdentityResult.Success);
-        };
+        _mockUserRepository.Archive("user1", Arg.Any<string>(), Arg.Any<DateTime>())
+            .Returns(_ =>
+            {
+                archived = true;
+                return Task.CompletedTask;
+            });
         _adminAlerts.MemberDeletedAsync("user1", "user1", Arg.Any<CancellationToken>())
             .Returns(_ =>
             {
-                deleted.Should().BeTrue("the deleted member must not be among the alerted admins");
+                archived.Should().BeTrue("the archived member has no roles left, so it isn't among the alerted admins");
                 return Task.CompletedTask;
             });
 
@@ -996,12 +997,13 @@ public class UserHandlerTests
     }
 
     [TestMethod]
-    public async Task DeleteUser_WhenDeleteFails_DoesNotAlert()
+    public async Task DeleteUser_WhenArchiveFails_DoesNotAlert()
     {
         var user = CreateApplicationUser("user1");
         var fake = (FakeUserManager)_fakeUserManager;
         fake.FindByIdFunc = _ => Task.FromResult<ApplicationUser?>(user);
-        fake.DeleteFunc = _ => Task.FromResult(IdentityResult.Failed(new IdentityError { Description = "nope" }));
+        _mockUserRepository.Archive("user1", Arg.Any<string>(), Arg.Any<DateTime>())
+            .Returns<Task>(_ => throw new InvalidOperationException("nope"));
 
         Func<Task> act = () => DeleteUser("user1");
 
