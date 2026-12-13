@@ -67,6 +67,25 @@ public class SettingsAndLookupRepositoryTests : RepositoryTest
     }
 
     [TestMethod]
+    public async Task RoleRepository_GetRoleNamesByUserIds_GroupsRolesPerUser()
+    {
+        var leiding = new IdentityRole("Leiding") { NormalizedName = "LEIDING" };
+        var bar = new IdentityRole("Bar") { NormalizedName = "BAR" };
+        _context.Roles.AddRange(leiding, bar);
+        _context.UserRoles.AddRange(
+            new IdentityUserRole<string> { UserId = TestUser.Id, RoleId = leiding.Id },
+            new IdentityUserRole<string> { UserId = TestUser.Id, RoleId = bar.Id });
+        await _context.SaveChangesAsync(TestContext.CancellationToken);
+        var sut = new RoleRepository(_context);
+
+        var roles = await sut.GetRoleNamesByUserIds([TestUser.Id, "nobody"]);
+
+        roles.Should().ContainSingle();
+        roles[TestUser.Id].Should().Equal("Bar", "Leiding");
+        (await sut.GetRoleNamesByUserIds([])).Should().BeEmpty();
+    }
+
+    [TestMethod]
     public async Task PushSubscriptionRepository_UpsertRefreshesKeysAndDeleteRemoves()
     {
         var sut = new PushSubscriptionRepository(_context);
