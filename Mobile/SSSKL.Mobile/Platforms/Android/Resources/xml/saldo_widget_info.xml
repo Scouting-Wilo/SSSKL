@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The home-screen widget (Platforms/Android/SaldoWidgetProvider.cs): 3x2 cells, resizable. The app redraws it
+     whenever it writes a new snapshot; the hourly update only drops an event that has ended meanwhile (the minimum
+     Android allows is 30 minutes). -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="180dp"
+    android:minHeight="110dp"
+    android:minResizeWidth="150dp"
+    android:minResizeHeight="110dp"
+    android:targetCellWidth="3"
+    android:targetCellHeight="2"
+    android:resizeMode="horizontal|vertical"
+    android:widgetCategory="home_screen"
+    android:updatePeriodMillis="3600000"
+    android:initialLayout="@layout/widget_saldo"
+    android:previewLayout="@layout/widget_saldo_preview"
+    android:description="@string/widget_saldo_description" />

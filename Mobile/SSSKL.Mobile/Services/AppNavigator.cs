@@ -5,8 +5,10 @@ using SSSKL.Mobile.Core.Navigation;
 using SSSKL.Mobile.Core.Popups;
 using SSSKL.Mobile.Core.Push;
 using SSSKL.Mobile.Core.Services;
+using SSSKL.Mobile.Core.Widgets;
 using SSSKL.Mobile.Domain.Auth;
 using SSSKL.Mobile.Presentation.Localization;
+using SSSKL.Mobile.Presentation.Navigation;
 using SSSKL.Mobile.Presentation.Services;
 using SSSKL.Mobile.Views;
 
@@ -28,6 +30,9 @@ public sealed class AppNavigator(
     PushRegistration push,
     PushEvents pushEvents,
     AppLinks appLinks,
+    LaunchActions launchActions,
+    IQuickActionPlatform quickActions,
+    HomeWidgetUpdater homeWidget,
     IUserDialogs dialogs,
     ILogger<AppNavigator> logger) : IAppNavigator
 {
@@ -40,6 +45,8 @@ public sealed class AppNavigator(
     /// <summary>The current tab shell; released when it is replaced (sign-out, new sign-in).</summary>
     private AppShell? _shell;
     private bool _started;
+    /// <summary>The welcome page (signed out) is the root: quick actions and widget taps just open the app.</summary>
+    private volatile bool _showingLogin;
     private bool _signingIn;
     /// <summary>"Ontdek SSSKL" opened by itself already (once per app run; the API keeps it seen after that).</summary>
     private bool _featureTourOpened;
@@ -139,13 +146,30 @@ public sealed class AppNavigator(
         }
     }
 
-    private async Task OpenPendingLinkAsync()
+    /// <summary>
+    /// A quick action on the app icon or a tap on the home-screen widget (Services/LaunchActionReceiver): opens the
+    /// page now when the tabs show, or once start-up finds the app signed in. Signed out, the app just opens.
+    /// </summary>
+    public void OpenLaunchAction(string path)
     {
-        if (_shell is null || Shell.Current != _shell || appLinks.TakePending() is not { } path)
+        if (_showingLogin)
         {
             return;
         }
-        logger.LogInformation("Opening app link {Path}", path);
+        if (launchActions.Offer(path))
+        {
+            MainThread.BeginInvokeOnMainThread(() => _ = OpenPendingLinkAsync());
+        }
+    }
+
+    /// <summary>Opens a waiting quick action / widget tap, or else a waiting app link, once the tabs show.</summary>
+    private async Task OpenPendingLinkAsync()
+    {
+        if (_shell is null || Shell.Current != _shell || (launchActions.TakePending() ?? appLinks.TakePending()) is not { } path)
+        {
+            return;
+        }
+        logger.LogInformation("Opening {Path} from a link, quick action or widget", path);
         await OpenAsync(path);
     }
 
@@ -314,8 +338,23 @@ public sealed class AppNavigator(
         ShowLogin();
     }
 
-    /// <summary>Signed out: the welcome page, which opens the SPA login as a sheet.</summary>
-    private void ShowLogin() => SetRoot(services.GetRequiredService<WelcomePage>());
+    /// <summary>
+    /// Signed out: the welcome page, which opens the SPA login as a sheet. No quick actions, and the home-screen
+    /// widget asks to sign in.
+    /// </summary>
+    private void ShowLogin()
+    {
+        _showingLogin = true;
+        launchActions.Discard();
+        homeWidget.Clear();
+        SetQuickActions([]);
+        SetRoot(services.GetRequiredService<WelcomePage>());
+    }
+
+    /// <summary>Sets the app icon's quick actions (main thread inside the platform code; never throws).</summary>
+    private void SetQuickActions(IReadOnlyList<QuickAction> actions) =>
+        quickActions.SetAsync(actions).ContinueWith(t => logger.LogWarning(t.Exception, "Setting the quick actions failed"),
+            CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
 
     /// <summary>Frees the web page of the previous shell, so no SPA state of a previous user survives.</summary>
     private void DetachWebPage()
@@ -333,9 +372,11 @@ public sealed class AppNavigator(
         // A new shell gets a new web page on first use.
         DetachWebPage();
         ReleaseShell();
+        _showingLogin = false;
         _shell = services.GetRequiredService<AppShell>();
         SetRoot(_shell);
-        // After SetRoot (queued on the main thread), so the link is pushed on the new shell.
+        SetQuickActions(QuickActionMenu.Items);
+        // After SetRoot (queued on the main thread), so the link (or quick action) is pushed on the new shell.
         MainThread.BeginInvokeOnMainThread(() => _ = OpenPendingLinkAsync());
         _ = RunStartupChecksAsync();
     }
