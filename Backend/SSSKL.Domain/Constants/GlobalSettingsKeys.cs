@@ -72,11 +72,14 @@ public static class GlobalSettingsKeys
     /// </summary>
     public const string FeatureTourResetOn = "FeatureTourResetOn";
 
+    /// <summary>Google Maps JavaScript API key of the site (referrer-restricted). Admins only.</summary>
+    public const string GoogleMapsApiKey = "GoogleMapsApiKey";
+
     /// <summary>
     /// Keys that are sensitive: they can be stored and used internally, but
-    /// can only be retrieved by admins.
+    /// can only be retrieved by admins. Compared case-insensitively, like the settings store looks keys up.
     /// </summary>
-    public static readonly IReadOnlyList<string> SensitiveKeys = new List<string>
+    public static readonly IReadOnlySet<string> SensitiveKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
         EmailSmtpServer,
         EmailSmtpPort,
@@ -85,16 +88,29 @@ public static class GlobalSettingsKeys
         EmailSmtpUsername,
         EmailSmtpPassword,
         TurnstileSecretKey,
-        "GoogleMapsApiKey" // Existing sensitive key found in controller
+        GoogleMapsApiKey
     };
 
     /// <summary>
     /// Keys that are write-only: they can be stored and used internally, but
-    /// must NEVER be returned via the API — not even to admins.
+    /// must NEVER be returned via the API, not even to admins. Compared case-insensitively.
     /// </summary>
-    public static readonly IReadOnlyList<string> WriteOnlyKeys = new List<string>
+    public static readonly IReadOnlySet<string> WriteOnlyKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
         EmailSmtpPassword,
         TurnstileSecretKey
     };
+
+    private static readonly IReadOnlyDictionary<string, string> KnownKeys = typeof(GlobalSettingsKeys)
+        .GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
+        .Where(f => f.IsLiteral && f.FieldType == typeof(string))
+        .Select(f => (string)f.GetRawConstantValue()!)
+        .ToDictionary(k => k, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The key as the code spells it when it is a known key in any casing (<c>emailsmtppassword</c> gives
+    /// <see cref="EmailSmtpPassword"/>), otherwise the key unchanged. Settings are looked up case-insensitively,
+    /// so writes use this to keep one row per key.
+    /// </summary>
+    public static string Normalize(string key) => KnownKeys.TryGetValue(key, out var known) ? known : key;
 }
