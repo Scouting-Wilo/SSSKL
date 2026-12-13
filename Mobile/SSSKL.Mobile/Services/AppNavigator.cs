@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using SSSKL.Mobile.Core.Api;
 using SSSKL.Mobile.Core.Auth;
 using SSSKL.Mobile.Core.Navigation;
+using SSSKL.Mobile.Core.Orders;
 using SSSKL.Mobile.Core.Popups;
 using SSSKL.Mobile.Core.Push;
 using SSSKL.Mobile.Core.Services;
@@ -28,6 +29,8 @@ public sealed class AppNavigator(
     PushRegistration push,
     PushEvents pushEvents,
     AppLinks appLinks,
+    OrderQueue orderQueue,
+    IOfflineOrderStore offlineStore,
     IUserDialogs dialogs,
     ILogger<AppNavigator> logger) : IAppNavigator
 {
@@ -303,6 +306,16 @@ public sealed class AppNavigator(
         await push.UnregisterAsync();
         await session.SignOutAsync();
         currentUser.Clear();
+        // The user's queued orders stay on the device for their next sign-in; Kassa's data (everyone's names) goes.
+        orderQueue.Unload();
+        try
+        {
+            await offlineStore.ClearSnapshotAsync();
+        }
+        catch (IOException ex)
+        {
+            logger.LogWarning(ex, "Removing the POS snapshot failed");
+        }
         notifications.Clear();
         webSession.Update(null);
         await webDataCleaner.ClearAsync();
@@ -366,6 +379,11 @@ public sealed class AppNavigator(
         catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
         {
             logger.LogWarning(ex, "Loading the current user failed");
+        }
+        if (currentUser.User is { } user)
+        {
+            // Sends the orders that waited (e.g. from before the app was closed). Logs its own failures.
+            _ = orderQueue.UseUserAsync(user.Id);
         }
         // Logs its own failures.
         await notifications.RefreshAsync();

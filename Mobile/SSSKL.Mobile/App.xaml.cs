@@ -1,5 +1,6 @@
 using System.Globalization;
 using SSSKL.Mobile.Core.Auth;
+using SSSKL.Mobile.Core.Orders;
 using SSSKL.Mobile.Core.Popups;
 using SSSKL.Mobile.Core.Services;
 using SSSKL.Mobile.Presentation.Services;
@@ -13,8 +14,10 @@ public partial class App : Application
     private readonly AuthSession _session;
     private readonly AchievementPopupCoordinator _achievements;
     private readonly NotificationInbox _notifications;
+    private readonly OrderQueue _orderQueue;
 
-    public App(AppNavigator navigator, AuthSession session, AchievementPopupCoordinator achievements, NotificationInbox notifications, ThemePreference theme)
+    public App(AppNavigator navigator, AuthSession session, AchievementPopupCoordinator achievements, NotificationInbox notifications, ThemePreference theme,
+        OrderQueue orderQueue)
     {
         // Dutch UI: prices as "€ 1,50" in bindings with StringFormat.
         var dutch = CultureInfo.GetCultureInfo("nl-NL");
@@ -28,6 +31,7 @@ public partial class App : Application
         _session = session;
         _achievements = achievements;
         _notifications = notifications;
+        _orderQueue = orderQueue;
     }
 
     protected override Window CreateWindow(IActivationState? activationState)
@@ -40,7 +44,8 @@ public partial class App : Application
             if (await _session.IsSignedInAsync())
             {
                 // Notifications may have arrived (as push messages) while the app was in the background.
-                await Task.WhenAll(_achievements.CheckOnResumeAsync(), _notifications.RefreshAsync());
+                // Kassa's queued orders go as soon as the app is back (also when the connection returned meanwhile).
+                await Task.WhenAll(_achievements.CheckOnResumeAsync(), _notifications.RefreshAsync(), _orderQueue.SendPendingAsync());
             }
         };
         return window;

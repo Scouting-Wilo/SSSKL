@@ -5,10 +5,12 @@ using Microsoft.Maui.LifecycleEvents;
 using SSSKL.Mobile.Controls;
 using SSSKL.Mobile.Core.Auth;
 using SSSKL.Mobile.Core.Configuration;
+using SSSKL.Mobile.Core.Orders;
 using SSSKL.Mobile.Core.Push;
 using SSSKL.Mobile.Core.Services;
 using SSSKL.Mobile.Core;
 using SSSKL.Mobile.Infrastructure;
+using SSSKL.Mobile.Infrastructure.Offline;
 using SSSKL.Mobile.Presentation;
 using SSSKL.Mobile.Services;
 using SSSKL.Mobile.Views;
@@ -118,6 +120,9 @@ public static class MauiProgram
         services.AddSingleton<IExternalLauncher, ExternalLauncher>();
         services.AddSingleton<IMapsApp, MapsApp>();
         services.AddSingleton<IWebDataCleaner, WebDataCleaner>();
+        services.AddSingleton<INetworkStatus, NetworkStatus>();
+        // Kassa's offline queue and last loaded data (Core's OrderQueue), in the app's own data folder.
+        services.AddSingleton<IOfflineOrderStore>(_ => new FileOfflineOrderStore(Path.Combine(FileSystem.AppDataDirectory, "offline")));
         services.AddSingleton<AppNavigator>();
         services.AddSingleton<IAppNavigator>(sp => sp.GetRequiredService<AppNavigator>());
         services.AddSingleton<WebSession>();
