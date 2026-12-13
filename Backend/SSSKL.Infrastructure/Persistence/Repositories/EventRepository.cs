@@ -49,6 +49,32 @@ public class EventRepository(IDbContextFactory<ApplicationDbContext> dbContextFa
             .ToListAsync();
     }
 
+    public async Task<IList<Event>> Search(string term, int take, IList<string>? userRoles, bool isAdmin)
+    {
+        var lower = term.ToLowerInvariant();
+        await using var context = await dbContextFactory.CreateDbContextAsync();
+
+        var query = context.Event
+            .AsNoTracking()
+            .Where(e => e.Title.ToLower().Contains(lower)
+                        || (e.LocationName != null && e.LocationName.ToLower().Contains(lower)));
+
+        if (!isAdmin)
+        {
+            query = query.Where(e => !e.RequiredRoles.Any() ||
+                                     (userRoles != null && e.RequiredRoles.Any(r => userRoles.Contains(r.Name!))));
+        }
+
+        var now = DateTime.UtcNow;
+        return await query
+            .OrderBy(e => e.EndDateTime < now ? 1 : 0) // upcoming and running first
+            .ThenBy(e => e.EndDateTime < now ? DateTime.MinValue : e.StartDateTime) // those: soonest first
+            .ThenByDescending(e => e.StartDateTime) // past: latest first
+            .ThenBy(e => e.Id)
+            .Take(take)
+            .ToListAsync();
+    }
+
     public async Task<IList<Event>> GetForCalendar(DateTime endsAfter, IList<string>? userRoles, bool isAdmin)
     {
         await using var context = await dbContextFactory.CreateDbContextAsync();

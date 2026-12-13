@@ -13,4 +13,9 @@ public interface IProductRepository
     Task Create(Product obj);
     Task Update(Product obj);
     Task Delete(Guid id);
+    /// <summary>
+    /// Products whose name contains <paramref name="term"/> (case-insensitive), by name;
+    /// with <paramref name="availableOnly"/> only those the POS offers (untracked or in stock).
+    /// </summary>
+    Task<IList<Product>> Search(string term, int take, bool availableOnly);
 }

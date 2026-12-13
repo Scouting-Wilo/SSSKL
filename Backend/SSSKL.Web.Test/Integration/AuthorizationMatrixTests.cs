@@ -43,6 +43,7 @@ public class AuthorizationMatrixTests : IntegrationTestBase
         yield return ["GET", "/api/v1/applicationuser/me", Anonymous, HttpStatusCode.Unauthorized];
         yield return ["GET", "/api/v1/topup/personal", Anonymous, HttpStatusCode.Unauthorized];
         yield return ["POST", "/api/v1/quote", Anonymous, HttpStatusCode.Unauthorized];
+        yield return ["GET", "/api/v1/search?q=test", Anonymous, HttpStatusCode.Unauthorized];
         // Admin-only endpoints reject regular users.
         yield return ["GET", "/api/v1/order", Roles.User, HttpStatusCode.Forbidden];
         yield return ["POST", "/api/v1/order/export/csv", Roles.User, HttpStatusCode.Forbidden];
@@ -63,11 +64,13 @@ public class AuthorizationMatrixTests : IntegrationTestBase
         yield return ["POST", "/api/v1/events", Roles.Kiosk, HttpStatusCode.Forbidden];
         yield return ["POST", "/api/v1/product", Roles.Kiosk, HttpStatusCode.Forbidden];
         yield return ["POST", "/api/v1/topup", Roles.Kiosk, HttpStatusCode.Forbidden];
+        yield return ["GET", "/api/v1/search?q=test", Roles.Kiosk, HttpStatusCode.Forbidden];
         // Guests (unconfirmed members) can't order, see roles or create events.
         yield return ["POST", "/api/v1/order", Roles.Guest, HttpStatusCode.Forbidden];
         yield return ["GET", "/api/v1/roles", Roles.Guest, HttpStatusCode.Forbidden];
         yield return ["POST", "/api/v1/events", Roles.Guest, HttpStatusCode.Forbidden];
         yield return ["POST", $"/api/v1/events/{id}/rsvp", Roles.Guest, HttpStatusCode.Forbidden];
+        yield return ["GET", "/api/v1/search?q=test", Roles.Guest, HttpStatusCode.Forbidden];
     }
 
     public static string RowName(System.Reflection.MethodInfo _, object?[]? data) =>

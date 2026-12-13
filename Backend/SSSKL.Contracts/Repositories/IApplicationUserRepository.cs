@@ -28,4 +28,9 @@ public interface IApplicationUserRepository
     public Task<ApplicationUser?> FindByCalendarFeedToken(string token);
     /// <summary>Stores a new calendar feed token for the user; the old feed URL stops working.</summary>
     public Task SetCalendarFeedToken(string userId, string token);
+    /// <summary>
+    /// Active members (the users overview's people) whose name, surname or user name contains
+    /// <paramref name="term"/>, case-insensitive, by name.
+    /// </summary>
+    public Task<IList<ApplicationUser>> Search(string term, int take);
 }

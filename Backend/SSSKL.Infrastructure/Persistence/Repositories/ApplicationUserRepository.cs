@@ -179,6 +179,22 @@ public class ApplicationUserRepository(
             .ExecuteUpdateAsync(s => s.SetProperty(u => u.LowBalanceNotifiedOn, notifiedOn));
     }
 
+    public async Task<IList<ApplicationUser>> Search(string term, int take)
+    {
+        var lower = term.ToLowerInvariant();
+        await using var context = await dbContextFactory.CreateDbContextAsync();
+        return await GetConsumerUsersQuery(context)
+            .AsNoTracking()
+            .Where(u => u.Name.ToLower().Contains(lower)
+                        || u.Surname.ToLower().Contains(lower)
+                        || (u.UserName != null && u.UserName.ToLower().Contains(lower)))
+            .OrderBy(u => u.Name)
+            .ThenBy(u => u.Surname)
+            .ThenBy(u => u.Id)
+            .Take(take)
+            .ToListAsync();
+    }
+
     private static IQueryable<ApplicationUser> GetConsumerUsersQuery(ApplicationDbContext context)
     {
         return context.Users

@@ -14,6 +14,8 @@ public interface IQuoteRepository
     Task AddVote(QuoteVote vote);
     Task DeleteVote(QuoteVote vote);
     Task<IList<string>> GetAuthorUserIds(Guid quoteId);
+    /// <summary>Quotes visible to the user whose text contains <paramref name="term"/> (case-insensitive), newest first. No related data loaded.</summary>
+    Task<IList<Quote>> Search(string term, int take, IList<string>? userRoles, bool isAdmin);
 }
 
 public record QuoteVoteSummary(int Count, bool HasVoted);
