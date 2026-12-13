@@ -5,11 +5,14 @@ using NSubstitute.ExceptionExtensions;
 using NSubstitute;
 using SSSKL.Mobile.Core.Api;
 using SSSKL.Mobile.Core.Configuration;
+using SSSKL.Mobile.Core.Orders;
 using SSSKL.Mobile.Core.Popups;
 using SSSKL.Mobile.Core.Services;
 using SSSKL.Mobile.Domain.Models;
+using SSSKL.Mobile.Domain.Orders;
 using SSSKL.Mobile.Presentation.Localization;
 using SSSKL.Mobile.Presentation.ViewModels;
+using SSSKL.Mobile.Test.Util;
 
 namespace SSSKL.Mobile.Test.Presentation.ViewModels;
 
@@ -29,6 +32,11 @@ public class PosViewModelTests
     private readonly IHaptics _haptics = Substitute.For<IHaptics>();
     private readonly IAppNavigator _navigator = Substitute.For<IAppNavigator>();
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 6, 1, 12, 0, 0, TimeSpan.Zero));
+    private readonly InMemoryOfflineOrderStore _store = new();
+    private readonly FakeNetworkStatus _network = new();
+    private OrderQueue? _queue;
+
+    private OrderQueue Queue => _queue ??= new OrderQueue(_api, _store, _network, new CurrentUserService(_api), _time, NullLogger<OrderQueue>.Instance);
 
     private Task<PosViewModel> CreateLoadedSutAsync(params string[] roles) =>
         CreateLoadedSutAsync(new CurrentUser { Id = MeId, FullName = "Ik Zelf", Saldo = -2.50m, Roles = roles.Length == 0 ? [RoleNames.User] : roles });
@@ -50,7 +58,7 @@ public class PosViewModelTests
             _dialogs,
             _haptics,
             new AppEndpoints(new Uri("https://api.test"), new Uri("https://web.test")),
-            _time, _navigator, NullLogger<PosViewModel>.Instance);
+            _time, _navigator, Queue, _store, _network, NullLogger<PosViewModel>.Instance);
         await sut.LoadAsync();
         return sut;
     }
@@ -273,23 +281,217 @@ public class PosViewModelTests
         .ToArray();
 
     [TestMethod]
-    public async Task SubmitAsync_RetryAfterALostAnswer_SendsTheSameKey()
+    public async Task SubmitAsync_NoAnswer_QueuesTheOrderAndTheQueueSendsTheSameKey()
     {
-        // Arrange: the first answer never arrives, the retry goes through.
+        // Arrange: the answer never arrives; the queue's attempt goes through.
         var sut = await CreateLoadedSutAsync();
         sut.ToggleProductCommand.Execute(sut.Products[0]);
+        sut.ToggleUserCommand.Execute(sut.VisibleUsers.Single(u => !u.IsSelf));
         _api.SubmitOrderAsync(default!, default, default).ReturnsForAnyArgs(
             _ => Task.FromException<OrderPlaced?>(new HttpRequestException("offline")),
             _ => Task.FromResult<OrderPlaced?>(null));
 
         // Act
         await sut.SubmitCommand.ExecuteAsync(null);
-        await sut.SubmitCommand.ExecuteAsync(null);
 
-        // Assert
+        // Assert: queued, the form is free for the next person, and the confirmation says so.
+        var queued = Queue.Items.Should().ContainSingle().Subject;
+        queued.Key.Should().Be(SentKeys().Single());
+        queued.Description.Should().Be("Bier");
+        queued.People.Should().BeEquivalentTo(["Ik Zelf", "Ander Persoon"]);
+        queued.Total.Should().Be(2.00m);
+        sut.Products[0].IsSelected.Should().BeFalse();
+        sut.SelectedUserCount.Should().Be(1);
+        sut.ShowOrderPlaced.Should().BeTrue();
+        sut.OrderPlacedTitle.Should().Be(Texts.OrderQueued);
+        sut.IsOrderQueued.Should().BeTrue();
+        sut.CanUndo.Should().BeFalse();
+        sut.HasQueue.Should().BeTrue();
+        sut.QueueText.Should().Be("1 bestelling wacht op verbinding");
+        await _dialogs.DidNotReceive().AlertAsync(Arg.Any<string>(), Arg.Any<string>());
+
+        // The queue sends it again with the same key.
+        _time.Advance(OrderQueuePolicy.RetryDelays[0]);
         var keys = SentKeys();
         keys.Should().HaveCount(2);
         keys[1].Should().Be(keys[0]);
+        Queue.Items.Should().BeEmpty();
+    }
+
+    [TestMethod]
+    public async Task SubmitAsync_Offline_QueuesWithoutTrying()
+    {
+        // Arrange
+        var sut = await CreateLoadedSutAsync();
+        sut.ToggleProductCommand.Execute(sut.Products[0]);
+        _network.IsOnline = false;
+
+        // Act
+        await sut.SubmitCommand.ExecuteAsync(null);
+
+        // Assert
+        SentKeys().Should().BeEmpty();
+        Queue.Items.Should().ContainSingle();
+        _store.Queues[MeId].Should().ContainSingle("the queue is kept on the device");
+        sut.QueueText.Should().Be(Texts.QueueWaiting(1));
+    }
+
+    [TestMethod]
+    public async Task SubmitAsync_WhileOrdersWait_QueuesBehindThem()
+    {
+        // Arrange: one order already waits.
+        var sut = await CreateLoadedSutAsync();
+        _network.IsOnline = false;
+        sut.ToggleProductCommand.Execute(sut.Products[0]);
+        await sut.SubmitCommand.ExecuteAsync(null);
+        _api.SubmitOrderAsync(default!, default, default).ReturnsForAnyArgs(Task.FromException<OrderPlaced?>(new HttpRequestException("offline")));
+        _network.IsOnline = true; // a Wi-Fi without internet: the attempts fail
+        _time.Advance(TimeSpan.FromMinutes(10)); // the order still waits
+        Queue.Items.Should().ContainSingle();
+        _api.ClearReceivedCalls();
+
+        // Act: the next order, while online again.
+        _api.SubmitOrderAsync(default!, default, default).ReturnsForAnyArgs(Task.FromResult<OrderPlaced?>(null));
+        sut.ToggleProductCommand.Execute(sut.Products[1]);
+        await sut.SubmitCommand.ExecuteAsync(null);
+
+        // Assert: both sent by the queue, oldest first.
+        SentKeys().Should().HaveCount(2);
+        _store.Queues[MeId].Should().BeEmpty();
+    }
+
+    [TestMethod]
+    public async Task LoadAsync_SavesASnapshot_AndUsesItWhenOffline()
+    {
+        // Arrange: loaded once (kiosk), then the app starts again without a connection.
+        await CreateLoadedSutAsync(RoleNames.Kiosk);
+        _store.Snapshot.Should().NotBeNull();
+        _store.Snapshot!.User.Id.Should().Be(MeId);
+        _api.GetMeAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new HttpRequestException("offline"));
+        _api.GetOrderInitializeAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new HttpRequestException("offline"));
+        _time.Advance(TimeSpan.FromHours(1));
+        var sut = new PosViewModel(_api, new CurrentUserService(_api),
+            new AchievementPopupCoordinator(_api, _presenter, new FakeTimeProvider(), NullLogger<AchievementPopupCoordinator>.Instance),
+            _dialogs, _haptics, new AppEndpoints(new Uri("https://api.test"), new Uri("https://web.test")), _time, _navigator, Queue, _store, _network, NullLogger<PosViewModel>.Instance);
+
+        // Act
+        await sut.LoadAsync();
+
+        // Assert
+        sut.HasLoadError.Should().BeFalse();
+        sut.Products.Should().HaveCount(2);
+        sut.VisibleUsers.Should().HaveCount(2);
+        sut.IsKiosk.Should().BeTrue("the snapshot remembers who is signed in");
+        sut.IsOffline.Should().BeTrue();
+        sut.OfflineText.Should().StartWith("Offline: laatst bijgewerkt ");
+        Queue.UserId.Should().Be(MeId);
+
+        // Orders go into the queue.
+        _api.SubmitOrderAsync(default!, default, default).ReturnsForAnyArgs(Task.FromException<OrderPlaced?>(new HttpRequestException("offline")));
+        sut.ToggleProductCommand.Execute(sut.Products[0]);
+        sut.ToggleUserCommand.Execute(sut.VisibleUsers[0]);
+        await sut.SubmitCommand.ExecuteAsync(null);
+        Queue.Items.Should().ContainSingle();
+    }
+
+    [TestMethod]
+    public async Task LoadAsync_SnapshotOfAnotherUser_IsNotUsed()
+    {
+        // Arrange
+        _store.Snapshot = new PosSnapshot(new CurrentUser { Id = OtherId }, new OrderInitialize { Products = [Beer] }, _time.GetUtcNow());
+        _api.GetMeAsync(Arg.Any<CancellationToken>()).Returns(new CurrentUser { Id = MeId, FullName = "Ik Zelf", Roles = [RoleNames.User] });
+        _api.GetOrderInitializeAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new HttpRequestException("offline"));
+        var sut = new PosViewModel(_api, new CurrentUserService(_api),
+            new AchievementPopupCoordinator(_api, _presenter, new FakeTimeProvider(), NullLogger<AchievementPopupCoordinator>.Instance),
+            _dialogs, _haptics, new AppEndpoints(new Uri("https://api.test"), new Uri("https://web.test")), _time, _navigator, Queue, _store, _network, NullLogger<PosViewModel>.Instance);
+
+        // Act
+        await sut.LoadAsync();
+
+        // Assert
+        sut.HasLoadError.Should().BeTrue();
+        sut.Products.Should().BeEmpty();
+    }
+
+    [TestMethod]
+    public async Task Queue_RefusedOrder_ShowsAsFailedWithTheApiMessage()
+    {
+        // Arrange
+        var sut = await CreateLoadedSutAsync();
+        _network.IsOnline = false;
+        sut.ToggleProductCommand.Execute(sut.Products[0]);
+        await sut.SubmitCommand.ExecuteAsync(null);
+        _api.SubmitOrderAsync(default!, default, default).ReturnsForAnyArgs(
+            Task.FromException<OrderPlaced?>(new ApiException(System.Net.HttpStatusCode.Conflict, "Onvoldoende saldo")));
+
+        // Act
+        await sut.SendQueueNowCommand.ExecuteAsync(null);
+
+        // Assert
+        var item = sut.QueueItems.Should().ContainSingle().Subject;
+        item.IsFailed.Should().BeTrue();
+        item.CanRetry.Should().BeTrue();
+        item.Status.Should().Be("Mislukt: Onvoldoende saldo");
+        sut.QueueText.Should().Be("1 bestelling mislukt");
+        sut.QueueNeedsAttention.Should().BeTrue();
+    }
+
+    [TestMethod]
+    public async Task Queue_TooOldOrder_AsksBeforeSendingItAgain()
+    {
+        // Arrange
+        var sut = await CreateLoadedSutAsync();
+        _network.IsOnline = false;
+        sut.ToggleProductCommand.Execute(sut.Products[0]);
+        await sut.SubmitCommand.ExecuteAsync(null);
+        _time.Advance(TimeSpan.FromHours(37));
+        sut.OpenQueueCommand.Execute(null);
+        var item = sut.QueueItems.Single();
+        item.IsStale.Should().BeTrue();
+        item.Status.Should().Be(Texts.QueueStale);
+        _dialogs.ConfirmAsync(default!, default!, default!, default!).ReturnsForAnyArgs(false, true);
+
+        // Act: declined, then confirmed.
+        await sut.RetryQueuedCommand.ExecuteAsync(item);
+        SentKeys().Should().BeEmpty();
+        await sut.RetryQueuedCommand.ExecuteAsync(item);
+
+        // Assert
+        SentKeys().Should().ContainSingle().Which.Should().Be(item.Key);
+        sut.HasQueue.Should().BeFalse();
+        await _dialogs.Received(1).ToastAsync(Texts.QueueSent(1));
+    }
+
+    [TestMethod]
+    public async Task Queue_DeleteAsksFirst()
+    {
+        // Arrange
+        var sut = await CreateLoadedSutAsync();
+        _network.IsOnline = false;
+        sut.ToggleProductCommand.Execute(sut.Products[0]);
+        await sut.SubmitCommand.ExecuteAsync(null);
+        var item = sut.QueueItems.Single();
+        _dialogs.ConfirmAsync(default!, default!, default!, default!).ReturnsForAnyArgs(false, true);
+
+        // Act + Assert
+        await sut.DeleteQueuedCommand.ExecuteAsync(item);
+        sut.HasQueue.Should().BeTrue();
+        await sut.DeleteQueuedCommand.ExecuteAsync(item);
+        sut.HasQueue.Should().BeFalse();
+        _store.Queues[MeId].Should().BeEmpty();
+        SentKeys().Should().BeEmpty();
+    }
+
+    [TestMethod]
+    public async Task Queue_OpenQueue_AsksThePageForTheSheet()
+    {
+        var sut = await CreateLoadedSutAsync();
+        var raised = false;
+        sut.QueueRequested += (_, _) => raised = true;
+
+        sut.OpenQueueCommand.Execute(null);
+
+        raised.Should().BeTrue();
     }
 
     [TestMethod]
@@ -371,7 +573,7 @@ public class PosViewModelTests
         _api.GetOrderInitializeAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new HttpRequestException("offline"));
         var sut = new PosViewModel(_api, new CurrentUserService(_api),
             new AchievementPopupCoordinator(_api, _presenter, new FakeTimeProvider(), NullLogger<AchievementPopupCoordinator>.Instance),
-            _dialogs, _haptics, new AppEndpoints(new Uri("https://api.test"), new Uri("https://web.test")), _time, _navigator, NullLogger<PosViewModel>.Instance);
+            _dialogs, _haptics, new AppEndpoints(new Uri("https://api.test"), new Uri("https://web.test")), _time, _navigator, Queue, _store, _network, NullLogger<PosViewModel>.Instance);
 
         // Act
         await sut.LoadAsync();
@@ -418,7 +620,7 @@ public class PosViewModelTests
             _api.GetOrderInitializeAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new HttpRequestException("order offline"));
             var sut = new PosViewModel(_api, new CurrentUserService(_api),
                 new AchievementPopupCoordinator(_api, _presenter, new FakeTimeProvider(), NullLogger<AchievementPopupCoordinator>.Instance),
-                _dialogs, _haptics, new AppEndpoints(new Uri("https://api.test"), new Uri("https://web.test")), _time, _navigator, NullLogger<PosViewModel>.Instance);
+                _dialogs, _haptics, new AppEndpoints(new Uri("https://api.test"), new Uri("https://web.test")), _time, _navigator, Queue, _store, _network, NullLogger<PosViewModel>.Instance);
 
             // Act
             await sut.LoadAsync();
@@ -457,7 +659,7 @@ public class PosViewModelTests
         });
         var sut = new PosViewModel(_api, new CurrentUserService(_api),
             new AchievementPopupCoordinator(_api, _presenter, new FakeTimeProvider(), NullLogger<AchievementPopupCoordinator>.Instance),
-            _dialogs, _haptics, new AppEndpoints(new Uri("https://api.test"), new Uri("https://web.test")), _time, _navigator, NullLogger<PosViewModel>.Instance);
+            _dialogs, _haptics, new AppEndpoints(new Uri("https://api.test"), new Uri("https://web.test")), _time, _navigator, Queue, _store, _network, NullLogger<PosViewModel>.Instance);
 
         await sut.LoadAsync();
 
@@ -483,7 +685,7 @@ public class PosViewModelTests
         _api.GetOrderInitializeAsync(Arg.Any<CancellationToken>()).Returns(data);
         var sut = new PosViewModel(_api, new CurrentUserService(_api),
             new AchievementPopupCoordinator(_api, _presenter, new FakeTimeProvider(), NullLogger<AchievementPopupCoordinator>.Instance),
-            _dialogs, _haptics, new AppEndpoints(new Uri("https://api.test"), new Uri("https://web.test")), _time, _navigator, NullLogger<PosViewModel>.Instance);
+            _dialogs, _haptics, new AppEndpoints(new Uri("https://api.test"), new Uri("https://web.test")), _time, _navigator, Queue, _store, _network, NullLogger<PosViewModel>.Instance);
         await sut.LoadAsync();
         return sut;
     }

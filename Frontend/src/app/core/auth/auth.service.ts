@@ -1,8 +1,9 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { Injectable, Injector, computed, inject, signal } from '@angular/core';
+import { toObservable } from '@angular/core/rxjs-interop';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { BehaviorSubject, from, Observable, switchMap, throwError } from 'rxjs';
-import { tap } from 'rxjs/operators';
+import { BehaviorSubject, from, Observable, of, switchMap, throwError, timer } from 'rxjs';
+import { catchError, filter, map, retry, take, tap } from 'rxjs/operators';
 import { PasskeyDto } from '../models/passkey.model';
 import { fileToBase64 } from '../../shared/utils/file-to-base64';
 import { TurnstileService } from '../services/turnstile.service';
@@ -79,6 +80,17 @@ export interface TwoFactorResponse {
 
 // PasskeyDto moved to ../models/passkey.model
 
+const ACCESS_TOKEN_KEY = 'access_token';
+const REFRESH_TOKEN_KEY = 'refresh_token';
+
+/**
+ * The session lives in one of two places:
+ * - In a normal browser: the API's HttpOnly Identity cookie (`usesCookie`). No tokens in storage, so a script
+ *   injected into the page can't steal the session. The session is found with GET applicationuser/me.
+ * - In the mobile app's WebView (embedded mode): bearer tokens in localStorage/sessionStorage, exactly as
+ *   before. The app reads them there after its login sheet and injects them into every page it shows.
+ */
+
 @Injectable({
     providedIn: 'root'
 })
@@ -87,6 +99,7 @@ export class AuthService {
     private router = inject(Router);
     private turnstile = inject(TurnstileService);
     private embedded = inject(EmbeddedService);
+    private injector = inject(Injector);
 
     private readonly API_URL = `/api/v1/identity`;
     private readonly USER_API_URL = `/api/v1/ApplicationUser`;
@@ -96,9 +109,12 @@ export class AuthService {
     public isRefreshing = false;
     public refreshTokenSubject = new BehaviorSubject<string | null>(null);
 
+    /** True in a normal browser, where the session is the API's HttpOnly cookie instead of bearer tokens. */
+    readonly usesCookie = !this.embedded.isEmbedded;
+
     // Public computed signals for components to consume
     currentUser = computed(() => this.currentUserSignal());
-    isAuthenticated = computed(() => !!this.currentUserSignal() || !!this.getAccessToken());
+    isAuthenticated = computed(() => !!this.currentUserSignal() || (!this.usesCookie && !!this.getAccessToken()));
     isInitialized = computed(() => this.isInitializedSignal());
 
     constructor() {
@@ -109,6 +125,10 @@ export class AuthService {
     }
 
     private initAuth(): void {
+        if (this.usesCookie) {
+            this.initCookieSession();
+            return;
+        }
         const token = this.getAccessToken();
         if (token) {
             // If we have a token, fetch user info to populate the current user signal
@@ -124,7 +144,62 @@ export class AuthService {
         }
     }
 
-    login(credentials: { userName?: string, password?: string, twoFactorCode?: string, twoFactorRecoveryCode?: string }, rememberMe: boolean = false, turnstileToken: string | null = null): Observable<AccessTokenResponse> {
+    /**
+     * Cookie mode: swaps tokens left in storage by an earlier version (once, then deletes them, so nobody is
+     * signed out by the switch to cookies), then asks the API who is signed in (401: nobody).
+     */
+    private initCookieSession(): void {
+        const persistent = localStorage.getItem(REFRESH_TOKEN_KEY);
+        const refreshToken = persistent || sessionStorage.getItem(REFRESH_TOKEN_KEY);
+        const migrate$: Observable<unknown> = refreshToken
+            ? this.http.post(`${this.API_URL}/cookie`, { refreshToken }, { params: this.cookieParams(!!persistent) }).pipe(
+                tap(() => this.clearTokens()),
+                catchError((err: unknown) => {
+                    // A rejected token is useless; after a network error, try again on the next start.
+                    if (err instanceof HttpErrorResponse && (err.status === 400 || err.status === 401)) {
+                        this.clearTokens();
+                    }
+                    return of(null);
+                })
+            )
+            : of(null);
+
+        migrate$.pipe(
+            switchMap(() => this.fetchCurrentUser().pipe(
+                // A network blip or server error at start must not look like being signed out (a kiosk reloads
+                // too): retry a few times. A 401 just means nobody is signed in.
+                retry({
+                    count: 2,
+                    delay: (err: unknown, attempt: number) =>
+                        err instanceof HttpErrorResponse && err.status !== 401 && err.status !== 403
+                            ? timer(attempt * 1000)
+                            : throwError(() => err)
+                })
+            ))
+        ).subscribe({
+            next: () => this.isInitializedSignal.set(true),
+            error: (err: unknown) => {
+                if (!(err instanceof HttpErrorResponse && err.status === 401)) {
+                    console.error('Failed to fetch user:', err);
+                }
+                this.isInitializedSignal.set(true);
+            }
+        });
+    }
+
+    /** `useCookies` gives a persistent cookie (30 days, sliding), `useSessionCookies` one that ends with the browser. */
+    private cookieParams(persistent: boolean): Record<string, string> {
+        return persistent ? { useCookies: 'true' } : { useSessionCookies: 'true' };
+    }
+
+    login(credentials: { userName?: string, password?: string, twoFactorCode?: string, twoFactorRecoveryCode?: string }, rememberMe: boolean = false, turnstileToken: string | null = null): Observable<unknown> {
+        if (this.usesCookie) {
+            // The API sets the HttpOnly cookie; the user is loaded before this emits, so guards see the session.
+            return this.http.post(`${this.API_URL}/login`, credentials, {
+                headers: this.turnstile.headers(turnstileToken),
+                params: this.cookieParams(rememberMe)
+            }).pipe(switchMap(() => this.fetchCurrentUser()));
+        }
         return this.http.post<AccessTokenResponse>(`${this.API_URL}/login`, credentials, { headers: this.turnstile.headers(turnstileToken) }).pipe(
             tap(response => {
                 this.setTokens(response, rememberMe);
@@ -151,6 +226,12 @@ export class AuthService {
      * rejected): in the mobile app it also signs out the whole native app.
      */
     logout(): void {
+        if (this.usesCookie) {
+            // Clears the HttpOnly cookie, which only the API can do.
+            this.http.post(`${this.API_URL}/logout`, null, { params: { useCookies: 'true' } }).subscribe({
+                error: (err) => console.error('Logout failed:', err)
+            });
+        }
         this.clearTokens();
         this.currentUserSignal.set(null);
         // In the mobile app the session is native: signing out here signs out the app.
@@ -158,6 +239,7 @@ export class AuthService {
         void this.router.navigate(['/']);
     }
 
+    /** Bearer mode (the mobile app) only; in cookie mode the API renews the cookie itself (sliding expiration). */
     refreshTokens(): Observable<AccessTokenResponse> {
         const refreshToken = this.getRefreshToken();
         if (!refreshToken) {
@@ -253,7 +335,12 @@ export class AuthService {
         return this.http.get(`${this.API_URL}/PasskeyRequestOptions`, { params });
     }
 
-    loginWithPasskey(assertion: any): Observable<AccessTokenResponse> {
+    loginWithPasskey(assertion: any): Observable<unknown> {
+        if (this.usesCookie) {
+            return this.http.post(`${this.API_URL}/PasskeyAssertion`, assertion, { params: this.cookieParams(true) }).pipe(
+                switchMap(() => this.fetchCurrentUser())
+            );
+        }
         return this.http.post<AccessTokenResponse>(`${this.API_URL}/PasskeyAssertion`, assertion).pipe(
             tap(response => this.setTokens(response, true)),
             tap(() => this.fetchCurrentUser().subscribe())
@@ -280,24 +367,52 @@ export class AuthService {
         );
     }
 
+    /** The bearer token of the mobile app's session; always null in cookie mode. */
     getAccessToken(): string | null {
-        return localStorage.getItem('access_token') || sessionStorage.getItem('access_token');
+        if (this.usesCookie) {
+            return null;
+        }
+        return localStorage.getItem(ACCESS_TOKEN_KEY) || sessionStorage.getItem(ACCESS_TOKEN_KEY);
     }
 
     getRefreshToken(): string | null {
-        return localStorage.getItem('refresh_token') || sessionStorage.getItem('refresh_token');
+        if (this.usesCookie) {
+            return null;
+        }
+        return localStorage.getItem(REFRESH_TOKEN_KEY) || sessionStorage.getItem(REFRESH_TOKEN_KEY);
     }
 
+    /**
+     * Resolves once the session is known (after the start-up check), with whether someone is signed in.
+     * In bearer mode a stored token counts right away, as before.
+     */
+    whenSessionKnown(): Observable<boolean> {
+        if (!this.usesCookie) {
+            return of(!!this.getAccessToken());
+        }
+        return toObservable(this.isInitializedSignal, { injector: this.injector }).pipe(
+            filter(initialized => initialized),
+            take(1),
+            map(() => !!this.currentUserSignal())
+        );
+    }
+
+    /** Cookie mode: the API answered 401 while we thought someone was signed in (cookie expired or revoked). */
+    get hasCookieSession(): boolean {
+        return this.usesCookie && !!this.currentUserSignal();
+    }
+
+    // Embedded mode only: the mobile app reads these keys after its login sheet (WebSessionScript.ReadTokensScript).
     private setTokens(response: AccessTokenResponse, rememberMe: boolean): void {
         const storage = rememberMe ? localStorage : sessionStorage;
-        storage.setItem('access_token', response.accessToken);
-        storage.setItem('refresh_token', response.refreshToken);
+        storage.setItem(ACCESS_TOKEN_KEY, response.accessToken);
+        storage.setItem(REFRESH_TOKEN_KEY, response.refreshToken);
     }
 
     private clearTokens(): void {
-        localStorage.removeItem('access_token');
-        localStorage.removeItem('refresh_token');
-        sessionStorage.removeItem('access_token');
-        sessionStorage.removeItem('refresh_token');
+        localStorage.removeItem(ACCESS_TOKEN_KEY);
+        localStorage.removeItem(REFRESH_TOKEN_KEY);
+        sessionStorage.removeItem(ACCESS_TOKEN_KEY);
+        sessionStorage.removeItem(REFRESH_TOKEN_KEY);
     }
 }

@@ -107,3 +107,17 @@ public interface IPhotoPicker
     /// <summary>Returns null when the user cancels.</summary>
     Task<PickedPhoto?> PickAsync();
 }
+
+/// <summary>Whether the device has a network connection (MAUI Connectivity in the app).</summary>
+/// <remarks>Not named IConnectivity: MAUI has one, and the app uses both.</remarks>
+public interface INetworkStatus
+{
+    /// <summary>
+    /// False when the device has no network at all. True doesn't promise that the API can be reached (a Wi-Fi
+    /// without internet looks connected).
+    /// </summary>
+    bool IsOnline { get; }
+
+    /// <summary>The connection changed. May be raised on any thread.</summary>
+    event EventHandler? Changed;
+}

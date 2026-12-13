@@ -191,6 +191,35 @@ public static class IdentityApiEndpointRouteBuilderExtensions
             return TypedResults.SignIn(principal, authenticationScheme: IdentityConstants.BearerScheme);
         });
 
+        // POST /cookie: swaps a refresh token for the website's sign-in cookie. The SPA used to keep bearer tokens in
+        // localStorage; on its first start after the switch to cookies it calls this once, then deletes the tokens,
+        // so nobody is signed out by the deploy. Validated like /refresh (expiry and security stamp).
+        routeGroup.MapPost("/cookie", async Task<Results<Ok, ChallengeHttpResult>>
+            ([FromBody] SssklRefreshRequest refreshRequest, [FromQuery] bool? useSessionCookies, [FromServices] IServiceProvider sp) =>
+        {
+            if (string.IsNullOrEmpty(refreshRequest.RefreshToken))
+            {
+                return TypedResults.Challenge();
+            }
+
+            var signInManager = sp.GetRequiredService<SignInManager<ApplicationUser>>();
+            var refreshTokenProtector = bearerTokenOptions.Get(IdentityConstants.BearerScheme).RefreshTokenProtector;
+            var refreshTicket = refreshTokenProtector.Unprotect(refreshRequest.RefreshToken);
+
+            if (refreshTicket?.Properties?.ExpiresUtc is not { } expiresUtc ||
+                timeProvider.GetUtcNow() >= expiresUtc ||
+                await signInManager.ValidateSecurityStampAsync(refreshTicket.Principal) is not ApplicationUser user ||
+                !await signInManager.CanSignInAsync(user) ||
+                (signInManager.UserManager.SupportsUserLockout && await signInManager.UserManager.IsLockedOutAsync(user)))
+            {
+                return TypedResults.Challenge();
+            }
+
+            signInManager.AuthenticationScheme = IdentityConstants.ApplicationScheme;
+            await signInManager.SignInAsync(user, isPersistent: useSessionCookies != true);
+            return TypedResults.Ok();
+        });
+
         routeGroup.MapGet("/confirmEmail", async Task<Results<ContentHttpResult, UnauthorizedHttpResult>>
             ([FromQuery] string userId, [FromQuery] string code, [FromQuery] string? changedEmail, [FromServices] IServiceProvider sp) =>
         {
@@ -594,12 +623,17 @@ public static class IdentityApiEndpointRouteBuilderExtensions
          });
 
           routeGroup.MapPost("/PasskeyAssertion", async Task<Results<Ok<AccessTokenResponse>, EmptyHttpResult, ProblemHttpResult>>
-              ([FromBody] JsonElement assertion, [FromQuery] bool? useCookies, [FromQuery] bool? useSessionCookies, [FromServices] IServiceProvider sp) =>
+              ([FromBody] JsonElement assertion, [FromQuery] bool? useCookies, [FromQuery] bool? useSessionCookies, HttpContext context, [FromServices] IServiceProvider sp) =>
           {
               var assertionJson = assertion.GetRawText();
              var signInManager = sp.GetRequiredService<SignInManager<ApplicationUser>>();
              var useCookieScheme = (useCookies == true) || (useSessionCookies == true);
              signInManager.AuthenticationScheme = useCookieScheme ? IdentityConstants.ApplicationScheme : IdentityConstants.BearerScheme;
+             if (useCookies == true && useSessionCookies != true)
+             {
+                 // PasskeySignInAsync has no isPersistent; the cookie's OnSigningIn makes it persistent.
+                 context.Items[AuthenticationRegistrations.PersistentSignInItem] = true;
+             }
 
              var result = await signInManager.PasskeySignInAsync(assertionJson);
 
