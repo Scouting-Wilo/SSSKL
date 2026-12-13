@@ -2,6 +2,7 @@ using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
+using NSubstitute.ReturnsExtensions;
 using SSSKL.Application.Shared;
 using SSSKL.Contracts.Repositories;
 using SSSKL.Contracts.Services;
@@ -169,8 +170,8 @@ public class AdminAlertsTests
     [TestMethod]
     public async Task WithoutASignedInActor_NamesTheActorUnknown()
     {
-        _actor.UserId.Returns((string?)null);
-        _actor.UserName.Returns((string?)null);
+        _actor.UserId.ReturnsNull();
+        _actor.UserName.ReturnsNull();
 
         await _sut.AdminRoleGrantedAsync("u1", "dave");
 
