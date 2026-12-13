@@ -261,6 +261,12 @@ public static class Texts
     public static string OrderUndone => "Bestelling ongedaan gemaakt";
     public static string UndoFailed => "Ongedaan maken is mislukt. Je kunt de bestelling nog verwijderen bij Mijn bestellingen.";
     public static string FrequentlyOrdered => "vaak besteld";
+    public static string PosCategoryAll => "Alles";
+    public static string PosCategoryOther => "Overig";
+    /// <summary>For screen readers: how many products of a Kassa category chip are selected.</summary>
+    public static string CategorySelectedCount(int count) => $"{count} gekozen";
+    /// <summary>For screen readers: the Kassa category chip that is on.</summary>
+    public static string CategoryActive => "geselecteerd";
     /// <summary>Kassa's confirmation, e.g. "2× Bier, Cola · € 5,00".</summary>
     public static string OrderPlacedDetail(string products, int amount, string total) => $"{amount}× {products} · {total}";
     public static string NewSaldo(string saldo) => $"Je saldo is nu {saldo}";

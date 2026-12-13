@@ -957,6 +957,9 @@ namespace SSSKL.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("CategoryId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateTime>("CreatedOn")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
@@ -968,6 +971,9 @@ namespace SSSKL.Infrastructure.Persistence.Migrations
 
                     b.Property<bool>("EnableLeaderboard")
                         .HasColumnType("bit");
+
+                    b.Property<Guid?>("ImageId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -986,10 +992,39 @@ namespace SSSKL.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CategoryId");
+
+                    b.HasIndex("ImageId");
+
                     b.HasIndex("Name")
                         .IsUnique();
 
                     b.ToTable("Product");
+                });
+
+            modelBuilder.Entity("SSSKL.Domain.Entities.ProductCategory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("ProductCategory");
                 });
 
             modelBuilder.Entity("SSSKL.Domain.Entities.ProductUserStat", b =>
@@ -1211,6 +1246,10 @@ namespace SSSKL.Infrastructure.Persistence.Migrations
                         .HasColumnType("datetime2")
                         .HasDefaultValueSql("GETDATE()");
 
+                    b.Property<string>("Description")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<decimal>("Saldo")
                         .HasColumnType("decimal(18,2)");
 
@@ -1318,6 +1357,13 @@ namespace SSSKL.Infrastructure.Persistence.Migrations
                     b.HasBaseType("SSSKL.Domain.Entities.BlobStorageItem");
 
                     b.HasDiscriminator().HasValue("EventImage");
+                });
+
+            modelBuilder.Entity("SSSKL.Domain.Entities.ProductImage", b =>
+                {
+                    b.HasBaseType("SSSKL.Domain.Entities.BlobStorageItem");
+
+                    b.HasDiscriminator().HasValue("ProductImage");
                 });
 
             modelBuilder.Entity("SSSKL.Domain.Entities.UserImage", b =>
@@ -1637,6 +1683,23 @@ namespace SSSKL.Infrastructure.Persistence.Migrations
                     b.Navigation("Order");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("SSSKL.Domain.Entities.Product", b =>
+                {
+                    b.HasOne("SSSKL.Domain.Entities.ProductCategory", "Category")
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("SSSKL.Domain.Entities.ProductImage", "Image")
+                        .WithMany()
+                        .HasForeignKey("ImageId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Category");
+
+                    b.Navigation("Image");
                 });
 
             modelBuilder.Entity("SSSKL.Domain.Entities.ProductUserStat", b =>

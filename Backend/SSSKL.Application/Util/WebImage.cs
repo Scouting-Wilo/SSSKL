@@ -41,7 +41,30 @@ public static class WebImage
 
     /// <summary>The re-encoded JPEG, positioned at the start.</summary>
     /// <exception cref="ArgumentException">The data isn't an image ImageSharp can decode, or it is too large.</exception>
-    public static async Task<MemoryStream> ReencodeAsync(Stream input, CancellationToken cancellationToken = default)
+    public static Task<MemoryStream> ReencodeAsync(Stream input, CancellationToken cancellationToken = default) =>
+        ReencodeAsync(input, (x, image) =>
+        {
+            var longSide = Math.Max(image.Width, image.Height);
+            if (longSide > MaxLongSide)
+            {
+                x.Resize(new ResizeOptions { Size = new Size(MaxLongSide, MaxLongSide), Mode = ResizeMode.Max });
+            }
+        }, cancellationToken);
+
+    /// <summary>
+    /// Like <see cref="ReencodeAsync(Stream, CancellationToken)"/>, but crops the centre square and scales it to
+    /// <paramref name="size"/> x <paramref name="size"/> pixels (never upscales: a smaller photo stays its own size).
+    /// For product pictures on the POS tiles.
+    /// </summary>
+    public static Task<MemoryStream> ReencodeSquareAsync(Stream input, int size, CancellationToken cancellationToken = default) =>
+        ReencodeAsync(input, (x, image) =>
+        {
+            var side = Math.Min(size, Math.Min(image.Width, image.Height));
+            x.Resize(new ResizeOptions { Size = new Size(side, side), Mode = ResizeMode.Crop, Position = AnchorPositionMode.Center });
+        }, cancellationToken);
+
+    private static async Task<MemoryStream> ReencodeAsync(Stream input, Action<IImageProcessingContext, Image> resize,
+        CancellationToken cancellationToken)
     {
         Image image;
         try
@@ -55,15 +78,9 @@ public static class WebImage
 
         using (image)
         {
-            image.Mutate(x =>
-            {
-                x.AutoOrient();
-                var longSide = Math.Max(image.Width, image.Height);
-                if (longSide > MaxLongSide)
-                {
-                    x.Resize(new ResizeOptions { Size = new Size(MaxLongSide, MaxLongSide), Mode = ResizeMode.Max });
-                }
-            });
+            // Oriented first, so the size and crop apply to the photo as it is seen.
+            image.Mutate(x => x.AutoOrient());
+            image.Mutate(x => resize(x, image));
 
             // JPEG has no alpha: transparent areas (PNG, WebP) become white instead of black.
             image.Mutate(x => x.BackgroundColor(Color.White));

@@ -8,6 +8,8 @@ public static class AuditActions
 {
     public const string TopUpCreated = "TopUp.Created";
     public const string TopUpDeleted = "TopUp.Deleted";
+    /// <summary>An admin charged an amount to many members at once (one entry for the batch).</summary>
+    public const string TopUpBulkCharged = "TopUp.BulkCharged";
 
     public const string OrderDeleted = "Order.Deleted";
     public const string OrderUndone = "Order.Undone";
@@ -20,6 +22,12 @@ public static class AuditActions
     public const string ProductCreated = "Product.Created";
     public const string ProductUpdated = "Product.Updated";
     public const string ProductDeleted = "Product.Deleted";
+    public const string ProductImageUpdated = "Product.ImageUpdated";
+    public const string ProductImageDeleted = "Product.ImageDeleted";
+    public const string ProductCategoryCreated = "Product.CategoryCreated";
+    public const string ProductCategoryUpdated = "Product.CategoryUpdated";
+    public const string ProductCategoriesReordered = "Product.CategoriesReordered";
+    public const string ProductCategoryDeleted = "Product.CategoryDeleted";
 
     public const string SettingUpdated = "Setting.Updated";
 

@@ -6,11 +6,17 @@ using SSSKL.Mobile.Domain.Models;
 
 namespace SSSKL.Mobile.Presentation.ViewModels;
 
-public sealed record TopUpRow(Guid Id, string AmountText, string DateText)
+/// <param name="Note">Why the saldo changed, e.g. "Contributie 2027" for a charge; null for plain top-ups.</param>
+/// <param name="IsCharge">A charge (negative amount) rather than a top-up.</param>
+public sealed record TopUpRow(Guid Id, string AmountText, string DateText, string? Note = null, bool IsCharge = false)
 {
-    public static TopUpRow From(TopUpItem topUp) => new(topUp.Id, Display.Money(topUp.Saldo), Display.DateTimeShort(topUp.CreatedOn));
+    public static TopUpRow From(TopUpItem topUp) => new(
+        topUp.Id, Display.Money(topUp.Saldo), Display.DateTimeShort(topUp.CreatedOn),
+        string.IsNullOrWhiteSpace(topUp.Description) ? null : topUp.Description.Trim(), topUp.Saldo < 0);
 
-    public string Description => $"{AmountText}, {DateText}";
+    public bool HasNote => Note is not null;
+
+    public string Description => Note is null ? $"{AmountText}, {DateText}" : $"{AmountText}, {Note}, {DateText}";
 }
 
 /// <summary>"Mijn saldo" (SPA orders/saldo): your current saldo and your top-ups, newest first.</summary>

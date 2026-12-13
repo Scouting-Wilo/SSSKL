@@ -5,7 +5,10 @@ using SSSKL.Domain.Constants;
 
 namespace SSSKL.Application.Features.Products.Commands.UpdateProduct;
 
-internal sealed class UpdateProductHandler(IProductRepository productRepository, IAuditLog auditLog)
+internal sealed class UpdateProductHandler(
+    IProductRepository productRepository,
+    IProductCategoryRepository categoryRepository,
+    IAuditLog auditLog)
     : IRequestHandler<UpdateProductCommand>
 {
     public async Task Handle(UpdateProductCommand request, CancellationToken cancellationToken)
@@ -21,6 +24,13 @@ internal sealed class UpdateProductHandler(IProductRepository productRepository,
         existing.EnableLeaderboard = dto.EnableLeaderboard;
         if (dto.TrackStock is { } trackStock)
             existing.TrackStock = trackStock;
+        // Null: unchanged (clients that don't know categories); Guid.Empty: no category.
+        if (dto.CategoryId is { } categoryId)
+        {
+            var category = await ProductCategoryLookup.Find(categoryRepository, categoryId);
+            existing.CategoryId = category?.Id;
+            existing.Category = category;
+        }
 
         await productRepository.Update(existing);
 

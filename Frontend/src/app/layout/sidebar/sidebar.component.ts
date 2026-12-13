@@ -331,6 +331,7 @@ export class SidebarComponent {
           adminItems.push(
             { label: t.products, icon: 'pi pi-box', routerLink: '/admin/products' },
             { label: t.top_ups, icon: 'pi pi-wallet', routerLink: '/admin/topups' },
+            { label: t.charge_members, icon: 'pi pi-receipt', routerLink: '/admin/charges' },
             { label: t.users, icon: 'pi pi-users', routerLink: '/admin/users' },
             { label: t.roles, icon: 'pi pi-id-card', routerLink: '/admin/roles' },
             { label: t.achievements, icon: 'pi pi-verified', routerLink: '/admin/achievements' },

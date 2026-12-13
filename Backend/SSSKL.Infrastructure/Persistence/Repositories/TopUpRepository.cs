@@ -124,4 +124,38 @@ public class TopUpRepository(
             await transaction.CommitAsync();
         });
     }
+
+    public async Task CreateRange(IReadOnlyList<TopUp> topUps)
+    {
+        if (topUps.Count == 0) return;
+
+        await using var strategyContext = await dbContextFactory.CreateDbContextAsync();
+        var strategy = strategyContext.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async () =>
+        {
+            await using var context = await dbContextFactory.CreateDbContextAsync();
+            await using var transaction = await context.Database.BeginTransactionAsync();
+
+            foreach (var topUp in topUps)
+            {
+                // Atomic change, like Create, so concurrent orders for the same user can't overwrite it
+                var amount = topUp.Saldo;
+                var userId = topUp.User.Id;
+                await context.Users
+                    .Where(u => u.Id == userId)
+                    .ExecuteUpdateAsync(s => s.SetProperty(u => u.Saldo, u => u.Saldo + amount));
+
+                if (context.Entry(topUp.User).State == EntityState.Detached) context.Attach(topUp.User);
+                context.TopUp.Add(topUp);
+            }
+
+            await context.SaveChangesAsync();
+            await transaction.CommitAsync();
+        });
+
+        foreach (var topUp in topUps)
+        {
+            topUp.User.Saldo += topUp.Saldo;
+        }
+    }
 }
