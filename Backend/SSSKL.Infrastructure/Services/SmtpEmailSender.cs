@@ -1,3 +1,4 @@
+using System.Net;
 using MailKit;
 using MailKit.Net.Smtp;
 using MailKit.Security;
@@ -9,7 +10,7 @@ using SSSKL.Domain.Entities;
 
 namespace SSSKL.Infrastructure.Services;
 
-public partial class SmtpEmailSender : IEmailSender<ApplicationUser>, ISecurityAlertSender
+public partial class SmtpEmailSender : IEmailSender<ApplicationUser>, ISecurityAlertSender, IAdminAlertSender
 {
     private readonly IGlobalSettingsCache _globalSettings;
     private readonly ILogger<SmtpEmailSender> _logger;
@@ -45,6 +46,15 @@ public partial class SmtpEmailSender : IEmailSender<ApplicationUser>, ISecurityA
                       "Was jij dit niet? Herstel dan meteen je wachtwoord via \"Wachtwoord vergeten\" op de inlogpagina, " +
                       "controleer je passkeys en tweestapsverificatie, en laat het een beheerder weten.";
         await SendEmailAsync(email, subject, GetHtmlTemplate(subject, message));
+    }
+
+    public async Task SendAdminAlertAsync(string email, string subject, string message)
+    {
+        // The message names members, so it is encoded: a user name must not inject HTML.
+        var body = WebUtility.HtmlEncode(message) + "<br/><br/>" +
+                   "Je krijgt deze melding omdat je beheerder bent van SSSKL. Klopt dit niet? Kijk dan in het auditlog " +
+                   "(Beheer, Auditlog) wat er is gebeurd en neem contact op met de andere beheerders.";
+        await SendEmailAsync(email, subject, GetHtmlTemplate(WebUtility.HtmlEncode(subject), body));
     }
 
     internal static (string Subject, string What) DescribeAlert(SecurityAlert alert) => alert switch

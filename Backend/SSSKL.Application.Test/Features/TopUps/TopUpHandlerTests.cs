@@ -22,6 +22,7 @@ public class TopUpHandlerTests
     private IApplicationUserRepository _mockUserRepository = null!;
     private IUserStatRepository _mockUserStatRepository = null!;
     private IDomainEventDispatcher _mockEventDispatcher = null!;
+    private IAdminAlerts _adminAlerts = null!;
 
     [TestInitialize]
     public void TestInitialize()
@@ -30,9 +31,10 @@ public class TopUpHandlerTests
         _mockUserRepository = Substitute.For<IApplicationUserRepository>();
         _mockUserStatRepository = Substitute.For<IUserStatRepository>();
         _mockEventDispatcher = Substitute.For<IDomainEventDispatcher>();
+        _adminAlerts = Substitute.For<IAdminAlerts>();
     }
 
-    private CreateTopUpHandler CreateHandler() => new(_mockRepository, _mockUserRepository, _mockEventDispatcher, Substitute.For<IAuditLog>());
+    private CreateTopUpHandler CreateHandler() => new(_mockRepository, _mockUserRepository, _mockEventDispatcher, Substitute.For<IAuditLog>(), _adminAlerts);
 
     #region Query Tests
 
@@ -162,6 +164,17 @@ public class TopUpHandlerTests
         // Assert
         await action.Should().ThrowAsync<InvalidOperationException>().WithMessage("Failed to create top-up");
         await _mockEventDispatcher.DidNotReceive().DispatchAsync(Arg.Any<TopUpEvent>());
+        await _adminAlerts.DidNotReceiveWithAnyArgs().TopUpBookedAsync(default!, default, default);
+    }
+
+    [TestMethod]
+    public async Task CreateTopUp_PassesTheBookedTopUpToTheAdminAlerts()
+    {
+        _mockUserRepository.GetByUsername("testUser").Returns(new ApplicationUser { Id = "id", UserName = "testUser" });
+
+        await CreateHandler().Handle(new CreateTopUpCommand("testUser", 250m), CancellationToken.None);
+
+        await _adminAlerts.Received(1).TopUpBookedAsync("id", "testUser", 250m, Arg.Any<CancellationToken>());
     }
 
     #endregion

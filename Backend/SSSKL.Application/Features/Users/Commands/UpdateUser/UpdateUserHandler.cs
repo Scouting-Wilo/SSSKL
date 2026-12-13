@@ -12,7 +12,8 @@ namespace SSSKL.Application.Features.Users.Commands.UpdateUser;
 internal sealed class UpdateUserHandler(
     IApplicationUserRepository applicationUserRepository,
     UserManager<ApplicationUser> userManager,
-    IAuditLog auditLog) : IRequestHandler<UpdateUserCommand, ApplicationUserDetailedDto>
+    IAuditLog auditLog,
+    IAdminAlerts adminAlerts) : IRequestHandler<UpdateUserCommand, ApplicationUserDetailedDto>
 {
     public async Task<ApplicationUserDetailedDto> Handle(UpdateUserCommand request, CancellationToken cancellationToken)
     {
@@ -26,7 +27,9 @@ internal sealed class UpdateUserHandler(
         var user = await userManager.FindByIdAsync(existing.Id)
                    ?? throw new NotFoundException("ApplicationUser not found");
         var dto = request.Changes;
-        var before = request.IsAdmin ? Snapshot(user, await userManager.GetRolesAsync(user)) : null;
+        var rolesBefore = await userManager.GetRolesAsync(user);
+        var wasAdmin = IsAdmin(rolesBefore);
+        var before = request.IsAdmin ? Snapshot(user, rolesBefore) : null;
 
         await UpdateIdentityFields(user, dto);
         await UpdateProfileFields(user, dto);
@@ -53,8 +56,13 @@ internal sealed class UpdateUserHandler(
             }
         }
 
+        if (!wasAdmin && IsAdmin(roles))
+            await adminAlerts.AdminRoleGrantedAsync(updated.Id, updated.UserName, cancellationToken);
+
         return updated.ToDetailedDto(roles);
     }
+
+    private static bool IsAdmin(IEnumerable<string> roles) => roles.Contains(Roles.Admin, StringComparer.OrdinalIgnoreCase);
 
     // The password itself is never recorded, only that an admin set a new one.
     private static Dictionary<string, object?> Snapshot(ApplicationUser user, IEnumerable<string> roles) => new()

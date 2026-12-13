@@ -13,6 +13,12 @@
       "headers": {
         "Content-Type": "application/json"
       }
+    },
+    {
+      "route": "/.well-known/security.txt",
+      "headers": {
+        "Content-Type": "text/plain; charset=utf-8"
+      }
     }
   ],
   "globalHeaders": {

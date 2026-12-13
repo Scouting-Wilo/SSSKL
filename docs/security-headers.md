@@ -51,3 +51,13 @@ header and look for "Content Security Policy" messages in the browser console.
 Turns off browser features the SPA never uses (camera, microphone, payment, USB, sensors, …) and keeps
 `fullscreen`, `geolocation`, `web-share` and the passkey features (`publickey-credentials-*`) to the site itself.
 A file input still offers the camera on phones: that is the OS picker, not the camera API.
+
+## security.txt
+
+`Frontend/public/.well-known/security.txt` ([RFC 9116](https://www.rfc-editor.org/rfc/rfc9116)) tells security
+researchers where to report a vulnerability (`webmaster@scoutingwilo.nl`, the API's OpenAPI contact). Both
+`staticwebapp.config.json` (`routes`) and the `Caddyfile` serve it as `text/plain`.
+
+**Renew it every year:** the `Expires` field (now `2027-12-31T23:00:00.000Z`) must stay in the future, at most a year
+ahead; scanners treat an expired file as missing. Move it a year on (ISO 8601, UTC) before it lapses, together with
+`Contact` if the address changes.
