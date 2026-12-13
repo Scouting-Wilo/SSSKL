@@ -9,4 +9,7 @@ public interface INotificationRepository
     Task MarkAsRead(Guid id, string userId);
     Task MarkAllAsRead(string userId);
     Task AddRange(IEnumerable<Notification> notifications);
+
+    /// <summary>Deletes every notification (read or unread) created before <paramref name="cutoff"/> (UTC); returns how many.</summary>
+    Task<int> DeleteCreatedBefore(DateTime cutoff);
 }

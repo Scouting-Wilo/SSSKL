@@ -10,6 +10,7 @@ import { WakeLockService } from '../../core/services/wake-lock.service';
 import { OrderService } from '../orders/services/order.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { AchievementPopupService } from '../achievements/services/achievement-popup.service';
+import { OnboardingService } from '../onboarding/onboarding.service';
 
 describe('PosComponent', () => {
   let component: PosComponent;
@@ -35,6 +36,7 @@ describe('PosComponent', () => {
         { provide: MessageService, useValue: messageService },
         { provide: AuthService, useValue: { currentUser, refreshCurrentUser: vi.fn() } },
         { provide: AchievementPopupService, useValue: { checkUnseenAchievements: vi.fn() } },
+        { provide: OnboardingService, useValue: { get: vi.fn(() => of({ hasPasskey: true, hasPush: true, hasProfilePicture: true, hasCalendarFeed: true, dismissed: false })), dismiss: vi.fn(() => of(void 0)) } },
       ],
     });
     if (!options.render) {

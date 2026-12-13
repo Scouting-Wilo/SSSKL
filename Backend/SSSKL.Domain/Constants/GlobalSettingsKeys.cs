@@ -48,6 +48,24 @@ public static class GlobalSettingsKeys
     public const string OrderSelfDeleteHours = "OrderSelfDeleteHours";
     public const int DefaultOrderSelfDeleteHours = 24;
 
+    // Data retention: how many days records are kept before the nightly cleanup deletes them. Public: the
+    // privacy text names them. 0 keeps them forever; empty or invalid uses the default.
+    /// <summary>In-app notifications (read or unread), counted from when they were sent.</summary>
+    public const string RetentionNotificationsDays = "RetentionNotificationsDays";
+    public const int DefaultRetentionNotificationsDays = 180;
+
+    /// <summary>Audit log entries.</summary>
+    public const string RetentionAuditDays = "RetentionAuditDays";
+    public const int DefaultRetentionAuditDays = 730;
+
+    /// <summary>App push tokens the app hasn't registered again (it does on every start) for this long.</summary>
+    public const string RetentionPushTokensDays = "RetentionPushTokensDays";
+    public const int DefaultRetentionPushTokensDays = 180;
+
+    /// <summary>Accounts whose email address was never confirmed and that have no orders or top-ups.</summary>
+    public const string RetentionUnconfirmedAccountDays = "RetentionUnconfirmedAccountDays";
+    public const int DefaultRetentionUnconfirmedAccountDays = 7;
+
     /// <summary>
     /// Keys that are sensitive: they can be stored and used internally, but
     /// can only be retrieved by admins.
