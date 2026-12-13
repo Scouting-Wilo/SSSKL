@@ -125,7 +125,7 @@ describe('Turnstile on auth forms', () => {
 
     it('sends the token and treats a Turnstile 403 as a failed check, not a 2FA prompt', () => {
       component.onSubmit();
-      const req = http.expectOne('/api/v1/identity/login');
+      const req = http.expectOne(r => r.url === '/api/v1/identity/login');
       expect(req.request.headers.get(TURNSTILE_HEADER)).toBe('tok');
       req.flush(turnstileBody, turnstileRejection);
 
@@ -138,7 +138,8 @@ describe('Turnstile on auth forms', () => {
       const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
 
       component.onSubmit();
-      http.expectOne('/api/v1/identity/login').flush({ accessToken: 'a', refreshToken: 'r', expiresIn: 3600, tokenType: 'Bearer' });
+      // In a normal browser the API sets the session cookie; the user is loaded before navigating.
+      http.expectOne(r => r.url === '/api/v1/identity/login').flush(null);
       http.match(() => true).forEach(r => r.flush({}));
 
       expect(navigate).toHaveBeenCalledWith('/pos');
@@ -197,7 +198,7 @@ describe('Turnstile on auth forms', () => {
 
     it('still asks for a 2FA code on the two-factor 403', () => {
       component.onSubmit();
-      http.expectOne('/api/v1/identity/login').flush({ detail: 'RequiresTwoFactor' }, turnstileRejection);
+      http.expectOne(r => r.url === '/api/v1/identity/login').flush({ detail: 'RequiresTwoFactor' }, turnstileRejection);
 
       expect(component.requires2FA()).toBe(true);
     });

@@ -73,6 +73,40 @@ public abstract class IntegrationTestBase
         return client;
     }
 
+    /// <summary>
+    /// Signs in like the website: with the Identity cookie (kept by the client), then sends the user's XSRF token
+    /// as X-XSRF-TOKEN like Angular does, unless <paramref name="sendXsrfHeader"/> is false.
+    /// </summary>
+    protected async Task<HttpClient> CookieLoginAsync(ApplicationUser user, string query = "?useCookies=true", bool sendXsrfHeader = true)
+    {
+        var client = Factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = true });
+        var login = await client.PostAsJsonAsync($"/api/v1/identity/login{query}", new { userName = user.UserName, password = Password }, CT);
+        login.StatusCode.Should().Be(HttpStatusCode.OK, await Describe(login));
+        if (sendXsrfHeader)
+        {
+            await UseXsrfTokenAsync(client);
+        }
+        return client;
+    }
+
+    /// <summary>
+    /// Gets an XSRF token for the client's current user (any GET issues one) and sends it as X-XSRF-TOKEN from now on.
+    /// </summary>
+    protected async Task UseXsrfTokenAsync(HttpClient client)
+    {
+        var response = await client.GetAsync("/api/v1/applicationuser/me", CT);
+        var token = XsrfTokenFrom(response) ?? throw new InvalidOperationException("No XSRF-TOKEN cookie was issued.");
+        client.DefaultRequestHeaders.Remove("X-XSRF-TOKEN");
+        client.DefaultRequestHeaders.Add("X-XSRF-TOKEN", token);
+    }
+
+    protected static string? XsrfTokenFrom(HttpResponseMessage response) =>
+        response.Headers.TryGetValues("Set-Cookie", out var cookies)
+            ? cookies.Where(c => c.StartsWith("XSRF-TOKEN=", StringComparison.Ordinal))
+                .Select(c => Uri.UnescapeDataString(c["XSRF-TOKEN=".Length..].Split(';')[0]))
+                .LastOrDefault()
+            : null;
+
     protected async Task<(HttpClient Client, ApplicationUser User)> CreateAuthenticatedClientAsync(string role = Roles.User, decimal saldo = 0)
     {
         var user = await CreateUserAsync(role, saldo);
