@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The home-screen widget (layout/widget_saldo.xml): the app's light surface and text colours
+     (Resources/Styles/Colors.xaml); values-night/widget_colors.xml has the dark ones. -->
+<resources>
+    <color name="widget_background">#FFFFFF</color>
+    <color name="widget_text">#0F172A</color>
+    <color name="widget_muted">#64748B</color>
+    <color name="widget_accent">#047857</color>
+</resources>

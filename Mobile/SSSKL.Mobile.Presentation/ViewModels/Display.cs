@@ -23,6 +23,16 @@ public static class Display
     /// <summary>"11 nov 2026, 14:03"</summary>
     public static string DateTimeMedium(DateTime utc) => ToLocal(utc).ToString("d MMM yyyy, HH:mm", Dutch);
 
+    /// <summary>"za 14 nov, 20:00": a day this year or next, with its weekday.</summary>
+    public static string WeekdayDateTime(DateTime utc) => ToLocal(utc).ToString("ddd d MMM, HH:mm", Dutch);
+
+    /// <summary>"14:03" today, otherwise "11 nov, 14:03" (relative to <paramref name="nowUtc"/>).</summary>
+    public static string TimeOrDayTime(DateTime utc, DateTime nowUtc)
+    {
+        var local = ToLocal(utc);
+        return local.Date == ToLocal(nowUtc).Date ? local.ToString("HH:mm", Dutch) : local.ToString("d MMM, HH:mm", Dutch);
+    }
+
     /// <summary>The API sends DateTime.MinValue (or nothing) for events that didn't happen yet.</summary>
     public static bool IsUnset(DateTime? value) => value is null || value.Value.Year <= 1;
 
