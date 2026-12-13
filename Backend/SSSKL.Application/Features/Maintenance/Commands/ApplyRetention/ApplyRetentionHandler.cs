@@ -26,10 +26,9 @@ internal sealed partial class ApplyRetentionHandler(
     {
         var stopwatch = Stopwatch.StartNew();
         var periods = await RetentionSettings.Read(settings);
-        var failed = false;
 
-        // Independent: a failure in one must not skip the others.
-        async Task<int> Run(string kind, int days, Func<DateTime, Task<int>> delete)
+        // Independent: a failure in one must not skip the others. Null means the step failed.
+        async Task<int?> Run(string kind, int days, Func<DateTime, Task<int>> delete)
         {
             if (days <= 0) return 0;
             try
@@ -40,17 +39,20 @@ internal sealed partial class ApplyRetentionHandler(
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                failed = true;
                 LogStepFailed(logger, ex, kind);
-                return 0;
+                return null;
             }
         }
 
-        var result = new RetentionResult(
+        int?[] counts =
+        [
             await Run("notifications", periods.NotificationsDays, notifications.DeleteCreatedBefore),
             await Run("audit_entries", periods.AuditDays, auditEntries.DeleteCreatedBefore),
             await Run("push_tokens", periods.PushTokensDays, pushTokens.DeleteNotUpdatedSince),
-            await Run("unconfirmed_accounts", periods.UnconfirmedAccountDays, DeleteUnconfirmedAccounts));
+            await Run("unconfirmed_accounts", periods.UnconfirmedAccountDays, DeleteUnconfirmedAccounts)
+        ];
+        var failed = Array.Exists(counts, count => count is null);
+        var result = new RetentionResult(counts[0] ?? 0, counts[1] ?? 0, counts[2] ?? 0, counts[3] ?? 0);
 
         LogDeleted(logger, result.Notifications, result.AuditEntries, result.PushTokens, result.UnconfirmedAccounts);
         SssklTelemetry.RecordJob("data_retention", failed ? "failed" : "completed", stopwatch.Elapsed);

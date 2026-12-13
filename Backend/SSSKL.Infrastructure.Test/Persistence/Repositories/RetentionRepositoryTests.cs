@@ -14,6 +14,8 @@ public class RetentionRepositoryTests : RepositoryTest
     private static readonly DateTime Cutoff = new(2026, 6, 1, 12, 0, 0, DateTimeKind.Utc);
     private MockDbContextFactory _factory = null!;
 
+    public TestContext TestContext { get; set; } = null!;
+
     [TestInitialize]
     public void Init()
     {
@@ -44,7 +46,7 @@ public class RetentionRepositoryTests : RepositoryTest
         var deleted = await new NotificationRepository(context).DeleteCreatedBefore(Cutoff);
 
         deleted.Should().Be(2);
-        (await context.Notification.Select(n => n.Title).ToListAsync()).Should().BeEquivalentTo(["at cutoff", "new"]);
+        (await context.Notification.Select(n => n.Title).ToListAsync(TestContext.CancellationToken)).Should().BeEquivalentTo(["at cutoff", "new"]);
     }
 
     [TestMethod]
@@ -57,7 +59,7 @@ public class RetentionRepositoryTests : RepositoryTest
         (await sut.DeleteCreatedBefore(Cutoff)).Should().Be(1);
 
         await using var context = await _factory.CreateDbContextAsync();
-        (await context.AuditEntry.Select(e => e.TargetName).ToListAsync()).Should().Equal("at cutoff");
+        (await context.AuditEntry.Select(e => e.TargetName).ToListAsync(TestContext.CancellationToken)).Should().Equal("at cutoff");
     }
 
     [TestMethod]
@@ -72,7 +74,7 @@ public class RetentionRepositoryTests : RepositoryTest
         (await new DevicePushTokenRepository(_factory).DeleteNotUpdatedSince(Cutoff)).Should().Be(1);
 
         await using var context = await _factory.CreateDbContextAsync();
-        (await context.DevicePushToken.Select(t => t.Token).ToListAsync()).Should().BeEquivalentTo(["active", "new"]);
+        (await context.DevicePushToken.Select(t => t.Token).ToListAsync(TestContext.CancellationToken)).Should().BeEquivalentTo(["active", "new"]);
     }
 
     [TestMethod]
@@ -116,7 +118,7 @@ public class RetentionRepositoryTests : RepositoryTest
         await new ApplicationUserRepository(_factory).SetOnboardingDismissed(TestUser.Id, on);
 
         await using var context = await _factory.CreateDbContextAsync();
-        (await context.Users.SingleAsync(u => u.Id == TestUser.Id)).OnboardingDismissedOn.Should().Be(on);
+        (await context.Users.SingleAsync(u => u.Id == TestUser.Id, TestContext.CancellationToken)).OnboardingDismissedOn.Should().Be(on);
     }
 
     private Notification Notification(string title, DateTime createdOn, bool read) => new()

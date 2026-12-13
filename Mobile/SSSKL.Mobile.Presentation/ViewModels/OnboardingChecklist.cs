@@ -31,6 +31,8 @@ public static class OnboardingChecklist
     public static bool IsFor(CurrentUser user) =>
         user.Roles.Contains(RoleNames.User) && !user.Roles.Contains(RoleNames.Kiosk);
 
+    /// <summary>The steps to show, in order, each with whether it is done.</summary>
+    /// <param name="state">The member's onboarding state from the API.</param>
     /// <param name="pushAvailable">This build can get a push token; without it the push step can't be done, so it is left out.</param>
     /// <param name="pushRegistered">This device's token is registered.</param>
     public static IReadOnlyList<OnboardingStepItem> Build(OnboardingState state, bool pushAvailable, bool pushRegistered)

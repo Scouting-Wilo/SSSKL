@@ -53,12 +53,9 @@ public sealed partial class DataRetentionService(
             var sender = scope.ServiceProvider.GetRequiredService<ISender>();
             await sender.Send(new ApplyRetentionCommand(timeProvider.GetUtcNow().UtcDateTime), cancellationToken);
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
-            // Shutting down.
-        }
-        catch (Exception ex)
-        {
+            // Any failure is logged and the next run tries again; a shutdown's cancellation goes up to ExecuteAsync.
             LogRunFailed(logger, ex);
         }
     }

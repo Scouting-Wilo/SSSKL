@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
+using NSubstitute.ReturnsExtensions;
 using SSSKL.Application.Features.Maintenance;
 using SSSKL.Application.Features.Maintenance.Commands.ApplyRetention;
 using SSSKL.Application.Shared;
@@ -94,7 +95,7 @@ public class ApplyRetentionHandlerTests
         _userManager.FindByIdAsync("stale").Returns(stale);
         _userManager.FindByIdAsync("confirmed").Returns(confirmedSince);
         _userManager.FindByIdAsync("stuck").Returns(stuck);
-        _userManager.FindByIdAsync("gone").Returns((ApplicationUser?)null);
+        _userManager.FindByIdAsync("gone").ReturnsNull();
         _userManager.DeleteAsync(stale).Returns(IdentityResult.Success);
         _userManager.DeleteAsync(stuck).Returns(IdentityResult.Failed(new IdentityError { Description = "nope" }));
 
