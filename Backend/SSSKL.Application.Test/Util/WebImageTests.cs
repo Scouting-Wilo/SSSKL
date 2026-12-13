@@ -47,6 +47,31 @@ public class WebImageTests
     }
 
     [TestMethod]
+    public async Task ReencodeSquare_CropsTheCentreSquareAndScalesItDown()
+    {
+        using var input = Jpeg(1200, 800);
+
+        await using var output = await WebImage.ReencodeSquareAsync(input, 512, TestContext.CancellationToken);
+
+        var info = await Image.IdentifyAsync(output, TestContext.CancellationToken);
+        info.Width.Should().Be(512);
+        info.Height.Should().Be(512);
+        info.Metadata.DecodedImageFormat.Should().Be(JpegFormat.Instance);
+    }
+
+    [TestMethod]
+    public async Task ReencodeSquare_NeverUpscales()
+    {
+        using var input = Jpeg(300, 200);
+
+        await using var output = await WebImage.ReencodeSquareAsync(input, 512, TestContext.CancellationToken);
+
+        var info = await Image.IdentifyAsync(output, TestContext.CancellationToken);
+        info.Width.Should().Be(200);
+        info.Height.Should().Be(200);
+    }
+
+    [TestMethod]
     public async Task Reencode_CapsTheLongSide()
     {
         using var input = Jpeg(3000, 1500);

@@ -5,9 +5,15 @@ namespace SSSKL.Mobile.Presentation.ViewModels;
 
 /// <summary>A product tile in the Kassa.</summary>
 /// <param name="isFrequent">One of your most ordered products: listed first, with a star.</param>
-public sealed partial class ProductItemViewModel(OrderProduct product, bool isFrequent = false) : ObservableObject
+/// <param name="imageUrl">The picture's absolute URL; null: none (the tile shows only the name and price).</param>
+/// <param name="categoryKey">The category chip it belongs to (<see cref="CategoryChipViewModel.Key"/>).</param>
+public sealed partial class ProductItemViewModel(
+    OrderProduct product, bool isFrequent = false, string? imageUrl = null, string categoryKey = CategoryChipViewModel.UncategorizedKey) : ObservableObject
 {
     public bool IsFrequent => isFrequent;
+    public string? ImageUrl => imageUrl;
+    public bool HasImage => imageUrl is not null;
+    public string CategoryKey => categoryKey;
     public Guid Id => product.Id;
     public string Name => product.Name;
     public decimal Price => product.Price;
