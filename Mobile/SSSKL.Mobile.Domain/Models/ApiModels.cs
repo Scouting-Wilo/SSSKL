@@ -23,6 +23,11 @@ public sealed record CurrentUser
     public bool MembershipPending { get; init; }
     /// <summary>A review account (Reviewer role only): it can look around but not order or change anything.</summary>
     public bool ReadOnly { get; init; }
+    /// <summary>
+    /// "Ontdek SSSKL" wasn't seen since it was last reset: the app opens it once by itself (older APIs leave it
+    /// out: false, so it never opens by itself).
+    /// </summary>
+    public bool FeatureTourPending { get; init; }
 
     public string DisplayName => string.IsNullOrWhiteSpace(FullName) ? UserName : FullName;
     public bool IsInRole(string role) => Roles.Contains(role, StringComparer.Ordinal);

@@ -373,6 +373,9 @@ namespace SSSKL.Infrastructure.Persistence.Migrations
                     b.Property<bool>("EmailConfirmed")
                         .HasColumnType("bit");
 
+                    b.Property<DateTime?>("FeatureTourSeenOn")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime>("LastOrdered")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")

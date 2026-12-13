@@ -39,6 +39,8 @@ export interface ApplicationUserDetailedDto {
     membershipPending?: boolean;
     /** A review account (Reviewer role only): can look around but not order or change anything. */
     readOnly?: boolean;
+    /** Not seen "Ontdek SSSKL" since it was last reset: the SPA opens it once by itself (members only). */
+    featureTourPending?: boolean | null;
 }
 
 export interface ApplicationUserSelfUpdateDto {
@@ -181,6 +183,11 @@ export class AuthService {
     /** Loads GET /me again, e.g. to see whether a pending account has been approved. */
     reloadCurrentUser(): Observable<ApplicationUserDetailedDto> {
         return this.fetchCurrentUser();
+    }
+
+    /** Changes fields of the signed-in user locally, after a request that changed them on the server. */
+    patchCurrentUser(patch: Partial<ApplicationUserDetailedDto>): void {
+        this.currentUserSignal.update(user => user ? { ...user, ...patch } : user);
     }
 
     refreshCurrentUser(): void {

@@ -68,6 +68,15 @@ public class ApplicationUserRepository(
         if (updated == 0) throw new NotFoundException("ApplicationUser not found");
     }
 
+    public async Task SetFeatureTourSeen(string userId, DateTime seenOn)
+    {
+        await using var context = await dbContextFactory.CreateDbContextAsync();
+        var updated = await context.Users
+            .Where(u => u.Id == userId)
+            .ExecuteUpdateAsync(s => s.SetProperty(u => u.FeatureTourSeenOn, seenOn));
+        if (updated == 0) throw new NotFoundException("ApplicationUser not found");
+    }
+
     public async Task<IList<string>> GetAllIds()
     {
         await using var context = await dbContextFactory.CreateDbContextAsync();

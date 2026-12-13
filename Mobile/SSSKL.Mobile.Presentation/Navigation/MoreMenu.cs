@@ -94,6 +94,7 @@ public static class MoreMenu
 
         sections.Add(new MenuSection(Texts.SectionApp,
         [
+            new MenuEntry(Texts.Discover, Icons.Sparkles, NativeRoutes.DiscoverPath),
             new MenuEntry(Texts.Settings, Icons.Settings, "settings"),
             new MenuEntry(Texts.About, Icons.InfoCircle, "about"),
         ]));

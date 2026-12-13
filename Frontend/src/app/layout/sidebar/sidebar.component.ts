@@ -309,6 +309,7 @@ export class SidebarComponent {
           { label: t.achievements, icon: 'pi pi-verified', routerLink: '/achievements' },
           { label: t.leaderboard, icon: 'pi pi-chart-bar', routerLink: '/leaderboard' },
           { label: t.user_overview, icon: 'pi pi-users', routerLink: '/users' },
+          { label: t.discover_menu, icon: 'pi pi-sparkles', routerLink: '/discover' },
           { label: t.about, icon: 'pi pi-info-circle', routerLink: '/about' },
           { label: t.settings, icon: 'pi pi-cog', routerLink: '/settings' },
         ],

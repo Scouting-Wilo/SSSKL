@@ -17,7 +17,7 @@ describe('OnboardingCardComponent', () => {
   let currentUser: ReturnType<typeof signal<{ id: string; roles: string[] } | null>>;
   let drawer: UserProfileDrawerService;
 
-  function render(options: { embedded?: boolean } = {}) {
+  function render(options: { embedded?: boolean; inPage?: boolean } = {}) {
     TestBed.configureTestingModule({
       imports: [OnboardingCardComponent, NoopAnimationsModule],
       providers: [
@@ -29,6 +29,7 @@ describe('OnboardingCardComponent', () => {
     });
     drawer = TestBed.inject(UserProfileDrawerService);
     const fixture = TestBed.createComponent(OnboardingCardComponent);
+    if (options.inPage) fixture.componentRef.setInput('inPage', true);
     fixture.detectChanges();
     return fixture;
   }
@@ -128,5 +129,13 @@ describe('OnboardingCardComponent', () => {
     service.get.mockReturnValue(throwError(() => new Error('offline')));
 
     expect(text(render())).not.toContain('Aan de slag');
+  });
+
+  it('on the Ontdek page: shows even when dismissed or done, without a close button', () => {
+    service.get.mockReturnValue(of({ hasPasskey: true, hasPush: true, hasProfilePicture: true, hasCalendarFeed: true, dismissed: true }));
+    const fixture = render({ inPage: true });
+
+    expect(text(fixture)).toContain('4 van 4 gedaan');
+    expect((fixture.nativeElement as HTMLElement).querySelector('p-button')).toBeNull();
   });
 });

@@ -46,5 +46,10 @@ public class ApplicationUserDetailedDto
 
     /// <summary>When the account was archived (anonymised); null for active accounts.</summary>
     public DateTime? ArchivedOn { get; set; }
-}
 
+    /// <summary>
+    /// Only on <c>GET v1/applicationuser/me</c>: true while the user hasn't seen the "Ontdek SSSKL" page since it
+    /// was last reset. The SPA and the app open it once by themselves (members only). Null elsewhere.
+    /// </summary>
+    public bool? FeatureTourPending { get; set; }
+}

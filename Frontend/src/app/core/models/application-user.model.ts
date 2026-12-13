@@ -35,6 +35,8 @@ export interface ApplicationUserDetailedDto {
   /** A review account (Reviewer role only): can look around but not order or change anything. */
   readOnly?: boolean;
   archivedOn?: string | null;
+  /** Only on /me: "Ontdek SSSKL" hasn't been seen since it was last reset. */
+  featureTourPending?: boolean | null;
 }
 
 export interface ApplicationUserUpdateDto {

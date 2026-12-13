@@ -13,6 +13,7 @@ import { CommonModule } from '@angular/common';
 import { AppUpdateService } from './core/services/app-update.service';
 import { EmbeddedService } from './core/services/embedded.service';
 import { NativeBridgeService } from './core/services/native-bridge.service';
+import { FeatureTourService } from './features/discover/feature-tour.service';
 
 @Component({
   selector: 'app-root',
@@ -45,6 +46,8 @@ export class App {
     this.appUpdateService.start();
     // Mobile app only: lets the app open pages and go back without reloading the WebView.
     inject(NativeBridgeService).install();
+    // Opens "Ontdek SSSKL" once for members (not in the mobile app, which has its own page).
+    inject(FeatureTourService).start();
 
     // Check for unseen achievements whenever the current user changes (login, app init if authenticated)
     // Use an effect to reactively check when user session establishes
