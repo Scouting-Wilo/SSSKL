@@ -48,8 +48,13 @@ public static class MoreMenu
         {
             new(Texts.MyOrders, Icons.History, "orders/personal"),
             new(Texts.MySaldoPage, Icons.Wallet, "orders/saldo"),
-            new(Texts.Events, Icons.Calendar, "events"),
         };
+        // Like the SPA: members, admins and review accounts (which only look); not kiosk accounts.
+        if (user.IsInRole(RoleNames.User) || user.IsInRole(RoleNames.Admin) || user.IsInRole(RoleNames.Reviewer))
+        {
+            general.Add(new(Texts.SaldoTransferPage, Icons.Send, NativeRoutes.SaldoTransferPath));
+        }
+        general.Add(new(Texts.Events, Icons.Calendar, "events"));
         if (canAccessQuotes)
         {
             general.Add(new(Texts.Quotes, Icons.Message, "quotes"));

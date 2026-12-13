@@ -82,6 +82,7 @@ public sealed partial class DiscoverViewModel(
         {
             features.Add(new(Texts.DiscoverPos, Texts.DiscoverPosDescription, Icons.ShoppingCart, "pos"));
             features.Add(new(Texts.DiscoverSaldo, Texts.DiscoverSaldoDescription, Icons.Wallet, "orders/saldo"));
+            features.Add(new(Texts.DiscoverTransfer, Texts.DiscoverTransferDescription, Icons.Send, NativeRoutes.SaldoTransferPath));
             features.Add(new(Texts.DiscoverOrders, Texts.DiscoverOrdersDescription, Icons.History, "orders/personal"));
         }
         features.Add(new(Texts.DiscoverEvents, Texts.DiscoverEventsDescription, Icons.Calendar, "events"));

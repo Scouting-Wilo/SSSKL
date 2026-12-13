@@ -10,6 +10,8 @@ public static class AuditActions
     public const string TopUpDeleted = "TopUp.Deleted";
     /// <summary>An admin charged an amount to many members at once (one entry for the batch).</summary>
     public const string TopUpBulkCharged = "TopUp.BulkCharged";
+    /// <summary>A member sent saldo to another member.</summary>
+    public const string TopUpTransferred = "TopUp.Transferred";
 
     public const string OrderDeleted = "Order.Deleted";
     public const string OrderUndone = "Order.Undone";

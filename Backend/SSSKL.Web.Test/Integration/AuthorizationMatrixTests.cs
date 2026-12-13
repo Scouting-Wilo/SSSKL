@@ -84,6 +84,11 @@ public class AuthorizationMatrixTests : IntegrationTestBase
         yield return ["GET", "/api/v1/announcement", Roles.Guest, HttpStatusCode.Forbidden];
         // Review accounts are read-only.
         yield return ["POST", "/api/v1/order", Roles.Reviewer, HttpStatusCode.Forbidden];
+        yield return ["POST", "/api/v1/saldotransfer", Roles.Reviewer, HttpStatusCode.Forbidden];
+        yield return ["POST", "/api/v1/saldotransfer", Roles.Guest, HttpStatusCode.Forbidden];
+        yield return ["POST", "/api/v1/saldotransfer", Roles.Kiosk, HttpStatusCode.Forbidden];
+        yield return ["GET", "/api/v1/saldotransfer", Roles.Kiosk, HttpStatusCode.Forbidden];
+        yield return ["GET", "/api/v1/saldotransfer/recipients", Roles.Guest, HttpStatusCode.Forbidden];
         yield return ["POST", "/api/v1/quote", Roles.Reviewer, HttpStatusCode.Forbidden];
         yield return ["POST", "/api/v1/events", Roles.Reviewer, HttpStatusCode.Forbidden];
         yield return ["GET", "/api/v1/order", Roles.Reviewer, HttpStatusCode.Forbidden];

@@ -462,3 +462,33 @@ public sealed record SearchQuote(Guid Id, string Snippet, DateTime DateSaid);
 
 /// <summary>A product found by the site search.</summary>
 public sealed record SearchProduct(Guid Id, string Name, decimal Price);
+
+/// <summary>A saldo transfer you sent or received (GET api/v1/saldotransfer).</summary>
+public sealed record SaldoTransferItem
+{
+    public Guid Id { get; init; }
+    public DateTime CreatedOn { get; init; }
+    public decimal Amount { get; init; }
+    public string? Message { get; init; }
+    public string SenderId { get; init; } = "";
+    public string SenderName { get; init; } = "";
+    public string RecipientId { get; init; } = "";
+    public string RecipientName { get; init; } = "";
+    /// <summary>True when you received it.</summary>
+    public bool Incoming { get; init; }
+}
+
+/// <summary>A member you can send saldo to.</summary>
+public sealed record SaldoTransferRecipient
+{
+    public string Id { get; init; } = "";
+    public string FullName { get; init; } = "";
+}
+
+/// <summary>Sends part of your saldo (POST api/v1/saldotransfer); never more than you have.</summary>
+public sealed record SaldoTransferCreate
+{
+    public string RecipientId { get; init; } = "";
+    public decimal Amount { get; init; }
+    public string? Message { get; init; }
+}

@@ -170,6 +170,7 @@ export default class DiscoverComponent implements OnInit {
     const all: (DiscoverFeature & { membersOnly?: boolean; quotes?: boolean })[] = [
       { id: 'pos', icon: 'pi-shopping-cart', title: t.discover_pos, description: t.discover_pos_desc, path: '/pos', accent: 'amber', membersOnly: true },
       { id: 'saldo', icon: 'pi-wallet', title: t.discover_saldo, description: t.discover_saldo_desc, path: '/orders/saldo', accent: 'emerald', membersOnly: true },
+      { id: 'transfer', icon: 'pi-send', title: t.discover_transfer, description: t.discover_transfer_desc, path: '/orders/transfer', accent: 'teal', membersOnly: true },
       { id: 'orders', icon: 'pi-history', title: t.discover_orders, description: t.discover_orders_desc, path: '/orders/personal', accent: 'orange', membersOnly: true },
       { id: 'events', icon: 'pi-calendar', title: t.discover_events, description: t.discover_events_desc, path: '/events', accent: 'sky' },
       { id: 'quotes', icon: 'pi-comment', title: t.discover_quotes, description: t.discover_quotes_desc, path: '/quotes', accent: 'violet', quotes: true },

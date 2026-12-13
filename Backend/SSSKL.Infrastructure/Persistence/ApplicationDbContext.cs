@@ -40,6 +40,7 @@ namespace SSSKL.Infrastructure.Persistence
         public DbSet<OrderCorrection> OrderCorrection { get; set; } = default!;
         public DbSet<OrderRequestKey> OrderRequestKey { get; set; } = default!;
         public DbSet<AuditEntry> AuditEntry { get; set; } = default!;
+        public DbSet<SaldoTransfer> SaldoTransfer { get; set; } = default!;
 
         protected override void OnModelCreating(ModelBuilder builder)
         {
@@ -399,6 +400,30 @@ namespace SSSKL.Infrastructure.Persistence
                     .WithMany()
                     .HasForeignKey(c => c.HandledById)
                     .OnDelete(DeleteBehavior.NoAction);
+            });
+
+            builder.Entity<SaldoTransfer>(entity =>
+            {
+                entity.Property(t => t.SenderId).IsRequired();
+                entity.Property(t => t.RecipientId).IsRequired();
+                entity.Property(t => t.Amount).HasColumnType("decimal(18,2)");
+                entity.Property(t => t.Message).HasMaxLength(Domain.Entities.SaldoTransfer.MaxMessageLength);
+                entity.Property(t => t.RequestKey).HasMaxLength(Domain.Entities.SaldoTransfer.MaxRequestKeyLength);
+                entity.Property(t => t.CreatedOn)
+                    .HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+                // Unique, so a retried request can't book twice (SQL Server filters out the NULLs).
+                entity.HasIndex(t => t.RequestKey).IsUnique();
+                entity.HasIndex(t => new { t.SenderId, t.CreatedOn });
+                entity.HasIndex(t => new { t.RecipientId, t.CreatedOn });
+                // Users are archived, never deleted: like orders and top-ups, a transfer blocks a hard delete.
+                entity.HasOne(t => t.Sender)
+                    .WithMany()
+                    .HasForeignKey(t => t.SenderId)
+                    .OnDelete(DeleteBehavior.Restrict);
+                entity.HasOne(t => t.Recipient)
+                    .WithMany()
+                    .HasForeignKey(t => t.RecipientId)
+                    .OnDelete(DeleteBehavior.Restrict);
             });
 
             builder.Entity<OrderRequestKey>(entity =>
