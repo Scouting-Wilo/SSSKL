@@ -11,6 +11,12 @@ const PROXY_CONFIG = {
     "secure": false,
     "changeOrigin": true
   },
+  // Share links with link previews (Registrations/ShareEndpoints in the API)
+  "/share": {
+    "target": target,
+    "secure": false,
+    "changeOrigin": true
+  },
   "/hubs": {
     "target": target,
     "secure": false,
