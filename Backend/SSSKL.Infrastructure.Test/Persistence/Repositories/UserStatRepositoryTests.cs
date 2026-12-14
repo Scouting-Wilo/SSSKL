@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 using SSSKL.Contracts.Repositories;
 using SSSKL.Domain.Entities;

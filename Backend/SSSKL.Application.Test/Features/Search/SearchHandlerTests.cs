@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 using SSSKL.Application.Features.Quotes;
 using SSSKL.Application.Features.Search;

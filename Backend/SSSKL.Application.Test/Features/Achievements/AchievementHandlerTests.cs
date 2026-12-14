@@ -1,5 +1,5 @@
 using System.Net.Mime;
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 using SSSKL.Application.Features.Achievements;
 using SSSKL.Application.Features.Achievements.Commands.CreateAchievement;

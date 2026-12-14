@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using SSSKL.Application.Features.Events.Calendar;

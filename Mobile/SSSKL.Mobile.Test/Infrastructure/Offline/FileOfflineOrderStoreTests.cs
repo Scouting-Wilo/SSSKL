@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using SSSKL.Mobile.Domain.Models;
 using SSSKL.Mobile.Domain.Orders;
 using SSSKL.Mobile.Infrastructure.Offline;

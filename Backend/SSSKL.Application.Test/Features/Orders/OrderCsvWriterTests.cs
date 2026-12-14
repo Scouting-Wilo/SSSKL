@@ -1,5 +1,5 @@
 using System.Globalization;
-using FluentAssertions;
+using AwesomeAssertions;
 using SSSKL.Application.Features.Orders;
 using SSSKL.Domain.Entities;
 

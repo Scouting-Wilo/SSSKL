@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
-using FluentAssertions;
+using AwesomeAssertions;
 using SSSKL.Domain.Constants;
 using SSSKL.Web.Test.Integration.Infrastructure;
 

@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats.Jpeg;
 using SixLabors.ImageSharp.Metadata.Profiles.Exif;

@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using SSSKL.Mobile.Core.Configuration;
 using SSSKL.Mobile.Presentation.Web;
 

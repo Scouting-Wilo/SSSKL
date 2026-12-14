@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using SSSKL.Web.Registrations;
 
 namespace SSSKL.Web.Test.Registrations;

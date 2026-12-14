@@ -1,6 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
-using FluentAssertions;
+using AwesomeAssertions;
 using SSSKL.Domain.Constants;
 using SSSKL.Web.Test.Integration.Infrastructure;
 using SSSKL.Web.Test.Integration.Infrastructure.Fakes;

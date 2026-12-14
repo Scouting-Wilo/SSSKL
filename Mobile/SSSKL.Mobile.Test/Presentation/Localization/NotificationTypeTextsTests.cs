@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using SSSKL.Mobile.Presentation.Localization;
 
 namespace SSSKL.Mobile.Test.Presentation.Localization;

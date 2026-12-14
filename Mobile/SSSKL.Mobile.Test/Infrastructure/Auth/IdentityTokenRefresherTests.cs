@@ -1,5 +1,5 @@
 using System.Net;
-using FluentAssertions;
+using AwesomeAssertions;
 using SSSKL.Mobile.Domain.Auth;
 using SSSKL.Mobile.Infrastructure.Auth;
 using SSSKL.Mobile.Test.Util;
