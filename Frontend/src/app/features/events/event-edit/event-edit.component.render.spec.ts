@@ -3,7 +3,7 @@ import { signal } from '@angular/core';
 import { ActivatedRoute, provideRouter } from '@angular/router';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { of } from 'rxjs';
-import { MessageService } from 'primeng/api';
+import { MessageService } from '@openng/optimus-ui/api';
 import { vi } from 'vitest';
 import EventEditComponent from './event-edit.component';
 import { EventService } from '../services/event.service';

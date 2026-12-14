@@ -1,7 +1,7 @@
 import { isDevMode } from '@angular/core';
 import { nativePageGuard, nativeRouteGuard } from './core/auth/native-route.guard';
 import { Routes } from '@angular/router';
-import { MessageService, ConfirmationService } from 'primeng/api';
+import { MessageService, ConfirmationService } from '@openng/optimus-ui/api';
 import { authGuard } from './core/auth/auth.guard';
 import { roleGuard } from './core/auth/role.guard';
 import { unauthGuard } from './core/auth/unauth.guard';

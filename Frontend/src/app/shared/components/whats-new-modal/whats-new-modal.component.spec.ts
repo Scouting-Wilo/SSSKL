@@ -49,7 +49,7 @@ describe('WhatsNewModalComponent', () => {
   });
 
   it('should not show modal by default', () => {
-    // PrimeNG Dialog might still be in DOM but hidden
+    // Optimus UI Dialog might still be in DOM but hidden
     expect(component.isVisible).toBe(false);
   });
 
@@ -74,7 +74,7 @@ describe('WhatsNewModalComponent', () => {
 });
 
 /**
- * A copy without PrimeNG's enter/leave animation state (`*-enter-*` / `*-leave-*` classes, `data-enter-*` /
+ * A copy without Optimus UI's enter/leave animation state (`*-enter-*` / `*-leave-*` classes, `data-enter-*` /
  * `data-leave-*` attributes) and the measured `--width` / `--height` style variables. Whether those are set
  * depends on whether an animation frame ran before the snapshot, which varies under load (the full suite in
  * parallel), so they made this snapshot flaky.

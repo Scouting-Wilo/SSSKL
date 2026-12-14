@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
-import { ConfirmationService, MessageService } from 'primeng/api';
+import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { vi } from 'vitest';
 import AchievementsComponent from './achievements.component';
 import { AchievementService } from '../../achievements/services/achievement.service';

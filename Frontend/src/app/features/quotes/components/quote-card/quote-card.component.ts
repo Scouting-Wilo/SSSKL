@@ -8,15 +8,15 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
-import { CardModule } from 'primeng/card';
-import { ButtonModule } from 'primeng/button';
-import { AvatarModule } from 'primeng/avatar';
+import { CardModule } from '@openng/optimus-ui/card';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { AvatarModule } from '@openng/optimus-ui/avatar';
 import { QuoteDto } from '../../../../core/models/quote.model';
 import { QuoteService } from '../../services/quote.service';
 import { LanguageService } from '../../../../core/services/language.service';
 import { UserProfileDrawerService } from '../../../../core/services/user-profile-drawer.service';
 import { ResolveApiUrlPipe } from '../../../../shared/pipes/resolve-api-url.pipe';
-import { TooltipModule } from 'primeng/tooltip';
+import { TooltipModule } from '@openng/optimus-ui/tooltip';
 
 @Component({
   selector: 'app-quote-card',

@@ -2,12 +2,12 @@ import { Component, ChangeDetectionStrategy, inject, signal, OnInit, computed, e
 import { CommonModule, DatePipe } from '@angular/common';
 import { ActivatedRoute, RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { SelectModule } from 'primeng/select';
-import { CardModule } from 'primeng/card';
-import { DataViewModule } from 'primeng/dataview';
-import { TagModule } from 'primeng/tag';
-import { ImageModule } from 'primeng/image';
-import { ProgressSpinnerModule } from 'primeng/progressspinner';
+import { SelectModule } from '@openng/optimus-ui/select';
+import { CardModule } from '@openng/optimus-ui/card';
+import { DataViewModule } from '@openng/optimus-ui/dataview';
+import { TagModule } from '@openng/optimus-ui/tag';
+import { ImageModule } from '@openng/optimus-ui/image';
+import { ProgressSpinnerModule } from '@openng/optimus-ui/progressspinner';
 import { AchievementService } from './services/achievement.service';
 import { ApplicationUserService } from '../users/services/application-user.service';
 import { AuthService } from '../../core/auth/auth.service';

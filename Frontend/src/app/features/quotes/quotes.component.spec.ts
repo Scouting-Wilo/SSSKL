@@ -2,8 +2,8 @@ import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
-import { MessageService } from 'primeng/api';
-import { DialogService } from 'primeng/dynamicdialog';
+import { MessageService } from '@openng/optimus-ui/api';
+import { DialogService } from '@openng/optimus-ui/dynamicdialog';
 import { vi } from 'vitest';
 import QuotesComponent from './quotes.component';
 import { QuoteService } from './services/quote.service';
@@ -202,7 +202,7 @@ describe('QuotesComponent', () => {
     fixture.destroy();
 
     expect(dialogRef.close).toHaveBeenCalledTimes(1);
-    dialogClose.next(undefined); // what PrimeNG emits while closing
+    dialogClose.next(undefined); // what Optimus UI emits while closing
     expect(embedded.notifyNative).not.toHaveBeenCalled();
     expect(router.navigate).not.toHaveBeenCalled();
   });

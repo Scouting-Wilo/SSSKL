@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
-import { ConfirmationService, MessageService } from 'primeng/api';
+import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { vi } from 'vitest';
 import { DevicesCardComponent } from './devices-card.component';
 import { DevicesService, UserDevice } from '../../core/services/devices.service';

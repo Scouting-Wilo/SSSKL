@@ -14,11 +14,11 @@ import { GoogleMapsService } from '../../../core/services/google-maps.service';
 import { ThemeService } from '../../../core/services/theme.service';
 import { take } from 'rxjs';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
-import { ButtonModule } from 'primeng/button';
-import { CardModule } from 'primeng/card';
-import { TagModule } from 'primeng/tag';
-import { DividerModule } from 'primeng/divider';
-import { DialogModule } from 'primeng/dialog';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { CardModule } from '@openng/optimus-ui/card';
+import { TagModule } from '@openng/optimus-ui/tag';
+import { DividerModule } from '@openng/optimus-ui/divider';
+import { DialogModule } from '@openng/optimus-ui/dialog';
 import { EventService } from '../services/event.service';
 import { LanguageService } from '../../../core/services/language.service';
 import { AuthService } from '../../../core/auth/auth.service';
@@ -28,11 +28,11 @@ import {
   eventOrganisers,
   isEventOrganiser,
 } from '../../../core/models/event.model';
-import { ProgressSpinnerModule } from 'primeng/progressspinner';
-import { MessageService } from 'primeng/api';
+import { ProgressSpinnerModule } from '@openng/optimus-ui/progressspinner';
+import { MessageService } from '@openng/optimus-ui/api';
 import { Title } from '@angular/platform-browser';
 import { environment } from '../../../../environments/environment';
-import { AvatarModule } from 'primeng/avatar';
+import { AvatarModule } from '@openng/optimus-ui/avatar';
 import { ResolveApiUrlPipe } from '../../../shared/pipes/resolve-api-url.pipe';
 import { UrlService } from '../../../core/services/url.service';
 import { ProcessedContentPipe } from '../../../shared/pipes/processed-content.pipe';

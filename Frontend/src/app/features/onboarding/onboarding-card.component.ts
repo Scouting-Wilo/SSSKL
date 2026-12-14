@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { ButtonModule } from 'primeng/button';
+import { ButtonModule } from '@openng/optimus-ui/button';
 import { OnboardingService } from './onboarding.service';
 import { OnboardingDto } from '../../core/models/onboarding.model';
 import { AuthService } from '../../core/auth/auth.service';

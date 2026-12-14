@@ -28,8 +28,7 @@
             ],
             "styles": ["src/styles.css"],
             "define": {
-              "CUSTOM_API_URL": "''",
-              "PRIMEUI_LICENSE_KEY": "''"
+              "CUSTOM_API_URL": "''"
             },
             "allowedCommonJsDependencies": [
               "qrcode",

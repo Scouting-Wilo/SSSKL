@@ -7,21 +7,21 @@ import {
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
-import { DynamicDialogConfig, DynamicDialogRef } from 'primeng/dynamicdialog';
-import { ButtonModule } from 'primeng/button';
-import { InputTextModule } from 'primeng/inputtext';
-import { TextareaModule } from 'primeng/textarea';
-import { DatePickerModule } from 'primeng/datepicker';
-import { MultiSelectModule } from 'primeng/multiselect';
-import { AutoCompleteModule, AutoCompleteCompleteEvent } from 'primeng/autocomplete';
+import { DynamicDialogConfig, DynamicDialogRef } from '@openng/optimus-ui/dynamicdialog';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { InputTextModule } from '@openng/optimus-ui/inputtext';
+import { TextareaModule } from '@openng/optimus-ui/textarea';
+import { DatePickerModule } from '@openng/optimus-ui/datepicker';
+import { MultiSelectModule } from '@openng/optimus-ui/multiselect';
+import { AutoCompleteModule, AutoCompleteCompleteEvent } from '@openng/optimus-ui/autocomplete';
 import { QuoteDto } from '../../../../core/models/quote.model';
 import { ApplicationUserService } from '../../../../features/users/services/application-user.service';
 import { ApplicationUserDto, PaginatedUsers } from '../../../../core/models/application-user.model';
 import { RoleService } from '../../../admin/services/role.service';
 import { Role } from '../../../../core/models/role.model';
 import { LanguageService } from '../../../../core/services/language.service';
-import { ChipModule } from 'primeng/chip';
-import { ToggleSwitchModule } from 'primeng/toggleswitch';
+import { ChipModule } from '@openng/optimus-ui/chip';
+import { ToggleSwitchModule } from '@openng/optimus-ui/toggleswitch';
 import { GlobalSettingsService } from '../../../admin/services/global-settings.service';
 import { catchError, of } from 'rxjs';
 
