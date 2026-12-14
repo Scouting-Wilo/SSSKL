@@ -65,6 +65,7 @@ public class UserHandlerTests
         _adminAlerts = Substitute.For<IAdminAlerts>();
         _mockRoleRepository = Substitute.For<IRoleRepository>();
         _mockRoleRepository.GetUserIdsInRoles(Arg.Any<IEnumerable<string>>()).Returns(new List<string>());
+        _mockRoleRepository.GetRoleNamesByUserIds(Arg.Any<IEnumerable<string>>()).Returns(new Dictionary<string, IReadOnlyList<string>>());
 
 
         // Like the real repository, look users up in the same store as the UserManager and throw when missing
@@ -1049,10 +1050,13 @@ public class UserHandlerTests
         var archived = CreateApplicationUser("archived");
         archived.ArchivedOn = new DateTime(2026, 1, 2, 0, 0, 0, DateTimeKind.Utc);
         _mockUserRepository.GetAllForAdminPaged(0, 50).Returns(new List<ApplicationUser> { pending, member, memberAlsoGuest, archived });
-        _mockRoleRepository.GetUserIdsInRoles(Arg.Is<IEnumerable<string>>(r => r.SequenceEqual(new[] { Roles.Guest })))
-            .Returns(new List<string> { "pending", "both" });
-        _mockRoleRepository.GetUserIdsInRoles(Arg.Is<IEnumerable<string>>(r => r.Contains(Roles.User)))
-            .Returns(new List<string> { "member", "both" });
+        _mockRoleRepository.GetRoleNamesByUserIds(Arg.Any<IEnumerable<string>>())
+            .Returns(new Dictionary<string, IReadOnlyList<string>>
+            {
+                ["pending"] = [Roles.Guest],
+                ["member"] = [Roles.User],
+                ["both"] = [Roles.Guest, Roles.User],
+            });
 
         var result = await GetUsers(0, 50, forAdmin: true);
 
@@ -1064,6 +1068,20 @@ public class UserHandlerTests
     }
 
     [TestMethod]
+    public async Task GetUsers_ForAdmin_ReturnsTheRolesOfEachAccount()
+    {
+        _mockUserRepository.GetAllForAdminPaged(0, 50).Returns(new List<ApplicationUser> { CreateApplicationUser("member"), CreateApplicationUser("none") });
+        _mockRoleRepository.GetRoleNamesByUserIds(Arg.Is<IEnumerable<string>>(ids => ids.SequenceEqual(new[] { "member", "none" })))
+            .Returns(new Dictionary<string, IReadOnlyList<string>> { ["member"] = [Roles.Admin, Roles.User] });
+
+        var result = await GetUsers(0, 50, forAdmin: true);
+
+        result.Items.Single(u => u.Id == "member").Roles.Should().Equal(Roles.Admin, Roles.User);
+        result.Items.Single(u => u.Id == "none").Roles.Should().BeEmpty();
+        result.Items.Single(u => u.Id == "none").MembershipPending.Should().BeFalse();
+    }
+
+    [TestMethod]
     public async Task GetUsers_ForMembers_LeavesTheAdminFlagsOut()
     {
         _mockUserRepository.GetAllPaged(0, 10).Returns(new List<ApplicationUser> { CreateApplicationUser("u1") });
@@ -1071,7 +1089,8 @@ public class UserHandlerTests
         var result = await GetUsers(0, 10);
 
         result.Items.Single().MembershipPending.Should().BeNull();
-        await _mockRoleRepository.DidNotReceive().GetUserIdsInRoles(Arg.Any<IEnumerable<string>>());
+        result.Items.Single().Roles.Should().BeNull();
+        await _mockRoleRepository.DidNotReceive().GetRoleNamesByUserIds(Arg.Any<IEnumerable<string>>());
     }
 
     [TestMethod]

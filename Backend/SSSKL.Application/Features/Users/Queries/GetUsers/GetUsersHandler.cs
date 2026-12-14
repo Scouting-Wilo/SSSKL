@@ -10,8 +10,6 @@ internal sealed class GetUsersHandler(
     IRoleRepository roleRepository)
     : IRequestHandler<GetUsersQuery, PaginationObject<ApplicationUserDto>>
 {
-    private static readonly string[] ApprovedRoles = [Roles.Admin, Roles.User, Roles.Kiosk, Roles.Reviewer];
-
     public async Task<PaginationObject<ApplicationUserDto>> Handle(GetUsersQuery request, CancellationToken cancellationToken)
     {
         if (!request.ForAdmin)
@@ -25,16 +23,17 @@ internal sealed class GetUsersHandler(
         }
 
         var adminUsers = await applicationUserRepository.GetAllForAdminPaged(request.Skip, request.Take);
-        // Pending = Guest without an approved role (Roles.IsMembershipPending), in two queries for the whole page.
-        var guests = (await roleRepository.GetUserIdsInRoles([Roles.Guest])).ToHashSet();
-        var approved = (await roleRepository.GetUserIdsInRoles(ApprovedRoles)).ToHashSet();
+        // The roles of the whole page in one query: the admin pages filter and group on them (e.g. bulk charge).
+        var rolesByUser = await roleRepository.GetRoleNamesByUserIds(adminUsers.Select(u => u.Id));
 
         return new PaginationObject<ApplicationUserDto>
         {
             Items = adminUsers.Select(u =>
             {
+                var roles = rolesByUser.TryGetValue(u.Id, out var names) ? names : [];
                 var dto = u.ToDto();
-                dto.MembershipPending = guests.Contains(u.Id) && !approved.Contains(u.Id);
+                dto.Roles = roles.ToList();
+                dto.MembershipPending = Roles.IsMembershipPending(roles);
                 dto.ArchivedOn = u.ArchivedOn;
                 return dto;
             }).ToList(),

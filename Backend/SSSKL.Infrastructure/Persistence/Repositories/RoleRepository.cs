@@ -30,4 +30,22 @@ public class RoleRepository(ApplicationDbContext dbContext) : IRoleRepository
             .Distinct()
             .ToListAsync();
     }
+
+    public async Task<IReadOnlyDictionary<string, IReadOnlyList<string>>> GetRoleNamesByUserIds(IEnumerable<string> userIds)
+    {
+        var ids = userIds.Distinct().ToList();
+        if (ids.Count == 0) return new Dictionary<string, IReadOnlyList<string>>();
+
+        var pairs = await dbContext.UserRoles
+            .Where(ur => ids.Contains(ur.UserId))
+            .Join(dbContext.Roles, ur => ur.RoleId, r => r.Id, (ur, r) => new { ur.UserId, r.Name })
+            .ToListAsync();
+
+        return pairs
+            .Where(p => p.Name != null)
+            .GroupBy(p => p.UserId)
+            .ToDictionary(
+                g => g.Key,
+                g => (IReadOnlyList<string>)g.Select(p => p.Name!).OrderBy(n => n, StringComparer.Ordinal).ToList());
+    }
 }

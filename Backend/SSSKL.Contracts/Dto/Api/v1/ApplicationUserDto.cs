@@ -15,5 +15,8 @@ public class ApplicationUserDto
 
     /// <summary>Only in the admin user list: when the account was archived (null when active or elsewhere).</summary>
     public DateTime? ArchivedOn { get; set; }
+
+    /// <summary>Only in the admin user list: the account's role names (null elsewhere).</summary>
+    public IList<string>? Roles { get; set; }
 }
 
