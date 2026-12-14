@@ -28,8 +28,8 @@ public class FeatureTourHandlerTests
         _userManager.FindByIdAsync("u1").Returns(_user);
     }
 
-    private Task<bool> Pending(string id = "u1") =>
-        new GetFeatureTourPendingHandler(_userManager, _settings).Handle(new GetFeatureTourPendingQuery(id), CancellationToken.None);
+    private async Task<bool> Pending(string id = "u1") =>
+        await new GetFeatureTourPendingHandler(_userManager, _settings).Handle(new GetFeatureTourPendingQuery(id), CancellationToken.None);
 
     private void ResetOn(string value) =>
         _settings.GetByKey(GlobalSettingsKeys.FeatureTourResetOn)

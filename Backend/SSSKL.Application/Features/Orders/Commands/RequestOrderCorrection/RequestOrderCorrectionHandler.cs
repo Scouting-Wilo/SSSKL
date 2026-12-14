@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using Microsoft.Extensions.Logging;
 using SSSKL.Application.Shared;
 using SSSKL.Contracts.Dto.Api.v1;
@@ -18,7 +18,7 @@ internal sealed class RequestOrderCorrectionHandler(
 {
     internal const int MaxReasonLength = 500;
 
-    public async Task<OrderCorrectionDto> Handle(RequestOrderCorrectionCommand request, CancellationToken cancellationToken)
+    public async ValueTask<OrderCorrectionDto> Handle(RequestOrderCorrectionCommand request, CancellationToken cancellationToken)
     {
         var reason = request.Reason?.Trim() ?? string.Empty;
         if (reason.Length == 0)

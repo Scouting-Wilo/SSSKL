@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Application.Shared;
 using SSSKL.Contracts.Dto.Api.v1;
 using SSSKL.Contracts.Events;
@@ -15,7 +15,7 @@ internal sealed class CreateQuoteHandler(
     IDomainEventDispatcher eventDispatcher,
     QuoteAccess quoteAccess) : IRequestHandler<CreateQuoteCommand, QuoteDto>
 {
-    public async Task<QuoteDto> Handle(CreateQuoteCommand request, CancellationToken cancellationToken)
+    public async ValueTask<QuoteDto> Handle(CreateQuoteCommand request, CancellationToken cancellationToken)
     {
         await quoteAccess.EnsureUserHasAccess(request.CreatorId);
 

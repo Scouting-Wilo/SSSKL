@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using Microsoft.AspNetCore.Identity;
 using SSSKL.Contracts.Dto.Api.v1;
 using SSSKL.Contracts.Repositories;
@@ -12,7 +12,7 @@ internal sealed class GetOnboardingHandler(
     IPushSubscriptionRepository pushSubscriptions,
     IDevicePushTokenRepository devicePushTokens) : IRequestHandler<GetOnboardingQuery, OnboardingDto>
 {
-    public async Task<OnboardingDto> Handle(GetOnboardingQuery request, CancellationToken cancellationToken)
+    public async ValueTask<OnboardingDto> Handle(GetOnboardingQuery request, CancellationToken cancellationToken)
     {
         var user = await userManager.FindByIdAsync(request.UserId)
                    ?? throw new NotFoundException("ApplicationUser not found");

@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
 using SSSKL.Contracts.Repositories;
@@ -15,7 +15,7 @@ internal sealed class SignOutEverywhereHandler(
     ISecurityAlertSender securityAlertSender,
     ILogger<SignOutEverywhereHandler> logger) : IRequestHandler<SignOutEverywhereCommand>
 {
-    public async Task Handle(SignOutEverywhereCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Unit> Handle(SignOutEverywhereCommand request, CancellationToken cancellationToken)
     {
         var user = await userManager.FindByIdAsync(request.UserId)
                    ?? throw new NotFoundException("ApplicationUser not found");
@@ -26,7 +26,7 @@ internal sealed class SignOutEverywhereHandler(
         await tokenRepository.DeleteAllForUser(user.Id);
         await subscriptionRepository.DeleteAllForUser(user.Id);
 
-        if (string.IsNullOrWhiteSpace(user.Email)) return;
+        if (string.IsNullOrWhiteSpace(user.Email)) return Unit.Value;
         try
         {
             await securityAlertSender.SendSecurityAlertAsync(user, user.Email, SecurityAlert.SignedOutEverywhere);
@@ -35,5 +35,7 @@ internal sealed class SignOutEverywhereHandler(
         {
             logger.LogError(ex, "Sending a security alert email failed");
         }
+
+        return Unit.Value;
     }
 }

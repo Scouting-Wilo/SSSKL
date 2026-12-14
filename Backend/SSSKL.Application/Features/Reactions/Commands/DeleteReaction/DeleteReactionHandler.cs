@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Contracts.Repositories;
 
 namespace SSSKL.Application.Features.Reactions.Commands.DeleteReaction;
@@ -6,10 +6,10 @@ namespace SSSKL.Application.Features.Reactions.Commands.DeleteReaction;
 internal sealed class DeleteReactionHandler(IReactionRepository reactionRepository, IUserStatRepository userStatRepository)
     : IRequestHandler<DeleteReactionCommand>
 {
-    public async Task Handle(DeleteReactionCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Unit> Handle(DeleteReactionCommand request, CancellationToken cancellationToken)
     {
         var reaction = await reactionRepository.GetById(request.Id);
-        if (reaction == null) return;
+        if (reaction == null) return Unit.Value;
 
         if (!request.IsAdmin && reaction.UserId != request.UserId)
         {
@@ -21,5 +21,7 @@ internal sealed class DeleteReactionHandler(IReactionRepository reactionReposito
         {
             await userStatRepository.RecalculateByUserId(affectedUserId);
         }
+
+        return Unit.Value;
     }
 }

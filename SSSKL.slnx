@@ -30,7 +30,6 @@
     <File Path="docs/APPLICATION_INSIGHTS_QUERIES.md" />
     <File Path="docs/CHANGELOG.md" />
     <File Path="docs/docker.md" />
-    <File Path="docs/MEDIATR_LICENSE_SETUP.md" />
     <File Path="docs/SIXLABORS_LICENSE_SETUP.md" />
   </Folder>
   <Folder Name="/src/">

@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using Microsoft.AspNetCore.Identity;
 using SSSKL.Application.Shared;
 using SSSKL.Contracts.Dto.Api;
@@ -10,7 +10,7 @@ namespace SSSKL.Application.Features.RoleManagement.Commands.UpdateRole;
 internal sealed class UpdateRoleHandler(RoleManager<IdentityRole> roleManager, IAuditLog auditLog)
     : IRequestHandler<UpdateRoleCommand, RoleResult>
 {
-    public async Task<RoleResult> Handle(UpdateRoleCommand request, CancellationToken cancellationToken)
+    public async ValueTask<RoleResult> Handle(UpdateRoleCommand request, CancellationToken cancellationToken)
     {
         var role = await RoleRules.GetEditable(roleManager, request.Id, "update");
 

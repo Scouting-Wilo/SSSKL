@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Domain.Entities;
 
 namespace SSSKL.Application.Features.Events.Commands.RespondToEvent;

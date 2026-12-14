@@ -1,5 +1,5 @@
 using System.Globalization;
-using MediatR;
+using Mediator;
 using SSSKL.Application.Features.EventPolls;
 using SSSKL.Application.Shared;
 using SSSKL.Contracts.Repositories;
@@ -18,7 +18,7 @@ internal sealed class SendScheduledNotificationsHandler(
 {
     internal static readonly TimeSpan ReminderLeadTime = TimeSpan.FromHours(24);
 
-    public async Task Handle(SendScheduledNotificationsCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Unit> Handle(SendScheduledNotificationsCommand request, CancellationToken cancellationToken)
     {
         // Independent: a failure in one must not skip the others. Shutting down (cancellation) still stops them all.
         try
@@ -47,6 +47,8 @@ internal sealed class SendScheduledNotificationsHandler(
         {
             logger.LogError(ex, "Sending negative saldo reminders failed");
         }
+
+        return Unit.Value;
     }
 
     private async Task SendEventReminders(DateTime now)

@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Contracts.Repositories;
 
 namespace SSSKL.Application.Features.Quotes.Commands.DeleteQuote;
@@ -8,7 +8,7 @@ internal sealed class DeleteQuoteHandler(
     IUserStatRepository userStatRepository,
     QuoteAccess quoteAccess) : IRequestHandler<DeleteQuoteCommand>
 {
-    public async Task Handle(DeleteQuoteCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Unit> Handle(DeleteQuoteCommand request, CancellationToken cancellationToken)
     {
         await quoteAccess.EnsureUserHasAccess(request.UserId);
 
@@ -26,5 +26,7 @@ internal sealed class DeleteQuoteHandler(
         {
             await userStatRepository.RecalculateByUserId(affectedUserId);
         }
+
+        return Unit.Value;
     }
 }

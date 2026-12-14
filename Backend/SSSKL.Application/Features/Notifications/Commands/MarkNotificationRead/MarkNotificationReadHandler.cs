@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Contracts.Repositories;
 
 namespace SSSKL.Application.Features.Notifications.Commands.MarkNotificationRead;
@@ -6,6 +6,9 @@ namespace SSSKL.Application.Features.Notifications.Commands.MarkNotificationRead
 internal sealed class MarkNotificationReadHandler(INotificationRepository notificationRepository)
     : IRequestHandler<MarkNotificationReadCommand>
 {
-    public Task Handle(MarkNotificationReadCommand request, CancellationToken cancellationToken) =>
-        notificationRepository.MarkAsRead(request.Id, request.UserId);
+    public async ValueTask<Unit> Handle(MarkNotificationReadCommand request, CancellationToken cancellationToken)
+    {
+        await notificationRepository.MarkAsRead(request.Id, request.UserId);
+        return Unit.Value;
+    }
 }

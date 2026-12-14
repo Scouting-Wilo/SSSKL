@@ -67,23 +67,23 @@ public class EventHandlerTests
     private async Task<int> GetCount(bool futureOnly, string? userId) =>
         (await new GetEventsHandler(_eventRepository, _roleProvider).Handle(new GetEventsQuery(0, 15, futureOnly, userId, null), CancellationToken.None)).TotalCount;
 
-    private Task<EventDto> GetEventById(Guid id) =>
-        new GetEventByIdHandler(_eventRepository, _roleProvider).Handle(new GetEventByIdQuery(id, null), CancellationToken.None);
+    private async Task<EventDto> GetEventById(Guid id) =>
+        await new GetEventByIdHandler(_eventRepository, _roleProvider).Handle(new GetEventByIdQuery(id, null), CancellationToken.None);
 
     private async Task<Guid> CreateEvent(EventCreateDto dto, string creatorId) =>
         (await new CreateEventHandler(_eventRepository, _roleRepository, _userRepository, _blobStorageAgent, _eventNotifier, Substitute.For<IEventPollRepository>(), _roleProvider).Handle(new CreateEventCommand(dto, creatorId), CancellationToken.None)).Id;
 
-    private Task UpdateEvent(Guid id, EventCreateDto dto, string userId, bool isAdmin) =>
-        new UpdateEventHandler(_eventRepository, _roleRepository, _userRepository, _eventNotifier).Handle(new UpdateEventCommand(id, dto, userId, isAdmin), CancellationToken.None);
+    private async Task UpdateEvent(Guid id, EventCreateDto dto, string userId, bool isAdmin) =>
+        await new UpdateEventHandler(_eventRepository, _roleRepository, _userRepository, _eventNotifier).Handle(new UpdateEventCommand(id, dto, userId, isAdmin), CancellationToken.None);
 
-    private Task UpdateEventImage(Guid id, string userId, bool isAdmin, Stream imageContent, string contentType) =>
-        new UpdateEventImageHandler(_eventRepository, _blobStorageAgent, _eventNotifier).Handle(new UpdateEventImageCommand(id, userId, isAdmin, imageContent, contentType), CancellationToken.None);
+    private async Task UpdateEventImage(Guid id, string userId, bool isAdmin, Stream imageContent, string contentType) =>
+        await new UpdateEventImageHandler(_eventRepository, _blobStorageAgent, _eventNotifier).Handle(new UpdateEventImageCommand(id, userId, isAdmin, imageContent, contentType), CancellationToken.None);
 
-    private Task DeleteEvent(Guid id, string userId, bool isAdmin) =>
-        new DeleteEventHandler(_eventRepository, _eventNotifier).Handle(new DeleteEventCommand(id, userId, isAdmin), CancellationToken.None);
+    private async Task DeleteEvent(Guid id, string userId, bool isAdmin) =>
+        await new DeleteEventHandler(_eventRepository, _eventNotifier).Handle(new DeleteEventCommand(id, userId, isAdmin), CancellationToken.None);
 
-    private Task RespondToEvent(Guid id, string userId, EventResponseStatus status) =>
-        new RespondToEventHandler(_eventRepository, _roleProvider, _timeProvider).Handle(new RespondToEventCommand(id, userId, status), CancellationToken.None);
+    private async Task RespondToEvent(Guid id, string userId, EventResponseStatus status) =>
+        await new RespondToEventHandler(_eventRepository, _roleProvider, _timeProvider).Handle(new RespondToEventCommand(id, userId, status), CancellationToken.None);
 
     [TestMethod]
     public async Task GetAllEvents_AsAdmin_ShouldCallRepositoryWithIsAdminTrue()

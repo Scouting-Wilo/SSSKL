@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Contracts.Dto.Api.v1;
 using SSSKL.Contracts.Repositories;
 
@@ -9,7 +9,7 @@ internal sealed class UpdateQuoteHandler(
     IRoleRepository roleRepository,
     QuoteAccess quoteAccess) : IRequestHandler<UpdateQuoteCommand, QuoteDto>
 {
-    public async Task<QuoteDto> Handle(UpdateQuoteCommand request, CancellationToken cancellationToken)
+    public async ValueTask<QuoteDto> Handle(UpdateQuoteCommand request, CancellationToken cancellationToken)
     {
         await quoteAccess.EnsureUserHasAccess(request.UserId);
 

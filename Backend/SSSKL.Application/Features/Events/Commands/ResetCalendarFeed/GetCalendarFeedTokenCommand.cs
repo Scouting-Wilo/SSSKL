@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 
 namespace SSSKL.Application.Features.Events.Commands.ResetCalendarFeed;
 

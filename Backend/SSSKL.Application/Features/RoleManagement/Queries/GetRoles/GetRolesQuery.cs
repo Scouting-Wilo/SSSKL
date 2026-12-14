@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Contracts.Dto.Api;
 
 namespace SSSKL.Application.Features.RoleManagement.Queries.GetRoles;
