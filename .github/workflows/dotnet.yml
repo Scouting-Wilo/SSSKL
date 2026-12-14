@@ -58,17 +58,6 @@ jobs:
       with:
         dotnet-version: ${{ env.DOTNET_VERSION }}
 
-    - name: Decode and save SixLabors license
-      env:
-        SIXLABORS_LICENSE: ${{ secrets.SixLaborsLicense }}
-      run: |
-        if [ -z "$SIXLABORS_LICENSE" ]; then
-          echo "SixLaborsLicense secret is missing or empty"
-          exit 1
-        fi
-        printf '%s' "$SIXLABORS_LICENSE" | base64 -d > ./sixlabors.lic
-        cp ./sixlabors.lic ../sixlabors.lic
-
     - name: Restore dependencies
       run: dotnet restore
 
@@ -104,17 +93,6 @@ jobs:
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
-
-      - name: Decode and save SixLabors license
-        env:
-          SIXLABORS_LICENSE: ${{ secrets.SixLaborsLicense }}
-        run: |
-          if [ -z "$SIXLABORS_LICENSE" ]; then
-            echo "SixLaborsLicense secret is missing or empty"
-            exit 1
-          fi
-          printf '%s' "$SIXLABORS_LICENSE" | base64 -d > ./sixlabors.lic
-          cp ./sixlabors.lic ../sixlabors.lic
 
       - name: Cache SonarCloud packages
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -178,16 +156,6 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Decode and save SixLabors license
-        env:
-          SIXLABORS_LICENSE: ${{ secrets.SixLaborsLicense }}
-        run: |
-          if [ -z "$SIXLABORS_LICENSE" ]; then
-            echo "SixLaborsLicense secret is missing or empty"
-            exit 1
-          fi
-          echo "$SIXLABORS_LICENSE" | base64 -d > "$RUNNER_TEMP/sixlabors.lic"
-
       - uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         id: meta
         with:
@@ -223,7 +191,6 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: VERSION=${{ needs.version.outputs.version }}
-          secret-files: sixlabors_lic=${{ runner.temp }}/sixlabors.lic
           cache-from: type=gha,scope=ssskl-api
           cache-to: type=gha,mode=max,scope=ssskl-api
           provenance: true

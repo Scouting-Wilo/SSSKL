@@ -76,7 +76,7 @@ public class SendSaldoHandlerTests
     [TestMethod]
     public async Task Send_TooLongIdempotencyKey_Throws()
     {
-        var act = () => Handler().Handle(new SendSaldoCommand("anna", Dto(), new string('k', 101)), CancellationToken.None);
+        var act = () => Handler().Handle(new SendSaldoCommand("anna", Dto(), new string('k', 101)), CancellationToken.None).AsTask();
 
         await act.Should().ThrowAsync<ArgumentException>().WithMessage(SendSaldoHandler.KeyTooLongMessage);
         await _transfers.DidNotReceiveWithAnyArgs().Create(default!);
@@ -85,7 +85,7 @@ public class SendSaldoHandlerTests
     [TestMethod]
     public async Task Send_ToYourself_Throws()
     {
-        var act = () => Handler().Handle(new SendSaldoCommand("anna", Dto(recipient: "anna")), CancellationToken.None);
+        var act = () => Handler().Handle(new SendSaldoCommand("anna", Dto(recipient: "anna")), CancellationToken.None).AsTask();
 
         await act.Should().ThrowAsync<ArgumentException>().WithMessage(SendSaldoHandler.SelfMessage);
         await _transfers.DidNotReceiveWithAnyArgs().Create(default!);
@@ -94,7 +94,7 @@ public class SendSaldoHandlerTests
     [TestMethod]
     public async Task Send_ToNonMember_Throws()
     {
-        var act = () => Handler().Handle(new SendSaldoCommand("anna", Dto(recipient: "kiosk")), CancellationToken.None);
+        var act = () => Handler().Handle(new SendSaldoCommand("anna", Dto(recipient: "kiosk")), CancellationToken.None).AsTask();
 
         await act.Should().ThrowAsync<ArgumentException>().WithMessage(SendSaldoHandler.RecipientNotAllowedMessage);
         await _transfers.DidNotReceiveWithAnyArgs().Create(default!);
@@ -103,7 +103,7 @@ public class SendSaldoHandlerTests
     [TestMethod]
     public async Task Send_FromNonMember_Throws403()
     {
-        var act = () => Handler().Handle(new SendSaldoCommand("guest", Dto()), CancellationToken.None);
+        var act = () => Handler().Handle(new SendSaldoCommand("guest", Dto()), CancellationToken.None).AsTask();
 
         await act.Should().ThrowAsync<UnauthorizedAccessException>();
         await _transfers.DidNotReceiveWithAnyArgs().Create(default!);
@@ -116,7 +116,7 @@ public class SendSaldoHandlerTests
     [DataRow(1000.01)]
     public async Task Send_InvalidAmount_Throws(double amount)
     {
-        var act = () => Handler().Handle(new SendSaldoCommand("anna", Dto(amount: (decimal)amount)), CancellationToken.None);
+        var act = () => Handler().Handle(new SendSaldoCommand("anna", Dto(amount: (decimal)amount)), CancellationToken.None).AsTask();
 
         await act.Should().ThrowAsync<ArgumentException>();
         await _transfers.DidNotReceiveWithAnyArgs().Create(default!);
@@ -127,7 +127,7 @@ public class SendSaldoHandlerTests
     {
         _transfers.Create(Arg.Any<SaldoTransfer>()).ThrowsAsync(new ConflictException("Onvoldoende"));
 
-        var act = () => Handler().Handle(new SendSaldoCommand("anna", Dto()), CancellationToken.None);
+        var act = () => Handler().Handle(new SendSaldoCommand("anna", Dto()), CancellationToken.None).AsTask();
 
         await act.Should().ThrowAsync<ConflictException>();
         await _audit.DidNotReceiveWithAnyArgs().RecordAsync(default!, default);
@@ -153,7 +153,7 @@ public class SendSaldoHandlerTests
         _transfers.Create(Arg.Any<SaldoTransfer>())
             .Returns(new SaldoTransfer { SenderId = "anna", RecipientId = "bram", Amount = 1m });
 
-        var act = () => Handler().Handle(new SendSaldoCommand("anna", Dto(), "key-1"), CancellationToken.None);
+        var act = () => Handler().Handle(new SendSaldoCommand("anna", Dto(), "key-1"), CancellationToken.None).AsTask();
 
         await act.Should().ThrowAsync<ConflictException>().WithMessage(SendSaldoHandler.KeyReusedMessage);
     }

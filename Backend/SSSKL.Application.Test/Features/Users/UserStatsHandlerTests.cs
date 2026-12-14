@@ -41,7 +41,7 @@ public class UserStatsHandlerTests
     {
         var sut = new GetUserStatsHandler(_userRepository, _userStatRepository);
 
-        var act = () => sut.Handle(new GetUserStatsQuery("user1", "other-user", IsAdmin: false), CancellationToken.None);
+        var act = () => sut.Handle(new GetUserStatsQuery("user1", "other-user", IsAdmin: false), CancellationToken.None).AsTask();
 
         await act.Should().ThrowAsync<UnauthorizedAccessException>();
         await _userStatRepository.DidNotReceive().GetOrCreateByUserId(Arg.Any<string>());
@@ -52,7 +52,7 @@ public class UserStatsHandlerTests
     {
         var sut = new GetUserStatsHandler(_userRepository, _userStatRepository);
 
-        var act = () => sut.Handle(new GetUserStatsQuery("missing", "missing", IsAdmin: true), CancellationToken.None);
+        var act = () => sut.Handle(new GetUserStatsQuery("missing", "missing", IsAdmin: true), CancellationToken.None).AsTask();
 
         await act.Should().ThrowAsync<NotFoundException>();
     }
@@ -62,7 +62,7 @@ public class UserStatsHandlerTests
     {
         var sut = new RecalculateUserStatsHandler(_userRepository, _userStatRepository);
 
-        var act = () => sut.Handle(new RecalculateUserStatsCommand("user1", "other-user", IsAdmin: false), CancellationToken.None);
+        var act = () => sut.Handle(new RecalculateUserStatsCommand("user1", "other-user", IsAdmin: false), CancellationToken.None).AsTask();
 
         await act.Should().ThrowAsync<UnauthorizedAccessException>();
         await _userStatRepository.DidNotReceive().RecalculateByUserId(Arg.Any<string>());
@@ -131,7 +131,7 @@ public class UserStatsHandlerTests
             Substitute.For<IUserStore<ApplicationUser>>(), null, null, null, null, null, null, null, null);
         var sut = new GetPersonalDataHandler(userManager, NullLogger<GetPersonalDataHandler>.Instance);
 
-        var act = () => sut.Handle(new GetPersonalDataQuery("missing"), CancellationToken.None);
+        var act = () => sut.Handle(new GetPersonalDataQuery("missing"), CancellationToken.None).AsTask();
 
         await act.Should().ThrowAsync<NotFoundException>();
     }

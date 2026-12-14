@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Contracts.Dto;
 
 namespace SSSKL.Application.Features.Leaderboards.Queries.GetLeaderboard;

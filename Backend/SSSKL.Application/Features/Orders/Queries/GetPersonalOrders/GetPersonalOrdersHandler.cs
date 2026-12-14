@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Contracts.Dto.Api.v1;
 using SSSKL.Contracts.Repositories;
 using SSSKL.Domain.Entities;
@@ -12,7 +12,7 @@ internal sealed class GetPersonalOrdersHandler(
     TimeProvider timeProvider)
     : IRequestHandler<GetPersonalOrdersQuery, PaginationObject<OrderDto>>
 {
-    public async Task<PaginationObject<OrderDto>> Handle(GetPersonalOrdersQuery request, CancellationToken cancellationToken)
+    public async ValueTask<PaginationObject<OrderDto>> Handle(GetPersonalOrdersQuery request, CancellationToken cancellationToken)
     {
         var orders = await orderRepository.GetPersonal(request.Username, request.Skip, request.Take);
         var totalCount = await orderRepository.GetPersonalCount(request.Username);

@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Application.Shared;
 using SSSKL.Contracts.Dto.Api;
 using SSSKL.Contracts.Dto.Api.v1;
@@ -9,7 +9,7 @@ namespace SSSKL.Application.Features.Events.Queries.GetEvents;
 internal sealed class GetEventsHandler(IEventRepository eventRepository, IUserRoleProvider roleProvider)
     : IRequestHandler<GetEventsQuery, PaginationObject<EventDto>>
 {
-    public async Task<PaginationObject<EventDto>> Handle(GetEventsQuery request, CancellationToken cancellationToken)
+    public async ValueTask<PaginationObject<EventDto>> Handle(GetEventsQuery request, CancellationToken cancellationToken)
     {
         var (userRoles, isAdmin) = await EventAccess.GetUserAccess(roleProvider, request.UserId);
         var events = await eventRepository.GetAll(request.Skip, request.Take, request.FutureOnly, userRoles, isAdmin, request.RequiredRole);

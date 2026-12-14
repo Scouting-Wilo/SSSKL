@@ -1,8 +1,8 @@
 # GitHub CodeQL code scanning for the API and the MAUI app (C#), the SPA (TypeScript) and the workflows themselves.
 # Results show under Security → Code scanning and as annotations on pull requests.
 #
-# C# uses build-mode none: CodeQL reads the sources without compiling them, so the analysis needs neither the
-# SixLabors license nor the MAUI workloads, and covers Backend/ and Mobile/ in one pass.
+# C# uses build-mode none: CodeQL reads the sources without compiling them, so the analysis needs no MAUI
+# workloads, and covers Backend/ and Mobile/ in one pass.
 # This is the advanced setup: keep CodeQL's "default setup" off in the repository settings, or the uploads clash.
 name: CodeQL
 

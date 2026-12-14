@@ -1,13 +1,11 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Metadata.Profiles.Exif;
-using SixLabors.ImageSharp.PixelFormats;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NSubstitute;
+using SSSKL.Application.Test.Util;
 using SSSKL.Application.Features.Leaderboards.Queries.GetLeaderboard;
 using SSSKL.Application.Features.Users;
 using SSSKL.Application.Features.Users.Commands.DeleteProfilePicture;
@@ -82,8 +80,8 @@ public class UserHandlerTests
 
     // The tests below were written against ApplicationUserService; these helpers send the same calls to the handlers.
 
-    private Task<IReadOnlyList<LeaderboardEntryDto>> Leaderboard(Guid productId, LeaderboardPeriod period) =>
-        new GetLeaderboardHandler(_mockProductRepository, _mockProductUserStatRepository, _mockOrderRepository, _mockUserRepository, _cache)
+    private async Task<IReadOnlyList<LeaderboardEntryDto>> Leaderboard(Guid productId, LeaderboardPeriod period) =>
+        await new GetLeaderboardHandler(_mockProductRepository, _mockProductUserStatRepository, _mockOrderRepository, _mockUserRepository, _cache)
             .Handle(new GetLeaderboardQuery(productId, period), CancellationToken.None);
 
     private Task<IReadOnlyList<LeaderboardEntryDto>> GetAllLeaderboard(Guid productId) => Leaderboard(productId, LeaderboardPeriod.All);
@@ -91,25 +89,25 @@ public class UserHandlerTests
     private Task<IReadOnlyList<LeaderboardEntryDto>> Get12HourlyLeaderboard(Guid productId) => Leaderboard(productId, LeaderboardPeriod.TwelveHours);
     private Task<IReadOnlyList<LeaderboardEntryDto>> Get12HourlyLiveLeaderboard(Guid productId) => Leaderboard(productId, LeaderboardPeriod.TwelveHoursLive);
 
-    private Task<ApplicationUserDetailedDto> UpdateUser(string id, ApplicationUserUpdateDto dto) =>
-        new UpdateUserHandler(_mockUserRepository, _fakeUserManager, Substitute.For<IAuditLog>(), _adminAlerts)
+    private async Task<ApplicationUserDetailedDto> UpdateUser(string id, ApplicationUserUpdateDto dto) =>
+        await new UpdateUserHandler(_mockUserRepository, _fakeUserManager, Substitute.For<IAuditLog>(), _adminAlerts)
             .Handle(new UpdateUserCommand(UserReference.ById(id), dto, null, IsAdmin: true), CancellationToken.None);
 
-    private Task DeleteUser(string id, bool selfService = false) =>
-        new DeleteUserHandler(_mockUserRepository, _fakeUserManager, _mockUserImageRepository, _mockBlobAgent, Substitute.For<IAuditLog>(), _adminAlerts)
+    private async Task DeleteUser(string id, bool selfService = false) =>
+        await new DeleteUserHandler(_mockUserRepository, _fakeUserManager, _mockUserImageRepository, _mockBlobAgent, Substitute.For<IAuditLog>(), _adminAlerts)
             .Handle(new DeleteUserCommand(UserReference.ById(id), selfService), CancellationToken.None);
 
     private Task<IList<string>> GetUserRoles(string id) => new UserRoleProvider(_fakeUserManager).GetRoles(id);
 
-    private Task<PaginationObject<ApplicationUserDto>> GetUsers(int skip, int take, bool forAdmin = false) =>
-        new GetUsersHandler(_mockUserRepository, _mockRoleRepository).Handle(new GetUsersQuery(skip, take, forAdmin), CancellationToken.None);
+    private async Task<PaginationObject<ApplicationUserDto>> GetUsers(int skip, int take, bool forAdmin = false) =>
+        await new GetUsersHandler(_mockUserRepository, _mockRoleRepository).Handle(new GetUsersQuery(skip, take, forAdmin), CancellationToken.None);
 
-    private Task UpdateProfilePictureAsync(string userId, Stream stream) =>
-        new UpdateProfilePictureHandler(_mockUserRepository, _fakeUserManager, _mockUserImageRepository, _mockBlobAgent)
+    private async Task UpdateProfilePictureAsync(string userId, Stream stream) =>
+        await new UpdateProfilePictureHandler(_mockUserRepository, _fakeUserManager, _mockUserImageRepository, _mockBlobAgent)
             .Handle(new UpdateProfilePictureCommand(UserReference.ById(userId), stream), CancellationToken.None);
 
-    private Task DeleteProfilePictureAsync(string userId) =>
-        new DeleteProfilePictureHandler(_mockUserRepository, _fakeUserManager, _mockUserImageRepository, _mockBlobAgent)
+    private async Task DeleteProfilePictureAsync(string userId) =>
+        await new DeleteProfilePictureHandler(_mockUserRepository, _fakeUserManager, _mockUserImageRepository, _mockBlobAgent)
             .Handle(new DeleteProfilePictureCommand(UserReference.ById(userId)), CancellationToken.None);
 
     #region User lookup Tests
@@ -140,7 +138,7 @@ public class UserHandlerTests
         var sut = new GetUserProfileHandler(_mockUserRepository);
 
         // Act
-        Func<Task> action = () => sut.Handle(new GetUserProfileQuery(userId), CancellationToken.None);
+        Func<Task> action = async () => await sut.Handle(new GetUserProfileQuery(userId), CancellationToken.None);
 
         // Assert
         await action.Should().ThrowAsync<NotFoundException>().WithMessage("User not found");
@@ -176,7 +174,7 @@ public class UserHandlerTests
         var sut = new GetUserDetailsHandler(_mockUserRepository, Substitute.For<IUserRoleProvider>());
 
         // Act
-        Func<Task> action = () => sut.Handle(new GetUserDetailsQuery(UserReference.ByUsername(username)), CancellationToken.None);
+        Func<Task> action = async () => await sut.Handle(new GetUserDetailsQuery(UserReference.ByUsername(username)), CancellationToken.None);
 
         // Assert
         await action.Should().ThrowAsync<NotFoundException>().WithMessage("User not found");
@@ -191,7 +189,7 @@ public class UserHandlerTests
         var sut = new UpdateUserHandler(_mockUserRepository, _fakeUserManager, Substitute.For<IAuditLog>(), _adminAlerts);
 
         // Act
-        Func<Task> act = () => sut.Handle(new UpdateUserCommand(UserReference.ById("user1"), new ApplicationUserUpdateDto { Name = "x" }, "someone-else", IsAdmin: false), CancellationToken.None);
+        Func<Task> act = async () => await sut.Handle(new UpdateUserCommand(UserReference.ById("user1"), new ApplicationUserUpdateDto { Name = "x" }, "someone-else", IsAdmin: false), CancellationToken.None);
 
         // Assert
         await act.Should().ThrowAsync<UnauthorizedAccessException>();
@@ -1196,10 +1194,8 @@ public class UserHandlerTests
         await UpdateProfilePictureAsync(userId, photo);
 
         stored.Should().NotBeNull();
-        using var result = Image.Load(stored!);
-        result.Width.Should().Be(ProfilePictures.Size);
-        HasGps(result).Should().BeFalse();
-        result.Metadata.XmpProfile.Should().BeNull();
+        TestImages.Inspect(stored!).Width.Should().Be(ProfilePictures.Size);
+        HasMetadata(stored!).Should().BeFalse();
     }
 
     [TestMethod]
@@ -1232,10 +1228,7 @@ public class UserHandlerTests
 
         count.Should().Be(1);
         user.ProfileImageId.Should().Be(newItem.Id, "a new id gives the picture a new URL, past any cache");
-        using (var result = Image.Load(stored!))
-        {
-            HasGps(result).Should().BeFalse();
-        }
+        HasMetadata(stored!).Should().BeFalse();
         await _mockBlobAgent.Received(1).DeleteFileToBlobAsync("old.jpg");
         await _mockUserImageRepository.Received(1).Delete(oldImage);
         await settings.Received(1).Upsert(GlobalSettingsKeys.ProfilePictureMetadataStrippedOn, "2026-12-14T22:00:00.0000000Z");
@@ -1269,21 +1262,12 @@ public class UserHandlerTests
         await settings.DidNotReceive().Upsert(Arg.Any<string>(), Arg.Any<string>());
     }
 
-    private static async Task<MemoryStream> PhotoWithGpsAsync()
-    {
-        using var source = new Image<Rgba32>(800, 600);
-        var exif = new ExifProfile();
-        exif.SetValue(ExifTag.GPSLatitudeRef, "N");
-        exif.SetValue(ExifTag.GPSLatitude, [new Rational(52, 1), new Rational(5, 1), new Rational(0, 1)]);
-        source.Metadata.ExifProfile = exif;
-        var stream = new MemoryStream();
-        await source.SaveAsJpegAsync(stream);
-        stream.Position = 0;
-        return stream;
-    }
+    private static Task<MemoryStream> PhotoWithGpsAsync() =>
+        Task.FromResult(new MemoryStream(TestImages.WithXmp(TestImages.WithExif(TestImages.Jpeg(800, 600), gps: true))));
 
-    private static bool HasGps(Image image) =>
-        image.Metadata.ExifProfile?.TryGetValue(ExifTag.GPSLatitude, out _) == true;
+    // Profile pictures are PNGs: no eXIf (EXIF incl. GPS), iTXt/tEXt/zTXt (XMP and text) or iCCP chunks.
+    private static bool HasMetadata(byte[] png) =>
+        TestImages.PngChunks(png).Any(c => c is "eXIf" or "iTXt" or "tEXt" or "zTXt" or "iCCP");
 
     #endregion
 

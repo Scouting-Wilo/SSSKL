@@ -1,5 +1,5 @@
 using System.Diagnostics;
-using MediatR;
+using Mediator;
 using Microsoft.AspNetCore.Identity;
 using SSSKL.Application.Shared;
 using SSSKL.Contracts.Repositories;
@@ -22,7 +22,7 @@ internal sealed partial class ApplyRetentionHandler(
     /// <summary>Longer periods count as this, so the cutoff never runs before year 1.</summary>
     internal const int MaxDays = 36_500;
 
-    public async Task<RetentionResult> Handle(ApplyRetentionCommand request, CancellationToken cancellationToken)
+    public async ValueTask<RetentionResult> Handle(ApplyRetentionCommand request, CancellationToken cancellationToken)
     {
         var stopwatch = Stopwatch.StartNew();
         var periods = await RetentionSettings.Read(settings);

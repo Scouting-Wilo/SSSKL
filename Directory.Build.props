@@ -14,6 +14,5 @@
     <PackageLicenseExpression>AGPL-3.0-or-later</PackageLicenseExpression>
     <Copyright>Copyright (C) 2026 Ricardo Tillemans and the SSSKL contributors</Copyright>
     <Authors>Ricardo Tillemans</Authors>
-    <SixLaborsLicenseFile>$(MSBuildThisFileDirectory)sixlabors.lic</SixLaborsLicenseFile>
   </PropertyGroup>
 </Project>

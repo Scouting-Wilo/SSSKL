@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Application.Shared;
 using SSSKL.Application.Util;
 using SSSKL.Contracts.Agents;
@@ -18,7 +18,7 @@ internal sealed class UpdateProductImageHandler(
     /// <summary>The picture's side in pixels: sharp on a POS tile on a retina screen, small enough for a kiosk on Wi-Fi.</summary>
     public const int Size = 512;
 
-    public async Task<ProductDto> Handle(UpdateProductImageCommand request, CancellationToken cancellationToken)
+    public async ValueTask<ProductDto> Handle(UpdateProductImageCommand request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request.ImageContent);
 

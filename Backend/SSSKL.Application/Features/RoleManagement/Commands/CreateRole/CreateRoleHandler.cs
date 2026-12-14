@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using Microsoft.AspNetCore.Identity;
 using SSSKL.Application.Shared;
 using SSSKL.Contracts.Dto.Api;
@@ -10,7 +10,7 @@ namespace SSSKL.Application.Features.RoleManagement.Commands.CreateRole;
 internal sealed class CreateRoleHandler(RoleManager<IdentityRole> roleManager, IAuditLog auditLog)
     : IRequestHandler<CreateRoleCommand, RoleResult>
 {
-    public async Task<RoleResult> Handle(CreateRoleCommand request, CancellationToken cancellationToken)
+    public async ValueTask<RoleResult> Handle(CreateRoleCommand request, CancellationToken cancellationToken)
     {
         if (await roleManager.RoleExistsAsync(request.Name))
             throw new ConflictException($"Role '{request.Name}' already exists.");

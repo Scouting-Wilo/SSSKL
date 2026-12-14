@@ -112,17 +112,6 @@ jobs:
       with:
         dotnet-version: '11.0.x'
 
-    - name: Decode and save SixLabors license
-      working-directory: .
-      env:
-        SIXLABORS_LICENSE: ${{ secrets.SixLaborsLicense }}
-      run: |
-        if [ -z "$SIXLABORS_LICENSE" ]; then
-          echo "SixLaborsLicense secret is missing or empty"
-          exit 1
-        fi
-        echo "$SIXLABORS_LICENSE" | base64 -d > ./sixlabors.lic
-
     - name: Build API
       working-directory: .
       run: dotnet build Backend/SSSKL.Web/SSSKL.Web.csproj -c Release

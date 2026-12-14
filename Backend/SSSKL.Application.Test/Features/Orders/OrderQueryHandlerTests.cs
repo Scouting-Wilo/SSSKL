@@ -68,7 +68,7 @@ public class OrderQueryHandlerTests
         var sut = new GetLatestOrdersHandler(_mockOrderRepository);
 
         // Act
-        Func<Task> act = () => sut.Handle(new GetLatestOrdersQuery(10), CancellationToken.None);
+        Func<Task> act = async () => await sut.Handle(new GetLatestOrdersQuery(10), CancellationToken.None);
 
         // Assert
         await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("Database error");
@@ -120,7 +120,7 @@ public class OrderQueryHandlerTests
         var sut = new GetOrderByIdHandler(_mockOrderRepository);
 
         // Act
-        Func<Task> act = () => sut.Handle(new GetOrderByIdQuery(orderId, "user2-id", false), CancellationToken.None);
+        Func<Task> act = async () => await sut.Handle(new GetOrderByIdQuery(orderId, "user2-id", false), CancellationToken.None);
 
         // Assert
         await act.Should().ThrowAsync<UnauthorizedAccessException>();
@@ -135,7 +135,7 @@ public class OrderQueryHandlerTests
         var sut = new GetOrderByIdHandler(_mockOrderRepository);
 
         // Act
-        Func<Task> act = () => sut.Handle(new GetOrderByIdQuery(orderId, "admin-id", true), CancellationToken.None);
+        Func<Task> act = async () => await sut.Handle(new GetOrderByIdQuery(orderId, "admin-id", true), CancellationToken.None);
 
         // Assert
         await act.Should().ThrowAsync<NotFoundException>().WithMessage("Order not found");
@@ -149,7 +149,7 @@ public class OrderQueryHandlerTests
         var sut = new GetOrderByIdHandler(_mockOrderRepository);
 
         // Act
-        Func<Task> act = () => sut.Handle(new GetOrderByIdQuery(Guid.Empty, "admin-id", true), CancellationToken.None);
+        Func<Task> act = async () => await sut.Handle(new GetOrderByIdQuery(Guid.Empty, "admin-id", true), CancellationToken.None);
 
         // Assert
         await act.Should().ThrowAsync<ArgumentException>().WithMessage("Invalid order ID");

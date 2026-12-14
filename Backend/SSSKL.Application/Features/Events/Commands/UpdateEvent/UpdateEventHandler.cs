@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Contracts.Repositories;
 using SSSKL.Contracts.Services;
 
@@ -10,7 +10,7 @@ internal sealed class UpdateEventHandler(
     IApplicationUserRepository userRepository,
     IEventNotifier eventNotifier) : IRequestHandler<UpdateEventCommand>
 {
-    public async Task Handle(UpdateEventCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Unit> Handle(UpdateEventCommand request, CancellationToken cancellationToken)
     {
         var e = await eventRepository.GetExisting(request.Id);
         EventAccess.EnsureCanManage(e, request.UserId, request.IsAdmin, "update");
@@ -21,5 +21,7 @@ internal sealed class UpdateEventHandler(
 
         await eventRepository.Update(e);
         await eventNotifier.NotifyEventChangedAsync();
+
+        return Unit.Value;
     }
 }

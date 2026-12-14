@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Contracts.Repositories;
 
 namespace SSSKL.Application.Features.Users.Stats;
@@ -9,7 +9,7 @@ internal sealed class RecalculateUserStatsHandler(
 {
     private static readonly TimeSpan MinInterval = TimeSpan.FromDays(7);
 
-    public async Task<RecalculateUserStatsResult> Handle(RecalculateUserStatsCommand request, CancellationToken cancellationToken)
+    public async ValueTask<RecalculateUserStatsResult> Handle(RecalculateUserStatsCommand request, CancellationToken cancellationToken)
     {
         await StatsAccess.EnsureCanAccess(applicationUserRepository, request.UserId, request.RequesterId, request.IsAdmin);
 

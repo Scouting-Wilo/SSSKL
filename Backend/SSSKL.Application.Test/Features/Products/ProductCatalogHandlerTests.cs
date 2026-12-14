@@ -1,8 +1,6 @@
 using AwesomeAssertions;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
 using SSSKL.Application.Features.Products.Commands.CreateProduct;
 using SSSKL.Application.Features.Products.Commands.CreateProductCategory;
 using SSSKL.Application.Features.Products.Commands.DeleteProduct;
@@ -62,7 +60,7 @@ public class ProductCatalogHandlerTests
         var sut = new CreateProductHandler(_products, _categories, _audit);
 
         var act = () => sut.Handle(new CreateProductCommand(new ProductCreateDto { Name = "Pils", Price = 1m, Stock = 1, CategoryId = Guid.NewGuid() }),
-            CancellationToken.None);
+            CancellationToken.None).AsTask();
 
         await act.Should().ThrowAsync<ArgumentException>();
         await _products.DidNotReceiveWithAnyArgs().Create(default!);
@@ -103,9 +101,7 @@ public class ProductCatalogHandlerTests
         _products.ReplaceImage(product.Id, Arg.Any<ProductImage>()).Returns(new ProductImage { FileName = "old.jpg" });
         _blobs.UploadFileToBlobAsync(default!, default!, default!).ReturnsForAnyArgs(ci =>
             new BlobStorageItem { FileName = ci.ArgAt<string>(0), ContentType = ci.ArgAt<string>(1) });
-        using var png = new MemoryStream();
-        using (var image = new Image<Rgba32>(900, 600)) await image.SaveAsPngAsync(png);
-        png.Position = 0;
+        using var png = SSSKL.Application.Test.Util.TestImages.PngStream(900, 600);
         var sut = new UpdateProductImageHandler(_products, Substitute.For<IGlobalSettingRepository>(), _blobs, _audit);
 
         var dto = await sut.Handle(new UpdateProductImageCommand(product.Id, png, "image/png"), CancellationToken.None);
@@ -124,7 +120,7 @@ public class ProductCatalogHandlerTests
         var sut = new UpdateProductImageHandler(_products, Substitute.For<IGlobalSettingRepository>(), _blobs, _audit);
 
         using var image = new MemoryStream([1, 2, 3]);
-        var act = () => sut.Handle(new UpdateProductImageCommand(product.Id, image, "image/heic"), CancellationToken.None);
+        var act = () => sut.Handle(new UpdateProductImageCommand(product.Id, image, "image/heic"), CancellationToken.None).AsTask();
 
         await act.Should().ThrowAsync<ArgumentException>();
         await _blobs.DidNotReceiveWithAnyArgs().UploadFileToBlobAsync(default!, default!, default!);
@@ -156,9 +152,9 @@ public class ProductCatalogHandlerTests
         dto.Name.Should().Be("Snacks");
         await _categories.Received(1).Create(Arg.Is<ProductCategory>(c => c.Name == "Snacks"));
 
-        await sut.Invoking(s => s.Handle(new CreateProductCategoryCommand(" "), CancellationToken.None))
+        await sut.Invoking(s => s.Handle(new CreateProductCategoryCommand(" "), CancellationToken.None).AsTask())
             .Should().ThrowAsync<ArgumentException>();
-        await sut.Invoking(s => s.Handle(new CreateProductCategoryCommand(new string('x', 51)), CancellationToken.None))
+        await sut.Invoking(s => s.Handle(new CreateProductCategoryCommand(new string('x', 51)), CancellationToken.None).AsTask())
             .Should().ThrowAsync<ArgumentException>();
     }
 
@@ -198,7 +194,7 @@ public class ProductCatalogHandlerTests
         await _categories.Received(1).Delete(_beer.Id);
         await _audit.Received(1).RecordAsync(Arg.Is<AuditRecord>(r => r.Action == AuditActions.ProductCategoryDeleted), Arg.Any<CancellationToken>());
 
-        await sut.Invoking(s => s.Handle(new DeleteProductCategoryCommand(Guid.NewGuid()), CancellationToken.None))
+        await sut.Invoking(s => s.Handle(new DeleteProductCategoryCommand(Guid.NewGuid()), CancellationToken.None).AsTask())
             .Should().ThrowAsync<NotFoundException>();
     }
 }

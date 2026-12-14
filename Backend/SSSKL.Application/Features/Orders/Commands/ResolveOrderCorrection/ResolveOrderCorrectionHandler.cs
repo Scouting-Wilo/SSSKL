@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using Microsoft.Extensions.Logging;
 using SSSKL.Application.Shared;
 using SSSKL.Contracts.Repositories;
@@ -19,7 +19,7 @@ internal sealed class ResolveOrderCorrectionHandler(
 {
     internal const int MaxNoteLength = 500;
 
-    public async Task Handle(ResolveOrderCorrectionCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Unit> Handle(ResolveOrderCorrectionCommand request, CancellationToken cancellationToken)
     {
         var note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
         if (note?.Length > MaxNoteLength)
@@ -79,5 +79,7 @@ internal sealed class ResolveOrderCorrectionHandler(
         {
             logger.LogError(ex, "Notifying the member of a resolved order correction failed");
         }
+
+        return Unit.Value;
     }
 }

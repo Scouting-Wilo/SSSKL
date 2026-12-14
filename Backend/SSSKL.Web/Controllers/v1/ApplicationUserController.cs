@@ -1,9 +1,8 @@
 using System.Security.Claims;
 using System.Text.Json;
-using MediatR;
+using Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using SixLabors.ImageSharp;
 using SSSKL.Application.Features.Users;
 using SSSKL.Application.Features.Users.Commands.DeleteProfilePicture;
 using SSSKL.Application.Features.Users.Commands.DeleteUser;
@@ -243,7 +242,7 @@ public class ApplicationUserController(ISender sender, ILogger<ApplicationUserCo
             await sender.Send(new UpdateProfilePictureCommand(UserReference.ByUsername(username), stream));
             return Ok();
         }
-        catch (ImageFormatException ex)
+        catch (UnreadableImageException ex)
         {
             // Unknown or corrupt image data is a client error; anything else surfaces as a 500
             logger.LogWarning(ex, "Rejected invalid profile picture for user {Username}", username);

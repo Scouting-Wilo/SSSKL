@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Application.Shared;
 using SSSKL.Contracts.Dto.Api;
 using SSSKL.Contracts.Dto.Api.v1;
@@ -11,7 +11,7 @@ internal sealed class GetEventPollsHandler(
     IUserRoleProvider roleProvider,
     TimeProvider timeProvider) : IRequestHandler<GetEventPollsQuery, PaginationObject<EventPollDto>>
 {
-    public async Task<PaginationObject<EventPollDto>> Handle(GetEventPollsQuery request, CancellationToken cancellationToken)
+    public async ValueTask<PaginationObject<EventPollDto>> Handle(GetEventPollsQuery request, CancellationToken cancellationToken)
     {
         var skip = Math.Max(0, request.Skip);
         var take = Math.Clamp(request.Take, 1, 100);

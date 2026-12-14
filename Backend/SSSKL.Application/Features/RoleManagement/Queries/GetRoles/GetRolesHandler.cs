@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Contracts.Dto.Api;
 using SSSKL.Contracts.Repositories;
 using SSSKL.Domain.Constants;
@@ -8,7 +8,7 @@ namespace SSSKL.Application.Features.RoleManagement.Queries.GetRoles;
 internal sealed class GetRolesHandler(IRoleRepository roleRepository)
     : IRequestHandler<GetRolesQuery, IReadOnlyList<RoleDto>>
 {
-    public async Task<IReadOnlyList<RoleDto>> Handle(GetRolesQuery request, CancellationToken cancellationToken)
+    public async ValueTask<IReadOnlyList<RoleDto>> Handle(GetRolesQuery request, CancellationToken cancellationToken)
     {
         var roles = await roleRepository.GetAll();
 

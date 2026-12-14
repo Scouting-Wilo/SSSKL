@@ -1,6 +1,6 @@
 # The SSSKL API as a container: a Release build of SSSKL.Web, run as the non-root `app` user on port 8080.
-# Build from the repository root (it needs Directory.Build.props, Directory.Packages.props and the license):
-#   docker buildx build -f Backend/Dockerfile --secret id=sixlabors_lic,src=sixlabors.lic --build-arg VERSION=1.2.3 .
+# Build from the repository root (it needs Directory.Build.props and Directory.Packages.props):
+#   docker buildx build -f Backend/Dockerfile --build-arg VERSION=1.2.3 .
 # CI (.github/workflows/dotnet.yml) builds it for linux/amd64 and linux/arm64 and pushes it to
 # ghcr.io/scouting-wilo/ssskl-api. Run it with docker-compose.yml or docker-compose.external.yml; see docs/docker.md.
 
@@ -24,10 +24,8 @@ COPY Backend/SSSKL.Web/*.csproj Backend/SSSKL.Web/
 RUN dotnet restore Backend/SSSKL.Web/SSSKL.Web.csproj -a $TARGETARCH
 
 COPY Backend/ Backend/
-# The ImageSharp license is checked at build time; as a secret it never ends up in a layer.
 # Sentry symbol upload stays off here (no SENTRY_AUTH_TOKEN); the App Service deploy does that.
-RUN --mount=type=secret,id=sixlabors_lic,target=/repo/sixlabors.lic \
-    dotnet publish Backend/SSSKL.Web/SSSKL.Web.csproj -c Release -a $TARGETARCH -o /app --no-restore \
+RUN dotnet publish Backend/SSSKL.Web/SSSKL.Web.csproj -c Release -a $TARGETARCH -o /app --no-restore \
       -p:Version=$VERSION -p:UseAppHost=false
 
 FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS final

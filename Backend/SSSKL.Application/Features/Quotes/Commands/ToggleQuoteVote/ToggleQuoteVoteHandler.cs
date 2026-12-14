@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Contracts.Events;
 using SSSKL.Contracts.Repositories;
 using SSSKL.Domain.Entities;
@@ -12,7 +12,7 @@ internal sealed class ToggleQuoteVoteHandler(
     IDomainEventDispatcher eventDispatcher,
     QuoteAccess quoteAccess) : IRequestHandler<ToggleQuoteVoteCommand, bool>
 {
-    public async Task<bool> Handle(ToggleQuoteVoteCommand request, CancellationToken cancellationToken)
+    public async ValueTask<bool> Handle(ToggleQuoteVoteCommand request, CancellationToken cancellationToken)
     {
         await quoteAccess.EnsureUserHasAccess(request.UserId);
         // 404 for an unknown quote instead of a foreign key violation when the vote is saved

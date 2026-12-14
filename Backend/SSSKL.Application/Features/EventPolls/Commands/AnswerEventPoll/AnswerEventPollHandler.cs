@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Application.Shared;
 using SSSKL.Contracts.Dto.Api;
 using SSSKL.Contracts.Repositories;
@@ -12,7 +12,7 @@ internal sealed class AnswerEventPollHandler(
     IUserRoleProvider roleProvider,
     TimeProvider timeProvider) : IRequestHandler<AnswerEventPollCommand, EventPollDto>
 {
-    public async Task<EventPollDto> Handle(AnswerEventPollCommand request, CancellationToken cancellationToken)
+    public async ValueTask<EventPollDto> Handle(AnswerEventPollCommand request, CancellationToken cancellationToken)
     {
         if (!Enum.IsDefined(request.Answer))
             throw new ArgumentException("Onbekend antwoord.");

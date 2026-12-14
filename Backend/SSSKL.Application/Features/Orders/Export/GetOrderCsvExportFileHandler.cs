@@ -1,10 +1,10 @@
-using MediatR;
+using Mediator;
 
 namespace SSSKL.Application.Features.Orders.Export;
 
 internal sealed class GetOrderCsvExportFileHandler(OrderCsvExportJob exportJob)
     : IRequestHandler<GetOrderCsvExportFileQuery, CsvExportFile?>
 {
-    public Task<CsvExportFile?> Handle(GetOrderCsvExportFileQuery request, CancellationToken cancellationToken) =>
-        Task.FromResult(exportJob.GetCsv(request.JobId));
+    public async ValueTask<CsvExportFile?> Handle(GetOrderCsvExportFileQuery request, CancellationToken cancellationToken) =>
+        await Task.FromResult(exportJob.GetCsv(request.JobId));
 }
