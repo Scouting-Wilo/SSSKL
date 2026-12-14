@@ -57,8 +57,9 @@ public class GlobalSettingsController(ISender sender) : ControllerBase
             await emailSender.SendConfirmationLinkAsync(user, user.Email, "https://ssskl.scoutingwilo.nl");
             return Ok(new { message = $"Test email succesvol verzonden naar {user.Email}" });
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            // Any SMTP failure (connection, TLS, authentication, rejected recipient) is reported to the admin
             logger.LogError(ex, "Test email to {UserId} failed", user.Id);
             return StatusCode(500, new { message = "Failed to send email. Check your SMTP settings and logs." });
         }

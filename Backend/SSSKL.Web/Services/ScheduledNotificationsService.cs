@@ -46,8 +46,9 @@ public sealed partial class ScheduledNotificationsService(
         {
             // Shutting down.
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
+            // Keep the scheduler running: the next run retries
             LogRunFailed(logger, ex);
         }
     }

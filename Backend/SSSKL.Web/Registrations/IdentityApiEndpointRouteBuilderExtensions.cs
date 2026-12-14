@@ -749,8 +749,9 @@ public static class IdentityApiEndpointRouteBuilderExtensions
                  var options = await signInManager.MakePasskeyRequestOptionsAsync(user);
                  return TypedResults.Content(options, "application/json");
              }
-             catch (Exception)
+             catch (Exception ex) when (ex is not OperationCanceledException)
              {
+                 // Never tell an anonymous caller why: an unknown user and a failure look the same
                  return TypedResults.NotFound();
              }
          });
