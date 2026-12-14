@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Contracts.Dto.Api.v1;
 using SSSKL.Contracts.Repositories;
 
@@ -8,7 +8,7 @@ internal sealed class GetUserStatsHandler(
     IApplicationUserRepository applicationUserRepository,
     IUserStatRepository userStatRepository) : IRequestHandler<GetUserStatsQuery, UserStatDto>
 {
-    public async Task<UserStatDto> Handle(GetUserStatsQuery request, CancellationToken cancellationToken)
+    public async ValueTask<UserStatDto> Handle(GetUserStatsQuery request, CancellationToken cancellationToken)
     {
         await StatsAccess.EnsureCanAccess(applicationUserRepository, request.UserId, request.RequesterId, request.IsAdmin);
 

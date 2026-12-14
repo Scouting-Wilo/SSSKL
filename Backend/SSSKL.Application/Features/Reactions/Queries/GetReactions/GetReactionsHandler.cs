@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Contracts.Dto;
 using SSSKL.Contracts.Repositories;
 using SSSKL.Domain.Entities;
@@ -8,7 +8,7 @@ namespace SSSKL.Application.Features.Reactions.Queries.GetReactions;
 internal sealed class GetReactionsHandler(IReactionRepository reactionRepository, ReactionAccess reactionAccess)
     : IRequestHandler<GetReactionsQuery, IReadOnlyList<ReactionDto>>
 {
-    public async Task<IReadOnlyList<ReactionDto>> Handle(GetReactionsQuery request, CancellationToken cancellationToken)
+    public async ValueTask<IReadOnlyList<ReactionDto>> Handle(GetReactionsQuery request, CancellationToken cancellationToken)
     {
         var targetType = ReactionMappings.ParseTargetType(request.TargetType);
 

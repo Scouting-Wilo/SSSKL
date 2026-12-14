@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Application.Shared;
 using SSSKL.Contracts.Dto.Api.v1;
 using SSSKL.Contracts.Events;
@@ -18,7 +18,7 @@ internal sealed class CreateTopUpHandler(
     IAdminAlerts adminAlerts)
     : IRequestHandler<CreateTopUpCommand, TopUpDto>
 {
-    public async Task<TopUpDto> Handle(CreateTopUpCommand request, CancellationToken cancellationToken)
+    public async ValueTask<TopUpDto> Handle(CreateTopUpCommand request, CancellationToken cancellationToken)
     {
         // Load the real user so EF Core can track and update it correctly.
         // Throws NotFoundException for an unknown username.

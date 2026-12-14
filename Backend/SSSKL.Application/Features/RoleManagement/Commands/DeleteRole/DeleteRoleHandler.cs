@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using Microsoft.AspNetCore.Identity;
 using SSSKL.Application.Shared;
 using SSSKL.Domain.Constants;
@@ -8,7 +8,7 @@ namespace SSSKL.Application.Features.RoleManagement.Commands.DeleteRole;
 internal sealed class DeleteRoleHandler(RoleManager<IdentityRole> roleManager, IAuditLog auditLog)
     : IRequestHandler<DeleteRoleCommand, RoleResult>
 {
-    public async Task<RoleResult> Handle(DeleteRoleCommand request, CancellationToken cancellationToken)
+    public async ValueTask<RoleResult> Handle(DeleteRoleCommand request, CancellationToken cancellationToken)
     {
         var role = await RoleRules.GetEditable(roleManager, request.Id, "delete");
         var result = await roleManager.DeleteAsync(role);

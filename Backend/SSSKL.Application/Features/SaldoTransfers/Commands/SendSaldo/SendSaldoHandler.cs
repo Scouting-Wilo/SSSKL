@@ -1,6 +1,6 @@
 using System.Globalization;
 using FluentValidation;
-using MediatR;
+using Mediator;
 using Microsoft.Extensions.Logging;
 using SSSKL.Application.Shared;
 using SSSKL.Contracts.Dto.Api.v1;
@@ -33,7 +33,7 @@ internal sealed class SendSaldoHandler(
     public const string KeyTooLongMessage = "Idempotency-Key may be at most 100 characters.";
     public const string KeyReusedMessage = "Deze Idempotency-Key is al gebruikt voor een andere overboeking.";
 
-    public async Task<SaldoTransferDto> Handle(SendSaldoCommand request, CancellationToken cancellationToken)
+    public async ValueTask<SaldoTransferDto> Handle(SendSaldoCommand request, CancellationToken cancellationToken)
     {
         if (request.IdempotencyKey?.Length > MaxIdempotencyKeyLength) throw new ArgumentException(KeyTooLongMessage);
 

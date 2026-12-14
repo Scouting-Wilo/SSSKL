@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Application.Features.Events;
 using SSSKL.Application.Features.Quotes;
 using SSSKL.Application.Shared;
@@ -24,7 +24,7 @@ internal sealed class SearchHandler(
     public const int DefaultTake = 5;
     public const int MaxTake = 10;
 
-    public async Task<SearchResultsDto> Handle(SearchQuery request, CancellationToken cancellationToken)
+    public async ValueTask<SearchResultsDto> Handle(SearchQuery request, CancellationToken cancellationToken)
     {
         var term = request.Query?.Trim() ?? string.Empty;
         if (term.Length > MaxQueryLength)

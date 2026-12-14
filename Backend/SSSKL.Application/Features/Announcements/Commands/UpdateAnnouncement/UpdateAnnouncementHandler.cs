@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Contracts.Repositories;
 
 namespace SSSKL.Application.Features.Announcements.Commands.UpdateAnnouncement;
@@ -6,7 +6,7 @@ namespace SSSKL.Application.Features.Announcements.Commands.UpdateAnnouncement;
 internal sealed class UpdateAnnouncementHandler(IAnnouncementRepository announcementRepository)
     : IRequestHandler<UpdateAnnouncementCommand>
 {
-    public async Task Handle(UpdateAnnouncementCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Unit> Handle(UpdateAnnouncementCommand request, CancellationToken cancellationToken)
     {
         var dto = request.Announcement;
         var existing = await announcementRepository.GetExisting(request.Id);
@@ -19,5 +19,7 @@ internal sealed class UpdateAnnouncementHandler(IAnnouncementRepository announce
         existing.PlannedTill = dto.PlannedTill;
 
         await announcementRepository.Update(existing);
+
+        return Unit.Value;
     }
 }

@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Application.Features.EventPolls;
 using SSSKL.Application.Shared;
 using SSSKL.Application.Util;
@@ -20,7 +20,7 @@ internal sealed class CreateEventHandler(
     IEventPollRepository pollRepository,
     IUserRoleProvider roleProvider) : IRequestHandler<CreateEventCommand, EventDto>
 {
-    public async Task<EventDto> Handle(CreateEventCommand request, CancellationToken cancellationToken)
+    public async ValueTask<EventDto> Handle(CreateEventCommand request, CancellationToken cancellationToken)
     {
         var dto = request.Event;
         if (dto.PollId is { } pollId)

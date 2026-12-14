@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using Microsoft.AspNetCore.Identity;
 using SSSKL.Application.Shared;
 using SSSKL.Contracts.Dto.Api.v1;
@@ -15,7 +15,7 @@ internal sealed class UpdateUserHandler(
     IAuditLog auditLog,
     IAdminAlerts adminAlerts) : IRequestHandler<UpdateUserCommand, ApplicationUserDetailedDto>
 {
-    public async Task<ApplicationUserDetailedDto> Handle(UpdateUserCommand request, CancellationToken cancellationToken)
+    public async ValueTask<ApplicationUserDetailedDto> Handle(UpdateUserCommand request, CancellationToken cancellationToken)
     {
         var existing = await request.User.Resolve(applicationUserRepository);
 

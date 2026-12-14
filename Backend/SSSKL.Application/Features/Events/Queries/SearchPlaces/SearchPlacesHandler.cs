@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Contracts.Dto.Api;
 using SSSKL.Contracts.Services;
 
@@ -15,7 +15,7 @@ internal sealed class SearchPlacesHandler(IPlaceSearch placeSearch)
 
     public const int Limit = 6;
 
-    public async Task<IReadOnlyList<PlaceDto>> Handle(SearchPlacesQuery request, CancellationToken cancellationToken)
+    public async ValueTask<IReadOnlyList<PlaceDto>> Handle(SearchPlacesQuery request, CancellationToken cancellationToken)
     {
         var query = request.Query?.Trim() ?? "";
         if (query.Length < MinQueryLength)

@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Contracts.Repositories;
 using SSSKL.Domain.Entities;
 
@@ -6,7 +6,7 @@ namespace SSSKL.Application.Features.Notifications.Commands.RegisterDevice;
 
 internal sealed class RegisterDeviceHandler(IDevicePushTokenRepository tokenRepository) : IRequestHandler<RegisterDeviceCommand>
 {
-    public Task Handle(RegisterDeviceCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Unit> Handle(RegisterDeviceCommand request, CancellationToken cancellationToken)
     {
         var token = request.Device.Token.Trim();
         if (string.IsNullOrEmpty(token))
@@ -16,6 +16,7 @@ internal sealed class RegisterDeviceHandler(IDevicePushTokenRepository tokenRepo
             !Enum.IsDefined(platform))
             throw new ArgumentException("Platform must be Android or Ios.");
 
-        return tokenRepository.Upsert(request.UserId, token, platform);
+        await tokenRepository.Upsert(request.UserId, token, platform);
+        return Unit.Value;
     }
 }

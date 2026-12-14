@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Contracts.Dto.Api.v1;
 using SSSKL.Contracts.Repositories;
 
@@ -7,7 +7,7 @@ namespace SSSKL.Application.Features.SaldoTransfers.Queries.GetSaldoTransferReci
 internal sealed class GetSaldoTransferRecipientsHandler(IApplicationUserRepository userRepository)
     : IRequestHandler<GetSaldoTransferRecipientsQuery, IList<SaldoTransferRecipientDto>>
 {
-    public async Task<IList<SaldoTransferRecipientDto>> Handle(GetSaldoTransferRecipientsQuery request, CancellationToken cancellationToken)
+    public async ValueTask<IList<SaldoTransferRecipientDto>> Handle(GetSaldoTransferRecipientsQuery request, CancellationToken cancellationToken)
     {
         var ids = (await userRepository.GetConsumerIds()).Where(id => id != request.UserId).ToList();
         if (ids.Count == 0) return [];

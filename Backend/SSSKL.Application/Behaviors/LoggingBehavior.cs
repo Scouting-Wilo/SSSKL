@@ -1,15 +1,15 @@
-using MediatR;
+using Mediator;
 
 namespace SSSKL.Application.Behaviors;
 
-/// <summary>Logs every command and query that goes through MediatR.</summary>
-public sealed class LoggingBehavior<TRequest, TResponse>(ILogger<LoggingBehavior<TRequest, TResponse>> logger)
-    : IPipelineBehavior<TRequest, TResponse> where TRequest : notnull
+/// <summary>Logs every command and query that goes through Mediator.</summary>
+public sealed class LoggingBehavior<TMessage, TResponse>(ILogger<LoggingBehavior<TMessage, TResponse>> logger)
+    : IPipelineBehavior<TMessage, TResponse> where TMessage : notnull, IMessage
 {
-    public async Task<TResponse> Handle(TRequest request, RequestHandlerDelegate<TResponse> next, CancellationToken cancellationToken)
+    public ValueTask<TResponse> Handle(TMessage message, MessageHandlerDelegate<TMessage, TResponse> next, CancellationToken cancellationToken)
     {
         if (logger.IsEnabled(LogLevel.Information))
-            logger.LogInformation("Handling {Request}", typeof(TRequest).Name);
-        return await next(cancellationToken);
+            logger.LogInformation("Handling {Request}", typeof(TMessage).Name);
+        return next(message, cancellationToken);
     }
 }

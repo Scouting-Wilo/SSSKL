@@ -43,8 +43,8 @@ public class ApplyRetentionHandlerTests
         _auditLog = Substitute.For<IAuditLog>();
     }
 
-    private Task<RetentionResult> Run() =>
-        new ApplyRetentionHandler(_settings, _notifications, _audit, _tokens, _users, _userManager, _auditLog,
+    private async Task<RetentionResult> Run() =>
+        await new ApplyRetentionHandler(_settings, _notifications, _audit, _tokens, _users, _userManager, _auditLog,
                 NullLogger<ApplyRetentionHandler>.Instance)
             .Handle(new ApplyRetentionCommand(Now), CancellationToken.None);
 

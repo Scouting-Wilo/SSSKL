@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Application.Shared;
 using SSSKL.Contracts.Dto.Api;
 using SSSKL.Contracts.Repositories;
@@ -11,7 +11,7 @@ internal sealed class CloseEventPollHandler(
     IUserRoleProvider roleProvider,
     TimeProvider timeProvider) : IRequestHandler<CloseEventPollCommand, EventPollDto>
 {
-    public async Task<EventPollDto> Handle(CloseEventPollCommand request, CancellationToken cancellationToken)
+    public async ValueTask<EventPollDto> Handle(CloseEventPollCommand request, CancellationToken cancellationToken)
     {
         var (poll, isAdmin) = await EventPollAccess.GetVisible(pollRepository, roleProvider, request.Id, request.UserId);
         EventPollAccess.EnsureCanManage(poll, request.UserId, isAdmin, "close");

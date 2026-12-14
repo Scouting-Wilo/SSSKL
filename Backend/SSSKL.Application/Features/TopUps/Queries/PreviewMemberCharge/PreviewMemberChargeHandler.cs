@@ -1,5 +1,5 @@
 using FluentValidation;
-using MediatR;
+using Mediator;
 using SSSKL.Contracts.Dto.Api.v1;
 using SSSKL.Contracts.Repositories;
 
@@ -11,7 +11,7 @@ internal sealed class PreviewMemberChargeHandler(
     IGlobalSettingRepository settingRepository)
     : IRequestHandler<PreviewMemberChargeQuery, MemberChargePreviewDto>
 {
-    public async Task<MemberChargePreviewDto> Handle(PreviewMemberChargeQuery request, CancellationToken cancellationToken)
+    public async ValueTask<MemberChargePreviewDto> Handle(PreviewMemberChargeQuery request, CancellationToken cancellationToken)
     {
         var plan = await MemberCharges.PlanAsync(request.Charge, validator, userRepository, settingRepository, cancellationToken);
         return plan.ToPreview();

@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Application.Shared;
 using SSSKL.Domain.Constants;
 
@@ -7,7 +7,7 @@ namespace SSSKL.Application.Features.Notifications.Commands.SendCustomNotificati
 internal sealed class SendCustomNotificationHandler(IUserNotifier userNotifier, IAuditLog auditLog)
     : IRequestHandler<SendCustomNotificationCommand>
 {
-    public async Task Handle(SendCustomNotificationCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Unit> Handle(SendCustomNotificationCommand request, CancellationToken cancellationToken)
     {
         var dto = request.Notification;
         // Fan-out targets every user; otherwise only the listed ones
@@ -25,5 +25,7 @@ internal sealed class SendCustomNotificationHandler(IUserNotifier userNotifier, 
                 recipients = userIds == null ? "all" : userIds.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)
             }
         }, cancellationToken);
+
+        return Unit.Value;
     }
 }

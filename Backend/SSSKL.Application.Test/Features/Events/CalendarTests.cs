@@ -92,7 +92,7 @@ public class CalendarTests
         var events = Substitute.For<IEventRepository>();
         var sut = new GetEventCalendarHandler(events, Substitute.For<IUserRoleProvider>(), _time);
 
-        await sut.Invoking(s => s.Handle(new GetEventCalendarQuery(Guid.NewGuid(), null), CancellationToken.None))
+        await sut.Invoking(s => s.Handle(new GetEventCalendarQuery(Guid.NewGuid(), null), CancellationToken.None).AsTask())
             .Should().ThrowAsync<NotFoundException>();
     }
 

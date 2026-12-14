@@ -38,9 +38,9 @@ public class NotificationPushHandlerTests
         await sut.Handle(new RegisterDeviceCommand("u", new DevicePushTokenDto { Token = " tok ", Platform = "ios" }), CancellationToken.None);
         await tokens.Received(1).Upsert("u", "tok", DevicePlatform.Ios);
 
-        await sut.Invoking(s => s.Handle(new RegisterDeviceCommand("u", new DevicePushTokenDto { Token = "t", Platform = "7" }), CancellationToken.None))
+        await sut.Invoking(s => s.Handle(new RegisterDeviceCommand("u", new DevicePushTokenDto { Token = "t", Platform = "7" }), CancellationToken.None).AsTask())
             .Should().ThrowAsync<ArgumentException>();
-        await sut.Invoking(s => s.Handle(new RegisterDeviceCommand("u", new DevicePushTokenDto { Token = " ", Platform = "Android" }), CancellationToken.None))
+        await sut.Invoking(s => s.Handle(new RegisterDeviceCommand("u", new DevicePushTokenDto { Token = " ", Platform = "Android" }), CancellationToken.None).AsTask())
             .Should().ThrowAsync<ArgumentException>();
     }
 
@@ -73,7 +73,7 @@ public class NotificationPushHandlerTests
             d.Count == 1 && !d[NotificationType.Orders]));
 
         await sut.Invoking(s => s.Handle(new UpdateNotificationPreferencesCommand("user",
-                [new NotificationPreferenceDto { Type = NotificationType.General, PushEnabled = false }]), CancellationToken.None))
+                [new NotificationPreferenceDto { Type = NotificationType.General, PushEnabled = false }]), CancellationToken.None).AsTask())
             .Should().ThrowAsync<ArgumentException>();
     }
 

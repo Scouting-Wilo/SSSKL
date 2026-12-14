@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Application.Shared;
 using SSSKL.Contracts.Dto.Api.v1;
 using SSSKL.Contracts.Repositories;
@@ -10,7 +10,7 @@ namespace SSSKL.Application.Features.Products.Commands.CreateProductCategory;
 internal sealed class CreateProductCategoryHandler(IProductCategoryRepository categoryRepository, IAuditLog auditLog)
     : IRequestHandler<CreateProductCategoryCommand, ProductCategoryDto>
 {
-    public async Task<ProductCategoryDto> Handle(CreateProductCategoryCommand request, CancellationToken cancellationToken)
+    public async ValueTask<ProductCategoryDto> Handle(CreateProductCategoryCommand request, CancellationToken cancellationToken)
     {
         var category = new ProductCategory { Name = ProductCategoryNames.Normalize(request.Name) };
         await categoryRepository.Create(category);

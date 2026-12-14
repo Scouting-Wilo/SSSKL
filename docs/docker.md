@@ -88,8 +88,8 @@ The app is at `http://<host>:8080` (`PORT` in `.env`). The API creates and migra
 Run these from the repository root; it is the build context, because both images need the root `Directory.Build.props`.
 
 ```bash
-# API: the ImageSharp license is checked at build time and passed as a secret, never stored in a layer
-docker buildx build -f Backend/Dockerfile --secret id=sixlabors_lic,src=sixlabors.lic \
+# API
+docker buildx build -f Backend/Dockerfile \
   --build-arg VERSION=0.0.0-local -t ghcr.io/scouting-wilo/ssskl-api:local --load .
 
 # Frontend

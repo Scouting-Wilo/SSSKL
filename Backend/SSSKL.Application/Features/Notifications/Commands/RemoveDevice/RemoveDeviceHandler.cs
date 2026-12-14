@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Contracts.Repositories;
 using SSSKL.Domain.Exceptions;
 
@@ -8,10 +8,10 @@ internal sealed class RemoveDeviceHandler(
     IDevicePushTokenRepository tokenRepository,
     IPushSubscriptionRepository subscriptionRepository) : IRequestHandler<RemoveDeviceCommand>
 {
-    public async Task Handle(RemoveDeviceCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Unit> Handle(RemoveDeviceCommand request, CancellationToken cancellationToken)
     {
-        if (await tokenRepository.DeleteById(request.UserId, request.DeviceId)) return;
-        if (await subscriptionRepository.DeleteById(request.UserId, request.DeviceId)) return;
+        if (await tokenRepository.DeleteById(request.UserId, request.DeviceId)) return Unit.Value;
+        if (await subscriptionRepository.DeleteById(request.UserId, request.DeviceId)) return Unit.Value;
         throw new NotFoundException("Device not found");
     }
 }

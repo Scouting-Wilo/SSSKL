@@ -1,7 +1,7 @@
 using System.Security.Claims;
 using System.Text.Json;
 using AwesomeAssertions;
-using MediatR;
+using Mediator;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;
@@ -9,7 +9,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
-using SixLabors.ImageSharp;
+using SSSKL.Application.Util;
 using SSSKL.Application.Features.Users;
 using SSSKL.Application.Features.Users.Commands.DeleteProfilePicture;
 using SSSKL.Application.Features.Users.Commands.DeleteUser;
@@ -337,7 +337,7 @@ public class ApplicationUserControllerTests
     public async Task UploadProfilePicture_WhenImageInvalid_ReturnsBadRequest()
     {
         SetUser(username: "me");
-        _sender.Send(Arg.Any<UpdateProfilePictureCommand>(), Arg.Any<CancellationToken>()).Throws(new UnknownImageFormatException("bad"));
+        _sender.Send(Arg.Any<UpdateProfilePictureCommand>(), Arg.Any<CancellationToken>()).Throws(new UnreadableImageException("bad"));
         var file = new Base64FileUploadDto { FileName = "p.png", ContentType = "image/png", Base64Content = Convert.ToBase64String(new byte[] { 1, 2, 3 }) };
 
         var result = await _sut.UploadProfilePicture(file);

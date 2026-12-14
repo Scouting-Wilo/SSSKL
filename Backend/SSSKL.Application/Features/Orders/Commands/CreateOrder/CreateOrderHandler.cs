@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using MediatR;
+using Mediator;
 using SSSKL.Application.Shared;
 using SSSKL.Contracts.Dto.Api.v1;
 using SSSKL.Contracts.Events;
@@ -26,7 +26,7 @@ internal sealed class CreateOrderHandler(
     IGlobalSettingRepository settings,
     ILogger<CreateOrderHandler> logger) : IRequestHandler<CreateOrderCommand, OrderPlacedDto>
 {
-    public async Task<OrderPlacedDto> Handle(CreateOrderCommand request, CancellationToken cancellationToken)
+    public async ValueTask<OrderPlacedDto> Handle(CreateOrderCommand request, CancellationToken cancellationToken)
     {
         var order = request.Order ?? throw new ArgumentNullException(nameof(request), "Order is required");
 

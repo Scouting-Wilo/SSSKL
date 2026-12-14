@@ -65,7 +65,7 @@ public class TopUpHandlerTests
         var sut = new GetTopUpByIdHandler(_mockRepository);
 
         // Act
-        Func<Task> action = () => sut.Handle(new GetTopUpByIdQuery(id), CancellationToken.None);
+        Func<Task> action = async () => await sut.Handle(new GetTopUpByIdQuery(id), CancellationToken.None);
 
         // Assert
         await action.Should().ThrowAsync<NotFoundException>().WithMessage("TopUp not found");
@@ -131,7 +131,7 @@ public class TopUpHandlerTests
         _mockUserRepository.GetByUsername("ghost").Throws(new NotFoundException("ApplicationUser not found"));
 
         // Act
-        Func<Task> action = () => CreateHandler().Handle(new CreateTopUpCommand("ghost", 10m), CancellationToken.None);
+        Func<Task> action = async () => await CreateHandler().Handle(new CreateTopUpCommand("ghost", 10m), CancellationToken.None);
 
         // Assert
         await action.Should().ThrowAsync<NotFoundException>();
@@ -159,7 +159,7 @@ public class TopUpHandlerTests
         _mockRepository.Create(Arg.Any<TopUp>()).Throws(new InvalidOperationException("Failed to create top-up"));
 
         // Act
-        Func<Task> action = () => CreateHandler().Handle(new CreateTopUpCommand("testUser", 100m), CancellationToken.None);
+        Func<Task> action = async () => await CreateHandler().Handle(new CreateTopUpCommand("testUser", 100m), CancellationToken.None);
 
         // Assert
         await action.Should().ThrowAsync<InvalidOperationException>().WithMessage("Failed to create top-up");
@@ -207,7 +207,7 @@ public class TopUpHandlerTests
         var sut = new DeleteTopUpHandler(_mockRepository, _mockUserStatRepository, Substitute.For<IAuditLog>());
 
         // Act
-        Func<Task> action = () => sut.Handle(new DeleteTopUpCommand(id), CancellationToken.None);
+        Func<Task> action = async () => await sut.Handle(new DeleteTopUpCommand(id), CancellationToken.None);
 
         // Assert
         await action.Should().ThrowAsync<NotFoundException>().WithMessage("TopUp not found");
@@ -224,7 +224,7 @@ public class TopUpHandlerTests
         var sut = new DeleteTopUpHandler(_mockRepository, _mockUserStatRepository, Substitute.For<IAuditLog>());
 
         // Act
-        Func<Task> action = () => sut.Handle(new DeleteTopUpCommand(id), CancellationToken.None);
+        Func<Task> action = async () => await sut.Handle(new DeleteTopUpCommand(id), CancellationToken.None);
 
         // Assert
         await action.Should().ThrowAsync<InvalidOperationException>().WithMessage("Database error");
