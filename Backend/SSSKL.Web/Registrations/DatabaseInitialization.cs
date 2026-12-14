@@ -8,7 +8,7 @@ namespace SSSKL.Web.Registrations;
 
 public static class DatabaseInitialization
 {
-    // Applies migrations (or creates the SQLite schema in test environments) and seeds the protected roles.
+    // Applies migrations (the SQL Server or PostgreSQL ones, by Database:Provider), or creates the SQLite schema in test environments) and seeds the protected roles.
     public static async Task InitializeDatabaseAsync(this WebApplication app)
     {
         await using var scope = app.Services.CreateAsyncScope();
@@ -19,7 +19,12 @@ public static class DatabaseInitialization
             // Every E2E run starts from a fresh, seeded database.
             E2EGuard.EnsureNotHosted();
             await db.Database.EnsureDeletedAsync();
-            await db.Database.EnsureCreatedAsync();
+            // SQLite gets its schema from the model; on PostgreSQL (Database:Provider) the run also tests the
+            // PostgreSQL migrations.
+            if (db.Database.IsSqlite())
+                await db.Database.EnsureCreatedAsync();
+            else
+                await db.Database.MigrateAsync();
         }
         else if (app.Environment.IsIntegrationTest())
         {

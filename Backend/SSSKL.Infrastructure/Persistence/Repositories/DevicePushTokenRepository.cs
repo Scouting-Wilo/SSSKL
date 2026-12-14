@@ -23,6 +23,17 @@ public class DevicePushTokenRepository(IDbContextFactory<ApplicationDbContext> d
             return;
         }
 
+        if (context.Database.IsNpgsql())
+        {
+            await context.Database.ExecuteSqlAsync($"""
+                INSERT INTO "DevicePushToken" ("Id", "CreatedOn", "Platform", "Token", "UpdatedOn", "UserId")
+                VALUES ({id}, {now}, {platformValue}, {token}, {now}, {userId})
+                ON CONFLICT ("Token") DO UPDATE SET
+                    "UserId" = excluded."UserId", "Platform" = excluded."Platform", "UpdatedOn" = excluded."UpdatedOn";
+                """);
+            return;
+        }
+
         if (context.Database.IsSqlite())
         {
             // EF Core stores Guids as upper-case text on SQLite; a Guid parameter would bind as a blob.

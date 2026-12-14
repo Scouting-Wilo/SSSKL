@@ -47,6 +47,17 @@ jobs:
       startsWith(github.head_ref, 'dependabot/docker/') ||
       startsWith(github.head_ref, 'dependabot/github_actions/'))
     runs-on: ubuntu-latest
+    # PostgreSQL for the tests that need a real server (DatabaseProviderTests); without SSSKL_TEST_POSTGRES they
+    # are inconclusive.
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
@@ -76,6 +87,8 @@ jobs:
       run: dotnet build --no-restore
 
     - name: Test
+      env:
+        SSSKL_TEST_POSTGRES: Host=localhost;Username=postgres;Password=postgres
       run: dotnet test --no-build --verbosity normal
 
   scan:

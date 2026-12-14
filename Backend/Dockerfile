@@ -19,6 +19,7 @@ COPY Backend/SSSKL.Domain/*.csproj Backend/SSSKL.Domain/
 COPY Backend/SSSKL.Contracts/*.csproj Backend/SSSKL.Contracts/
 COPY Backend/SSSKL.Application/*.csproj Backend/SSSKL.Application/
 COPY Backend/SSSKL.Infrastructure/*.csproj Backend/SSSKL.Infrastructure/
+COPY Backend/SSSKL.Infrastructure.PostgreSql/*.csproj Backend/SSSKL.Infrastructure.PostgreSql/
 COPY Backend/SSSKL.ServiceDefaults/*.csproj Backend/SSSKL.ServiceDefaults/
 COPY Backend/SSSKL.Web/*.csproj Backend/SSSKL.Web/
 RUN dotnet restore Backend/SSSKL.Web/SSSKL.Web.csproj -a $TARGETARCH

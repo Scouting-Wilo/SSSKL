@@ -16,6 +16,8 @@ services:
       - "host.docker.internal:host-gateway"
     environment:
       # The database is created and migrated on startup
+      # SqlServer (default) or PostgreSql
+      Database__Provider: ${DATABASE_PROVIDER:-SqlServer}
       ConnectionStrings__db: ${DATABASE_CONNECTION_STRING:?Set DATABASE_CONNECTION_STRING in .env}
       Storage__Provider: Azure
       ConnectionStrings__blobs: ${BLOB_CONNECTION_STRING:?Set BLOB_CONNECTION_STRING in .env}

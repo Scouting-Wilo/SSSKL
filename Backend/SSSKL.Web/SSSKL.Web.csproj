@@ -45,6 +45,11 @@
     <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" />
     <PackageReference Include="Microsoft.Azure.AppConfiguration.AspNetCore" />
     <PackageReference Include="Microsoft.Azure.SignalR" />
+    <!-- Needed by `dotnet ef` (migrations) on the startup project; it came in through CodeGeneration.Design before. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
     <PackageReference Include="Microsoft.EntityFrameworkCore.Tools">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
@@ -60,6 +65,7 @@
   <ItemGroup>
     <ProjectReference Include="..\SSSKL.Application\SSSKL.Application.csproj" />
     <ProjectReference Include="..\SSSKL.Infrastructure\SSSKL.Infrastructure.csproj" />
+    <ProjectReference Include="..\SSSKL.Infrastructure.PostgreSql\SSSKL.Infrastructure.PostgreSql.csproj" />
     <ProjectReference Include="..\SSSKL.ServiceDefaults\SSSKL.ServiceDefaults.csproj" />
   </ItemGroup>
 

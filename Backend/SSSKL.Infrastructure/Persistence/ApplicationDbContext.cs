@@ -45,10 +45,17 @@ namespace SSSKL.Infrastructure.Persistence
         protected override void OnModelCreating(ModelBuilder builder)
         {
             base.OnModelCreating(builder);
+
+            // Column defaults for "now". SQL Server (and SQLite, through SqliteFunctionsInterceptor) take GETDATE()/
+            // GETUTCDATE(); PostgreSQL has its own functions. Columns are timestamp without time zone there, like
+            // datetime2 on SQL Server.
+            var postgres = Database.IsNpgsql();
+            var localNow = postgres ? "LOCALTIMESTAMP" : "GETDATE()";
+            var utcNow = postgres ? "(now() AT TIME ZONE 'utc')" : "GETUTCDATE()";
             
             builder.Entity<Announcement>()
                 .Property(s => s.CreatedOn )
-                .HasDefaultValueSql("GETDATE()");
+                .HasDefaultValueSql(localNow);
 
             // Users are archived (anonymised), never deleted, so their orders and top-ups stay for the bookkeeping.
             // Restrict makes the database refuse a hard delete of a user who still has them.
@@ -62,7 +69,7 @@ namespace SSSKL.Infrastructure.Persistence
                 .OnDelete(DeleteBehavior.Restrict);
             builder.Entity<ApplicationUser>()
                 .Property(s => s.LastOrdered )
-                .HasDefaultValueSql("GETDATE()");
+                .HasDefaultValueSql(localNow);
             builder.Entity<ApplicationUser>()
                 .HasMany<AchievementEntry>(e => e.CompletedAchievements)
                 .WithOne(e => e.User)
@@ -78,7 +85,7 @@ namespace SSSKL.Infrastructure.Persistence
                 .IsUnique();
             builder.Entity<OldUserMigration>()
                 .Property(s => s.CreatedOn )
-                .HasDefaultValueSql("GETDATE()");
+                .HasDefaultValueSql(localNow);
 
             builder.Entity<Product>()
                 .HasIndex(p => p.Name)
@@ -116,7 +123,7 @@ namespace SSSKL.Infrastructure.Persistence
             // Existing accounts get the migration's date; the retention cleanup filters on it.
             builder.Entity<ApplicationUser>()
                 .Property(u => u.CreatedOn)
-                .HasDefaultValueSql("GETUTCDATE()")
+                .HasDefaultValueSql(utcNow)
                 .HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
             builder.Entity<ApplicationUser>()
                 .Property(u => u.OnboardingDismissedOn)
@@ -126,11 +133,11 @@ namespace SSSKL.Infrastructure.Persistence
                 .HasConversion(v => v, v => v.HasValue ? DateTime.SpecifyKind(v.Value, DateTimeKind.Utc) : v);
             builder.Entity<Product>()
                 .Property(s => s.CreatedOn )
-                .HasDefaultValueSql("GETDATE()");
+                .HasDefaultValueSql(localNow);
             
             builder.Entity<Order>()
                 .Property(s => s.CreatedOn )
-                .HasDefaultValueSql("GETDATE()");
+                .HasDefaultValueSql(localNow);
             // Supports personal order history and leaderboard time-window filters without scanning (UserId/ProductId are shadow FK properties)
             builder.Entity<Order>()
                 .HasIndex("UserId", "CreatedOn");
@@ -139,7 +146,7 @@ namespace SSSKL.Infrastructure.Persistence
             
             builder.Entity<TopUp>()
                 .Property(s => s.CreatedOn )
-                .HasDefaultValueSql("GETDATE()");
+                .HasDefaultValueSql(localNow);
             builder.Entity<TopUp>()
                 .Property(t => t.Description)
                 .HasMaxLength(Domain.Entities.TopUp.MaxDescriptionLength);
@@ -149,14 +156,14 @@ namespace SSSKL.Infrastructure.Persistence
                 .IsUnique();
             builder.Entity<AchievementImage>()
                 .Property(s => s.CreatedOn )
-                .HasDefaultValueSql("GETDATE()");
+                .HasDefaultValueSql(localNow);
             
             builder.Entity<Achievement>()
                 .HasIndex(p => p.Id)
                 .IsUnique();
             builder.Entity<Achievement>()
                 .Property(s => s.CreatedOn )
-                .HasDefaultValueSql("GETDATE()");
+                .HasDefaultValueSql(localNow);
             builder.Entity<Achievement>()
                 .HasOne(e => e.Image)
                 .WithOne(e => e.Achievement)
@@ -210,14 +217,14 @@ namespace SSSKL.Infrastructure.Persistence
                 .IsUnique();
             builder.Entity<AchievementEntry>()
                 .Property(s => s.CreatedOn )
-                .HasDefaultValueSql("GETDATE()");
+                .HasDefaultValueSql(localNow);
             builder.Entity<AchievementEntry>()
                 .Property(s => s.HasSeen )
                 .HasDefaultValue(false);
 
             builder.Entity<Event>()
                 .Property(s => s.CreatedOn)
-                .HasDefaultValueSql("GETUTCDATE()")
+                .HasDefaultValueSql(utcNow)
                 .HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
             builder.Entity<Event>()
                 .Property(e => e.StartDateTime)
@@ -264,7 +271,7 @@ namespace SSSKL.Infrastructure.Persistence
 
             builder.Entity<EventResponse>()
                 .Property(s => s.CreatedOn)
-                .HasDefaultValueSql("GETUTCDATE()")
+                .HasDefaultValueSql(utcNow)
                 .HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
             builder.Entity<EventResponse>()
                 .HasOne(e => e.Event)
@@ -280,11 +287,11 @@ namespace SSSKL.Infrastructure.Persistence
                 .Property(e => e.Status)
                 .HasConversion<int>();
 
-            ConfigureEventPolls(builder);
+            ConfigureEventPolls(builder, utcNow);
 
             builder.Entity<EventImage>()
                 .Property(s => s.CreatedOn)
-                .HasDefaultValueSql("GETUTCDATE()")
+                .HasDefaultValueSql(utcNow)
                 .HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
 
             builder.Entity<UserImage>()
@@ -292,7 +299,7 @@ namespace SSSKL.Infrastructure.Persistence
                 .IsUnique();
             builder.Entity<UserImage>()
                 .Property(s => s.CreatedOn)
-                .HasDefaultValueSql("GETUTCDATE()")
+                .HasDefaultValueSql(utcNow)
                 .HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
             builder.Entity<UserImage>()
                 .HasOne(e => e.User)
@@ -305,17 +312,17 @@ namespace SSSKL.Infrastructure.Persistence
                 .IsUnique();
             builder.Entity<GlobalSetting>()
                 .Property(s => s.CreatedOn )
-                .HasDefaultValueSql("GETDATE()");
+                .HasDefaultValueSql(localNow);
             builder.Entity<GlobalSetting>()
                 .Property(s => s.UpdatedOn)
-                .HasDefaultValueSql("GETDATE()");
+                .HasDefaultValueSql(localNow);
 
             builder.Entity<Reaction>()
                 .HasIndex(p => p.Id)
                 .IsUnique();
             builder.Entity<Reaction>()
                 .Property(s => s.CreatedOn)
-                .HasDefaultValueSql("GETUTCDATE()")
+                .HasDefaultValueSql(utcNow)
                 .HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
             builder.Entity<Reaction>()
                 .HasOne(e => e.User)
@@ -330,7 +337,7 @@ namespace SSSKL.Infrastructure.Persistence
                 .IsUnique();
             builder.Entity<Notification>()
                 .Property(s => s.CreatedOn)
-                .HasDefaultValueSql("GETUTCDATE()")
+                .HasDefaultValueSql(utcNow)
                 .HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
             builder.Entity<Notification>()
                 .HasOne(e => e.User)
@@ -349,7 +356,7 @@ namespace SSSKL.Infrastructure.Persistence
                 .IsUnique();
             builder.Entity<PushSubscription>()
                 .Property(s => s.CreatedOn)
-                .HasDefaultValueSql("GETUTCDATE()")
+                .HasDefaultValueSql(utcNow)
                 .HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
             builder.Entity<PushSubscription>()
                 .HasOne(e => e.User)
@@ -473,7 +480,7 @@ namespace SSSKL.Infrastructure.Persistence
                 .IsUnique();
             builder.Entity<Quote>()
                 .Property(s => s.CreatedOn)
-                .HasDefaultValueSql("GETUTCDATE()")
+                .HasDefaultValueSql(utcNow)
                 .HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
             builder.Entity<Quote>()
                 .Property(e => e.DateSaid)
@@ -502,7 +509,7 @@ namespace SSSKL.Infrastructure.Persistence
                 .IsUnique();
             builder.Entity<QuoteAuthor>()
                 .Property(s => s.CreatedOn)
-                .HasDefaultValueSql("GETUTCDATE()")
+                .HasDefaultValueSql(utcNow)
                 .HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
             builder.Entity<QuoteAuthor>()
                 .HasOne(e => e.ApplicationUser)
@@ -515,7 +522,7 @@ namespace SSSKL.Infrastructure.Persistence
                 .IsUnique();
             builder.Entity<QuoteVote>()
                 .Property(s => s.CreatedOn)
-                .HasDefaultValueSql("GETUTCDATE()")
+                .HasDefaultValueSql(utcNow)
                 .HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
             builder.Entity<QuoteVote>()
                 .HasOne(e => e.Quote)
@@ -532,14 +539,14 @@ namespace SSSKL.Infrastructure.Persistence
                 .IsUnique();
         }
 
-        private static void ConfigureEventPolls(ModelBuilder builder)
+        private static void ConfigureEventPolls(ModelBuilder builder, string utcNow)
         {
             builder.Entity<EventPoll>(poll =>
             {
                 poll.Property(p => p.Title).IsRequired().HasMaxLength(200);
                 poll.Property(p => p.Description).IsRequired().HasMaxLength(2000);
                 poll.Property(p => p.CreatedOn)
-                    .HasDefaultValueSql("GETUTCDATE()")
+                    .HasDefaultValueSql(utcNow)
                     .HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
                 poll.Property(p => p.Deadline)
                     .HasConversion(v => v, v => v.HasValue ? DateTime.SpecifyKind(v.Value, DateTimeKind.Utc) : v);
@@ -567,7 +574,7 @@ namespace SSSKL.Infrastructure.Persistence
             builder.Entity<EventPollOption>(option =>
             {
                 option.Property(o => o.CreatedOn)
-                    .HasDefaultValueSql("GETUTCDATE()")
+                    .HasDefaultValueSql(utcNow)
                     .HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
                 option.Property(o => o.StartDateTime)
                     .HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
