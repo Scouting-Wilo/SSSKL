@@ -55,11 +55,26 @@ export interface InfoRequest {
     newEmail?: string | null;
     newPassword?: string | null;
     oldPassword?: string | null;
+    /** An account without a password confirms a new email address with a code (2FA on) or a passkey. */
+    twoFactorCode?: string | null;
+    passkeyCredential?: unknown;
 }
 
 export interface InfoResponse {
     email: string;
     isEmailConfirmed: boolean;
+    /** False for passkey-only accounts, which confirm changes with a passkey instead of a password. */
+    hasPassword?: boolean;
+}
+
+/**
+ * Proof that the account's owner is at the keyboard, for adding a passkey: the password (when the account has one) and,
+ * when 2FA is on or there is no password, an authenticator/recovery code or a passkey assertion.
+ */
+export interface OwnerConfirmation {
+    password?: string | null;
+    twoFactorCode?: string | null;
+    passkeyCredential?: unknown;
 }
 
 export interface TwoFactorRequest {
@@ -355,8 +370,9 @@ export class AuthService {
         );
     }
 
-    getPasskeyCreationOptions(): Observable<any> {
-        return this.http.get(`${this.API_URL}/PasskeyCreationOptions`);
+    /** The options for a new passkey; the API only gives them after the owner confirms (see OwnerConfirmation). */
+    getPasskeyCreationOptions(confirmation: OwnerConfirmation): Observable<any> {
+        return this.http.post(`${this.API_URL}/PasskeyCreationOptions`, confirmation);
     }
 
     registerPasskey(credential: any, name?: string): Observable<any> {

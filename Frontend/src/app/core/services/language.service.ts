@@ -282,6 +282,7 @@ export class LanguageService {
     'current_password': 'Huidig Wachtwoord',
     'password_placeholder': 'Vereist bij het wijzigen van je e-mailadres of wachtwoord',
     'email_change_needs_password': 'Vul ook je huidige wachtwoord in om je e-mailadres te wijzigen.',
+    'email_change_needs_passkey': 'Je account heeft geen wachtwoord: je bevestigt een nieuw e-mailadres met een passkey.',
     'reauthentication_failed': 'Je huidige wachtwoord, code of passkey klopt niet.',
     'new_password': 'Nieuw Wachtwoord',
     'new_password_placeholder': 'Laat leeg om huidig wachtwoord te behouden',
@@ -298,6 +299,8 @@ export class LanguageService {
     'passkey_name': 'Passkey Naam',
     'passkey_name_placeholder': 'Bijv. Mijn iPhone, Werk Laptop',
     'enter_passkey_name': 'Voer een naam in voor je nieuwe passkey',
+    'passkey_confirm_intro': 'Een passkey geeft toegang tot je account, dus bevestig eerst dat jij het bent.',
+    'passkey_confirm_with_passkey': 'Je bevestigt met een passkey die je al hebt.',
 
     // Settings - 2FA
     'enable_tfa': 'Tweestapsverificatie Inschakelen',

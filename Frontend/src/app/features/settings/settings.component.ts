@@ -1,6 +1,6 @@
 import { Component, ChangeDetectionStrategy, inject, effect, signal, computed } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators, FormGroup, FormControl } from '@angular/forms';
-import { AuthService, InfoResponse, TwoFactorRequest, TwoFactorResponse } from '../../core/auth/auth.service';
+import { AuthService, InfoRequest, InfoResponse, OwnerConfirmation, TwoFactorRequest, TwoFactorResponse } from '../../core/auth/auth.service';
 import { PasskeyDto } from '../../core/models/passkey.model';
 import { WebAuthnService } from '../auth/services/webauthn.service';
 import { CommonModule } from '@angular/common';
@@ -199,7 +199,7 @@ import { RetentionInfoComponent } from './retention-info.component';
                      <div class="flex flex-col gap-2">
                        <label for="newEmail" class="font-semibold cursor-pointer">{{ ls.t().new_email }}</label>
                        <input pInputText id="newEmail" type="email" formControlName="newEmail" class="w-full text-lg p-3" [placeholder]="ls.t().email_placeholder" aria-describedby="newEmailHint" />
-                       <small id="newEmailHint" class="text-surface-500">{{ ls.t().email_change_needs_password }}</small>
+                       <small id="newEmailHint" class="text-surface-500">{{ hasPassword() ? ls.t().email_change_needs_password : ls.t().email_change_needs_passkey }}</small>
                      </div>
                      
                      <div class="flex flex-col gap-2 mt-4">
@@ -426,11 +426,29 @@ import { RetentionInfoComponent } from './retention-info.component';
             <label for="passkeyNameInput" class="font-semibold">{{ ls.t().passkey_name }}</label>
             <input pInputText id="passkeyNameInput" [(ngModel)]="passkeyName" [placeholder]="ls.t().passkey_name_placeholder" class="w-full text-lg p-3" (keydown.enter)="confirmPasskeyRegistration()"/>
           </div>
+          @if (passkeyNeedsConfirmation()) {
+            <p class="m-0 text-surface-600 dark:text-surface-400">{{ ls.t().passkey_confirm_intro }}</p>
+            @if (hasPassword()) {
+              <div class="flex flex-col gap-2">
+                <label for="passkeyPassword" class="font-semibold">{{ ls.t().tfa_confirm_password_label }}</label>
+                <input pInputText id="passkeyPassword" type="password" autocomplete="current-password" [formControl]="passkeyPasswordControl" class="w-full p-3" />
+              </div>
+            }
+            @if (twoFactorInfo()?.isTwoFactorEnabled) {
+              <div class="flex flex-col gap-2">
+                <label for="passkeyCode" class="font-semibold">{{ ls.t().tfa_confirm_label }}</label>
+                <input pInputText id="passkeyCode" type="text" autocomplete="one-time-code" [formControl]="passkeyCodeControl" class="w-full p-3" aria-describedby="passkeyCodeHint" />
+                <small id="passkeyCodeHint" class="text-surface-500">{{ ls.t().tfa_confirm_hint }}</small>
+              </div>
+            } @else if (!hasPassword()) {
+              <p class="m-0 text-sm text-surface-500">{{ ls.t().passkey_confirm_with_passkey }}</p>
+            }
+          }
         </div>
         <ng-template #footer>
           <div class="flex justify-end gap-2">
             <p-button [label]="ls.t().cancel" severity="secondary" [text]="true" (onClick)="showPasskeyDialog.set(false)"></p-button>
-            <p-button [label]="ls.t().confirm" (onClick)="confirmPasskeyRegistration()"></p-button>
+            <p-button [label]="ls.t().confirm" (onClick)="confirmPasskeyRegistration()" [disabled]="hasPassword() && passkeyNeedsConfirmation() && !passkeyPasswordControl.value"></p-button>
           </div>
         </ng-template>
       </p-dialog>
@@ -501,6 +519,10 @@ export default class SettingsComponent {
   tfaPasswordControl = new FormControl('', { nonNullable: true });
   tfaConfirmControl = new FormControl('', { nonNullable: true });
 
+  /** Confirmation for a new passkey: the password and, with 2FA on, a code (empty: a passkey). */
+  passkeyPasswordControl = new FormControl('', { nonNullable: true });
+  passkeyCodeControl = new FormControl('', { nonNullable: true });
+
   twoFactorForm: FormGroup = this.fb.group({
     code: ['', [Validators.required, Validators.minLength(6), Validators.maxLength(6)]]
   });
@@ -517,6 +539,16 @@ export default class SettingsComponent {
   qrCodeDataUrl = signal<string | null>(null);
   showPasskeyDialog = signal(false);
   passkeyName = signal('');
+
+  /** Passkey-only accounts (no password) confirm changes with a passkey. Unknown until loaded: assume a password. */
+  hasPassword = computed(() => this.identityInfo()?.hasPassword ?? true);
+
+  /**
+   * Whether adding a passkey needs a confirmation: always with a password, 2FA or an existing passkey. An account
+   * with none of them has nothing to confirm with.
+   */
+  passkeyNeedsConfirmation = computed(() =>
+    this.hasPassword() || !!this.twoFactorInfo()?.isTwoFactorEnabled || this.passkeys().length > 0);
 
 
 
@@ -642,12 +674,17 @@ export default class SettingsComponent {
     this.isSecurityLoading.set(true);
     const formData = this.securityForm.value;
 
-    const payload: any = {};
+    const payload: InfoRequest = {};
     if (formData.newEmail) payload.newEmail = formData.newEmail;
     if (formData.oldPassword) payload.oldPassword = formData.oldPassword;
     if (formData.newPassword) payload.newPassword = formData.newPassword;
 
-    this.authService.updateIdentityInfo(payload).subscribe({
+    // Without a password, a new email address is confirmed with one of the account's passkeys.
+    const confirmed: Observable<InfoRequest> = payload.newEmail && !this.hasPassword()
+      ? this.webAuthnService.confirmWithPasskey().pipe(map(passkeyCredential => ({ ...payload, passkeyCredential })))
+      : of(payload);
+
+    confirmed.pipe(switchMap(request => this.authService.updateIdentityInfo(request))).subscribe({
       next: (info) => {
         this.isSecurityLoading.set(false);
         // Reset the form so fields are cleared, except we don't strictly need to redirect
@@ -664,7 +701,7 @@ export default class SettingsComponent {
         this.messageService.add({
           severity: 'error',
           summary: this.ls.t().error,
-          detail: isReauthenticationError(err) ? this.ls.t().reauthentication_failed : this.ls.t().security_update_failed
+          detail: isReauthenticationError(err) || isPasskeyCancelled(err) ? this.ls.t().reauthentication_failed : this.ls.t().security_update_failed
         });
         console.error('Failed to update security settings:', err);
       }
@@ -827,13 +864,34 @@ export default class SettingsComponent {
 
   onRegisterPasskey() {
     this.passkeyName.set('');
+    this.passkeyPasswordControl.reset();
+    this.passkeyCodeControl.reset();
     this.showPasskeyDialog.set(true);
+  }
+
+  /**
+   * What the API wants before it hands out the options for a new passkey: the password (when the account has one) and,
+   * when 2FA is on or there is no password, the typed code or else a passkey the browser asks for.
+   */
+  private passkeyConfirmation(): Observable<OwnerConfirmation> {
+    if (!this.passkeyNeedsConfirmation()) return of({});
+
+    const password = this.hasPassword() ? this.passkeyPasswordControl.value : undefined;
+    const needsSecondFactor = !!this.twoFactorInfo()?.isTwoFactorEnabled || !this.hasPassword();
+    if (!needsSecondFactor) return of({ password });
+
+    const code = this.passkeyCodeControl.value.trim();
+    return code
+      ? of({ password, twoFactorCode: code })
+      : this.webAuthnService.confirmWithPasskey().pipe(map(passkeyCredential => ({ password, passkeyCredential })));
   }
 
   confirmPasskeyRegistration() {
     this.showPasskeyDialog.set(false);
     this.isPasskeyRegistering.set(true);
-    this.webAuthnService.register(this.passkeyName()).subscribe({
+    this.passkeyConfirmation().pipe(
+      switchMap(confirmation => this.webAuthnService.register(confirmation, this.passkeyName()))
+    ).subscribe({
       next: () => {
         this.isPasskeyRegistering.set(false);
         this.messageService.add({
@@ -845,10 +903,12 @@ export default class SettingsComponent {
       },
       error: (err) => {
         this.isPasskeyRegistering.set(false);
+        this.passkeyPasswordControl.reset();
+        this.passkeyCodeControl.reset();
         this.messageService.add({
           severity: 'error',
           summary: this.ls.t().error,
-          detail: err.message || 'Error occurred during passkey registration.'
+          detail: isReauthenticationError(err) ? this.ls.t().reauthentication_failed : (err.message || 'Error occurred during passkey registration.')
         });
         console.error('Passkey registration error', err);
       }

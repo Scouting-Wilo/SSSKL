@@ -36,6 +36,34 @@ describe('WebAuthnService', () => {
     expect(converted).toBe(original.replace(/-/g, '').replace(/_/g, '')); 
   });
 
+  it('asks for the creation options with the owner confirmation', async () => {
+    const buffer = (text: string) => new TextEncoder().encode(text).buffer;
+    const originalCredentials = Object.getOwnPropertyDescriptor(navigator, 'credentials');
+    const create = vi.fn().mockResolvedValue({
+      id: 'new',
+      type: 'public-key',
+      getClientExtensionResults: () => ({}),
+      getTransports: () => ['internal'],
+      response: { attestationObject: buffer('a'), clientDataJSON: buffer('c') },
+    });
+    Object.defineProperty(navigator, 'credentials', { value: { create }, configurable: true });
+    authServiceMock.getPasskeyCreationOptions.mockReturnValue(of({ challenge: 'AQ', user: { id: 'AQ', name: 'jan' } }));
+    authServiceMock.registerPasskey.mockReturnValue(of({}));
+
+    try {
+      await firstValueFrom(service.register({ password: 'Geheim-Wachtw00rd' }, 'Laptop'));
+    } finally {
+      if (originalCredentials) {
+        Object.defineProperty(navigator, 'credentials', originalCredentials);
+      } else {
+        delete (navigator as any).credentials;
+      }
+    }
+
+    expect(authServiceMock.getPasskeyCreationOptions).toHaveBeenCalledWith({ password: 'Geheim-Wachtw00rd' });
+    expect(authServiceMock.registerPasskey).toHaveBeenCalledWith(expect.objectContaining({ id: 'new' }), 'Laptop');
+  });
+
   describe('passkey autofill', () => {
     const originalCredential = (globalThis as any).PublicKeyCredential;
     const originalCredentials = Object.getOwnPropertyDescriptor(navigator, 'credentials');

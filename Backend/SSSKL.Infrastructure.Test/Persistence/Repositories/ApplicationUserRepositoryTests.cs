@@ -54,6 +54,23 @@ public class ApplicationUserRepositoryTests : RepositoryTest
     }
 
     [TestMethod]
+    public async Task GetIdsWithProfilePicture_ListsOnlyUsersWithAPicture()
+    {
+        (await _sut.GetIdsWithProfilePicture()).Should().BeEmpty();
+
+        await using (var context = await _dbContextFactory.CreateDbContextAsync())
+        {
+            var user = await context.Users.SingleAsync(u => u.Id == TestUser.Id);
+            var image = new UserImage { Id = Guid.NewGuid(), FileName = "p.png", Uri = "http://x/p.png", ContentType = "image/png", User = user };
+            context.UserImage.Add(image);
+            user.ProfileImageId = image.Id;
+            await context.SaveChangesAsync();
+        }
+
+        (await _sut.GetIdsWithProfilePicture()).Should().BeEquivalentTo([TestUser.Id]);
+    }
+
+    [TestMethod]
     public async Task SetCalendarFeedToken_UnknownUser_ThrowsNotFound()
     {
         await Assert.ThrowsAsync<NotFoundException>(() => _sut.SetCalendarFeedToken("nobody", "tok"));

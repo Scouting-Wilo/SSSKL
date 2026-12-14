@@ -26,6 +26,10 @@
 
 ### Fixed
 
+- Profile pictures kept the photo's EXIF metadata, including where it was taken, and they are public. Uploads now drop all metadata, and the nightly maintenance run re-encodes the older pictures once (new URLs, so caches don't serve the old files).
+- The per-IP limits on sign-in and email endpoints could be skipped with a trailing slash (`/identity/login/`).
+- `POST /api/v1/identity/manage/2fa` returned the authenticator's shared key to any session, also with 2FA on; it now only does while 2FA is off (setup), so a session alone can't make codes.
+- Adding a passkey needs the owner to confirm first: `POST /api/v1/identity/PasskeyCreationOptions` with the `password`, plus a `twoFactorCode` or `passkeyCredential` when 2FA is on or the account has no password (400 `ReauthenticationRequired` otherwise; the GET only still works for an account with nothing to confirm with). An account without a password confirms a new email address with a passkey (`manage/info` takes `twoFactorCode`/`passkeyCredential` and returns `hasPassword`).
 - The event place search (`GET /api/v1/events/places`) was open to anonymous callers and the event `.ics` download needed signing in (an `[AllowAnonymous]` sat on the wrong action).
 - Split orders no longer lose items: the remainder is spread over the members instead of being rounded away.
 

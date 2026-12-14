@@ -28,7 +28,16 @@ describe('SettingsComponent (render)', () => {
   const queryParams = (tab?: string) => convertToParamMap(tab ? { tab } : {});
   let query: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
 
-  function setup(options: { embedded: boolean; tab?: string; manage2fa?: (request: unknown) => unknown; updateIdentityInfo?: (request: unknown) => unknown; confirmWithPasskey?: () => unknown }) {
+  function setup(options: {
+    embedded: boolean;
+    tab?: string;
+    manage2fa?: (request: unknown) => unknown;
+    updateIdentityInfo?: (request: unknown) => unknown;
+    confirmWithPasskey?: () => unknown;
+    register?: (confirmation: unknown, name?: string) => unknown;
+    hasPassword?: boolean;
+    passkeys?: unknown[];
+  }) {
     query = new BehaviorSubject(queryParams(options.tab));
     TestBed.configureTestingModule({
       imports: [SettingsComponent, NoopAnimationsModule],
@@ -43,13 +52,19 @@ describe('SettingsComponent (render)', () => {
           provide: AuthService,
           useValue: {
             currentUser: signal({ id: 'u1', name: 'Jan', surname: 'Jansen', roles: ['User'] }),
-            getIdentityInfo: () => of({ email: 'jan@example.com', isEmailConfirmed: true }),
+            getIdentityInfo: () => of({ email: 'jan@example.com', isEmailConfirmed: true, hasPassword: options.hasPassword ?? true }),
             manage2fa: options.manage2fa ?? (() => of({ isTwoFactorEnabled: false, sharedKey: 'KEY', recoveryCodesLeft: 0 })),
             updateIdentityInfo: options.updateIdentityInfo ?? (() => of({ email: 'jan@example.com', isEmailConfirmed: true })),
-            getPasskeys: () => of([]),
+            getPasskeys: () => of(options.passkeys ?? []),
           },
         },
-        { provide: WebAuthnService, useValue: { confirmWithPasskey: options.confirmWithPasskey ?? (() => of({ id: 'passkey' })) } },
+        {
+          provide: WebAuthnService,
+          useValue: {
+            confirmWithPasskey: options.confirmWithPasskey ?? (() => of({ id: 'passkey' })),
+            register: options.register ?? (() => of({})),
+          },
+        },
         { provide: ThemeService, useValue: { mode: signal('auto'), setMode: () => undefined } },
         {
           provide: PushNotificationService,
@@ -188,6 +203,77 @@ describe('SettingsComponent (render)', () => {
       expect(isReauthenticationError(null)).toBe(false);
       expect(isPasskeyCancelled({ name: 'NotAllowedError' })).toBe(true);
       expect(isPasskeyCancelled(new Error('x'))).toBe(false);
+    });
+  });
+
+  describe('adding a passkey needs the owner to confirm', () => {
+    it('sends the password when 2FA is off', () => {
+      const register = vi.fn((_confirmation: unknown, _name?: string) => of({}));
+      const fixture = setup({ embedded: false, tab: 'security', register });
+      const component = fixture.componentInstance;
+
+      component.onRegisterPasskey();
+      fixture.detectChanges();
+      expect(document.querySelector('#passkeyPassword')).not.toBeNull();
+      expect(document.querySelector('#passkeyCode')).toBeNull();
+
+      component.passkeyName.set('Laptop');
+      component.passkeyPasswordControl.setValue('Geheim-Wachtw00rd');
+      component.confirmPasskeyRegistration();
+
+      expect(register).toHaveBeenCalledWith({ password: 'Geheim-Wachtw00rd' }, 'Laptop');
+    });
+
+    it('adds the typed code, or a passkey when no code is typed, when 2FA is on', () => {
+      const register = vi.fn((_confirmation: unknown, _name?: string) => of({}));
+      const enabled = { isTwoFactorEnabled: true, sharedKey: '', recoveryCodesLeft: 8 };
+      const component = setup({ embedded: false, tab: 'security', register, manage2fa: () => of(enabled) }).componentInstance;
+
+      component.onRegisterPasskey();
+      component.passkeyPasswordControl.setValue('Geheim-Wachtw00rd');
+      component.passkeyCodeControl.setValue(' 123456 ');
+      component.confirmPasskeyRegistration();
+      expect(register).toHaveBeenLastCalledWith({ password: 'Geheim-Wachtw00rd', twoFactorCode: '123456' }, '');
+
+      component.onRegisterPasskey();
+      component.passkeyPasswordControl.setValue('Geheim-Wachtw00rd');
+      component.confirmPasskeyRegistration();
+      expect(register).toHaveBeenLastCalledWith({ password: 'Geheim-Wachtw00rd', passkeyCredential: { id: 'passkey' } }, '');
+    });
+
+    it('confirms with an existing passkey on an account without a password', () => {
+      const register = vi.fn((_confirmation: unknown, _name?: string) => of({}));
+      const component = setup({ embedded: false, tab: 'security', register, hasPassword: false, passkeys: [{ credentialIdBase64: 'a' }] }).componentInstance;
+
+      component.onRegisterPasskey();
+      component.confirmPasskeyRegistration();
+
+      expect(register).toHaveBeenCalledWith({ password: undefined, passkeyCredential: { id: 'passkey' } }, '');
+    });
+
+    it('says the confirmation was wrong when the API refuses it', () => {
+      const refusal = { error: { errors: { ReauthenticationRequired: ['x'] } } };
+      const fixture = setup({ embedded: false, tab: 'security', register: () => throwError(() => refusal) });
+      const messages = vi.spyOn(TestBed.inject(MessageService), 'add');
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+      fixture.componentInstance.passkeyPasswordControl.setValue('fout');
+      fixture.componentInstance.confirmPasskeyRegistration();
+
+      expect(messages).toHaveBeenLastCalledWith(expect.objectContaining({ detail: 'Je huidige wachtwoord, code of passkey klopt niet.' }));
+      expect(fixture.componentInstance.isPasskeyRegistering()).toBe(false);
+    });
+
+    it('confirms a new email address with a passkey on an account without a password', () => {
+      const updateIdentityInfo = vi.fn((_request: unknown) => of({ email: 'jan@example.com', isEmailConfirmed: true, hasPassword: false }));
+      const fixture = setup({ embedded: false, tab: 'security', hasPassword: false, updateIdentityInfo });
+      fixture.detectChanges();
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain('je bevestigt een nieuw e-mailadres met een passkey');
+
+      fixture.componentInstance.securityForm.setValue({ newEmail: 'nieuw@example.com', oldPassword: '', newPassword: '' });
+      fixture.componentInstance.onSecuritySubmit();
+
+      expect(updateIdentityInfo).toHaveBeenCalledWith({ newEmail: 'nieuw@example.com', passkeyCredential: { id: 'passkey' } });
     });
   });
 });

@@ -367,7 +367,7 @@ public static class IdentityApiEndpointRouteBuilderExtensions
             var weakens = tfaRequest.Enable == false || tfaRequest.ResetSharedKey || tfaRequest.ResetRecoveryCodes;
             var mayWeaken = !wasEnabled ||
                             (await ConfirmsPasswordIfSetAsync(signInManager, user, tfaRequest.Password) &&
-                             await ConfirmsSecondFactorAsync(signInManager, user, tfaRequest));
+                             await ConfirmsSecondFactorAsync(signInManager, user, tfaRequest.TwoFactorCode, tfaRequest.PasskeyCredential));
             if (weakens && !mayWeaken)
             {
                 return CreateValidationProblem(ReauthenticationRequiredCode,
@@ -432,15 +432,21 @@ public static class IdentityApiEndpointRouteBuilderExtensions
                 await SecurityAlerts.SendAsync(sp, user, SecurityAlert.RecoveryCodesReset);
             }
 
-            var key = await userManager.GetAuthenticatorKeyAsync(user);
-            if (string.IsNullOrEmpty(key))
+            // The shared key is the authenticator's secret: whoever has it can make codes. It is only needed to set 2FA
+            // up, so it is only handed out while 2FA is off. Otherwise a stolen session alone would be the "second factor".
+            var key = string.Empty;
+            if (!isEnabled)
             {
-                await userManager.ResetAuthenticatorKeyAsync(user);
-                key = await userManager.GetAuthenticatorKeyAsync(user);
-
+                key = await userManager.GetAuthenticatorKeyAsync(user) ?? string.Empty;
                 if (string.IsNullOrEmpty(key))
                 {
-                    throw new NotSupportedException("The user manager must produce an authenticator key after reset.");
+                    await userManager.ResetAuthenticatorKeyAsync(user);
+                    key = await userManager.GetAuthenticatorKeyAsync(user);
+
+                    if (string.IsNullOrEmpty(key))
+                    {
+                        throw new NotSupportedException("The user manager must produce an authenticator key after reset.");
+                    }
                 }
             }
 
@@ -454,7 +460,7 @@ public static class IdentityApiEndpointRouteBuilderExtensions
             });
         });
 
-        accountGroup.MapGet("/info", async Task<Results<Ok<InfoResponse>, ValidationProblem, NotFound>>
+        accountGroup.MapGet("/info", async Task<Results<Ok<SssklInfoResponse>, ValidationProblem, NotFound>>
             (ClaimsPrincipal claimsPrincipal, [FromServices] IServiceProvider sp) =>
         {
             var userManager = sp.GetRequiredService<UserManager<ApplicationUser>>();
@@ -466,8 +472,8 @@ public static class IdentityApiEndpointRouteBuilderExtensions
             return TypedResults.Ok(await CreateInfoResponseAsync(user, userManager));
         });
 
-        accountGroup.MapPost("/info", async Task<Results<Ok<InfoResponse>, ValidationProblem, NotFound>>
-            (ClaimsPrincipal claimsPrincipal, [FromBody] InfoRequest infoRequest, HttpContext context, [FromServices] IServiceProvider sp) =>
+        accountGroup.MapPost("/info", async Task<Results<Ok<SssklInfoResponse>, ValidationProblem, NotFound>>
+            (ClaimsPrincipal claimsPrincipal, [FromBody] SssklInfoRequest infoRequest, HttpContext context, [FromServices] IServiceProvider sp) =>
         {
             var userManager = sp.GetRequiredService<UserManager<ApplicationUser>>();
             if (await userManager.GetUserAsync(claimsPrincipal) is not { } user)
@@ -481,14 +487,18 @@ public static class IdentityApiEndpointRouteBuilderExtensions
             }
 
             var changesEmail = !string.IsNullOrEmpty(infoRequest.NewEmail) && infoRequest.NewEmail != await userManager.GetEmailAsync(user);
-            if (changesEmail && await userManager.HasPasswordAsync(user))
+            if (changesEmail)
             {
                 // A new address can reset the password, so changing it needs the current password, not just a session.
+                // An account without a password (passkeys only) confirms with one of its passkeys instead.
                 var signInManager = sp.GetRequiredService<SignInManager<ApplicationUser>>();
-                if (!await ConfirmsPasswordAsync(signInManager, user, infoRequest.OldPassword))
+                var confirmed = await userManager.HasPasswordAsync(user)
+                    ? await ConfirmsPasswordAsync(signInManager, user, infoRequest.OldPassword)
+                    : await ConfirmsOwnerAsync(signInManager, user, null, infoRequest.TwoFactorCode, infoRequest.PasskeyCredential);
+                if (!confirmed)
                 {
                     return CreateValidationProblem(ReauthenticationRequiredCode,
-                        "Enter your current password to change your email address.");
+                        "Enter your current password (or confirm with a passkey) to change your email address.");
                 }
             }
 
@@ -533,7 +543,9 @@ public static class IdentityApiEndpointRouteBuilderExtensions
 
         // True for a valid authenticator code, an unused recovery code (which is used up) or an assertion of one of
         // the user's own passkeys (options from GET PasskeyRequestOptions). A failed attempt counts towards lockout.
-        static async Task<bool> ConfirmsSecondFactorAsync(SignInManager<ApplicationUser> signInManager, ApplicationUser user, SssklTwoFactorRequest request)
+        // Codes only count while 2FA is on: an authenticator key that was never confirmed proves nothing.
+        static async Task<bool> ConfirmsSecondFactorAsync(SignInManager<ApplicationUser> signInManager, ApplicationUser user,
+            string? twoFactorCode, JsonElement? passkeyCredential)
         {
             var userManager = signInManager.UserManager;
             if (await userManager.IsLockedOutAsync(user))
@@ -541,16 +553,17 @@ public static class IdentityApiEndpointRouteBuilderExtensions
                 return false;
             }
 
-            var code = request.TwoFactorCode?.Replace(" ", string.Empty).Replace("-", string.Empty);
+            var code = twoFactorCode?.Replace(" ", string.Empty).Replace("-", string.Empty);
             if (!string.IsNullOrEmpty(code))
             {
-                if (await userManager.VerifyTwoFactorTokenAsync(user, userManager.Options.Tokens.AuthenticatorTokenProvider, code) ||
-                    (await userManager.RedeemTwoFactorRecoveryCodeAsync(user, request.TwoFactorCode!.Trim())).Succeeded)
+                if (await userManager.GetTwoFactorEnabledAsync(user) &&
+                    (await userManager.VerifyTwoFactorTokenAsync(user, userManager.Options.Tokens.AuthenticatorTokenProvider, code) ||
+                     (await userManager.RedeemTwoFactorRecoveryCodeAsync(user, twoFactorCode!.Trim())).Succeeded))
                 {
                     return true;
                 }
             }
-            else if (request.PasskeyCredential is { ValueKind: JsonValueKind.Object } credential)
+            else if (passkeyCredential is { ValueKind: JsonValueKind.Object } credential)
             {
                 var assertion = await signInManager.PerformPasskeyAssertionAsync(credential.GetRawText());
                 if (assertion.Succeeded && assertion.User.Id == user.Id)
@@ -563,6 +576,34 @@ public static class IdentityApiEndpointRouteBuilderExtensions
 
             await userManager.AccessFailedAsync(user);
             return false;
+        }
+
+        // Confirms that the person behind a session is the account's owner, before a change that would let a stolen
+        // session keep the account (adding a passkey, a passkey-only account's new email address): the password when
+        // the account has one, plus a second factor (authenticator or recovery code, or one of the user's passkeys) when
+        // 2FA is on or there is no password. An account with none of these has nothing to confirm with.
+        static async Task<bool> ConfirmsOwnerAsync(SignInManager<ApplicationUser> signInManager, ApplicationUser user,
+            string? password, string? twoFactorCode, JsonElement? passkeyCredential)
+        {
+            var userManager = signInManager.UserManager;
+            var hasPassword = await userManager.HasPasswordAsync(user);
+            if (hasPassword && !await ConfirmsPasswordAsync(signInManager, user, password))
+            {
+                return false;
+            }
+
+            var twoFactorEnabled = await userManager.GetTwoFactorEnabledAsync(user);
+            if (hasPassword && !twoFactorEnabled)
+            {
+                return true;
+            }
+
+            if (!hasPassword && !twoFactorEnabled && (await userManager.GetPasskeysAsync(user)).Count == 0)
+            {
+                return true;
+            }
+
+            return await ConfirmsSecondFactorAsync(signInManager, user, twoFactorCode, passkeyCredential);
         }
 
         async Task SendConfirmationEmailAsync(ApplicationUser user, UserManager<ApplicationUser> userManager, HttpContext context, string email, bool isChange = false)
@@ -598,16 +639,50 @@ public static class IdentityApiEndpointRouteBuilderExtensions
         }
 
         // --- Passkey Endpoints ---
-         routeGroup.MapGet("/PasskeyCreationOptions", async Task<Results<ContentHttpResult, UnauthorizedHttpResult>>
+         // A new passkey is a way in that outlives a password change and "sign out everywhere", so the options (and with
+         // them the attestation PasskeyCreation checks) are only handed out after the owner confirms: the password, plus a
+         // second factor when 2FA is on or the account has no password (see ConfirmsOwnerAsync). The GET without a body
+         // only still works for an account with nothing to confirm with.
+         routeGroup.MapGet("/PasskeyCreationOptions", async Task<Results<ContentHttpResult, UnauthorizedHttpResult, ValidationProblem>>
              (ClaimsPrincipal claimsPrincipal, [FromServices] IServiceProvider sp) =>
          {
              var signInManager = sp.GetRequiredService<SignInManager<ApplicationUser>>();
-             var userManager = signInManager.UserManager;
-             if (await userManager.GetUserAsync(claimsPrincipal) is not { } user)
+             if (await signInManager.UserManager.GetUserAsync(claimsPrincipal) is not { } user)
              {
                  return TypedResults.Unauthorized();
              }
 
+             if (!await ConfirmsOwnerAsync(signInManager, user, null, null, null))
+             {
+                 return PasskeyReauthenticationProblem();
+             }
+
+             return await PasskeyCreationOptionsAsync(signInManager, user);
+         }).RequireAuthorization();
+
+         routeGroup.MapPost("/PasskeyCreationOptions", async Task<Results<ContentHttpResult, UnauthorizedHttpResult, ValidationProblem>>
+             (ClaimsPrincipal claimsPrincipal, [FromBody] SssklReauthenticationRequest request, [FromServices] IServiceProvider sp) =>
+         {
+             var signInManager = sp.GetRequiredService<SignInManager<ApplicationUser>>();
+             if (await signInManager.UserManager.GetUserAsync(claimsPrincipal) is not { } user)
+             {
+                 return TypedResults.Unauthorized();
+             }
+
+             if (!await ConfirmsOwnerAsync(signInManager, user, request.Password, request.TwoFactorCode, request.PasskeyCredential))
+             {
+                 return PasskeyReauthenticationProblem();
+             }
+
+             return await PasskeyCreationOptionsAsync(signInManager, user);
+         }).RequireAuthorization();
+
+         static ValidationProblem PasskeyReauthenticationProblem() =>
+             CreateValidationProblem(ReauthenticationRequiredCode,
+                 "Confirm with your password (and a code or passkey when two-factor authentication is on) to add a passkey.");
+
+         static async Task<ContentHttpResult> PasskeyCreationOptionsAsync(SignInManager<ApplicationUser> signInManager, ApplicationUser user)
+         {
              var entity = new PasskeyUserEntity {
                  Id = user.Id,
                  Name = user.UserName ?? user.Email ?? "Unknown",
@@ -615,7 +690,7 @@ public static class IdentityApiEndpointRouteBuilderExtensions
              };
              var options = await signInManager.MakePasskeyCreationOptionsAsync(entity);
              return TypedResults.Content(options, "application/json");
-         }).RequireAuthorization();
+         }
 
           routeGroup.MapPost("/PasskeyCreation", async Task<Results<Ok, ValidationProblem, UnauthorizedHttpResult, ProblemHttpResult>>
               (ClaimsPrincipal claimsPrincipal, [FromBody] CreatePasskeyRequest request, [FromServices] IServiceProvider sp) =>
@@ -818,13 +893,14 @@ public static class IdentityApiEndpointRouteBuilderExtensions
         return TypedResults.ValidationProblem(errorDictionary);
     }
 
-    private static async Task<InfoResponse> CreateInfoResponseAsync<TUser>(TUser user, UserManager<TUser> userManager)
+    private static async Task<SssklInfoResponse> CreateInfoResponseAsync<TUser>(TUser user, UserManager<TUser> userManager)
         where TUser : class
     {
         return new()
         {
             Email = await userManager.GetEmailAsync(user) ?? throw new NotSupportedException("Users must have an email."),
             IsEmailConfirmed = await userManager.IsEmailConfirmedAsync(user),
+            HasPassword = await userManager.HasPasswordAsync(user),
         };
     }
 
@@ -871,6 +947,44 @@ public sealed class SssklTwoFactorRequest
 
     /// <summary>A passkey assertion (WebAuthn JSON) answering the options of <c>GET PasskeyRequestOptions</c>.</summary>
     public JsonElement? PasskeyCredential { get; init; }
+}
+
+/// <summary>
+/// Confirms the account's owner before a sensitive change (adding a passkey): the password when the account has one,
+/// and <c>TwoFactorCode</c> (authenticator or recovery code) or <c>PasskeyCredential</c> when 2FA is on or there is no
+/// password.
+/// </summary>
+public sealed class SssklReauthenticationRequest
+{
+    public string? Password { get; init; }
+    public string? TwoFactorCode { get; init; }
+
+    /// <summary>A passkey assertion (WebAuthn JSON) answering the options of <c>GET PasskeyRequestOptions</c>.</summary>
+    public JsonElement? PasskeyCredential { get; init; }
+}
+
+/// <summary>
+/// Identity's InfoRequest plus a second factor: an account without a password confirms a new email address with
+/// <c>PasskeyCredential</c> (or <c>TwoFactorCode</c> when 2FA is on) instead of <c>OldPassword</c>.
+/// </summary>
+public sealed class SssklInfoRequest
+{
+    public string? NewEmail { get; init; }
+    public string? NewPassword { get; init; }
+    public string? OldPassword { get; init; }
+    public string? TwoFactorCode { get; init; }
+    public JsonElement? PasskeyCredential { get; init; }
+}
+
+/// <summary>
+/// Identity's InfoResponse plus <see cref="HasPassword"/>: an account without a password (passkeys only) confirms
+/// changes with a passkey instead.
+/// </summary>
+public sealed class SssklInfoResponse
+{
+    public required string Email { get; init; }
+    public required bool IsEmailConfirmed { get; init; }
+    public bool HasPassword { get; init; }
 }
 
 public sealed class SssklRefreshRequest

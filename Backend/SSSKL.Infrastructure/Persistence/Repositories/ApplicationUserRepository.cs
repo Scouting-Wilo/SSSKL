@@ -84,6 +84,12 @@ public class ApplicationUserRepository(
         return await context.Users.Select(u => u.Id).ToListAsync();
     }
 
+    public async Task<IList<string>> GetIdsWithProfilePicture()
+    {
+        await using var context = await dbContextFactory.CreateDbContextAsync();
+        return await context.Users.Where(u => u.ProfileImageId != null).Select(u => u.Id).ToListAsync();
+    }
+
     public async Task<ApplicationUser> GetById(string id)
     {
         await using var context = await dbContextFactory.CreateDbContextAsync();
