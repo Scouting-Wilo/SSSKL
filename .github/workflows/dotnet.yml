@@ -47,6 +47,17 @@ jobs:
       startsWith(github.head_ref, 'dependabot/docker/') ||
       startsWith(github.head_ref, 'dependabot/github_actions/'))
     runs-on: ubuntu-latest
+    # PostgreSQL for the tests that need a real server (DatabaseProviderTests); without SSSKL_TEST_POSTGRES they
+    # are inconclusive.
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
@@ -65,6 +76,8 @@ jobs:
       run: dotnet build --no-restore
 
     - name: Test
+      env:
+        SSSKL_TEST_POSTGRES: Host=localhost;Username=postgres;Password=postgres
       run: dotnet test --no-build --verbosity normal
 
   scan:
@@ -74,6 +87,16 @@ jobs:
     # already analyzed. Runs only after a build, so only when the backend changed.
     if: github.event.pull_request.user.login != 'dependabot[bot]' && !startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
+    # Same PostgreSQL as the build job, so the PostgreSQL code paths count for coverage
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     permissions:
       contents: read
       id-token: write # secretless SonarCloud analysis: the auth step trades the job's OIDC token for a SonarCloud token
@@ -114,6 +137,7 @@ jobs:
       - name: Build and analyze
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SSSKL_TEST_POSTGRES: Host=localhost;Username=postgres;Password=postgres
         run: |
           dotnet-sonarscanner begin \
             /k:"scouting-wilo_SSSKL_Backend" \

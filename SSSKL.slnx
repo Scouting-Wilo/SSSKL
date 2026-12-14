@@ -21,6 +21,7 @@
     <File Path="Directory.Build.props" />
     <File Path="Directory.Packages.props" />
     <File Path="docker-compose.external.yml" />
+    <File Path="docker-compose.postgres.yml" />
     <File Path="docker-compose.yml" />
     <File Path="LICENSE.txt" />
     <File Path="README.md" />
@@ -41,6 +42,9 @@
       <BuildType Solution="DebugProduction|*" Project="Debug" />
     </Project>
     <Project Path="Backend/SSSKL.Infrastructure/SSSKL.Infrastructure.csproj">
+      <BuildType Solution="DebugProduction|*" Project="Debug" />
+    </Project>
+    <Project Path="Backend/SSSKL.Infrastructure.PostgreSql/SSSKL.Infrastructure.PostgreSql.csproj">
       <BuildType Solution="DebugProduction|*" Project="Debug" />
     </Project>
     <Project Path="Backend/SSSKL.Web/SSSKL.Web.csproj">

@@ -46,12 +46,13 @@ To redeploy a release to App Service, run "Build and deploy ASP.Net Core app to 
 
 ## Running it
 
-There are two compose files at the repository root. Neither mounts anything from the repository, so both also work as a Portainer stack.
+There are three compose files at the repository root. None mounts anything from the repository, so both also work as a Portainer stack.
 
 | File | Runs | For |
 | :--- | :--- | :--- |
 | `docker-compose.yml` | SQL Server, API, frontend; uploads as files in a volume | Everything on one machine |
-| `docker-compose.external.yml` | API, frontend | An existing database and blob storage (Azure SQL, Azure Storage, your own SQL Server) |
+| `docker-compose.postgres.yml` | PostgreSQL, API, frontend; uploads as files in a volume | Everything on one machine, on PostgreSQL |
+| `docker-compose.external.yml` | API, frontend | An existing database and blob storage (Azure SQL, Azure Storage, your own SQL Server or PostgreSQL via `DATABASE_PROVIDER`) |
 
 ```bash
 cp .env.example .env        # fill it in; see the comments in the file
@@ -62,9 +63,14 @@ docker compose -f docker-compose.external.yml pull && docker compose -f docker-c
 
 The app is at `http://<host>:8080` (`PORT` in `.env`). The API creates and migrates the database on startup. The data protection keys live in the `api-data` volume, so logins survive a restart or an update.
 
+**Database**
+- The API runs on SQL Server (Azure SQL included) or PostgreSQL (14 or newer), picked with `Database__Provider` (`SqlServer`, the default, or `PostgreSql`). Each has its own migrations, applied on startup.
+- SQL Server compares text case-insensitively by default and PostgreSQL case-sensitively. The site search ignores case on both; on PostgreSQL the duplicate check on product and category names only catches names with the same case ("Cola" and "cola" can both exist).
+- There is no migration tool between the two: a switch means starting with an empty database.
+
 **Uploaded files**
 - The image stores uploads (profile pictures, event and achievement images) as plain files: `Storage__Provider=LocalFile`, in `/data/blobs`.
-- In `docker-compose.yml` that folder is in the `api-data` volume. Back up that volume together with the `sql-data` volume, because the database refers to these files.
+- In `docker-compose.yml` that folder is in the `api-data` volume. Back up that volume together with the `sql-data` volume (`postgres-data` in `docker-compose.postgres.yml`), because the database refers to these files.
 - `docker-compose.external.yml` sets `Storage__Provider=Azure` and uses Azure Blob Storage through `BLOB_CONNECTION_STRING`.
 - The API always streams the files to the browser itself, so the storage never has to be reachable from outside.
 

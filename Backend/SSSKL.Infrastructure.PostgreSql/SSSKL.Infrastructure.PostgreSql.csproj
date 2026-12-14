@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The PostgreSQL migrations (Database:Provider=PostgreSql). SSSKL.Infrastructure holds the SQL Server ones;
+       EF Core needs one migrations assembly per provider. SSSKL.Web references this project so the assembly
+       is deployed next to it. -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SSSKL.Infrastructure\SSSKL.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

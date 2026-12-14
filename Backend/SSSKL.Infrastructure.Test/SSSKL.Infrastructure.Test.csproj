@@ -26,6 +26,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\SSSKL.Infrastructure\SSSKL.Infrastructure.csproj" />
+    <ProjectReference Include="..\SSSKL.Infrastructure.PostgreSql\SSSKL.Infrastructure.PostgreSql.csproj" />
     <ProjectReference Include="..\SSSKL.Application\SSSKL.Application.csproj" />
   </ItemGroup>
 </Project>
