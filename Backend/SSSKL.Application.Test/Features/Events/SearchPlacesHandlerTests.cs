@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 using SSSKL.Application.Features.Events.Queries.SearchPlaces;
 using SSSKL.Contracts.Dto.Api;

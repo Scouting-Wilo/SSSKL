@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using SSSKL.Domain.Entities;
 using SSSKL.Infrastructure.Persistence;

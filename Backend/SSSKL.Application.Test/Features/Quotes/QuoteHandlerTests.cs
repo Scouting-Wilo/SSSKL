@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 using SSSKL.Application.Features.Quotes;
 using SSSKL.Application.Features.Quotes.Commands.CreateQuote;
@@ -84,7 +84,7 @@ public class QuoteHandlerTests
         var sut = new GetQuotesHandler(_quoteRepository, _reactionRepository, _roleProvider, _quoteAccess);
 
         // Act
-        var act = () => sut.Handle(new GetQuotesQuery(0, 10, UserId, null), CancellationToken.None);
+        var act = () => sut.Handle(new GetQuotesQuery(0, 10, UserId, null), CancellationToken.None).AsTask();
 
         // Assert
         await act.Should().ThrowAsync<UnauthorizedAccessException>();
@@ -123,7 +123,7 @@ public class QuoteHandlerTests
         var sut = new GetQuoteByIdHandler(_quoteRepository, _reactionRepository, _roleProvider, _quoteAccess);
 
         // Act
-        var act = () => sut.Handle(new GetQuoteByIdQuery(quoteId, UserId), CancellationToken.None);
+        var act = () => sut.Handle(new GetQuoteByIdQuery(quoteId, UserId), CancellationToken.None).AsTask();
 
         // Assert
         await act.Should().ThrowAsync<NotFoundException>();
@@ -156,7 +156,7 @@ public class QuoteHandlerTests
         var sut = new ToggleQuoteVoteHandler(_quoteRepository, _mockUserStatRepository, _mockEventDispatcher, _quoteAccess);
 
         // Act
-        var act = () => sut.Handle(new ToggleQuoteVoteCommand(quoteId, UserId), CancellationToken.None);
+        var act = () => sut.Handle(new ToggleQuoteVoteCommand(quoteId, UserId), CancellationToken.None).AsTask();
 
         // Assert
         await act.Should().ThrowAsync<NotFoundException>();
@@ -241,7 +241,7 @@ public class QuoteHandlerTests
         var sut = new UpdateQuoteHandler(_quoteRepository, _roleRepository, _quoteAccess);
 
         // Act
-        var act = () => sut.Handle(new UpdateQuoteCommand(quoteId, new QuoteUpdateDto { Text = "y" }, UserId), CancellationToken.None);
+        var act = () => sut.Handle(new UpdateQuoteCommand(quoteId, new QuoteUpdateDto { Text = "y" }, UserId), CancellationToken.None).AsTask();
 
         // Assert
         await act.Should().ThrowAsync<UnauthorizedAccessException>();
@@ -275,7 +275,7 @@ public class QuoteHandlerTests
         var sut = new DeleteQuoteHandler(_quoteRepository, _mockUserStatRepository, _quoteAccess);
 
         // Act
-        var act = () => sut.Handle(new DeleteQuoteCommand(Guid.NewGuid(), UserId), CancellationToken.None);
+        var act = () => sut.Handle(new DeleteQuoteCommand(Guid.NewGuid(), UserId), CancellationToken.None).AsTask();
 
         // Assert
         await act.Should().ThrowAsync<NotFoundException>();

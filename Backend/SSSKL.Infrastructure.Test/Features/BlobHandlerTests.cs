@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using NSubstitute;
 using SixLabors.ImageSharp;
@@ -69,7 +69,7 @@ public class BlobHandlerTests
     [TestMethod]
     public async Task GetBlobImage_WhenNotFound_ThrowsNotFound()
     {
-        var act = () => new GetBlobImageHandler(_repository, _blobAgent).Handle(new GetBlobImageQuery(Guid.NewGuid()), CancellationToken.None);
+        var act = () => new GetBlobImageHandler(_repository, _blobAgent).Handle(new GetBlobImageQuery(Guid.NewGuid()), CancellationToken.None).AsTask();
 
         await act.Should().ThrowAsync<NotFoundException>();
     }
@@ -79,7 +79,7 @@ public class BlobHandlerTests
     {
         var id = await AddBlob("doc.pdf", "application/pdf");
 
-        var act = () => new GetBlobImageHandler(_repository, _blobAgent).Handle(new GetBlobImageQuery(id), CancellationToken.None);
+        var act = () => new GetBlobImageHandler(_repository, _blobAgent).Handle(new GetBlobImageQuery(id), CancellationToken.None).AsTask();
 
         await act.Should().ThrowAsync<ArgumentException>();
         await _blobAgent.DidNotReceive().OpenDownloadStreamAsync(Arg.Any<string>());

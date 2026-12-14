@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using SSSKL.Domain.Constants;
 
 namespace SSSKL.Application.Test.Features.Users;

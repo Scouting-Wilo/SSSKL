@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
@@ -72,7 +72,7 @@ public class ChargeMembersHandlerTests
     [TestMethod]
     public async Task Charge_BelowMinimumWithoutConfirmation_ThrowsConflictAndBooksNothing()
     {
-        var act = () => Handler().Handle(new ChargeMembersCommand(Charge()), CancellationToken.None);
+        var act = () => Handler().Handle(new ChargeMembersCommand(Charge()), CancellationToken.None).AsTask();
 
         await act.Should().ThrowAsync<ConflictException>().WithMessage("1 lid komt onder het minimumsaldo*");
         await _topUps.DidNotReceiveWithAnyArgs().CreateRange(default!);
@@ -119,7 +119,7 @@ public class ChargeMembersHandlerTests
     public async Task Charge_IneligibleMember_ThrowsArgumentException()
     {
         // e.g. a kiosk, a pending guest, a reviewer or an archived account: not among the consumers
-        var act = () => Handler().Handle(new ChargeMembersCommand(Charge(true, "anna", "kiosk")), CancellationToken.None);
+        var act = () => Handler().Handle(new ChargeMembersCommand(Charge(true, "anna", "kiosk")), CancellationToken.None).AsTask();
 
         await act.Should().ThrowAsync<ArgumentException>();
         await _topUps.DidNotReceiveWithAnyArgs().CreateRange(default!);
@@ -131,7 +131,7 @@ public class ChargeMembersHandlerTests
         var dto = Charge(true);
         dto.Amount = 0;
 
-        var act = () => Handler().Handle(new ChargeMembersCommand(dto), CancellationToken.None);
+        var act = () => Handler().Handle(new ChargeMembersCommand(dto), CancellationToken.None).AsTask();
 
         await act.Should().ThrowAsync<ArgumentException>().WithMessage("*groter dan 0*");
     }

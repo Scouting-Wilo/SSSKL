@@ -1,7 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using FluentAssertions;
+using AwesomeAssertions;
 using SSSKL.Domain.Constants;
 using SSSKL.Domain.Entities;
 using SSSKL.Web.Test.Integration.Infrastructure;

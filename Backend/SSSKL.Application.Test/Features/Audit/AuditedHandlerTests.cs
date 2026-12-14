@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 using SSSKL.Application.Features.Audit.Queries.GetAuditEntries;
 using SSSKL.Application.Features.Orders.Commands.DeleteOrder;
@@ -161,7 +161,7 @@ public class AuditedHandlerTests
     public async Task GetAuditEntries_WithAnUnknownCategory_Throws()
     {
         var act = () => new GetAuditEntriesHandler(Substitute.For<IAuditRepository>())
-            .Handle(new GetAuditEntriesQuery("Nope", null, null, null, 0, 25), CancellationToken.None);
+            .Handle(new GetAuditEntriesQuery("Nope", null, null, null, 0, 25), CancellationToken.None).AsTask();
 
         await act.Should().ThrowAsync<ArgumentException>();
     }
@@ -170,7 +170,7 @@ public class AuditedHandlerTests
     public async Task GetAuditEntries_WithFromAfterTo_Throws()
     {
         var act = () => new GetAuditEntriesHandler(Substitute.For<IAuditRepository>())
-            .Handle(new GetAuditEntriesQuery(null, null, new DateTime(2026, 12, 8), new DateTime(2026, 12, 1), 0, 25), CancellationToken.None);
+            .Handle(new GetAuditEntriesQuery(null, null, new DateTime(2026, 12, 8), new DateTime(2026, 12, 1), 0, 25), CancellationToken.None).AsTask();
 
         await act.Should().ThrowAsync<ArgumentException>();
     }

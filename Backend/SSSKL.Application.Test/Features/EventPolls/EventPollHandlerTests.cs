@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
@@ -134,7 +134,7 @@ public class EventPollHandlerTests
         var poll = Poll("creator", "Leiding");
         var handler = new GetEventPollByIdHandler(_polls, _roleProvider, _time);
 
-        await handler.Invoking(h => h.Handle(new GetEventPollByIdQuery(poll.Id, "member"), CancellationToken.None))
+        await handler.Invoking(h => h.Handle(new GetEventPollByIdQuery(poll.Id, "member"), CancellationToken.None).AsTask())
             .Should().ThrowAsync<NotFoundException>();
         (await handler.Handle(new GetEventPollByIdQuery(poll.Id, "admin"), CancellationToken.None)).CanManage.Should().BeTrue();
     }
@@ -198,9 +198,9 @@ public class EventPollHandlerTests
         closed.ClosedOn = Now.AddDays(-1);
         var handler = new AnswerEventPollHandler(_polls, _roleProvider, _time);
 
-        await handler.Invoking(h => h.Handle(new AnswerEventPollCommand(late.Id, late.Options.First().Id, "member", EventPollAnswer.Yes), CancellationToken.None))
+        await handler.Invoking(h => h.Handle(new AnswerEventPollCommand(late.Id, late.Options.First().Id, "member", EventPollAnswer.Yes), CancellationToken.None).AsTask())
             .Should().ThrowAsync<ConflictException>();
-        await handler.Invoking(h => h.Handle(new AnswerEventPollCommand(closed.Id, closed.Options.First().Id, "member", EventPollAnswer.Yes), CancellationToken.None))
+        await handler.Invoking(h => h.Handle(new AnswerEventPollCommand(closed.Id, closed.Options.First().Id, "member", EventPollAnswer.Yes), CancellationToken.None).AsTask())
             .Should().ThrowAsync<ConflictException>();
         await _polls.DidNotReceiveWithAnyArgs().SetVote(default, default!, default, default);
     }
@@ -212,9 +212,9 @@ public class EventPollHandlerTests
         var hidden = Poll("creator", "Leiding");
         var handler = new AnswerEventPollHandler(_polls, _roleProvider, _time);
 
-        await handler.Invoking(h => h.Handle(new AnswerEventPollCommand(poll.Id, Guid.NewGuid(), "member", EventPollAnswer.Yes), CancellationToken.None))
+        await handler.Invoking(h => h.Handle(new AnswerEventPollCommand(poll.Id, Guid.NewGuid(), "member", EventPollAnswer.Yes), CancellationToken.None).AsTask())
             .Should().ThrowAsync<NotFoundException>();
-        await handler.Invoking(h => h.Handle(new AnswerEventPollCommand(hidden.Id, hidden.Options.First().Id, "member", EventPollAnswer.Yes), CancellationToken.None))
+        await handler.Invoking(h => h.Handle(new AnswerEventPollCommand(hidden.Id, hidden.Options.First().Id, "member", EventPollAnswer.Yes), CancellationToken.None).AsTask())
             .Should().ThrowAsync<NotFoundException>();
     }
 
@@ -236,7 +236,7 @@ public class EventPollHandlerTests
         var poll = Poll();
         var handler = new CloseEventPollHandler(_polls, _roleProvider, _time);
 
-        await handler.Invoking(h => h.Handle(new CloseEventPollCommand(poll.Id, poll.Options.First().Id, "member"), CancellationToken.None))
+        await handler.Invoking(h => h.Handle(new CloseEventPollCommand(poll.Id, poll.Options.First().Id, "member"), CancellationToken.None).AsTask())
             .Should().ThrowAsync<UnauthorizedAccessException>();
         await handler.Handle(new CloseEventPollCommand(poll.Id, poll.Options.First().Id, "admin"), CancellationToken.None);
         await _polls.Received(1).Close(poll.Id, poll.Options.First().Id, Now);
@@ -250,9 +250,9 @@ public class EventPollHandlerTests
         closed.ClosedOn = Now;
         var handler = new CloseEventPollHandler(_polls, _roleProvider, _time);
 
-        await handler.Invoking(h => h.Handle(new CloseEventPollCommand(poll.Id, Guid.NewGuid(), "creator"), CancellationToken.None))
+        await handler.Invoking(h => h.Handle(new CloseEventPollCommand(poll.Id, Guid.NewGuid(), "creator"), CancellationToken.None).AsTask())
             .Should().ThrowAsync<ArgumentException>();
-        await handler.Invoking(h => h.Handle(new CloseEventPollCommand(closed.Id, closed.Options.First().Id, "creator"), CancellationToken.None))
+        await handler.Invoking(h => h.Handle(new CloseEventPollCommand(closed.Id, closed.Options.First().Id, "creator"), CancellationToken.None).AsTask())
             .Should().ThrowAsync<ConflictException>();
     }
 
@@ -287,11 +287,11 @@ public class EventPollHandlerTests
         var unknown = CreateDto();
         unknown.Options[0].Id = Guid.NewGuid();
 
-        await handler.Invoking(h => h.Handle(new UpdateEventPollCommand(poll.Id, unknown, "creator"), CancellationToken.None))
+        await handler.Invoking(h => h.Handle(new UpdateEventPollCommand(poll.Id, unknown, "creator"), CancellationToken.None).AsTask())
             .Should().ThrowAsync<ArgumentException>();
-        await handler.Invoking(h => h.Handle(new UpdateEventPollCommand(closed.Id, CreateDto(), "creator"), CancellationToken.None))
+        await handler.Invoking(h => h.Handle(new UpdateEventPollCommand(closed.Id, CreateDto(), "creator"), CancellationToken.None).AsTask())
             .Should().ThrowAsync<ConflictException>();
-        await handler.Invoking(h => h.Handle(new UpdateEventPollCommand(poll.Id, CreateDto(), "member"), CancellationToken.None))
+        await handler.Invoking(h => h.Handle(new UpdateEventPollCommand(poll.Id, CreateDto(), "member"), CancellationToken.None).AsTask())
             .Should().ThrowAsync<UnauthorizedAccessException>();
     }
 
@@ -301,7 +301,7 @@ public class EventPollHandlerTests
         var poll = Poll();
         var handler = new DeleteEventPollHandler(_polls, _roleProvider);
 
-        await handler.Invoking(h => h.Handle(new DeleteEventPollCommand(poll.Id, "member"), CancellationToken.None))
+        await handler.Invoking(h => h.Handle(new DeleteEventPollCommand(poll.Id, "member"), CancellationToken.None).AsTask())
             .Should().ThrowAsync<UnauthorizedAccessException>();
         await handler.Handle(new DeleteEventPollCommand(poll.Id, "admin"), CancellationToken.None);
         await _polls.Received(1).Delete(poll.Id);
@@ -346,11 +346,11 @@ public class EventPollHandlerTests
         var events = Substitute.For<IEventRepository>();
         var handler = CreateEventHandler(events);
 
-        await handler.Invoking(h => h.Handle(new CreateEventCommand(EventDto(open.Id), "creator"), CancellationToken.None))
+        await handler.Invoking(h => h.Handle(new CreateEventCommand(EventDto(open.Id), "creator"), CancellationToken.None).AsTask())
             .Should().ThrowAsync<ConflictException>();
-        await handler.Invoking(h => h.Handle(new CreateEventCommand(EventDto(linked.Id), "creator"), CancellationToken.None))
+        await handler.Invoking(h => h.Handle(new CreateEventCommand(EventDto(linked.Id), "creator"), CancellationToken.None).AsTask())
             .Should().ThrowAsync<ConflictException>();
-        await handler.Invoking(h => h.Handle(new CreateEventCommand(EventDto(foreign.Id), "creator"), CancellationToken.None))
+        await handler.Invoking(h => h.Handle(new CreateEventCommand(EventDto(foreign.Id), "creator"), CancellationToken.None).AsTask())
             .Should().ThrowAsync<UnauthorizedAccessException>();
         await events.DidNotReceiveWithAnyArgs().Add(default!);
     }

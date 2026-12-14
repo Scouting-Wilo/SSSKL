@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Mediator;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;

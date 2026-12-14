@@ -1,5 +1,5 @@
 using System.Net.Mime;
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 using SSSKL.Application.Features.Achievements;
 using SSSKL.Application.Features.Achievements.Commands.CreateAchievement;
@@ -262,7 +262,7 @@ public class AchievementHandlerTests
         using var stream = new MemoryStream(new byte[] { 1, 2, 3 });
         var sut = new UpdateAchievementHandler(_achievementRepository, _blobStorageAgent);
 
-        var act = () => sut.Handle(new UpdateAchievementCommand(new AchievementUpdateDto { Id = Guid.NewGuid(), Name = "Old" }, stream, "application/pdf"), CancellationToken.None);
+        var act = () => sut.Handle(new UpdateAchievementCommand(new AchievementUpdateDto { Id = Guid.NewGuid(), Name = "Old" }, stream, "application/pdf"), CancellationToken.None).AsTask();
 
         await act.Should().ThrowAsync<ArgumentException>();
     }
@@ -329,7 +329,7 @@ public class AchievementHandlerTests
     {
         var sut = new CreateAchievementHandler(_achievementRepository, _blobStorageAgent);
 
-        var act = () => sut.Handle(new CreateAchievementCommand(new AchievementDto { Name = "Fail", Description = "Fail" }), CancellationToken.None);
+        var act = () => sut.Handle(new CreateAchievementCommand(new AchievementDto { Name = "Fail", Description = "Fail" }), CancellationToken.None).AsTask();
 
         await act.Should().ThrowAsync<ArgumentException>();
     }

@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 using SSSKL.Application.Features.Events.Queries.GetEventSharePage;
 using SSSKL.Application.Features.Events.Share;
