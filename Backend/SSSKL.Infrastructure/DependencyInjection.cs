@@ -54,21 +54,41 @@ public static class InfrastructureServiceCollectionExtensions
 
     private static void AddPersistence(this IHostApplicationBuilder builder)
     {
-        // Test environments (integration tests, E2E) run on SQLite. The connection string is read when the
-        // context is built, so WebApplicationFactory configuration overrides are applied.
-        if (builder.Environment.IsTestLike())
-        {
-            builder.Services.AddDbContextFactory<ApplicationDbContext>((sp, options) =>
-            {
-                var sqliteConnectionString = sp.GetRequiredService<IConfiguration>().GetConnectionString("db")
-                    ?? throw new InvalidOperationException(
-                        $"ConnectionStrings:db is required in the {builder.Environment.EnvironmentName} environment.");
-                options.UseSqlite(sqliteConnectionString)
-                    .AddInterceptors(new SqliteFunctionsInterceptor());
-            });
-            return;
-        }
+        // Test environments (integration tests, E2E) run on SQLite unless Database:Provider says PostgreSql (to run
+        // the E2E suite against PostgreSQL). The connection string is read when the context is built, so
+        // WebApplicationFactory configuration overrides are applied.
+        var testLike = builder.Environment.IsTestLike();
+        var provider = DatabaseProviders.Get(builder.Configuration, testLike ? DatabaseProvider.Sqlite : DatabaseProvider.SqlServer);
 
+        switch (provider)
+        {
+            case DatabaseProvider.Sqlite:
+                if (!testLike)
+                {
+                    throw new InvalidOperationException("SQLite is only supported in the test environments.");
+                }
+                builder.Services.AddDbContextFactory<ApplicationDbContext>((sp, options) =>
+                {
+                    var sqliteConnectionString = sp.GetRequiredService<IConfiguration>().GetConnectionString("db")
+                        ?? throw new InvalidOperationException(
+                            $"ConnectionStrings:db is required in the {builder.Environment.EnvironmentName} environment.");
+                    options.UseSqlite(sqliteConnectionString)
+                        .AddInterceptors(new SqliteFunctionsInterceptor());
+                });
+                return;
+
+            case DatabaseProvider.PostgreSql:
+                AddPostgreSql(builder);
+                return;
+
+            default:
+                AddSqlServer(builder);
+                return;
+        }
+    }
+
+    private static void AddSqlServer(IHostApplicationBuilder builder)
+    {
         var connectionString = (builder.Environment.IsProduction() ? builder.Configuration["AZURE_SQL_CONNECTIONSTRING"] : null)
                               ?? builder.Configuration.GetConnectionString("db")
                               ?? builder.Configuration.GetConnectionString("DefaultConnection");
@@ -84,6 +104,29 @@ public static class InfrastructureServiceCollectionExtensions
             });
         });
         builder.EnrichSqlServerDbContext<ApplicationDbContext>();
+    }
+
+    private static void AddPostgreSql(IHostApplicationBuilder builder)
+    {
+        // DateTime columns are "timestamp without time zone", like SQL Server's datetime2: the app stores UTC and
+        // local times without a kind, which Npgsql's default timestamptz mapping would refuse.
+        AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
+
+        // Read when the context is built, so test configuration overrides apply (E2E on PostgreSQL).
+        builder.Services.AddDbContextFactory<ApplicationDbContext>((sp, options) =>
+        {
+            var configuration = sp.GetRequiredService<IConfiguration>();
+            var connectionString = configuration.GetConnectionString("db")
+                                  ?? configuration.GetConnectionString("DefaultConnection")
+                                  ?? throw new InvalidOperationException("ConnectionStrings:db is required for PostgreSQL.");
+            options.UseNpgsql(connectionString, npgsql =>
+            {
+                npgsql.MigrationsAssembly(DatabaseProviders.PostgreSqlMigrationsAssembly);
+                npgsql.EnableRetryOnFailure(maxRetryCount: 3, maxRetryDelay: TimeSpan.FromSeconds(5), errorCodesToAdd: null);
+                npgsql.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery);
+            });
+        });
+        builder.EnrichNpgsqlDbContext<ApplicationDbContext>(settings => settings.DisableRetry = true);
     }
 
     private static void AddBlobStorage(this IHostApplicationBuilder builder)

@@ -1,0 +1,77 @@
+# SSSKL with Docker on PostgreSQL: the whole stack on one machine (PostgreSQL, the API and the web app; uploads in
+# a volume). Same as docker-compose.yml, with PostgreSQL instead of SQL Server.
+# Fill in .env first (copy .env.example; POSTGRES_PASSWORD instead of SQL_SA_PASSWORD), then:
+#   docker compose -f docker-compose.postgres.yml pull && docker compose -f docker-compose.postgres.yml up -d
+# The app is on http://localhost:${PORT:-8080}. See docs/docker.md.
+# Database and blob storage elsewhere (Azure SQL, Azure Storage)? Use docker-compose.external.yml instead.
+# This file mounts nothing from the repository, so it also works as a Portainer stack.
+
+services:
+  postgres:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ssskl
+      POSTGRES_USER: ssskl
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ssskl -d ssskl"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    volumes:
+      # PostgreSQL 18 images keep their data in a version folder under /var/lib/postgresql
+      - postgres-data:/var/lib/postgresql
+
+  api:
+    # The image CI builds and pushes (see .github/workflows/dotnet.yml); APP_VERSION in .env pins a release.
+    image: ghcr.io/scouting-wilo/ssskl-api:${APP_VERSION:-latest}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      # The database is migrated on startup (the PostgreSQL migrations)
+      Database__Provider: PostgreSql
+      ConnectionStrings__db: Host=postgres;Database=ssskl;Username=ssskl;Password=${POSTGRES_PASSWORD}
+      # Uploaded images as plain files in the api-data volume (/data/blobs); the API streams them to the browser
+      Storage__Provider: LocalFile
+      # The host name visitors use (passkeys, CORS), e.g. ssskl.example.nl
+      WEBSITE_DOMAIN: ${WEBSITE_DOMAIN:-localhost}
+      # Only to try it out on plain http://localhost; behind HTTPS leave it off (Secure-only cookies)
+      Hosting__AllowHttp: ${ALLOW_HTTP:-false}
+      Turnstile__AllowedHostnames__0: ${WEBSITE_DOMAIN:-localhost}
+      VapidDetails__PublicKey: ${VAPID_PUBLIC_KEY:-}
+      VapidDetails__PrivateKey: ${VAPID_PRIVATE_KEY:-}
+      Sentry__Environment: ${SENTRY_ENVIRONMENT:-production}
+      # Optional: send telemetry to Application Insights (see docs/azure-monitor-dashboard.md)
+      APPLICATIONINSIGHTS_CONNECTION_STRING: ${APPLICATIONINSIGHTS_CONNECTION_STRING:-}
+    # Data protection keys (logins survive a restart) and the uploaded files: back this volume up
+    volumes:
+      - api-data:/data
+
+  # The entrance: serves the web app and passes /api and /hubs on to the API
+  frontend:
+    image: ghcr.io/scouting-wilo/ssskl-frontend:${APP_VERSION:-latest}
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "${PORT:-8080}:8080"
+
+  # Optional HTTPS address via a Cloudflare Tunnel: set CLOUDFLARE_TUNNEL_TOKEN in .env, then
+  # docker compose --profile tunnel up -d. In Cloudflare the public hostname points to http://frontend:8080.
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    profiles: ["tunnel"]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    depends_on:
+      - frontend
+
+volumes:
+  postgres-data:
+  api-data:
