@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
-import { MessageService } from 'primeng/api';
+import { MessageService } from '@openng/optimus-ui/api';
 import { of, Subject, throwError } from 'rxjs';
 import { NotificationPreferencesComponent } from './notification-preferences.component';
 import {
@@ -32,7 +32,7 @@ describe('NotificationPreferencesComponent', () => {
   }
 
   const switchInput = (el: HTMLElement, type: string) => el.querySelector<HTMLInputElement>(`#push-${type}`)!;
-  /** Clicks the switch itself, as a user would (PrimeNG handles the click on its host). */
+  /** Clicks the switch itself, as a user would (Optimus UI handles the click on its host). */
   const clickSwitch = (el: HTMLElement, type: string) => switchInput(el, type).closest<HTMLElement>('p-toggleswitch')!.click();
 
   it('shows a labelled switch per type with the stored choice', async () => {

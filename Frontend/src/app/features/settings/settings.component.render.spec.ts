@@ -3,7 +3,7 @@ import { vi } from 'vitest';
 import { signal } from '@angular/core';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
-import { MessageService } from 'primeng/api';
+import { MessageService } from '@openng/optimus-ui/api';
 import { BehaviorSubject, of, throwError } from 'rxjs';
 import SettingsComponent, { isPasskeyCancelled, isReauthenticationError } from './settings.component';
 import { AuthService } from '../../core/auth/auth.service';
@@ -15,7 +15,7 @@ import { NotificationPreferencesService } from '../../core/services/notification
 import { GlobalSettingsService } from '../admin/services/global-settings.service';
 
 describe('SettingsComponent (render)', () => {
-  // PrimeNG's tab list measures itself; jsdom has no ResizeObserver.
+  // Optimus UI's tab list measures itself; jsdom has no ResizeObserver.
   beforeAll(() => {
     globalThis.ResizeObserver ??= class {
       constructor(readonly callback: ResizeObserverCallback) {}

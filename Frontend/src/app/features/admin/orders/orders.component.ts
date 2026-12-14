@@ -1,10 +1,10 @@
 import { Component, ChangeDetectionStrategy, inject, signal, OnDestroy } from '@angular/core';
 import { DatePipe, CurrencyPipe, DOCUMENT } from '@angular/common';
-import { TableModule } from 'primeng/table';
-import { ButtonModule } from 'primeng/button';
-import { CardModule } from 'primeng/card';
-import { ConfirmDialogModule } from 'primeng/confirmdialog';
-import { MessageService, ConfirmationService } from 'primeng/api';
+import { TableModule } from '@openng/optimus-ui/table';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { CardModule } from '@openng/optimus-ui/card';
+import { ConfirmDialogModule } from '@openng/optimus-ui/confirmdialog';
+import { MessageService, ConfirmationService } from '@openng/optimus-ui/api';
 import { catchError, finalize, interval, of, Subscription, switchMap, takeWhile } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { OrderService } from '../../orders/services/order.service';

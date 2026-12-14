@@ -8,10 +8,10 @@ registerLocaleData(localeNl);
 import { provideRouter } from '@angular/router';
 
 import { routes } from './app.routes';
-import { providePrimeNG } from 'primeng/config';
-import { definePreset } from '@primeuix/themes';
-import Aura from '@primeuix/themes/aura-compat';
-import { MessageService, ConfirmationService } from 'primeng/api';
+import { provideOptimus } from '@openng/optimus-ui/config';
+import { definePreset } from '@openng/optimus-ui-themes';
+import Aura from '@openng/optimus-ui-themes/aura';
+import { MessageService, ConfirmationService } from '@openng/optimus-ui/api';
 
 import { provideHttpClient, withFetch, withInterceptors, withXsrfConfiguration } from '@angular/common/http';
 import { authInterceptor } from './core/auth/auth.interceptor';
@@ -63,8 +63,7 @@ export const appConfig: ApplicationConfig = {
         headerName: 'X-XSRF-TOKEN'
       })
     ),
-    providePrimeNG({
-      license: environment.primeUiLicenseKey || undefined,
+    provideOptimus({
       theme: {
         preset: MyPreset,
         options: {

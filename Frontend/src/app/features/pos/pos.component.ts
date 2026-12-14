@@ -2,11 +2,11 @@ import { Component, ChangeDetectionStrategy, DOCUMENT, ElementRef, inject, signa
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { ConfirmationService, MessageService } from 'primeng/api';
-import { DialogModule } from 'primeng/dialog';
-import { ConfirmDialogModule } from 'primeng/confirmdialog';
+import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
+import { DialogModule } from '@openng/optimus-ui/dialog';
+import { ConfirmDialogModule } from '@openng/optimus-ui/confirmdialog';
 import { timeout } from 'rxjs';
-import { SkeletonModule } from 'primeng/skeleton';
+import { SkeletonModule } from '@openng/optimus-ui/skeleton';
 import { OrderService } from '../orders/services/order.service';
 import { ApplicationUserDto } from '../../core/models/application-user.model';
 import { ProductCategoryDto, ProductDto } from '../../core/models/product.model';

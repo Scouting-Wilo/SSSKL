@@ -11,12 +11,12 @@ import {
   Validators,
 } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ButtonModule } from 'primeng/button';
-import { DatePickerModule } from 'primeng/datepicker';
-import { InputTextModule } from 'primeng/inputtext';
-import { TextareaModule } from 'primeng/textarea';
-import { MultiSelect } from 'primeng/multiselect';
-import { MessageService } from 'primeng/api';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { DatePickerModule } from '@openng/optimus-ui/datepicker';
+import { InputTextModule } from '@openng/optimus-ui/inputtext';
+import { TextareaModule } from '@openng/optimus-ui/textarea';
+import { MultiSelect } from '@openng/optimus-ui/multiselect';
+import { MessageService } from '@openng/optimus-ui/api';
 import { LanguageService } from '../../../core/services/language.service';
 import { Role } from '../../../core/models/role.model';
 import {

@@ -10,13 +10,13 @@ import {
 import { CommonModule } from '@angular/common';
 import { ReactionService } from '../../../core/services/reaction.service';
 import { ReactionDto, ReactionTargetType } from '../../../core/models/reaction.model';
-import { ButtonModule } from 'primeng/button';
-import { TooltipModule } from 'primeng/tooltip';
-import { TextareaModule } from 'primeng/textarea';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { TooltipModule } from '@openng/optimus-ui/tooltip';
+import { TextareaModule } from '@openng/optimus-ui/textarea';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../../core/auth/auth.service';
 import { UserProfileDrawerService } from '../../../core/services/user-profile-drawer.service';
-import { AvatarModule } from 'primeng/avatar';
+import { AvatarModule } from '@openng/optimus-ui/avatar';
 import { ResolveApiUrlPipe } from '../../pipes/resolve-api-url.pipe';
 
 import { ReactionItemComponent } from './reaction-item.component';

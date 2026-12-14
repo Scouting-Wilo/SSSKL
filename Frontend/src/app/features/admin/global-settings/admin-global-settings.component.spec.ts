@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { ConfirmationService, MessageService } from 'primeng/api';
+import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import AdminGlobalSettingsComponent from './admin-global-settings.component';
 import { GlobalSettingsService } from '../services/global-settings.service';
 import { RoleService } from '../services/role.service';

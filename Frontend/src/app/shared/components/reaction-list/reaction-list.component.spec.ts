@@ -5,7 +5,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { of } from 'rxjs';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { ReactionDto } from '../../../core/models/reaction.model';
-import { ConfirmationService, MessageService } from 'primeng/api';
+import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 
 describe('ReactionListComponent', () => {
   let component: ReactionListComponent;

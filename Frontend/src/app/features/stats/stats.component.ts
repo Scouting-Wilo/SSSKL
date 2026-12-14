@@ -3,10 +3,10 @@ import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@ang
 import { ActivatedRoute, RouterModule } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
-import { ProgressSpinnerModule } from 'primeng/progressspinner';
-import { TagModule } from 'primeng/tag';
-import { ButtonModule } from 'primeng/button';
-import { MessageService } from 'primeng/api';
+import { ProgressSpinnerModule } from '@openng/optimus-ui/progressspinner';
+import { TagModule } from '@openng/optimus-ui/tag';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { MessageService } from '@openng/optimus-ui/api';
 import { AuthService } from '../../core/auth/auth.service';
 import { UserStat } from '../../core/models/user-stat.model';
 import { AchievementEntry } from '../../core/models/achievement.model';

@@ -14,9 +14,9 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { AutoCompleteModule, AutoCompleteCompleteEvent, AutoCompleteSelectEvent } from 'primeng/autocomplete';
-import { ButtonModule } from 'primeng/button';
-import { InputTextModule } from 'primeng/inputtext';
+import { AutoCompleteModule, AutoCompleteCompleteEvent, AutoCompleteSelectEvent } from '@openng/optimus-ui/autocomplete';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { InputTextModule } from '@openng/optimus-ui/inputtext';
 import { Subject, catchError, of, switchMap, take } from 'rxjs';
 import { GoogleMapsService } from '../../../core/services/google-maps.service';
 import { LanguageService } from '../../../core/services/language.service';
@@ -140,7 +140,7 @@ export class LocationSelectorComponent {
 
   locationChanged = output<LocationResult | null>();
 
-  /** The search box: typed text, or the picked place while PrimeNG shows it. */
+  /** The search box: typed text, or the picked place while Optimus UI shows it. */
   readonly query = signal<string | PlaceDto>('');
   readonly suggestions = signal<PlaceDto[]>([]);
   readonly name = signal('');

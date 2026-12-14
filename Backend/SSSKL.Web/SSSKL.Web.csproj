@@ -58,7 +58,6 @@
     <PackageReference Include="QRCoder" />
     <PackageReference Include="Scalar.AspNetCore" />
     <PackageReference Include="Scalar.AspNetCore.Microsoft" />
-    <PackageReference Include="SixLabors.ImageSharp" />
     <PackageReference Include="System.ServiceModel.Syndication" />
   </ItemGroup>
 

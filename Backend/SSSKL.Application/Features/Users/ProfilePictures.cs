@@ -1,7 +1,4 @@
 using Microsoft.AspNetCore.Identity;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Formats.Png;
-using SixLabors.ImageSharp.Processing;
 using SSSKL.Application.Util;
 using SSSKL.Contracts.Agents;
 using SSSKL.Contracts.Repositories;
@@ -21,17 +18,8 @@ internal static class ProfilePictures
     public static async Task<MemoryStream> EncodeAsync(Stream input, CancellationToken cancellationToken)
     {
         using var image = await SafeImageLoader.LoadAsync(input, cancellationToken);
-        image.Mutate(x => x.Resize(new ResizeOptions
-        {
-            Size = new Size(Size, Size),
-            Mode = ResizeMode.Crop
-        }));
-        WebImage.StripMetadata(image);
-
-        var output = new MemoryStream();
-        await image.SaveAsPngAsync(output, new PngEncoder { SkipMetadata = true }, cancellationToken);
-        output.Position = 0;
-        return output;
+        using var square = WebImage.CoverCrop(image, Size, Size);
+        return WebImage.EncodePng(square);
     }
 
     /// <summary>

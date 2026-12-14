@@ -16,7 +16,7 @@ Two policies are sent:
 | Directive | Allows | Why |
 |---|---|---|
 | `script-src` | `'self'`, `challenges.cloudflare.com`, `maps.googleapis.com`, `maps.gstatic.com` | the app, Turnstile, the Google Maps loader |
-| `style-src` | `'self' 'unsafe-inline'`, `fonts.googleapis.com` | PrimeNG and Google Maps add inline styles |
+| `style-src` | `'self' 'unsafe-inline'`, `fonts.googleapis.com` | Optimus UI (PrimeNG-based) and Google Maps add inline styles |
 | `img-src` | `'self' data: blob: https:` | uploads (previews are `blob:`), map tiles, images in announcements |
 | `font-src` | `'self' data:`, `fonts.gstatic.com` | PrimeIcons, Google Maps |
 | `connect-src` | `'self'`, the Sentry ingest host, `*.service.signalr.net` (https and wss), `maps.googleapis.com`, `places.googleapis.com` | API, Sentry, Azure SignalR (the live display), Places autocomplete |

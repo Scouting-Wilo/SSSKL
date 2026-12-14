@@ -1,7 +1,7 @@
 import { Component, signal, inject, effect, ChangeDetectionStrategy } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { ThemeService } from './core/services/theme.service';
-import { PrimeNG } from 'primeng/config';
+import { Optimus } from '@openng/optimus-ui/config';
 import { AchievementModalComponent } from './shared/components/achievement-modal/achievement-modal.component';
 import { AuthService } from './core/auth/auth.service';
 import { AchievementPopupService } from './features/achievements/services/achievement-popup.service';
@@ -32,7 +32,7 @@ import { FeatureTourService } from './features/discover/feature-tour.service';
 export class App {
   protected readonly title = signal('SSSKL');
   private themeService = inject(ThemeService);
-  private primeng = inject(PrimeNG);
+  private optimus = inject(Optimus);
   private authService = inject(AuthService);
   private popupService = inject(AchievementPopupService);
   private appUpdateService = inject(AppUpdateService);
@@ -42,7 +42,7 @@ export class App {
 
   constructor() {
     this.themeService.init();
-    this.configureDutchPrimeNG();
+    this.configureDutchOptimus();
     this.appUpdateService.start();
     // Mobile app only: lets the app open pages and go back without reloading the WebView.
     inject(NativeBridgeService).install();
@@ -64,8 +64,8 @@ export class App {
     });
   }
 
-  private configureDutchPrimeNG() {
-    this.primeng.setTranslation({
+  private configureDutchOptimus() {
+    this.optimus.setTranslation({
       accept: 'Ja',
       reject: 'Nee',
       choose: 'Kies',

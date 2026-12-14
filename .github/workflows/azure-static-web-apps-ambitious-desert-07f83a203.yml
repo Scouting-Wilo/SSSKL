@@ -46,7 +46,6 @@ jobs:
       - name: Build And Deploy
         id: builddeploy
         env:
-          PRIMEUI_LICENSE_KEY: ${{ secrets.PRIMEUI_LICENSE_KEY }}
           # The release version from the tag (0.0.0-ci.<commit> for a preview); see Frontend/sentry-release.js
           APP_VERSION: ${{ needs.version.outputs.version }}
           # Uploads source maps to Sentry (ssskl-frontend) after the build; see Frontend/sentry-sourcemaps.js.

@@ -1,8 +1,8 @@
 import { Component, ChangeDetectionStrategy, output, input, inject, OnInit, computed } from '@angular/core';
-import { ToolbarModule } from 'primeng/toolbar';
-import { AvatarModule } from 'primeng/avatar';
-import { ButtonModule } from 'primeng/button';
-import { BadgeModule } from 'primeng/badge';
+import { ToolbarModule } from '@openng/optimus-ui/toolbar';
+import { AvatarModule } from '@openng/optimus-ui/avatar';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { BadgeModule } from '@openng/optimus-ui/badge';
 import { CommonModule } from '@angular/common';
 import { RouterLink, Router, NavigationEnd } from '@angular/router';
 import { filter } from 'rxjs/operators';

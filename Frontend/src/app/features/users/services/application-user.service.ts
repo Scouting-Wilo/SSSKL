@@ -14,7 +14,7 @@ export class ApplicationUserService {
 
   /**
    * Used to retrieve all users (with optional pagination).
-   * For the management page, we use high 'take' to get everything or depend on PrimeNG lazy load.
+   * For the management page, we use high 'take' to get everything or depend on Optimus UI lazy load.
    */
   getUsers(skip: number = 0, take: number = 1000): Observable<PaginatedUsers> {
     return this.http.get<PaginatedUsers>(this.baseUrl, {
