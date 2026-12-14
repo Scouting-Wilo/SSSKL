@@ -94,17 +94,17 @@ function initialsOf(name: string): string {
     <div class="w-full max-w-7xl mx-auto"><app-onboarding-card /></div>
     @if (isLoading()) {
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-8" [attr.aria-label]="ls.t().loading" aria-busy="true">
-        <div class="lg:col-span-3 grid grid-cols-3 lg:grid-cols-1 gap-2.5">
+        <div class="lg:col-span-4 grid grid-cols-2 gap-2.5">
           @for (i of skeletonTiles; track i) { <p-skeleton height="4.5rem" borderRadius="1rem" /> }
         </div>
-        <div class="lg:col-span-5 grid grid-cols-2 gap-2.5">
+        <div class="lg:col-span-4 grid grid-cols-2 gap-2.5">
           @for (i of skeletonTiles; track i) { <p-skeleton height="3.5rem" borderRadius="1rem" /> }
         </div>
       </div>
     } @else {
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-8 w-full max-w-7xl mx-auto">
         <!-- Wat -->
-        <section class="lg:col-span-3" aria-labelledby="pos-what">
+        <section class="lg:col-span-4" aria-labelledby="pos-what">
           <div class="section-head">
             <h2 id="pos-what" class="section-title font-heading">{{ ls.t().what }}</h2>
             @if (selectedProducts().length > 0) {
@@ -128,7 +128,8 @@ function initialsOf(name: string): string {
               }
             </div>
           }
-          <div class="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-1 gap-2.5">
+          <!-- Two per row, like the app's Kassa -->
+          <div class="grid grid-cols-2 gap-2.5">
             @for (product of visibleProducts(); track product.id) {
               <label class="tile product-tile" [class.has-image]="!!product.imageUrl">
                 <input type="checkbox" class="sr-only"
@@ -138,13 +139,15 @@ function initialsOf(name: string): string {
                   <img class="product-img" [src]="product.imageUrl | resolveApiUrl" [alt]="product.name"
                     width="48" height="48" loading="lazy" decoding="async" />
                 }
-                <span class="font-semibold leading-snug break-words hyphens-auto" lang="nl">{{ product.name }}</span>
+                <span class="flex flex-col min-w-0">
+                  <span class="font-bold leading-snug line-clamp-2 break-words hyphens-auto" lang="nl">{{ product.name }}</span>
+                  <span class="text-[1.0625rem] font-bold tabular-nums text-(--pos-accent-text)">{{ product.price | currency:'EUR':'symbol':'1.2-2' }}</span>
+                </span>
                 @if (frequentIds().has(product.id)) {
                   <span class="frequent-badge" [attr.title]="ls.t().frequently_ordered">
-                    <i class="pi pi-star-fill" aria-hidden="true"></i><span class="sr-only">{{ ls.t().frequently_ordered }}</span>
+                    <i class="pi pi-star" aria-hidden="true"></i><span class="sr-only">{{ ls.t().frequently_ordered }}</span>
                   </span>
                 }
-                <span class="text-sm tabular-nums text-surface-600 dark:text-surface-300">{{ product.price | currency:'EUR':'symbol':'1.2-2' }}</span>
                 <span class="check-badge" aria-hidden="true"><i class="pi pi-check"></i></span>
               </label>
             }
@@ -152,7 +155,7 @@ function initialsOf(name: string): string {
         </section>
 
         <!-- Wie -->
-        <section class="lg:col-span-5" aria-labelledby="pos-who">
+        <section class="lg:col-span-4" aria-labelledby="pos-who">
           <div class="section-head">
             <h2 id="pos-who" class="section-title font-heading">{{ ls.t().who }}</h2>
             @if (selectedUsers().length > 0) {
@@ -386,14 +389,14 @@ function initialsOf(name: string): string {
     .tile:has(:checked) { background: var(--pos-selected-bg); box-shadow: 0 0 0 2px var(--pos-accent); }
     .tile:has(:focus-visible) { outline: 2px solid var(--pos-accent); outline-offset: 3px; }
 
+    /* Like the app's Kassa tiles: picture on the left, bold name, green price, star bottom right */
     .product-tile {
-      display: flex; flex-direction: column; justify-content: space-between; gap: .25rem;
-      min-height: 4.5rem; padding: .75rem .875rem;
+      display: flex; align-items: center; gap: .625rem;
+      min-height: 4.5rem; padding: .75rem 1.75rem .75rem .75rem;
     }
-    .product-tile:has(:checked) > span:first-of-type { padding-right: 1rem; }
     /* Fixed size, so the tiles don't jump while pictures load */
     .product-img {
-      width: 3rem; height: 3rem; flex: none; border-radius: .625rem; object-fit: cover;
+      width: 2.75rem; height: 2.75rem; flex: none; border-radius: .625rem; object-fit: cover;
       background: var(--pos-muted-bg);
     }
 
@@ -417,8 +420,8 @@ function initialsOf(name: string): string {
       border-radius: 9999px; font-size: .75rem; font-variant-numeric: tabular-nums;
       background: var(--p-primary-500); color: #fff;
     }
-    .frequent-badge { position: absolute; left: .5rem; top: .375rem; font-size: .625rem; color: var(--pos-accent-text); }
-    .product-tile:has(.frequent-badge) { padding-top: 1.25rem; }
+    .frequent-badge { position: absolute; right: .75rem; bottom: .625rem; line-height: 1; color: var(--pos-accent-text); }
+    .frequent-badge .pi { font-size: .75rem; }
     .undo-bar {
       display: flex; align-items: center; justify-content: space-between; gap: .75rem;
       padding: .5rem .5rem .5rem .875rem; border-radius: .875rem;
