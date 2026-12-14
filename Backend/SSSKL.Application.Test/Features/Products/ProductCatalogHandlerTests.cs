@@ -1,8 +1,6 @@
 using FluentAssertions;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
 using SSSKL.Application.Features.Products.Commands.CreateProduct;
 using SSSKL.Application.Features.Products.Commands.CreateProductCategory;
 using SSSKL.Application.Features.Products.Commands.DeleteProduct;
@@ -103,9 +101,7 @@ public class ProductCatalogHandlerTests
         _products.ReplaceImage(product.Id, Arg.Any<ProductImage>()).Returns(new ProductImage { FileName = "old.jpg" });
         _blobs.UploadFileToBlobAsync(default!, default!, default!).ReturnsForAnyArgs(ci =>
             new BlobStorageItem { FileName = ci.ArgAt<string>(0), ContentType = ci.ArgAt<string>(1) });
-        using var png = new MemoryStream();
-        using (var image = new Image<Rgba32>(900, 600)) await image.SaveAsPngAsync(png);
-        png.Position = 0;
+        using var png = SSSKL.Application.Test.Util.TestImages.PngStream(900, 600);
         var sut = new UpdateProductImageHandler(_products, Substitute.For<IGlobalSettingRepository>(), _blobs, _audit);
 
         var dto = await sut.Handle(new UpdateProductImageCommand(product.Id, png, "image/png"), CancellationToken.None);

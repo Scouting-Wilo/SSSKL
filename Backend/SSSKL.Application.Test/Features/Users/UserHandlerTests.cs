@@ -1,13 +1,11 @@
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Metadata.Profiles.Exif;
-using SixLabors.ImageSharp.PixelFormats;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NSubstitute;
+using SSSKL.Application.Test.Util;
 using SSSKL.Application.Features.Leaderboards.Queries.GetLeaderboard;
 using SSSKL.Application.Features.Users;
 using SSSKL.Application.Features.Users.Commands.DeleteProfilePicture;
@@ -1196,10 +1194,8 @@ public class UserHandlerTests
         await UpdateProfilePictureAsync(userId, photo);
 
         stored.Should().NotBeNull();
-        using var result = Image.Load(stored!);
-        result.Width.Should().Be(ProfilePictures.Size);
-        HasGps(result).Should().BeFalse();
-        result.Metadata.XmpProfile.Should().BeNull();
+        TestImages.Inspect(stored!).Width.Should().Be(ProfilePictures.Size);
+        HasMetadata(stored!).Should().BeFalse();
     }
 
     [TestMethod]
@@ -1232,10 +1228,7 @@ public class UserHandlerTests
 
         count.Should().Be(1);
         user.ProfileImageId.Should().Be(newItem.Id, "a new id gives the picture a new URL, past any cache");
-        using (var result = Image.Load(stored!))
-        {
-            HasGps(result).Should().BeFalse();
-        }
+        HasMetadata(stored!).Should().BeFalse();
         await _mockBlobAgent.Received(1).DeleteFileToBlobAsync("old.jpg");
         await _mockUserImageRepository.Received(1).Delete(oldImage);
         await settings.Received(1).Upsert(GlobalSettingsKeys.ProfilePictureMetadataStrippedOn, "2026-12-14T22:00:00.0000000Z");
@@ -1269,21 +1262,12 @@ public class UserHandlerTests
         await settings.DidNotReceive().Upsert(Arg.Any<string>(), Arg.Any<string>());
     }
 
-    private static async Task<MemoryStream> PhotoWithGpsAsync()
-    {
-        using var source = new Image<Rgba32>(800, 600);
-        var exif = new ExifProfile();
-        exif.SetValue(ExifTag.GPSLatitudeRef, "N");
-        exif.SetValue(ExifTag.GPSLatitude, [new Rational(52, 1), new Rational(5, 1), new Rational(0, 1)]);
-        source.Metadata.ExifProfile = exif;
-        var stream = new MemoryStream();
-        await source.SaveAsJpegAsync(stream);
-        stream.Position = 0;
-        return stream;
-    }
+    private static Task<MemoryStream> PhotoWithGpsAsync() =>
+        Task.FromResult(new MemoryStream(TestImages.WithXmp(TestImages.WithExif(TestImages.Jpeg(800, 600), gps: true))));
 
-    private static bool HasGps(Image image) =>
-        image.Metadata.ExifProfile?.TryGetValue(ExifTag.GPSLatitude, out _) == true;
+    // Profile pictures are PNGs: no eXIf (EXIF incl. GPS), iTXt/tEXt/zTXt (XMP and text) or iCCP chunks.
+    private static bool HasMetadata(byte[] png) =>
+        TestImages.PngChunks(png).Any(c => c is "eXIf" or "iTXt" or "tEXt" or "zTXt" or "iCCP");
 
     #endregion
 

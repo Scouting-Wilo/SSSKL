@@ -1,7 +1,7 @@
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using NSubstitute;
-using SixLabors.ImageSharp;
+using SkiaSharp;
 using SSSKL.Application.Features.Blobs.Queries.GetBlobImage;
 using SSSKL.Application.Features.Blobs.Queries.GetSocialPreview;
 using SSSKL.Contracts.Agents;
@@ -94,10 +94,11 @@ public class BlobHandlerTests
 
         var result = await new GetSocialPreviewHandler(_repository, _blobAgent).Handle(new GetSocialPreviewQuery(id), CancellationToken.None);
 
-        using var preview = await Image.LoadAsync(result.Content, TestContext.CancellationToken);
-        preview.Metadata.DecodedImageFormat!.DefaultMimeType.Should().Be("image/jpeg");
-        preview.Width.Should().Be(1200);
-        preview.Height.Should().Be(630);
+        using var codec = SKCodec.Create(result.Content);
+        codec.EncodedFormat.Should().Be(SKEncodedImageFormat.Jpeg);
+        codec.Info.Width.Should().Be(1200);
+        codec.Info.Height.Should().Be(630);
+        result.Content.Position = 0;
         result.Content.Length.Should().BeLessThanOrEqualTo(300 * 1024);
     }
 }

@@ -528,7 +528,7 @@ public class EventHandlerTests
     [TestMethod]
     public async Task CreateEvent_WithHeicImage_IsRefusedInDutch()
     {
-        // ImageSharp can't decode HEIC, so it is refused instead of stored with its metadata.
+        // The server can't decode HEIC, so it is refused instead of stored with its metadata.
         using var stream = new MemoryStream(new byte[] { 0, 1, 2 });
         var dto = new EventCreateDto
         {
@@ -573,14 +573,7 @@ public class EventHandlerTests
         await _eventRepository.DidNotReceive().UpdateImage(Arg.Any<Guid>(), Arg.Any<EventImage>());
     }
 
-    private static MemoryStream PngStream()
-    {
-        using var image = new SixLabors.ImageSharp.Image<SixLabors.ImageSharp.PixelFormats.Rgba32>(8, 6);
-        var stream = new MemoryStream();
-        SixLabors.ImageSharp.ImageExtensions.SaveAsPng(image, stream);
-        stream.Position = 0;
-        return stream;
-    }
+    private static MemoryStream PngStream() => SSSKL.Application.Test.Util.TestImages.PngStream(8, 6);
 
     [TestMethod]
     public async Task CreateEvent_WithUnsafeImageContentType_ShouldThrowArgumentException()

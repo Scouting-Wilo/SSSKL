@@ -51,7 +51,8 @@
     <PackageVersion Include="SendGrid" Version="9.29.3" />
     <PackageVersion Include="Sentry.AspNetCore" Version="7.1.0" />
     <PackageVersion Include="Sentry.Maui" Version="7.1.0" />
-    <PackageVersion Include="SixLabors.ImageSharp" Version="4.1.4" />
+    <PackageVersion Include="SkiaSharp" Version="4.159.0" />
+    <PackageVersion Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.159.0" />
     <PackageVersion Include="System.Configuration.ConfigurationManager" Version="11.0.1" />
     <PackageVersion Include="System.ServiceModel.Syndication" Version="11.0.1" />
     <PackageVersion Include="Aspire.Hosting.AppHost" Version="17.0.1" />

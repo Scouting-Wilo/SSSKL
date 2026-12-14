@@ -768,8 +768,6 @@ FodyWeavers.xsd
 
 # End of https://www.toptal.com/developers/gitignore/api/visualstudio,visualstudiocode,rider,aspnetcore,dotnetcore,node
 
-# SixLabors
-sixlabors.lic
 # E2E environment (SSSKL.Web, ASPNETCORE_ENVIRONMENT=E2E)
 Backend/SSSKL.Web/ssskl-e2e.db*
 Backend/SSSKL.Web/e2e-blobs/

@@ -1,7 +1,4 @@
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Formats;
-using SixLabors.ImageSharp.Formats.Jpeg;
-using SixLabors.ImageSharp.Processing;
+using SkiaSharp;
 
 namespace SSSKL.Application.Util;
 
@@ -9,7 +6,7 @@ namespace SSSKL.Application.Util;
 /// Re-encodes an uploaded photo for the web (event images, which are public through the share page): applies
 /// the EXIF orientation, converts it to sRGB, drops all metadata (EXIF incl. GPS, XMP, IPTC, ICC), downscales it
 /// to at most <see cref="MaxLongSide"/> pixels on the long side (never upscales) and saves it as a JPEG.
-/// ImageSharp can't decode HEIC/HEIF, so those are refused like any other undecodable file.
+/// The server can't decode HEIC/HEIF, so those are refused like any other undecodable file.
 /// </summary>
 public static class WebImage
 {
@@ -26,13 +23,6 @@ public static class WebImage
     public const string HeicMessage =
         "HEIC-foto's worden niet ondersteund. Kies een JPEG-, PNG- of WebP-afbeelding, of zet de foto eerst om naar JPEG.";
 
-    private static readonly DecoderOptions Decoder = new()
-    {
-        MaxFrames = 1,
-        // Converts wide-gamut photos (Display P3) to sRGB, so they look right once the ICC profile is gone.
-        ColorProfileHandling = ColorProfileHandling.Convert
-    };
-
     /// <summary>True for content types the server can't decode (HEIC/HEIF).</summary>
     public static bool IsHeic(string? contentType) =>
         contentType != null &&
@@ -40,15 +30,17 @@ public static class WebImage
          contentType.Equals("image/heif", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>The re-encoded JPEG, positioned at the start.</summary>
-    /// <exception cref="ArgumentException">The data isn't an image ImageSharp can decode, or it is too large.</exception>
+    /// <exception cref="ArgumentException">The data isn't an image the server can decode, or it is too large.</exception>
     public static Task<MemoryStream> ReencodeAsync(Stream input, CancellationToken cancellationToken = default) =>
-        ReencodeAsync(input, (x, image) =>
+        ReencodeAsync(input, image =>
         {
             var longSide = Math.Max(image.Width, image.Height);
-            if (longSide > MaxLongSide)
-            {
-                x.Resize(new ResizeOptions { Size = new Size(MaxLongSide, MaxLongSide), Mode = ResizeMode.Max });
-            }
+            if (longSide <= MaxLongSide) return null;
+            var scale = (double)MaxLongSide / longSide;
+            var size = new SKSizeI(
+                Math.Max(1, (int)Math.Round(image.Width * scale)),
+                Math.Max(1, (int)Math.Round(image.Height * scale)));
+            return Scale(image, new SKRectI(0, 0, image.Width, image.Height), size);
         }, cancellationToken);
 
     /// <summary>
@@ -57,57 +49,133 @@ public static class WebImage
     /// For product pictures on the POS tiles.
     /// </summary>
     public static Task<MemoryStream> ReencodeSquareAsync(Stream input, int size, CancellationToken cancellationToken = default) =>
-        ReencodeAsync(input, (x, image) =>
+        ReencodeAsync(input, image =>
         {
             var side = Math.Min(size, Math.Min(image.Width, image.Height));
-            x.Resize(new ResizeOptions { Size = new Size(side, side), Mode = ResizeMode.Crop, Position = AnchorPositionMode.Center });
+            return CoverCrop(image, side, side);
         }, cancellationToken);
 
-    private static async Task<MemoryStream> ReencodeAsync(Stream input, Action<IImageProcessingContext, Image> resize,
+    private static async Task<MemoryStream> ReencodeAsync(Stream input, Func<SKBitmap, SKBitmap?> resize,
         CancellationToken cancellationToken)
     {
-        Image image;
+        SKBitmap image;
         try
         {
-            image = await SafeImageLoader.LoadAsync(input, Decoder, cancellationToken);
+            image = await SafeImageLoader.LoadAsync(input, cancellationToken);
         }
-        catch (Exception ex) when (ex is ImageFormatException or NotSupportedException or InvalidDataException)
+        catch (UnreadableImageException ex)
         {
             throw new ArgumentException(UnreadableMessage, ex);
         }
 
         using (image)
         {
-            // Oriented first, so the size and crop apply to the photo as it is seen.
-            image.Mutate(x => x.AutoOrient());
-            image.Mutate(x => resize(x, image));
-
-            // JPEG has no alpha: transparent areas (PNG, WebP) become white instead of black.
-            image.Mutate(x => x.BackgroundColor(Color.White));
-            StripMetadata(image);
-
-            var output = new MemoryStream();
-            await image.SaveAsJpegAsync(output, new JpegEncoder { Quality = JpegQuality, SkipMetadata = true }, cancellationToken);
-            output.Position = 0;
-            return output;
+            using var resized = resize(image);
+            return EncodeJpeg(resized ?? image, JpegQuality);
         }
     }
 
-    /// <summary>Drops every metadata profile (EXIF incl. GPS, XMP, IPTC, ICC, CICP) of the image and its frames.</summary>
-    public static void StripMetadata(Image image)
+    /// <summary>
+    /// Crops the centre of <paramref name="source"/> to the aspect ratio of <paramref name="width"/> x
+    /// <paramref name="height"/> and scales it (up or down) to exactly that size.
+    /// </summary>
+    public static SKBitmap CoverCrop(SKBitmap source, int width, int height)
     {
-        image.Metadata.ExifProfile = null;
-        image.Metadata.XmpProfile = null;
-        image.Metadata.IptcProfile = null;
-        image.Metadata.IccProfile = null;
-        image.Metadata.CicpProfile = null;
-        foreach (var frame in image.Frames)
+        var targetRatio = (double)width / height;
+        var sourceRatio = (double)source.Width / source.Height;
+        SKRectI crop;
+        if (sourceRatio > targetRatio)
         {
-            frame.Metadata.ExifProfile = null;
-            frame.Metadata.XmpProfile = null;
-            frame.Metadata.IptcProfile = null;
-            frame.Metadata.IccProfile = null;
-            frame.Metadata.CicpProfile = null;
+            var cropWidth = Math.Max(1, (int)Math.Round(source.Height * targetRatio));
+            var left = (source.Width - cropWidth) / 2;
+            crop = new SKRectI(left, 0, left + cropWidth, source.Height);
         }
+        else
+        {
+            var cropHeight = Math.Max(1, (int)Math.Round(source.Width / targetRatio));
+            var top = (source.Height - cropHeight) / 2;
+            crop = new SKRectI(0, top, source.Width, top + cropHeight);
+        }
+        return Scale(source, crop, new SKSizeI(width, height));
+    }
+
+    /// <summary>
+    /// Scales the <paramref name="crop"/> part of <paramref name="source"/> to <paramref name="size"/>. Large
+    /// reductions are halved step by step first, so a 4000 px photo doesn't alias on its way down to 512 px.
+    /// </summary>
+    public static SKBitmap Scale(SKBitmap source, SKRectI crop, SKSizeI size)
+    {
+        var current = source;
+        var currentRect = crop;
+        try
+        {
+            while (currentRect.Width >= size.Width * 2 && currentRect.Height >= size.Height * 2)
+            {
+                var half = Draw(current, currentRect, new SKSizeI(currentRect.Width / 2, currentRect.Height / 2),
+                    new SKSamplingOptions(SKFilterMode.Linear));
+                if (!ReferenceEquals(current, source)) current.Dispose();
+                current = half;
+                currentRect = new SKRectI(0, 0, half.Width, half.Height);
+            }
+
+            return Draw(current, currentRect, size, new SKSamplingOptions(SKCubicResampler.Mitchell));
+        }
+        finally
+        {
+            if (!ReferenceEquals(current, source)) current.Dispose();
+        }
+    }
+
+    private static SKBitmap Draw(SKBitmap source, SKRectI from, SKSizeI size, SKSamplingOptions sampling)
+    {
+        var result = new SKBitmap(new SKImageInfo(size.Width, size.Height, source.ColorType, source.AlphaType, source.ColorSpace));
+        using var canvas = new SKCanvas(result);
+        canvas.Clear(SKColors.Transparent);
+        using var image = SKImage.FromBitmap(source);
+        canvas.DrawImage(image, from, new SKRect(0, 0, size.Width, size.Height), sampling, null);
+        return result;
+    }
+
+    /// <summary>
+    /// Encodes <paramref name="image"/> as a JPEG with no metadata at all (no EXIF, XMP, IPTC or ICC profile; the
+    /// pixels are sRGB already). JPEG has no alpha: transparent areas (PNG, WebP) become white instead of black.
+    /// </summary>
+    public static MemoryStream EncodeJpeg(SKBitmap image, int quality)
+    {
+        using var flat = Untagged(image, SKColors.White);
+        using var pixmap = flat.PeekPixels();
+        using var data = pixmap.Encode(new SKJpegEncoderOptions(quality, SKJpegEncoderDownsample.Downsample420, SKJpegEncoderAlphaOption.Ignore))
+                         ?? throw new InvalidOperationException("Encoding the JPEG failed");
+        var output = new MemoryStream();
+        data.SaveTo(output);
+        output.Position = 0;
+        return output;
+    }
+
+    /// <summary>Encodes <paramref name="image"/> as a PNG without metadata or colour profile chunks.</summary>
+    public static MemoryStream EncodePng(SKBitmap image)
+    {
+        using var untagged = Untagged(image, null);
+        using var pixmap = untagged.PeekPixels();
+        using var data = pixmap.Encode(SKPngEncoderOptions.Default)
+                         ?? throw new InvalidOperationException("Encoding the PNG failed");
+        var output = new MemoryStream();
+        data.SaveTo(output);
+        output.Position = 0;
+        return output;
+    }
+
+    // A copy without a colour space, so the encoders write no ICC profile; optionally flattened onto a background.
+    private static SKBitmap Untagged(SKBitmap image, SKColor? background)
+    {
+        var info = new SKImageInfo(image.Width, image.Height, SKColorType.Rgba8888,
+            background is null ? SKAlphaType.Unpremul : SKAlphaType.Opaque, null);
+        var result = new SKBitmap(info);
+        using var canvas = new SKCanvas(result);
+        canvas.Clear(background ?? SKColors.Transparent);
+        using var source = SKImage.FromBitmap(image);
+        // Both sides are treated as sRGB; drawing an sRGB image onto an untagged canvas copies the pixels unchanged.
+        canvas.DrawImage(source, 0, 0, new SKSamplingOptions(SKFilterMode.Nearest), null);
+        return result;
     }
 }
