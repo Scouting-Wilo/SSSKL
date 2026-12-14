@@ -139,7 +139,11 @@ When running in Development mode, you can access the interactive Scalar API docu
 ---
 
 ## 📄 License
-This project is licensed under the MIT License - see the [LICENSE.txt](LICENSE.txt) file for details.
+SSSKL is free software, licensed under the **GNU Affero General Public License v3.0 or later** ([LICENSE.txt](LICENSE.txt)), with additional permissions for app-store distribution and mobile platform libraries ([LICENSE-EXCEPTIONS.md](LICENSE-EXCEPTIONS.md)). Releases up to the last MIT-tagged version remain available under the MIT License.
+
+- If you run a modified version for other people, the AGPL requires you to offer them its source code. The web app and the mobile app link to this repository on the "Over SSSKL" page (`Frontend/src/app/features/homepage/homepage.component.ts`, `Mobile/SSSKL.Mobile/Views/AboutPage.xaml.cs`): point those links at your own fork.
+- The licenses of the packages SSSKL uses are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+- Contributions are welcome under the same license, with a DCO sign-off; see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ---
 

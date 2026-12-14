@@ -269,6 +269,9 @@ public static class Texts
 
     // Over SSSKL
     public static string ViewOnGitHub => "Bekijk op GitHub";
+    public static string FreeSoftwareInfo =>
+        "SSSKL is vrije software: je mag het gebruiken, aanpassen en delen onder de GNU AGPL-3.0. De broncode staat op GitHub, net als de";
+    public static string ThirdPartyLicenses => "licenties van gebruikte software";
     public static string DeleteAccountInfo =>
         "Wil je jouw account verwijderen? Zorg dat je saldo op € 0,00 staat, ga naar Instellingen, open Persoonlijke gegevens en bevestig dat je jouw account wilt verwijderen. Je naam, e-mailadres en inloggegevens worden dan verwijderd; je bestellingen blijven zonder naam bewaard voor de boekhouding. Kun je niet meer inloggen? Stuur dan een mail naar";
     public static string ContactEmail => "me@ricardotill.nl";

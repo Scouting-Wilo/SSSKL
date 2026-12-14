@@ -1,0 +1,37 @@
+# Keeps SSSKL's dependencies open source (AGPL-compatible): on every pull request, dependencies that the PR adds or
+# changes (NuGet, npm, GitHub Actions, Docker) must carry one of the licenses below. See CONTRIBUTING.md.
+# Proprietary mobile platform libraries are covered by LICENSE-EXCEPTIONS.md; the `sentry` npm package (Sentry CLI,
+# FSL-1.1-Apache-2.0) is accepted as a build tool only.
+name: License check
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write # the summary comment when the check fails
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  licenses:
+    name: Dependency licenses
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          license-check: true
+          # Vulnerabilities are Dependabot's and CodeQL's job; this check is about licenses.
+          vulnerability-check: false
+          # Only licenses that can be combined with the AGPL-3.0 (not MS-PL, EPL, AFL or GPL-2.0-only); CC-BY and OFL
+          # for fonts, icons and data.
+          allow-licenses: >-
+            0BSD, AGPL-3.0-only, AGPL-3.0-or-later, Apache-2.0, Artistic-2.0, BlueOak-1.0.0, BSD-1-Clause,
+            BSD-2-Clause, BSD-3-Clause, BSD-3-Clause-Clear, BSL-1.0, CC-BY-3.0, CC-BY-4.0, CC0-1.0, GPL-2.0-or-later,
+            GPL-3.0-only, GPL-3.0-or-later, ISC, LGPL-2.1-only, LGPL-2.1-or-later, LGPL-3.0-only, LGPL-3.0-or-later,
+            MIT, MIT-0, MPL-2.0, OFL-1.1, PostgreSQL, Python-2.0, Unicode-3.0, Unicode-DFS-2016, Unlicense, WTFPL,
+            X11, Zlib
+          allow-dependencies-licenses: pkg:npm/sentry
+          comment-summary-in-pr: on-failure

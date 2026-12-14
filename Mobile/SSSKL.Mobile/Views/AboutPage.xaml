@@ -59,6 +59,22 @@
                     <Label Style="{StaticResource Muted}" FontSize="{StaticResource FontSizeSubhead}" LineHeight="1.3">
                         <Label.FormattedText>
                             <FormattedString>
+                                <Span Text="{x:Static loc:Texts.FreeSoftwareInfo}" />
+                                <Span Text=" " />
+                                <Span Text="{x:Static loc:Texts.ThirdPartyLicenses}" FontAttributes="Bold"
+                                      TextColor="{AppThemeBinding Light={StaticResource Primary700}, Dark={StaticResource Primary400}}">
+                                    <Span.GestureRecognizers>
+                                        <TapGestureRecognizer Tapped="OnLicensesTapped" />
+                                    </Span.GestureRecognizers>
+                                </Span>
+                                <Span Text="." />
+                            </FormattedString>
+                        </Label.FormattedText>
+                    </Label>
+
+                    <Label Style="{StaticResource Muted}" FontSize="{StaticResource FontSizeSubhead}" LineHeight="1.3">
+                        <Label.FormattedText>
+                            <FormattedString>
                                 <Span Text="{x:Static loc:Texts.DeleteAccountInfo}" />
                                 <Span Text=" " />
                                 <Span Text="{x:Static loc:Texts.ContactEmail}" FontAttributes="Bold"
