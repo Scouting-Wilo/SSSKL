@@ -105,48 +105,32 @@ public static class WebImage
     /// </summary>
     public static SKBitmap Scale(SKBitmap source, SKRectI crop, SKSizeI size)
     {
-        // The halved steps in between; never the caller's source, which the caller disposes.
-        SKBitmap? intermediate = null;
-        try
+        if (crop.Width < size.Width * 2 || crop.Height < size.Height * 2)
         {
-            var currentRect = crop;
-            while (currentRect.Width >= size.Width * 2 && currentRect.Height >= size.Height * 2)
-            {
-                var half = Draw(intermediate ?? source, currentRect,
-                    new SKSizeI(currentRect.Width / 2, currentRect.Height / 2), new SKSamplingOptions(SKFilterMode.Linear));
-                var previous = intermediate;
-                intermediate = half;
-                previous?.Dispose();
-                currentRect = new SKRectI(0, 0, half.Width, half.Height);
-            }
+            return Draw(source, crop, size, new SKSamplingOptions(SKCubicResampler.Mitchell));
+        }
 
-            return Draw(intermediate ?? source, currentRect, size, new SKSamplingOptions(SKCubicResampler.Mitchell));
-        }
-        finally
-        {
-            intermediate?.Dispose();
-        }
+        // Halve first, then go on from the halved copy (never the caller's source, which the caller disposes).
+        using var half = Draw(source, crop, new SKSizeI(crop.Width / 2, crop.Height / 2),
+            new SKSamplingOptions(SKFilterMode.Linear));
+        return Scale(half, new SKRectI(0, 0, half.Width, half.Height), size);
     }
 
     private static SKBitmap Draw(SKBitmap source, SKRectI from, SKSizeI size, SKSamplingOptions sampling)
     {
-        SKBitmap? result = new SKBitmap(new SKImageInfo(size.Width, size.Height, source.ColorType, source.AlphaType, source.ColorSpace));
+        var result = new SKBitmap(new SKImageInfo(size.Width, size.Height, source.ColorType, source.AlphaType, source.ColorSpace));
         try
         {
-            using (var canvas = new SKCanvas(result))
-            using (var image = SKImage.FromBitmap(source))
-            {
-                canvas.Clear(SKColors.Transparent);
-                canvas.DrawImage(image, from, new SKRect(0, 0, size.Width, size.Height), sampling, null);
-            }
-
-            var drawn = result;
-            result = null; // handed to the caller
-            return drawn;
+            using var canvas = new SKCanvas(result);
+            using var image = SKImage.FromBitmap(source);
+            canvas.Clear(SKColors.Transparent);
+            canvas.DrawImage(image, from, new SKRect(0, 0, size.Width, size.Height), sampling, null);
+            return result;
         }
-        finally
+        catch
         {
-            result?.Dispose();
+            result.Dispose();
+            throw;
         }
     }
 

@@ -41,7 +41,7 @@ public static class SafeImageLoader
 
         // Decoding into an sRGB target converts wide-gamut photos (Display P3) using their ICC profile.
         var target = new SKImageInfo(info.Width, info.Height, SKColorType.Rgba8888, SKAlphaType.Premul, SKColorSpace.CreateSrgb());
-        SKBitmap? decoded = new SKBitmap(target);
+        var decoded = new SKBitmap(target);
         try
         {
             var result = codec.GetPixels(target, decoded.GetPixels());
@@ -52,12 +52,13 @@ public static class SafeImageLoader
 
             var oriented = Orient(decoded, codec.EncodedOrigin);
             // Without a rotation the decoded bitmap itself goes to the caller, who then owns it.
-            if (ReferenceEquals(oriented, decoded)) decoded = null;
+            if (!ReferenceEquals(oriented, decoded)) decoded.Dispose();
             return oriented;
         }
-        finally
+        catch
         {
-            decoded?.Dispose();
+            decoded.Dispose();
+            throw;
         }
     }
 
