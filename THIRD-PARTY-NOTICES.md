@@ -14,8 +14,10 @@ the CI license check (`.github/workflows/license-check.yml`) keeps new dependenc
 | [Aspire.Hosting.Azure.Storage](https://github.com/microsoft/aspire) | 17.0.1 | MIT |
 | [Aspire.Hosting.Dotnet](https://github.com/microsoft/aspire) | 17.0.1 | MIT |
 | [Aspire.Hosting.JavaScript](https://github.com/microsoft/aspire) | 17.0.1 | MIT |
+| [Aspire.Hosting.PostgreSQL](https://github.com/microsoft/aspire) | 17.0.1 | MIT |
 | [Aspire.Hosting.SqlServer](https://github.com/microsoft/aspire) | 17.0.1 | MIT |
 | [Aspire.Microsoft.EntityFrameworkCore.SqlServer](https://github.com/microsoft/aspire) | 17.0.1 | MIT |
+| [Aspire.Npgsql.EntityFrameworkCore.PostgreSQL](https://github.com/microsoft/aspire) | 17.0.1 | MIT |
 | [AwesomeAssertions](https://github.com/AwesomeAssertions/AwesomeAssertions) | 9.6.0 | Apache-2.0 |
 | [Azure.Identity](https://github.com/Azure/azure-sdk-for-net/blob/Azure.Identity_1.21.0/sdk/identity/Azure.Identity/README.md) | 1.21.0 | MIT |
 | [Azure.Monitor.OpenTelemetry.AspNetCore](https://github.com/Azure/azure-sdk-for-net/blob/Azure.Monitor.OpenTelemetry.AspNetCore_1.6.0/sdk/monitor/Azure.Monitor.OpenTelemetry.AspNetCore/README.md) | 1.6.0 | MIT |
@@ -31,8 +33,8 @@ the CI license check (`.github/workflows/license-check.yml`) keeps new dependenc
 | [HtmlSanitizer](https://github.com/mganss/HtmlSanitizer) | 11.0.75 | MIT |
 | [Lib.Net.Http.WebPush](https://github.com/tpeczek/Lib.Net.Http.WebPush) | 3.3.1 | MIT |
 | [MailKit](http://www.mimekit.net/) | 5.0.0 | MIT |
-| [MediatR](https://mediatr.io/) | 15.0.0 | see https://aka.ms/deprecateLicenseUrl |
-| MediatR.Contracts | 2.0.1 | Apache-2.0 |
+| [Mediator.Abstractions](https://github.com/martinothamar/Mediator) | 3.0.2 | MIT |
+| [Mediator.SourceGenerator](https://github.com/martinothamar/Mediator) | 3.0.2 | MIT |
 | [Microsoft.ApplicationInsights](https://go.microsoft.com/fwlink/?LinkId=392727) | 3.2.0 | MIT |
 | [Microsoft.ApplicationInsights.AspNetCore](https://go.microsoft.com/fwlink/?LinkId=392727) | 3.2.0 | MIT |
 | [Microsoft.ApplicationInsights.DependencyCollector](https://go.microsoft.com/fwlink/?LinkId=392727) | 2.23.0 | MIT |
@@ -44,6 +46,7 @@ the CI license check (`.github/workflows/license-check.yml`) keeps new dependenc
 | [Microsoft.Azure.AppConfiguration.AspNetCore](https://github.com/Azure/AppConfiguration) | 8.6.1 | see https://licenses.nuget.org/MIT |
 | [Microsoft.Azure.SignalR](https://aka.ms/signalr_service) | 1.34.0 | MIT |
 | [Microsoft.Bcl.Cryptography](https://dot.net/) | 11.0.1 | MIT |
+| [Microsoft.EntityFrameworkCore.Design](https://docs.microsoft.com/ef/core/) | 11.0.1 | MIT |
 | [Microsoft.EntityFrameworkCore.InMemory](https://docs.microsoft.com/ef/core/) | 11.0.1 | MIT |
 | [Microsoft.EntityFrameworkCore.Sqlite](https://docs.microsoft.com/ef/core/) | 11.0.1 | MIT |
 | [Microsoft.EntityFrameworkCore.SqlServer](https://docs.microsoft.com/ef/core/) | 11.0.1 | MIT |
@@ -60,12 +63,19 @@ the CI license check (`.github/workflows/license-check.yml`) keeps new dependenc
 | [Microsoft.Extensions.Logging.Debug](https://dot.net/) | 11.0.1 | MIT |
 | [Microsoft.Extensions.ServiceDiscovery](https://dot.net/) | 11.0.1 | MIT |
 | [Microsoft.Extensions.TimeProvider.Testing](https://dot.net/) | 11.0.1 | MIT |
+| [Microsoft.IdentityModel.Abstractions](https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet) | 8.25.0 | MIT |
+| [Microsoft.IdentityModel.JsonWebTokens](https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet) | 8.25.0 | MIT |
+| [Microsoft.IdentityModel.Logging](https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet) | 8.25.0 | MIT |
+| [Microsoft.IdentityModel.Protocols](https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet) | 8.25.0 | MIT |
+| [Microsoft.IdentityModel.Protocols.OpenIdConnect](https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet) | 8.25.0 | MIT |
+| [Microsoft.IdentityModel.Tokens](https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet) | 8.25.0 | MIT |
 | [Microsoft.Maui.Controls](https://github.com/dotnet/maui) | 11.0.10 | MIT |
 | [Microsoft.Maui.Controls.Maps](https://github.com/dotnet/maui) | 11.0.10 | MIT |
 | [Microsoft.NET.Test.Sdk](https://github.com/microsoft/vstest) | 18.12.0 | MIT |
 | [MSTest.TestAdapter](https://github.com/microsoft/testfx) | 4.5.3 | MIT |
 | [MSTest.TestFramework](https://github.com/microsoft/testfx) | 4.5.3 | MIT |
 | [Newtonsoft.Json](https://www.newtonsoft.com/json) | 13.0.4 | MIT |
+| [Npgsql.EntityFrameworkCore.PostgreSQL](https://github.com/npgsql/efcore.pg) | 11.0.0 | PostgreSQL |
 | [NSubstitute](https://nsubstitute.github.io/) | 6.2.0 | BSD-3-Clause |
 | [OpenTelemetry.Exporter.OpenTelemetryProtocol](https://opentelemetry.io/) | 1.21.0 | Apache-2.0 |
 | [OpenTelemetry.Extensions.Hosting](https://opentelemetry.io/) | 1.21.0 | Apache-2.0 |
@@ -77,8 +87,10 @@ the CI license check (`.github/workflows/license-check.yml`) keeps new dependenc
 | [Scalar.AspNetCore.Microsoft](https://scalar.com/) | 3.4.3 | MIT |
 | [Sentry.AspNetCore](https://sentry.io/) | 7.1.0 | MIT |
 | [Sentry.Maui](https://sentry.io/) | 7.1.0 | MIT |
-| [SixLabors.ImageSharp](https://github.com/SixLabors/ImageSharp) | 4.1.4 | see https://aka.ms/deprecateLicenseUrl |
+| [SkiaSharp](https://go.microsoft.com/fwlink/?linkid=868515) | 4.159.0 | MIT |
+| [SkiaSharp.NativeAssets.Linux.NoDependencies](https://go.microsoft.com/fwlink/?linkid=868515) | 4.159.0 | MIT |
 | [System.Configuration.ConfigurationManager](https://dot.net/) | 11.0.1 | MIT |
+| [System.IdentityModel.Tokens.Jwt](https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet) | 8.25.0 | MIT |
 | [System.ServiceModel.Syndication](https://dot.net/) | 11.0.1 | MIT |
 | [Xamarin.AndroidX.Credentials](https://aka.ms/android-libraries) | 1.6.0.1 | MIT AND Apache-2.0 |
 | [Xamarin.AndroidX.Credentials.PlayServicesAuth](https://aka.ms/android-libraries) | 1.6.0.2 | MIT AND Apache-2.0 |
@@ -102,16 +114,15 @@ the CI license check (`.github/workflows/license-check.yml`) keeps new dependenc
 | [@angular/service-worker](https://github.com/angular/angular) | 22.3.2 | MIT |
 | [@googlemaps/js-api-loader](https://github.com/googlemaps/js-api-loader) | 2.1.3 | Apache-2.0 |
 | [@microsoft/signalr](https://github.com/dotnet/aspnetcore) | 11.0.0 | MIT |
-| [@primeng/mcp](https://github.com/primefaces/primeng-nextchapter) | 22.1.6 | SEE LICENSE IN LICENSE.md |
-| [@primeuix/themes](https://github.com/primefaces/primeuix-nextchapter) | 3.1.1 | SEE LICENSE IN LICENSE.md |
+| [@openng/icons](https://github.com/openng-org/icons) | 1.0.0 | MIT |
+| [@openng/optimus-ui](https://github.com/openng-org/optimus-ui) | 2.2.1 | MIT |
+| [@openng/optimus-ui-tailwindcss](https://github.com/openng-org/optimus-ui) | 2.2.1 | MIT |
+| [@openng/optimus-ui-themes](https://github.com/openng-org/optimus-ui) | 2.2.1 | MIT |
 | [@sentry/angular](https://github.com/getsentry/sentry-javascript) | 11.23.0 | MIT |
 | [canvas-confetti](https://github.com/catdad/canvas-confetti) | 1.9.4 | ISC |
-| [primeicons](https://github.com/primefaces/primeicons-nextchapter) | 8.1.0 | SEE LICENSE IN LICENSE.md |
-| [primeng](https://github.com/primefaces/primeng-nextchapter) | 22.1.6 | SEE LICENSE IN LICENSE.md |
 | [qrcode](https://github.com/soldair/node-qrcode) | 1.5.4 | MIT |
 | [quill](https://github.com/slab/quill) | 2.0.3 | BSD-3-Clause |
 | [rxjs](https://github.com/reactivex/rxjs) | 7.8.2 | Apache-2.0 |
-| [tailwindcss-primeui](https://github.com/primefaces/tailwindcss-primeui) | 0.6.1 | MIT |
 | [tslib](https://github.com/Microsoft/tslib) | 2.9.1 | 0BSD |
 | [@angular/build](https://github.com/angular/angular-cli) | 22.3.0 | MIT |
 | [@angular/cli](https://github.com/angular/angular-cli) | 22.3.0 | MIT |

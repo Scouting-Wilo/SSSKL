@@ -19,6 +19,7 @@ NUGET = "https://api.nuget.org/v3-flatcontainer"
 # Packages without an SPDX expression in their metadata: what their license page says.
 KNOWN = {
     "Bogus": "MIT",
+    "Mediator.": "MIT",
     "Xamarin.AndroidX.": "MIT (bindings) + Apache-2.0 (AndroidX)",
     "Xamarin.Google.Android.": "MIT (bindings) + Google Play services terms (proprietary, see LICENSE-EXCEPTIONS.md)",
     "Xamarin.Firebase.": "MIT (bindings) + Firebase terms (proprietary, see LICENSE-EXCEPTIONS.md)",
