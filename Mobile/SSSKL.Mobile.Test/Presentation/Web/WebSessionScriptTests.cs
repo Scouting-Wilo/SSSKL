@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using SSSKL.Mobile.Core.Services;
 using SSSKL.Mobile.Domain.Auth;
 using SSSKL.Mobile.Presentation.Web;

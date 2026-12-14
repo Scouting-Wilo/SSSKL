@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using SSSKL.Application.Util;
 
 namespace SSSKL.Application.Test.Util;

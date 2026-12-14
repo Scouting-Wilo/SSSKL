@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using SSSKL.Contracts.Repositories;
 using SSSKL.Domain.Entities;
 using SSSKL.Infrastructure.Persistence.Repositories;
