@@ -72,7 +72,7 @@ internal static class TestImages
         var ifd0Size = 2 + entries.Count * 12 + 4;
         var dataOffset = ifd0Offset + ifd0Size;
         using var data = new MemoryStream();
-        var ifd = new MemoryStream();
+        using var ifd = new MemoryStream();
 
         static void Write16(Stream s, ushort v) { Span<byte> b = stackalloc byte[2]; BinaryPrimitives.WriteUInt16LittleEndian(b, v); s.Write(b); }
         static void Write32(Stream s, uint v) { Span<byte> b = stackalloc byte[4]; BinaryPrimitives.WriteUInt32LittleEndian(b, v); s.Write(b); }
@@ -111,7 +111,7 @@ internal static class TestImages
             Write32(data, 0);
         }
 
-        var tiff = new MemoryStream();
+        using var tiff = new MemoryStream();
         tiff.Write("II"u8);
         Write16(tiff, 42);
         Write32(tiff, ifd0Offset);
@@ -141,10 +141,15 @@ internal static class TestImages
 
     /// <summary>True when the JPEG has an EXIF, XMP, IPTC or ICC segment.</summary>
     public static bool HasMetadata(byte[] jpeg) =>
-        Segments(jpeg).Any(s =>
-            (s.Marker == 0xE1 && (StartsWith(s.Payload, "Exif\0") || StartsWith(s.Payload, "http://ns.adobe.com/xap"))) ||
-            (s.Marker == 0xE2 && StartsWith(s.Payload, "ICC_PROFILE")) ||
-            (s.Marker == 0xED && StartsWith(s.Payload, "Photoshop")));
+        Segments(jpeg).Any(s => IsMetadata(s.Marker, s.Payload));
+
+    private static bool IsMetadata(byte marker, byte[] payload) => marker switch
+    {
+        0xE1 => StartsWith(payload, "Exif\0") || StartsWith(payload, "http://ns.adobe.com/xap"), // EXIF, XMP
+        0xE2 => StartsWith(payload, "ICC_PROFILE"),
+        0xED => StartsWith(payload, "Photoshop"), // IPTC
+        _ => false
+    };
 
     /// <summary>The chunk types of a PNG, in order.</summary>
     public static List<string> PngChunks(byte[] png)
