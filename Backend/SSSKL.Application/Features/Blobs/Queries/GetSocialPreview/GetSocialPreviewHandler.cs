@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Application.Util;
 using SSSKL.Contracts.Agents;
 using SSSKL.Contracts.Repositories;
@@ -18,7 +18,7 @@ internal sealed class GetSocialPreviewHandler(IBlobStorageItemRepository blobSto
 
     private static readonly int[] Qualities = [80, 70, 60, 50];
 
-    public async Task<SocialPreview> Handle(GetSocialPreviewQuery request, CancellationToken cancellationToken)
+    public async ValueTask<SocialPreview> Handle(GetSocialPreviewQuery request, CancellationToken cancellationToken)
     {
         var image = await blobStorageItemRepository.GetById(request.Id)
                     ?? throw new NotFoundException("Image not found");

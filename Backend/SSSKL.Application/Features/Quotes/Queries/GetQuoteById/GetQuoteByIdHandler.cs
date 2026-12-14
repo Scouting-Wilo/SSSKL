@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Application.Shared;
 using SSSKL.Contracts.Dto.Api.v1;
 using SSSKL.Contracts.Repositories;
@@ -14,7 +14,7 @@ internal sealed class GetQuoteByIdHandler(
     IUserRoleProvider roleProvider,
     QuoteAccess quoteAccess) : IRequestHandler<GetQuoteByIdQuery, QuoteDto>
 {
-    public async Task<QuoteDto> Handle(GetQuoteByIdQuery request, CancellationToken cancellationToken)
+    public async ValueTask<QuoteDto> Handle(GetQuoteByIdQuery request, CancellationToken cancellationToken)
     {
         await quoteAccess.EnsureUserHasAccess(request.UserId);
 

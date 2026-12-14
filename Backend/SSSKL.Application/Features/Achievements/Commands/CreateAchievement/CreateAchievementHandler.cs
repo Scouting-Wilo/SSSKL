@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Application.Util;
 using SSSKL.Contracts.Agents;
 using SSSKL.Contracts.Repositories;
@@ -10,7 +10,7 @@ internal sealed class CreateAchievementHandler(
     IAchievementRepository achievementRepository,
     IBlobStorageAgent blobStorageAgent) : IRequestHandler<CreateAchievementCommand>
 {
-    public async Task Handle(CreateAchievementCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Unit> Handle(CreateAchievementCommand request, CancellationToken cancellationToken)
     {
         var dto = request.Achievement;
         if (dto.ImageContentType == null || dto.ImageContent == null)
@@ -40,5 +40,7 @@ internal sealed class CreateAchievementHandler(
             ParentAchievementId = dto.ParentAchievementId
         };
         await achievementRepository.Create(achievement);
+
+        return Unit.Value;
     }
 }

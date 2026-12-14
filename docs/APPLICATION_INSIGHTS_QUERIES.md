@@ -133,7 +133,7 @@ union requests, dependencies, traces, exceptions
 
 ---
 
-## CQRS / MediatR
+## CQRS / Mediator
 
 ### Commands and queries handled
 
@@ -159,18 +159,6 @@ traces
 | extend Handler = tostring(customDimensions.Handler), Event = tostring(customDimensions.Event)
 | summarize Count = count(), LastSeen = max(timestamp) by Handler, Event
 | order by Count desc
-```
-
-### MediatR license warnings
-
-See `MEDIATR_LICENSE_SETUP.md`. No rows after the latest restart means that the license key was accepted.
-
-```kusto
-traces
-| where timestamp > ago(1d)
-| where message has "MediatR" and message has "licens"
-| project timestamp, severityLevel, message
-| order by timestamp desc
 ```
 
 ---
@@ -548,4 +536,3 @@ These queries are good candidates for log alert rules (**Alerts → Create → A
 | Data retention failed | `traces \| where message startswith "Data retention" and severityLevel >= 3` | at least 1 row in 1 day |
 | Failed background job | `customMetrics \| where name == "sssklv2.jobs.duration" and tostring(customDimensions["outcome"]) == "failed"` | at least 1 row |
 | Turnstile key rejected | `traces \| where message has "Turnstile secret key"` | at least 1 row |
-| MediatR license | `traces \| where message has "MediatR" and message has "licens"` | at least 1 row in 1 day |

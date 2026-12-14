@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Application.Shared;
 using SSSKL.Contracts.Repositories;
 using SSSKL.Domain.Constants;
@@ -13,7 +13,7 @@ internal sealed class DeleteOrderHandler(
     IAuditLog auditLog)
     : IRequestHandler<DeleteOrderCommand>
 {
-    public async Task Handle(DeleteOrderCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Unit> Handle(DeleteOrderCommand request, CancellationToken cancellationToken)
     {
         var order = await orderRepository.GetById(request.Id);
 
@@ -33,5 +33,7 @@ internal sealed class DeleteOrderHandler(
         await orderRepository.Delete(request.Id);
         await userStatRepository.RecalculateByUserId(order.User!.Id);
         await auditLog.RecordAsync(OrderAudit.Removed(AuditActions.OrderDeleted, order), cancellationToken);
+
+        return Unit.Value;
     }
 }

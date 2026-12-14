@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Application.Shared;
 using SSSKL.Contracts.Repositories;
 using SSSKL.Domain.Constants;
@@ -11,7 +11,7 @@ internal sealed class UpdateProductHandler(
     IAuditLog auditLog)
     : IRequestHandler<UpdateProductCommand>
 {
-    public async Task Handle(UpdateProductCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Unit> Handle(UpdateProductCommand request, CancellationToken cancellationToken)
     {
         var dto = request.Product;
         var existing = await productRepository.GetById(request.Id);
@@ -42,5 +42,7 @@ internal sealed class UpdateProductHandler(
                 After = changedAfter
             }, cancellationToken);
         }
+
+        return Unit.Value;
     }
 }

@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Contracts.Repositories;
 using SSSKL.Domain.Entities;
 
@@ -7,8 +7,9 @@ namespace SSSKL.Application.Features.Notifications.Commands.SubscribePush;
 internal sealed class SubscribePushHandler(IPushSubscriptionRepository pushSubscriptionRepository)
     : IRequestHandler<SubscribePushCommand>
 {
-    public Task Handle(SubscribePushCommand request, CancellationToken cancellationToken) =>
-        pushSubscriptionRepository.Upsert(new PushSubscription
+    public async ValueTask<Unit> Handle(SubscribePushCommand request, CancellationToken cancellationToken)
+    {
+        await pushSubscriptionRepository.Upsert(new PushSubscription
         {
             UserId = request.UserId,
             Endpoint = request.Subscription.Endpoint,
@@ -16,4 +17,6 @@ internal sealed class SubscribePushHandler(IPushSubscriptionRepository pushSubsc
             Auth = request.Subscription.Auth,
             CreatedOn = DateTime.UtcNow
         });
+        return Unit.Value;
+    }
 }

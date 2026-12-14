@@ -49,11 +49,11 @@ public class SettingHandlerTests
         _cache.Dispose();
     }
 
-    private Task<Contracts.Dto.Api.v1.GlobalSettingDto?> Get(string key, bool isAdmin = false) =>
-        new GetGlobalSettingHandler(_repository).Handle(new GetGlobalSettingQuery(key, isAdmin), CancellationToken.None);
+    private async Task<Contracts.Dto.Api.v1.GlobalSettingDto?> Get(string key, bool isAdmin = false) =>
+        await new GetGlobalSettingHandler(_repository).Handle(new GetGlobalSettingQuery(key, isAdmin), CancellationToken.None);
 
-    private Task Update(string key, string value) =>
-        new UpdateGlobalSettingHandler(_repository, Substitute.For<IAuditLog>()).Handle(new UpdateGlobalSettingCommand(key, value), CancellationToken.None);
+    private async Task Update(string key, string value) =>
+        await new UpdateGlobalSettingHandler(_repository, Substitute.For<IAuditLog>()).Handle(new UpdateGlobalSettingCommand(key, value), CancellationToken.None);
 
     [TestMethod]
     public async Task GetSetting_WhenExists_ReturnsSetting()

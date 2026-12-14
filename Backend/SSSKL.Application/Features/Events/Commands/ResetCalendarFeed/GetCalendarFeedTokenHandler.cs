@@ -1,5 +1,5 @@
 using System.Security.Cryptography;
-using MediatR;
+using Mediator;
 using SSSKL.Contracts.Repositories;
 
 namespace SSSKL.Application.Features.Events.Commands.ResetCalendarFeed;
@@ -7,7 +7,7 @@ namespace SSSKL.Application.Features.Events.Commands.ResetCalendarFeed;
 internal sealed class GetCalendarFeedTokenHandler(IApplicationUserRepository userRepository)
     : IRequestHandler<GetCalendarFeedTokenCommand, string>
 {
-    public async Task<string> Handle(GetCalendarFeedTokenCommand request, CancellationToken cancellationToken)
+    public async ValueTask<string> Handle(GetCalendarFeedTokenCommand request, CancellationToken cancellationToken)
     {
         var user = await userRepository.GetById(request.UserId);
         if (!request.Reset && !string.IsNullOrEmpty(user.CalendarFeedToken))

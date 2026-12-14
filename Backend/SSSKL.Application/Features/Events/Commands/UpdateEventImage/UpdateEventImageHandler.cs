@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Application.Util;
 using SSSKL.Contracts.Agents;
 using SSSKL.Contracts.Repositories;
@@ -12,7 +12,7 @@ internal sealed class UpdateEventImageHandler(
     IBlobStorageAgent blobStorageAgent,
     IEventNotifier eventNotifier) : IRequestHandler<UpdateEventImageCommand>
 {
-    public async Task Handle(UpdateEventImageCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Unit> Handle(UpdateEventImageCommand request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request.ImageContent);
 
@@ -47,5 +47,7 @@ internal sealed class UpdateEventImageHandler(
 
         await eventRepository.UpdateImage(request.Id, eventImage);
         await eventNotifier.NotifyEventChangedAsync();
+
+        return Unit.Value;
     }
 }

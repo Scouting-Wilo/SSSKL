@@ -1,7 +1,7 @@
 using System.Security.Claims;
 using System.Text.Json;
 using AwesomeAssertions;
-using MediatR;
+using Mediator;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;

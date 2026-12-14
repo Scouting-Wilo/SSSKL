@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using Microsoft.AspNetCore.Identity;
 using SSSKL.Application.Shared;
 using SSSKL.Contracts.Agents;
@@ -20,7 +20,7 @@ internal sealed class DeleteUserHandler(
     internal const string SaldoNotZeroMessage = "Je saldo moet op € 0,00 staan voordat je je account kunt verwijderen.";
     internal const string AlreadyArchivedMessage = "Dit account is al gearchiveerd.";
 
-    public async Task Handle(DeleteUserCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Unit> Handle(DeleteUserCommand request, CancellationToken cancellationToken)
     {
         var existing = await request.User.Resolve(applicationUserRepository);
         var user = await userManager.FindByIdAsync(existing.Id)
@@ -54,5 +54,7 @@ internal sealed class DeleteUserHandler(
             After = new { archived = true, saldo = user.Saldo }
         }, cancellationToken);
         await adminAlerts.MemberDeletedAsync(user.Id, before.userName, cancellationToken);
+
+        return Unit.Value;
     }
 }

@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Application.Shared;
 using SSSKL.Contracts.Repositories;
 using SSSKL.Domain.Constants;
@@ -10,7 +10,7 @@ namespace SSSKL.Application.Features.Events.Commands.RespondToEvent;
 internal sealed class RespondToEventHandler(IEventRepository eventRepository, IUserRoleProvider roleProvider, TimeProvider timeProvider)
     : IRequestHandler<RespondToEventCommand>
 {
-    public async Task Handle(RespondToEventCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Unit> Handle(RespondToEventCommand request, CancellationToken cancellationToken)
     {
         var e = await eventRepository.GetExisting(request.Id);
 
@@ -43,10 +43,12 @@ internal sealed class RespondToEventHandler(IEventRepository eventRepository, IU
                 UserId = request.UserId,
                 Status = request.Status
             });
-            return;
+            return Unit.Value;
         }
 
         response.Status = request.Status;
         await eventRepository.UpdateResponse(response);
+
+        return Unit.Value;
     }
 }

@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using Microsoft.AspNetCore.Identity;
 using SSSKL.Contracts.Agents;
 using SSSKL.Contracts.Repositories;
@@ -13,7 +13,7 @@ internal sealed class UpdateProfilePictureHandler(
     IUserImageRepository userImageRepository,
     IBlobStorageAgent blobAgent) : IRequestHandler<UpdateProfilePictureCommand>
 {
-    public async Task Handle(UpdateProfilePictureCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Unit> Handle(UpdateProfilePictureCommand request, CancellationToken cancellationToken)
     {
         var existing = await request.User.Resolve(applicationUserRepository);
         var user = await userManager.FindByIdAsync(existing.Id)
@@ -21,5 +21,7 @@ internal sealed class UpdateProfilePictureHandler(
 
         await using var png = await ProfilePictures.EncodeAsync(request.Image, cancellationToken);
         await ProfilePictures.Replace(user, png, userImageRepository, blobAgent, userManager);
+
+        return Unit.Value;
     }
 }

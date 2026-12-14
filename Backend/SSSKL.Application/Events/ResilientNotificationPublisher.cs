@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Contracts.Telemetry;
 
 namespace SSSKL.Application.Events;
@@ -10,17 +10,21 @@ namespace SSSKL.Application.Events;
 /// </summary>
 public sealed class ResilientNotificationPublisher(ILogger<ResilientNotificationPublisher> logger) : INotificationPublisher
 {
-    public async Task Publish(IEnumerable<NotificationHandlerExecutor> handlerExecutors, INotification notification, CancellationToken cancellationToken)
+    public async ValueTask Publish<TNotification>(
+        NotificationHandlers<TNotification> handlers,
+        TNotification notification,
+        CancellationToken cancellationToken)
+        where TNotification : INotification
     {
-        foreach (var executor in handlerExecutors)
+        foreach (var handler in handlers)
         {
             try
             {
-                await executor.HandlerCallback(notification, cancellationToken);
+                await handler.Handle(notification, cancellationToken);
             }
             catch (Exception ex)
             {
-                var handlerName = executor.HandlerInstance.GetType().Name;
+                var handlerName = handler.GetType().Name;
                 SssklTelemetry.RecordSideEffectFailure(handlerName);
                 logger.LogError(ex, "Domain event handler {Handler} failed for {Event}",
                     handlerName, notification.GetType().Name);

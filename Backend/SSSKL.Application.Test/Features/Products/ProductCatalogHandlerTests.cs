@@ -60,7 +60,7 @@ public class ProductCatalogHandlerTests
         var sut = new CreateProductHandler(_products, _categories, _audit);
 
         var act = () => sut.Handle(new CreateProductCommand(new ProductCreateDto { Name = "Pils", Price = 1m, Stock = 1, CategoryId = Guid.NewGuid() }),
-            CancellationToken.None);
+            CancellationToken.None).AsTask();
 
         await act.Should().ThrowAsync<ArgumentException>();
         await _products.DidNotReceiveWithAnyArgs().Create(default!);
@@ -120,7 +120,7 @@ public class ProductCatalogHandlerTests
         var sut = new UpdateProductImageHandler(_products, Substitute.For<IGlobalSettingRepository>(), _blobs, _audit);
 
         using var image = new MemoryStream([1, 2, 3]);
-        var act = () => sut.Handle(new UpdateProductImageCommand(product.Id, image, "image/heic"), CancellationToken.None);
+        var act = () => sut.Handle(new UpdateProductImageCommand(product.Id, image, "image/heic"), CancellationToken.None).AsTask();
 
         await act.Should().ThrowAsync<ArgumentException>();
         await _blobs.DidNotReceiveWithAnyArgs().UploadFileToBlobAsync(default!, default!, default!);
@@ -152,9 +152,9 @@ public class ProductCatalogHandlerTests
         dto.Name.Should().Be("Snacks");
         await _categories.Received(1).Create(Arg.Is<ProductCategory>(c => c.Name == "Snacks"));
 
-        await sut.Invoking(s => s.Handle(new CreateProductCategoryCommand(" "), CancellationToken.None))
+        await sut.Invoking(s => s.Handle(new CreateProductCategoryCommand(" "), CancellationToken.None).AsTask())
             .Should().ThrowAsync<ArgumentException>();
-        await sut.Invoking(s => s.Handle(new CreateProductCategoryCommand(new string('x', 51)), CancellationToken.None))
+        await sut.Invoking(s => s.Handle(new CreateProductCategoryCommand(new string('x', 51)), CancellationToken.None).AsTask())
             .Should().ThrowAsync<ArgumentException>();
     }
 
@@ -194,7 +194,7 @@ public class ProductCatalogHandlerTests
         await _categories.Received(1).Delete(_beer.Id);
         await _audit.Received(1).RecordAsync(Arg.Is<AuditRecord>(r => r.Action == AuditActions.ProductCategoryDeleted), Arg.Any<CancellationToken>());
 
-        await sut.Invoking(s => s.Handle(new DeleteProductCategoryCommand(Guid.NewGuid()), CancellationToken.None))
+        await sut.Invoking(s => s.Handle(new DeleteProductCategoryCommand(Guid.NewGuid()), CancellationToken.None).AsTask())
             .Should().ThrowAsync<NotFoundException>();
     }
 }

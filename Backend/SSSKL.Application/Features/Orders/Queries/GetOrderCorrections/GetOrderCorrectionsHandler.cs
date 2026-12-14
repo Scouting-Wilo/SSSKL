@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Contracts.Dto.Api.v1;
 using SSSKL.Contracts.Repositories;
 
@@ -7,7 +7,7 @@ namespace SSSKL.Application.Features.Orders.Queries.GetOrderCorrections;
 internal sealed class GetOrderCorrectionsHandler(IOrderCorrectionRepository correctionRepository)
     : IRequestHandler<GetOrderCorrectionsQuery, PaginationObject<OrderCorrectionDto>>
 {
-    public async Task<PaginationObject<OrderCorrectionDto>> Handle(GetOrderCorrectionsQuery request, CancellationToken cancellationToken)
+    public async ValueTask<PaginationObject<OrderCorrectionDto>> Handle(GetOrderCorrectionsQuery request, CancellationToken cancellationToken)
     {
         var skip = Math.Max(0, request.Skip);
         var take = request.Take is > 0 and <= 100 ? request.Take : 15;

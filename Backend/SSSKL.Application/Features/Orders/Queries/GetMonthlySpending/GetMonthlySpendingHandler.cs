@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Contracts.Dto.Api.v1;
 using SSSKL.Application.Util;
 using SSSKL.Contracts.Repositories;
@@ -10,7 +10,7 @@ internal sealed class GetMonthlySpendingHandler(IOrderRepository orderRepository
 {
     public const int MaxMonths = 36;
 
-    public async Task<IReadOnlyList<MonthlySpendingDto>> Handle(GetMonthlySpendingQuery request, CancellationToken cancellationToken)
+    public async ValueTask<IReadOnlyList<MonthlySpendingDto>> Handle(GetMonthlySpendingQuery request, CancellationToken cancellationToken)
     {
         var months = Math.Clamp(request.Months, 1, MaxMonths);
         var zone = DutchTime.Zone;

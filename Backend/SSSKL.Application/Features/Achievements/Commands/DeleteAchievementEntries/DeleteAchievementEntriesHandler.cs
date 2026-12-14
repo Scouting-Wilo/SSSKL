@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Contracts.Repositories;
 using SSSKL.Domain.Entities;
 
@@ -7,6 +7,9 @@ namespace SSSKL.Application.Features.Achievements.Commands.DeleteAchievementEntr
 internal sealed class DeleteAchievementEntriesHandler(IAchievementRepository achievementRepository)
     : IRequestHandler<DeleteAchievementEntriesCommand>
 {
-    public Task Handle(DeleteAchievementEntriesCommand request, CancellationToken cancellationToken) =>
-        achievementRepository.DeleteAchievementEntryRange(request.EntryIds.Select(id => new AchievementEntry { Id = id }));
+    public async ValueTask<Unit> Handle(DeleteAchievementEntriesCommand request, CancellationToken cancellationToken)
+    {
+        await achievementRepository.DeleteAchievementEntryRange(request.EntryIds.Select(id => new AchievementEntry { Id = id }));
+        return Unit.Value;
+    }
 }

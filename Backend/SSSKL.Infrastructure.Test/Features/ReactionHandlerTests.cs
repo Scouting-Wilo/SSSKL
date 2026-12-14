@@ -60,18 +60,18 @@ public class ReactionHandlerTests : RepositoryTest
         return new ReactionAccess(_reactionRepository, _eventRepository, quotes, _roleProvider, new QuoteAccess(settings, _roleProvider));
     }
 
-    private Task ToggleReaction(Guid targetId, string targetType, string content, string userId) =>
-        new ToggleReactionHandler(_reactionRepository, _eventRepository, _applicationUserRepository, _userNotifier, _mockEventDispatcher, _mockUserStatRepository, Access())
+    private async Task ToggleReaction(Guid targetId, string targetType, string content, string userId) =>
+        await new ToggleReactionHandler(_reactionRepository, _eventRepository, _applicationUserRepository, _userNotifier, _mockEventDispatcher, _mockUserStatRepository, Access())
             .Handle(new ToggleReactionCommand(targetId, targetType, content, userId), CancellationToken.None);
 
-    private Task<IReadOnlyList<ReactionDto>> GetReactionsForTarget(Guid targetId, string targetType, string? userId = null) =>
-        new GetReactionsHandler(_reactionRepository, Access()).Handle(new GetReactionsQuery(targetId, targetType, userId), CancellationToken.None);
+    private async Task<IReadOnlyList<ReactionDto>> GetReactionsForTarget(Guid targetId, string targetType, string? userId = null) =>
+        await new GetReactionsHandler(_reactionRepository, Access()).Handle(new GetReactionsQuery(targetId, targetType, userId), CancellationToken.None);
 
-    private Task<IReadOnlyList<ReactionDto>> GetTimeline(int skip, int take, string? userId = null) =>
-        new GetReactionTimelineHandler(_reactionRepository, Access()).Handle(new GetReactionTimelineQuery(skip, take, userId), CancellationToken.None);
+    private async Task<IReadOnlyList<ReactionDto>> GetTimeline(int skip, int take, string? userId = null) =>
+        await new GetReactionTimelineHandler(_reactionRepository, Access()).Handle(new GetReactionTimelineQuery(skip, take, userId), CancellationToken.None);
 
-    private Task DeleteReaction(Guid id, string userId, bool isAdmin) =>
-        new DeleteReactionHandler(_reactionRepository, _mockUserStatRepository).Handle(new DeleteReactionCommand(id, userId, isAdmin), CancellationToken.None);
+    private async Task DeleteReaction(Guid id, string userId, bool isAdmin) =>
+        await new DeleteReactionHandler(_reactionRepository, _mockUserStatRepository).Handle(new DeleteReactionCommand(id, userId, isAdmin), CancellationToken.None);
 
     [TestCleanup]
     public void TestCleanup()

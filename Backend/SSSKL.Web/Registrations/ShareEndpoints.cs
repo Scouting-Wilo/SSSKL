@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using Microsoft.Net.Http.Headers;
 using SSSKL.Application.Features.Events.Queries.GetEventSharePage;
 using SSSKL.Web.Services;

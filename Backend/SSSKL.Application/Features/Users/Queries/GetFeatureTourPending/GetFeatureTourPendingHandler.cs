@@ -1,5 +1,5 @@
 using System.Globalization;
-using MediatR;
+using Mediator;
 using Microsoft.AspNetCore.Identity;
 using SSSKL.Contracts.Repositories;
 using SSSKL.Domain.Constants;
@@ -12,7 +12,7 @@ internal sealed class GetFeatureTourPendingHandler(
     UserManager<ApplicationUser> userManager,
     IGlobalSettingRepository settings) : IRequestHandler<GetFeatureTourPendingQuery, bool>
 {
-    public async Task<bool> Handle(GetFeatureTourPendingQuery request, CancellationToken cancellationToken)
+    public async ValueTask<bool> Handle(GetFeatureTourPendingQuery request, CancellationToken cancellationToken)
     {
         var user = await userManager.FindByIdAsync(request.UserId)
                    ?? throw new NotFoundException("ApplicationUser not found");

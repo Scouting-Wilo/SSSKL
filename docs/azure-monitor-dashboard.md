@@ -15,7 +15,7 @@ One time range picker (1 hour to 90 days) drives every section:
 - **Overview tiles:** requests, failure rate, P95 response time, exceptions, order lines, revenue, topped-up amount and side-effect failures.
 - **API health:** requests (succeeded/failed) and response time (P50/P95/P99) over time, failed requests by status code, exceptions by type, a table per endpoint, and the latest 5xx responses with their exception and `operation_Id`.
 - **Kantine:** order lines, revenue and top-ups over time, revenue per product, and order lines by hour of the day in Dutch time.
-- **Reliability:** side-effect failures, push deliveries per channel and outcome, background jobs, failing domain event handlers, rate limit hits, and a list of warnings (audit entries not saved, Turnstile, email, scheduled notifications, MediatR license).
+- **Reliability:** side-effect failures, push deliveries per channel and outcome, background jobs, failing domain event handlers, rate limit hits, and a list of warnings (audit entries not saved, Turnstile, email, scheduled notifications).
 - **Dependencies and runtime:** SQL, blob storage and outgoing HTTP calls, and the API's working set.
 
 The queries are the ones in [APPLICATION_INSIGHTS_QUERIES.md](APPLICATION_INSIGHTS_QUERIES.md). Errors of the web app and

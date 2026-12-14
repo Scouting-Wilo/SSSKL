@@ -1,5 +1,5 @@
 using System.Globalization;
-using MediatR;
+using Mediator;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
 using SSSKL.Contracts.Agents;
@@ -17,7 +17,7 @@ internal sealed partial class StripProfilePictureMetadataHandler(
     IGlobalSettingRepository globalSettingRepository,
     ILogger<StripProfilePictureMetadataHandler> logger) : IRequestHandler<StripProfilePictureMetadataCommand, int>
 {
-    public async Task<int> Handle(StripProfilePictureMetadataCommand request, CancellationToken cancellationToken)
+    public async ValueTask<int> Handle(StripProfilePictureMetadataCommand request, CancellationToken cancellationToken)
     {
         var done = await globalSettingRepository.GetByKey(GlobalSettingsKeys.ProfilePictureMetadataStrippedOn);
         if (!string.IsNullOrWhiteSpace(done?.Value)) return 0;

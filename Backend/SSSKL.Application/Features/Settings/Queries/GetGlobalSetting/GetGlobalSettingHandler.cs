@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Contracts.Dto.Api.v1;
 using SSSKL.Contracts.Repositories;
 using SSSKL.Domain.Constants;
@@ -8,7 +8,7 @@ namespace SSSKL.Application.Features.Settings.Queries.GetGlobalSetting;
 internal sealed class GetGlobalSettingHandler(IGlobalSettingRepository globalSettingRepository)
     : IRequestHandler<GetGlobalSettingQuery, GlobalSettingDto?>
 {
-    public async Task<GlobalSettingDto?> Handle(GetGlobalSettingQuery request, CancellationToken cancellationToken)
+    public async ValueTask<GlobalSettingDto?> Handle(GetGlobalSettingQuery request, CancellationToken cancellationToken)
     {
         // The key lists and the settings store both ignore case, so emailsmtppassword is EmailSmtpPassword
         EnsureReadable(request.Key, request.IsAdmin);
