@@ -1,5 +1,5 @@
 using System.Text.Json;
-using FluentAssertions;
+using AwesomeAssertions;
 using SSSKL.Mobile.Core.Configuration;
 using SSSKL.Mobile.Core.Navigation;
 

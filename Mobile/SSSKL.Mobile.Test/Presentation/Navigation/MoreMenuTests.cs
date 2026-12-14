@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using SSSKL.Mobile.Core.Navigation;
 using SSSKL.Mobile.Domain.Models;
 using SSSKL.Mobile.Presentation.Localization;

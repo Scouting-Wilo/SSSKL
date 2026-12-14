@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using SSSKL.Mobile.Presentation.Motion;
 
 namespace SSSKL.Mobile.Test.Presentation.Motion;

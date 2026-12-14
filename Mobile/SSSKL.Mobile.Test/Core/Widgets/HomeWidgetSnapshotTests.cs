@@ -1,5 +1,5 @@
 using System.Globalization;
-using FluentAssertions;
+using AwesomeAssertions;
 using SSSKL.Mobile.Core.Widgets;
 
 namespace SSSKL.Mobile.Test.Core.Widgets;

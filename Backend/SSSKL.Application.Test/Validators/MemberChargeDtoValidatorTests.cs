@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using SSSKL.Application.Validators.TopUps;
 using SSSKL.Contracts.Dto.Api.v1;
 

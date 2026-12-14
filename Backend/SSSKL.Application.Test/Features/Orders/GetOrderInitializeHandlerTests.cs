@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 using SSSKL.Application.Features.Orders.Queries.GetOrderInitialize;
 using SSSKL.Contracts.Repositories;
