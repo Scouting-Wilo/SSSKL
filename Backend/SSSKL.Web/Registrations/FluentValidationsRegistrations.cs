@@ -8,7 +8,7 @@ public static class FluentValidationsRegistrations
 {
     public static IServiceCollection AddFluentValidationsRegistrations(this IServiceCollection services)
     {
-        // Add FluentAssertions related registrations here if needed in the future
+        // Add AwesomeAssertions related registrations here if needed in the future
         services.AddFluentValidationAutoValidation();
         services.AddValidatorsFromAssembly(typeof(ApplicationServiceCollectionExtensions).Assembly);
 

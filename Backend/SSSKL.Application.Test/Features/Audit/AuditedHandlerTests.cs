@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 using SSSKL.Application.Features.Audit.Queries.GetAuditEntries;
 using SSSKL.Application.Features.Orders.Commands.DeleteOrder;

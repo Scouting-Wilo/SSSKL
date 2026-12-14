@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using SSSKL.Mobile.Core.Push;
 
 namespace SSSKL.Mobile.Test.Core.Push;

@@ -1,5 +1,5 @@
 using System.Text.Json;
-using FluentAssertions;
+using AwesomeAssertions;
 using SSSKL.Mobile.Infrastructure.Auth;
 
 namespace SSSKL.Mobile.Test.Infrastructure.Auth;

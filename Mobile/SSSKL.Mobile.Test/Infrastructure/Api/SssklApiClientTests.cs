@@ -1,5 +1,5 @@
 using System.Net;
-using FluentAssertions;
+using AwesomeAssertions;
 using SSSKL.Mobile.Core.Api;
 using SSSKL.Mobile.Domain.Models;
 using SSSKL.Mobile.Infrastructure.Api;

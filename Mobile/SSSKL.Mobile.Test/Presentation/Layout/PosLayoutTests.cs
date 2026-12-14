@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using SSSKL.Mobile.Presentation.Layout;
 
 namespace SSSKL.Mobile.Test.Presentation.Layout;

@@ -1,6 +1,6 @@
 using Azure;
 using Azure.Storage.Blobs;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using NSubstitute;

@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using FluentAssertions;
+using AwesomeAssertions;
 using NSubstitute;
 using SSSKL.Domain.Entities;
 using SSSKL.Domain.Exceptions;

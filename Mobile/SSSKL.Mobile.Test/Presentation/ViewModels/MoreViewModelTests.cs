@@ -1,5 +1,5 @@
 using SSSKL.Mobile.Core.Navigation;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute.ExceptionExtensions;
 using NSubstitute;
