@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Contracts.Dto.Api;
 using SSSKL.Contracts.Dto.Api.v1;
 

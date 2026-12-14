@@ -106,7 +106,7 @@ public class OrderRulesTests
         Setting(GlobalSettingsKeys.MinimumSaldo, "-10");
         var (_, _, dto) = ArrangeOrder(saldo: -9m);
 
-        var act = () => CreateHandler().Handle(new CreateOrderCommand(dto, null), CancellationToken.None);
+        var act = () => CreateHandler().Handle(new CreateOrderCommand(dto, null), CancellationToken.None).AsTask();
 
         (await act.Should().ThrowAsync<ConflictException>()).WithMessage("*Test jan U*-10,00*");
         await _orders.DidNotReceiveWithAnyArgs().CreateRange(default!, default);
@@ -162,7 +162,7 @@ public class OrderRulesTests
         var (_, user, dto) = ArrangeOrder(saldo: 10m);
         _orders.GetRequestKey($"{user.Id}:key-1").Returns(new OrderRequestKey { Key = $"{user.Id}:key-1", RequestHash = "other", Result = "{}" });
 
-        var act = () => CreateHandler().Handle(new CreateOrderCommand(dto, user.Id, user.Id, "key-1"), CancellationToken.None);
+        var act = () => CreateHandler().Handle(new CreateOrderCommand(dto, user.Id, user.Id, "key-1"), CancellationToken.None).AsTask();
 
         await act.Should().ThrowAsync<ConflictException>();
         await _orders.DidNotReceiveWithAnyArgs().CreateRange(default!, default);
@@ -208,7 +208,7 @@ public class OrderRulesTests
         var order = CreateOrder(Guid.NewGuid(), "jan", "Bier", 1, 2m, Now.AddHours(-25));
         _orders.GetById(order.Id).Returns(order);
 
-        var act = () => DeleteHandler().Handle(new DeleteOrderCommand(order.Id, order.User.Id, IsAdmin: false), CancellationToken.None);
+        var act = () => DeleteHandler().Handle(new DeleteOrderCommand(order.Id, order.User.Id, IsAdmin: false), CancellationToken.None).AsTask();
 
         await act.Should().ThrowAsync<UnauthorizedAccessException>().WithMessage("*correctie*");
         await _orders.DidNotReceive().Delete(Arg.Any<Guid>());
@@ -221,7 +221,7 @@ public class OrderRulesTests
         var order = CreateOrder(Guid.NewGuid(), "jan", "Bier", 1, 2m, Now.AddHours(-2));
         _orders.GetById(order.Id).Returns(order);
 
-        var act = () => DeleteHandler().Handle(new DeleteOrderCommand(order.Id, order.User.Id, IsAdmin: false), CancellationToken.None);
+        var act = () => DeleteHandler().Handle(new DeleteOrderCommand(order.Id, order.User.Id, IsAdmin: false), CancellationToken.None).AsTask();
 
         await act.Should().ThrowAsync<UnauthorizedAccessException>();
     }
@@ -303,7 +303,7 @@ public class OrderRulesTests
         var order = CreateOrder(Guid.NewGuid(), "jan", "Bier", 1, 2m);
         _orders.GetById(order.Id).Returns(order);
 
-        var act = () => RequestHandler().Handle(new RequestOrderCorrectionCommand(order.Id, "piet-id", "Niet besteld"), CancellationToken.None);
+        var act = () => RequestHandler().Handle(new RequestOrderCorrectionCommand(order.Id, "piet-id", "Niet besteld"), CancellationToken.None).AsTask();
 
         await act.Should().ThrowAsync<UnauthorizedAccessException>();
         await _corrections.DidNotReceiveWithAnyArgs().Create(default!);
@@ -317,7 +317,7 @@ public class OrderRulesTests
         _corrections.GetLatestStatusByOrderIds(Arg.Any<IEnumerable<Guid>>())
             .Returns(new Dictionary<Guid, OrderCorrectionStatus> { [order.Id] = OrderCorrectionStatus.Pending });
 
-        var act = () => RequestHandler().Handle(new RequestOrderCorrectionCommand(order.Id, order.User.Id, "Niet besteld"), CancellationToken.None);
+        var act = () => RequestHandler().Handle(new RequestOrderCorrectionCommand(order.Id, order.User.Id, "Niet besteld"), CancellationToken.None).AsTask();
 
         await act.Should().ThrowAsync<ConflictException>();
     }
@@ -327,7 +327,7 @@ public class OrderRulesTests
     [DataRow("   ")]
     public async Task RequestCorrection_WithoutReason_IsRejected(string reason)
     {
-        var act = () => RequestHandler().Handle(new RequestOrderCorrectionCommand(Guid.NewGuid(), "jan-id", reason), CancellationToken.None);
+        var act = () => RequestHandler().Handle(new RequestOrderCorrectionCommand(Guid.NewGuid(), "jan-id", reason), CancellationToken.None).AsTask();
 
         await act.Should().ThrowAsync<ArgumentException>();
     }
@@ -378,7 +378,7 @@ public class OrderRulesTests
         _corrections.GetById(correction.Id).Returns(correction);
         _corrections.Resolve(default, default, default!, default, default).ReturnsForAnyArgs(false);
 
-        var act = () => ResolveHandler().Handle(new ResolveOrderCorrectionCommand(correction.Id, "admin", true, null), CancellationToken.None);
+        var act = () => ResolveHandler().Handle(new ResolveOrderCorrectionCommand(correction.Id, "admin", true, null), CancellationToken.None).AsTask();
 
         await act.Should().ThrowAsync<ConflictException>();
         await _orders.DidNotReceive().Delete(Arg.Any<Guid>());
@@ -391,7 +391,7 @@ public class OrderRulesTests
         correction.Status = OrderCorrectionStatus.Rejected;
         _corrections.GetById(correction.Id).Returns(correction);
 
-        var act = () => ResolveHandler().Handle(new ResolveOrderCorrectionCommand(correction.Id, "admin", true, null), CancellationToken.None);
+        var act = () => ResolveHandler().Handle(new ResolveOrderCorrectionCommand(correction.Id, "admin", true, null), CancellationToken.None).AsTask();
 
         await act.Should().ThrowAsync<ConflictException>();
         await _corrections.DidNotReceiveWithAnyArgs().Resolve(default, default, default!, default, default);

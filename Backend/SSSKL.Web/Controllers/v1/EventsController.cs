@@ -1,7 +1,7 @@
 using System.Net.Mime;
 using System.Text;
 using System.Security.Claims;
-using MediatR;
+using Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SSSKL.Application.Features.Events.Calendar;

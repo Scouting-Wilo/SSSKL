@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using Microsoft.Extensions.Caching.Memory;
 using SSSKL.Contracts.Dto;
 using SSSKL.Contracts.Repositories;
@@ -15,7 +15,7 @@ internal sealed class GetLeaderboardHandler(
 {
     private static readonly TimeSpan LeaderboardCacheDuration = TimeSpan.FromSeconds(30);
 
-    public async Task<IReadOnlyList<LeaderboardEntryDto>> Handle(GetLeaderboardQuery request, CancellationToken cancellationToken)
+    public async ValueTask<IReadOnlyList<LeaderboardEntryDto>> Handle(GetLeaderboardQuery request, CancellationToken cancellationToken)
     {
         var cacheKey = request.Period switch
         {

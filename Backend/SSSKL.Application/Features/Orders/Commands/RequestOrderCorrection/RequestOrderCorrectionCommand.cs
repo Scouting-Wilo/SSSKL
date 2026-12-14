@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Contracts.Dto.Api.v1;
 
 namespace SSSKL.Application.Features.Orders.Commands.RequestOrderCorrection;

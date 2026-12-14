@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Application.Features.Products;
 using SSSKL.Contracts.Dto.Api.v1;
 using SSSKL.Contracts.Repositories;
@@ -13,7 +13,7 @@ internal sealed class GetOrderInitializeHandler(
     IProductCategoryRepository productCategoryRepository)
     : IRequestHandler<GetOrderInitializeQuery, OrderInitializeDto>
 {
-    public async Task<OrderInitializeDto> Handle(GetOrderInitializeQuery request, CancellationToken cancellationToken)
+    public async ValueTask<OrderInitializeDto> Handle(GetOrderInitializeQuery request, CancellationToken cancellationToken)
     {
         var products = await productRepository.GetAllAvailable();
         var users = await applicationUserRepository.GetAll();

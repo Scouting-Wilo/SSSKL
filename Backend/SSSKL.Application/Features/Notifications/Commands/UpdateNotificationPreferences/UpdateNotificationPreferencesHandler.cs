@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Application.Shared;
 using SSSKL.Contracts.Dto;
 using SSSKL.Contracts.Repositories;
@@ -9,7 +9,7 @@ internal sealed class UpdateNotificationPreferencesHandler(
     INotificationPreferenceRepository preferenceRepository,
     IUserRoleProvider roleProvider) : IRequestHandler<UpdateNotificationPreferencesCommand, IList<NotificationPreferenceDto>>
 {
-    public async Task<IList<NotificationPreferenceDto>> Handle(UpdateNotificationPreferencesCommand request, CancellationToken cancellationToken)
+    public async ValueTask<IList<NotificationPreferenceDto>> Handle(UpdateNotificationPreferencesCommand request, CancellationToken cancellationToken)
     {
         var roles = await roleProvider.GetRoles(request.UserId);
         var configurable = NotificationTypes.ConfigurableFor(roles);

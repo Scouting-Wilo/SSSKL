@@ -1,6 +1,6 @@
 using System.Globalization;
 using FluentValidation;
-using MediatR;
+using Mediator;
 using Microsoft.Extensions.Logging;
 using SSSKL.Application.Shared;
 using SSSKL.Contracts.Dto.Api.v1;
@@ -24,7 +24,7 @@ internal sealed class ChargeMembersHandler(
     private static readonly CultureInfo Dutch = CultureInfo.GetCultureInfo("nl-NL");
     public const string SaldoLink = "/orders/saldo";
 
-    public async Task<MemberChargeResultDto> Handle(ChargeMembersCommand request, CancellationToken cancellationToken)
+    public async ValueTask<MemberChargeResultDto> Handle(ChargeMembersCommand request, CancellationToken cancellationToken)
     {
         var plan = await MemberCharges.PlanAsync(request.Charge, validator, userRepository, settingRepository, cancellationToken);
         if (plan.BelowMinimumCount > 0 && !request.Charge.AllowBelowMinimum)

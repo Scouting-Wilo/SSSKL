@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Contracts.Dto.Api.v1;
 using SSSKL.Contracts.Repositories;
 using SSSKL.Domain.Constants;
@@ -8,7 +8,7 @@ namespace SSSKL.Application.Features.Audit.Queries.GetAuditEntries;
 internal sealed class GetAuditEntriesHandler(IAuditRepository auditRepository)
     : IRequestHandler<GetAuditEntriesQuery, PaginationObject<AuditEntryDto>>
 {
-    public async Task<PaginationObject<AuditEntryDto>> Handle(GetAuditEntriesQuery request, CancellationToken cancellationToken)
+    public async ValueTask<PaginationObject<AuditEntryDto>> Handle(GetAuditEntriesQuery request, CancellationToken cancellationToken)
     {
         var category = string.IsNullOrWhiteSpace(request.Category) ? null : request.Category.Trim();
         if (category != null && !AuditActions.Categories.Contains(category, StringComparer.Ordinal))

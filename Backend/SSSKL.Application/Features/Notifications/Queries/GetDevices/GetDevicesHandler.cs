@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Contracts.Dto.Api.v1;
 using SSSKL.Contracts.Repositories;
 using SSSKL.Domain.Entities;
@@ -9,7 +9,7 @@ internal sealed class GetDevicesHandler(
     IDevicePushTokenRepository tokenRepository,
     IPushSubscriptionRepository subscriptionRepository) : IRequestHandler<GetDevicesQuery, IReadOnlyList<UserDeviceDto>>
 {
-    public async Task<IReadOnlyList<UserDeviceDto>> Handle(GetDevicesQuery request, CancellationToken cancellationToken)
+    public async ValueTask<IReadOnlyList<UserDeviceDto>> Handle(GetDevicesQuery request, CancellationToken cancellationToken)
     {
         var apps = (await tokenRepository.GetForUser(request.UserId)).Select(t => new UserDeviceDto
         {

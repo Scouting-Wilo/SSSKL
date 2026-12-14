@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Contracts.Dto.Api.v1;
 using SSSKL.Contracts.Repositories;
 
@@ -9,7 +9,7 @@ internal sealed class GetAchievementEntriesHandler(
     IApplicationUserRepository applicationUserRepository)
     : IRequestHandler<GetAchievementEntriesQuery, IReadOnlyList<AchievementEntryDto>>
 {
-    public async Task<IReadOnlyList<AchievementEntryDto>> Handle(GetAchievementEntriesQuery request, CancellationToken cancellationToken)
+    public async ValueTask<IReadOnlyList<AchievementEntryDto>> Handle(GetAchievementEntriesQuery request, CancellationToken cancellationToken)
     {
         var userId = request.UserId;
         if (userId == null)

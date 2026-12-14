@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Contracts.Dto.Api.v1;
 using SSSKL.Contracts.Repositories;
 
@@ -7,7 +7,7 @@ namespace SSSKL.Application.Features.Achievements.Commands.MarkUnseenEntriesSeen
 internal sealed class MarkUnseenEntriesSeenHandler(IAchievementRepository achievementRepository)
     : IRequestHandler<MarkUnseenEntriesSeenCommand, IReadOnlyList<AchievementEntryDto>>
 {
-    public async Task<IReadOnlyList<AchievementEntryDto>> Handle(MarkUnseenEntriesSeenCommand request, CancellationToken cancellationToken)
+    public async ValueTask<IReadOnlyList<AchievementEntryDto>> Handle(MarkUnseenEntriesSeenCommand request, CancellationToken cancellationToken)
     {
         var entries = (await achievementRepository.GetPersonalUnseenAchievementEntries(request.Username))?.ToList() ?? [];
 
