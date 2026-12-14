@@ -1,6 +1,4 @@
 using AwesomeAssertions;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
 using SSSKL.Application.Util;
 
 namespace SSSKL.Application.Test.Util;
@@ -10,13 +8,7 @@ public class SafeImageLoaderTests
 {
     public TestContext TestContext { get; set; } = null!;
 
-    private static byte[] Png(int width, int height)
-    {
-        using var image = new Image<Rgba32>(width, height);
-        using var ms = new MemoryStream();
-        image.SaveAsPng(ms);
-        return ms.ToArray();
-    }
+    private static byte[] Png(int width, int height) => TestImages.Png(width, height);
 
     // Rewrites the IHDR dimensions of a PNG without touching the pixel data: a cheap "decompression bomb"
     private static byte[] WithDeclaredSize(byte[] png, int width, int height)
@@ -65,9 +57,9 @@ public class SafeImageLoaderTests
         var bomb = WithDeclaredSize(Png(1, 1), 50_000, 50_000);
 
         using var stream = new MemoryStream(bomb);
-        var act = () => SafeImageLoader.LoadAsync(stream, TestContext.CancellationToken);
+        var act = async () => await SafeImageLoader.LoadAsync(stream, TestContext.CancellationToken);
 
-        await act.Should().ThrowAsync<InvalidImageContentException>();
+        await act.Should().ThrowAsync<UnreadableImageException>().WithMessage("*pixel limit*");
     }
 
     [TestMethod]
@@ -81,12 +73,12 @@ public class SafeImageLoaderTests
     }
 
     [TestMethod]
-    public async Task LoadAsync_NotAnImage_ThrowsImageFormatException()
+    public async Task LoadAsync_NotAnImage_ThrowsUnreadableImageException()
     {
         using var stream = new MemoryStream("hello"u8.ToArray());
-        var act = () => SafeImageLoader.LoadAsync(stream, TestContext.CancellationToken);
+        var act = async () => await SafeImageLoader.LoadAsync(stream, TestContext.CancellationToken);
 
-        await act.Should().ThrowAsync<ImageFormatException>();
+        await act.Should().ThrowAsync<UnreadableImageException>();
     }
 
     private sealed class NonSeekableStream(byte[] data) : MemoryStream(data)

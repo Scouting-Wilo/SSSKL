@@ -10,6 +10,5 @@
     <_SssklNumericVersion>$([System.Text.RegularExpressions.Regex]::Match('$(Version)', '^\d+(\.\d+){0,2}'))</_SssklNumericVersion>
     <AssemblyVersion>$(_SssklNumericVersion).0</AssemblyVersion>
     <FileVersion>$(_SssklNumericVersion).0</FileVersion>
-    <SixLaborsLicenseFile>$(MSBuildThisFileDirectory)sixlabors.lic</SixLaborsLicenseFile>
   </PropertyGroup>
 </Project>
