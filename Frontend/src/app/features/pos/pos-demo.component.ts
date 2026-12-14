@@ -1,8 +1,8 @@
 import { Component, ChangeDetectionStrategy, DOCUMENT, inject, signal } from '@angular/core';
 import { of, delay } from 'rxjs';
-import { ConfirmationService, MessageService } from 'primeng/api';
+import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { OfflineOrderQueueService } from './services/offline-order-queue.service';
-import { ToastModule } from 'primeng/toast';
+import { ToastModule } from '@openng/optimus-ui/toast';
 import PosComponent from './pos.component';
 import { OrderService } from '../orders/services/order.service';
 import { AuthService } from '../../core/auth/auth.service';

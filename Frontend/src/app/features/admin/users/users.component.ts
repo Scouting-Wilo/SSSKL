@@ -11,17 +11,17 @@ import { catchError, finalize, interval, of, Subscription, switchMap, takeWhile 
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { DatePipe, CurrencyPipe } from '@angular/common';
-import { TableModule } from 'primeng/table';
-import { ButtonModule } from 'primeng/button';
-import { DialogModule } from 'primeng/dialog';
-import { InputTextModule } from 'primeng/inputtext';
-import { CheckboxModule } from 'primeng/checkbox';
-import { MessageService, ConfirmationService } from 'primeng/api';
-import { ConfirmDialogModule } from 'primeng/confirmdialog';
-import { MessageModule } from 'primeng/message';
-import { ProgressBarModule } from 'primeng/progressbar';
-import { TagModule } from 'primeng/tag';
-import { ToggleSwitchModule } from 'primeng/toggleswitch';
+import { TableModule } from '@openng/optimus-ui/table';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { DialogModule } from '@openng/optimus-ui/dialog';
+import { InputTextModule } from '@openng/optimus-ui/inputtext';
+import { CheckboxModule } from '@openng/optimus-ui/checkbox';
+import { MessageService, ConfirmationService } from '@openng/optimus-ui/api';
+import { ConfirmDialogModule } from '@openng/optimus-ui/confirmdialog';
+import { MessageModule } from '@openng/optimus-ui/message';
+import { ProgressBarModule } from '@openng/optimus-ui/progressbar';
+import { TagModule } from '@openng/optimus-ui/tag';
+import { ToggleSwitchModule } from '@openng/optimus-ui/toggleswitch';
 import { ApplicationUserService } from '../../users/services/application-user.service';
 import {
   ApplicationUserDto,
@@ -29,9 +29,9 @@ import {
 } from '../../../core/models/application-user.model';
 import { RecalculationJob } from '../../../core/models/recalculation-job.model';
 import { LanguageService } from '../../../core/services/language.service';
-import { CardModule } from 'primeng/card';
-import { MultiSelect } from 'primeng/multiselect';
-import { AvatarModule } from 'primeng/avatar';
+import { CardModule } from '@openng/optimus-ui/card';
+import { MultiSelect } from '@openng/optimus-ui/multiselect';
+import { AvatarModule } from '@openng/optimus-ui/avatar';
 import { ResolveApiUrlPipe } from '../../../shared/pipes/resolve-api-url.pipe';
 import { RoleService } from '../services/role.service';
 

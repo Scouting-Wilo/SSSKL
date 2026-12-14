@@ -1,11 +1,11 @@
 import { Component, ChangeDetectionStrategy, inject, signal, OnInit, computed, DestroyRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, ParamMap, Router, RouterModule } from '@angular/router';
-import { ButtonModule } from 'primeng/button';
-import { DataViewModule, DataViewLazyLoadEvent } from 'primeng/dataview';
-import { ProgressSpinnerModule } from 'primeng/progressspinner';
-import { DialogService, DynamicDialogRef } from 'primeng/dynamicdialog';
-import { MessageService } from 'primeng/api';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { DataViewModule, DataViewLazyLoadEvent } from '@openng/optimus-ui/dataview';
+import { ProgressSpinnerModule } from '@openng/optimus-ui/progressspinner';
+import { DialogService, DynamicDialogRef } from '@openng/optimus-ui/dynamicdialog';
+import { MessageService } from '@openng/optimus-ui/api';
 import { Subscription } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { QuoteService } from './services/quote.service';

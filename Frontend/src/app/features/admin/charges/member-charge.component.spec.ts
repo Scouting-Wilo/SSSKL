@@ -4,7 +4,7 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { of, throwError } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { vi } from 'vitest';
-import { MessageService } from 'primeng/api';
+import { MessageService } from '@openng/optimus-ui/api';
 import MemberChargeComponent, { isChargeable } from './member-charge.component';
 import { TopUpService } from '../../top-ups/services/top-up.service';
 import { ApplicationUserService } from '../../users/services/application-user.service';

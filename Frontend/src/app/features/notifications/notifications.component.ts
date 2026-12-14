@@ -3,9 +3,9 @@ import { CommonModule, DatePipe } from '@angular/common';
 import { NotificationService } from '../../core/services/notification.service';
 import { LanguageService } from '../../core/services/language.service';
 import { NotificationDto } from '../../core/models/notification.model';
-import { ButtonModule } from 'primeng/button';
-import { ProgressSpinnerModule } from 'primeng/progressspinner';
-import { PaginatorModule } from 'primeng/paginator';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { ProgressSpinnerModule } from '@openng/optimus-ui/progressspinner';
+import { PaginatorModule } from '@openng/optimus-ui/paginator';
 import { Router } from '@angular/router';
 
 @Component({

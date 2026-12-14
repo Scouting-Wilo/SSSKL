@@ -2,8 +2,7 @@
 # Caddy also passes /api and /hubs on to the API container, so the SPA and the API share one origin.
 # Build from the repository root (sentry-release.js reads ../Directory.Build.props):
 #   docker buildx build -f Frontend/Dockerfile --build-arg VERSION=1.2.3 .
-# Optional build secrets: --secret id=primeui_license_key,env=PRIMEUI_LICENSE_KEY (without it PrimeUI shows its
-# license banner) and --secret id=sentry_auth_token,env=SENTRY_AUTH_TOKEN (uploads source maps to Sentry).
+# Optional build secret: --secret id=sentry_auth_token,env=SENTRY_AUTH_TOKEN (uploads source maps to Sentry).
 # CI (.github/workflows/frontend-ci.yml) builds it for linux/amd64 and linux/arm64 and pushes it to
 # ghcr.io/scouting-wilo/ssskl-frontend. See docs/docker.md.
 
@@ -20,8 +19,7 @@ COPY Frontend/package.json Frontend/package-lock.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
 
 COPY Frontend/ ./
-RUN --mount=type=secret,id=primeui_license_key,env=PRIMEUI_LICENSE_KEY \
-    --mount=type=secret,id=sentry_auth_token,env=SENTRY_AUTH_TOKEN \
+RUN --mount=type=secret,id=sentry_auth_token,env=SENTRY_AUTH_TOKEN \
     APP_VERSION=$VERSION npm run build
 
 FROM caddy:2.11 AS final

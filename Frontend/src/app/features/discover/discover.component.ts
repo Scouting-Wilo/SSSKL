@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } 
 import { HttpClient } from '@angular/common/http';
 import { NgOptimizedImage } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { ButtonModule } from 'primeng/button';
+import { ButtonModule } from '@openng/optimus-ui/button';
 import { catchError, map, of } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { APP_STORE_URL, PLAY_STORE_URL } from '../../core/config/app-stores';

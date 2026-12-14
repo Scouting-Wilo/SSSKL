@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, LOCALE_ID, OnInit, signal } from '@angular/core';
 import { CurrencyPipe } from '@angular/common';
-import { CardModule } from 'primeng/card';
-import { SkeletonModule } from 'primeng/skeleton';
+import { CardModule } from '@openng/optimus-ui/card';
+import { SkeletonModule } from '@openng/optimus-ui/skeleton';
 import { OrderService } from '../services/order.service';
 import { MonthlySpendingDto } from '../../../core/models/order.model';
 import { LanguageService } from '../../../core/services/language.service';

@@ -4,7 +4,7 @@ import { UserProfileDrawerService } from '../../../core/services/user-profile-dr
 import { AuthService } from '../../../core/auth/auth.service';
 import { LanguageService } from '../../../core/services/language.service';
 import { HttpClient } from '@angular/common/http';
-import { MessageService, ConfirmationService } from 'primeng/api';
+import { MessageService, ConfirmationService } from '@openng/optimus-ui/api';
 import { Router, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { signal } from '@angular/core';

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { MessageService } from 'primeng/api';
-import { ToggleSwitchModule } from 'primeng/toggleswitch';
+import { MessageService } from '@openng/optimus-ui/api';
+import { ToggleSwitchModule } from '@openng/optimus-ui/toggleswitch';
 import { LanguageService } from '../../core/services/language.service';
 import {
   NotificationPreference,

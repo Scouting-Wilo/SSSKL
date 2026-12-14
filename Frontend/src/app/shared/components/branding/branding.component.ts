@@ -1,6 +1,6 @@
 import { Component, ChangeDetectionStrategy, inject, input } from '@angular/core';
 import { Router } from '@angular/router';
-import { TagModule } from 'primeng/tag';
+import { TagModule } from '@openng/optimus-ui/tag';
 import { AuthService } from '../../../core/auth/auth.service';
 import { AppVersionService } from '../../../core/services/app-version.service';
 

@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
-import { DynamicDialogConfig, DynamicDialogRef } from 'primeng/dynamicdialog';
+import { DynamicDialogConfig, DynamicDialogRef } from '@openng/optimus-ui/dynamicdialog';
 import { vi } from 'vitest';
 import { QuoteFormDialogComponent } from './quote-form-dialog.component';
 import { ApplicationUserService } from '../../../users/services/application-user.service';

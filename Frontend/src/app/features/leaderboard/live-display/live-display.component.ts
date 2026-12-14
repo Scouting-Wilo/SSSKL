@@ -10,7 +10,7 @@ import { CommonModule, DatePipe } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { WakeLockService } from '../../../core/services/wake-lock.service';
 import { LanguageService } from '../../../core/services/language.service';
-import { TableModule } from 'primeng/table';
+import { TableModule } from '@openng/optimus-ui/table';
 import { LeaderboardService } from '../services/leaderboard.service';
 import { ProductService } from '../../pos/services/product.service';
 import { OrderService } from '../../orders/services/order.service';
@@ -31,9 +31,9 @@ interface AchievementEvent {
   imageUrl?: string;
 }
 
-import { AvatarModule } from 'primeng/avatar';
-import { CarouselModule } from 'primeng/carousel';
-import { TagModule } from 'primeng/tag';
+import { AvatarModule } from '@openng/optimus-ui/avatar';
+import { CarouselModule } from '@openng/optimus-ui/carousel';
+import { TagModule } from '@openng/optimus-ui/tag';
 import { switchMap, forkJoin, of, map, Observable } from 'rxjs';
 import * as QRCode from 'qrcode';
 

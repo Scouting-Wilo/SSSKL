@@ -92,9 +92,8 @@ Run these from the repository root; it is the build context, because both images
 docker buildx build -f Backend/Dockerfile \
   --build-arg VERSION=0.0.0-local -t ghcr.io/scouting-wilo/ssskl-api:local --load .
 
-# Frontend: both secrets are optional (without the PrimeUI key, PrimeUI shows its license banner)
-PRIMEUI_LICENSE_KEY=... docker buildx build -f Frontend/Dockerfile \
-  --secret id=primeui_license_key,env=PRIMEUI_LICENSE_KEY \
+# Frontend
+docker buildx build -f Frontend/Dockerfile \
   --build-arg VERSION=0.0.0-local -t ghcr.io/scouting-wilo/ssskl-frontend:local --load .
 ```
 

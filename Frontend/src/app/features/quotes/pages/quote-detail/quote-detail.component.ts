@@ -5,10 +5,10 @@ import { QuoteService } from '../../services/quote.service';
 import { QuoteDto } from '../../../../core/models/quote.model';
 import { LanguageService } from '../../../../core/services/language.service';
 import { ReactionListComponent } from '../../../../shared/components/reaction-list/reaction-list.component';
-import { ButtonModule } from 'primeng/button';
-import { AvatarModule } from 'primeng/avatar';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { AvatarModule } from '@openng/optimus-ui/avatar';
 import { ResolveApiUrlPipe } from '../../../../shared/pipes/resolve-api-url.pipe';
-import { TooltipModule } from 'primeng/tooltip';
+import { TooltipModule } from '@openng/optimus-ui/tooltip';
 import { UserProfileDrawerService } from '../../../../core/services/user-profile-drawer.service';
 
 @Component({

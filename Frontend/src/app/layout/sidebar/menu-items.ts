@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { MenuItem } from 'primeng/api';
+import { MenuItem } from '@openng/optimus-ui/api';
 import { Observable, catchError, map, of } from 'rxjs';
 import { LanguageService } from '../../core/services/language.service';
 

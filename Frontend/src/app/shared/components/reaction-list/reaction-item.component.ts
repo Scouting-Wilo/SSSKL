@@ -9,15 +9,15 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactionDto } from '../../../core/models/reaction.model';
-import { AvatarModule } from 'primeng/avatar';
-import { ButtonModule } from 'primeng/button';
-import { TooltipModule } from 'primeng/tooltip';
-import { ConfirmationService, MessageService } from 'primeng/api';
+import { AvatarModule } from '@openng/optimus-ui/avatar';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { TooltipModule } from '@openng/optimus-ui/tooltip';
+import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { ResolveApiUrlPipe } from '../../pipes/resolve-api-url.pipe';
 import { UserProfileDrawerService } from '../../../core/services/user-profile-drawer.service';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ReactionService } from '../../../core/services/reaction.service';
-import { TextareaModule } from 'primeng/textarea';
+import { TextareaModule } from '@openng/optimus-ui/textarea';
 import { FormsModule } from '@angular/forms';
 
 @Component({

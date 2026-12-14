@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { FormBuilder } from '@angular/forms';
-import { MessageService, ConfirmationService } from 'primeng/api';
+import { MessageService, ConfirmationService } from '@openng/optimus-ui/api';
 import UsersComponent from './users.component';
 import { ApplicationUserService } from '../../users/services/application-user.service';
 import { RoleService } from '../services/role.service';

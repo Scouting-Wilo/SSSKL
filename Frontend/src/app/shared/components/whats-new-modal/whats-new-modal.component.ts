@@ -1,7 +1,7 @@
 import { Component, ChangeDetectionStrategy, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { DialogModule } from 'primeng/dialog';
-import { ButtonModule } from 'primeng/button';
+import { DialogModule } from '@openng/optimus-ui/dialog';
+import { ButtonModule } from '@openng/optimus-ui/button';
 import { WhatsNewService } from '../../../features/admin/services/whats-new.service';
 import { LanguageService } from '../../../core/services/language.service';
 import { ProcessedContentPipe } from '../../pipes/processed-content.pipe';

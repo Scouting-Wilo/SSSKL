@@ -1,11 +1,11 @@
 import { Component, ChangeDetectionStrategy, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { TableModule } from 'primeng/table';
-import { SelectModule } from 'primeng/select';
-import { ButtonModule } from 'primeng/button';
-import { CardModule } from 'primeng/card';
+import { TableModule } from '@openng/optimus-ui/table';
+import { SelectModule } from '@openng/optimus-ui/select';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { CardModule } from '@openng/optimus-ui/card';
 import { FormsModule } from '@angular/forms';
-import { AvatarModule } from 'primeng/avatar';
+import { AvatarModule } from '@openng/optimus-ui/avatar';
 import { LeaderboardService } from './services/leaderboard.service';
 import { ProductService } from '../pos/services/product.service';
 import { LeaderboardEntryDto } from '../../core/models/leaderboard.model';

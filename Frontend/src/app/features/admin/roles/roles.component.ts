@@ -2,16 +2,16 @@ import { Component, ChangeDetectionStrategy, inject, signal, OnInit } from '@ang
 import { Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
-import { TableModule } from 'primeng/table';
-import { ButtonModule } from 'primeng/button';
-import { InputTextModule } from 'primeng/inputtext';
-import { ConfirmDialogModule } from 'primeng/confirmdialog';
-import { ConfirmationService, MessageService } from 'primeng/api';
+import { TableModule } from '@openng/optimus-ui/table';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { InputTextModule } from '@openng/optimus-ui/inputtext';
+import { ConfirmDialogModule } from '@openng/optimus-ui/confirmdialog';
+import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { RoleService } from '../services/role.service';
 import { Role } from '../../../core/models/role.model';
 import { LanguageService } from '../../../core/services/language.service';
-import { DialogModule } from 'primeng/dialog';
-import { CardModule } from 'primeng/card';
+import { DialogModule } from '@openng/optimus-ui/dialog';
+import { CardModule } from '@openng/optimus-ui/card';
 import { finalize } from 'rxjs';
 
 @Component({

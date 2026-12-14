@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { ButtonModule } from 'primeng/button';
+import { ButtonModule } from '@openng/optimus-ui/button';
 import { Component } from '@angular/core';
 
 @Component({
@@ -10,8 +10,8 @@ import { Component } from '@angular/core';
 })
 class TestComponent {}
 
-describe('PrimeNG Test', () => {
-  it('should compile component with PrimeNG', async () => {
+describe('Optimus UI Test', () => {
+  it('should compile component with Optimus UI', async () => {
     await TestBed.configureTestingModule({
       imports: [TestComponent]
     }).compileComponents();
