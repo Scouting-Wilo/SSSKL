@@ -68,7 +68,7 @@ def npm_packages() -> list[tuple[str, str, str, str]]:
             repo = package.get("repository") or ""
             if isinstance(repo, dict):
                 repo = repo.get("url", "")
-            repo = re.sub(r"^git\+|\.git$", "", repo).replace("git://", "https://")
+            repo = re.sub(r"(^git\+)|(\.git$)", "", repo).replace("git://", "https://")
             rows.append((name, package.get("version", "?"), license_value, repo or package.get("homepage", "")))
     return rows
 
