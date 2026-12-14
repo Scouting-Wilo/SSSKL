@@ -1,9 +1,9 @@
 import { Component, ChangeDetectionStrategy, inject, signal, viewChild } from '@angular/core';
 import { CommonModule, CurrencyPipe, DatePipe } from '@angular/common';
-import { TableModule, TableLazyLoadEvent, Table } from 'primeng/table';
-import { ButtonModule } from 'primeng/button';
-import { CardModule } from 'primeng/card';
-import { MessageService } from 'primeng/api';
+import { TableModule, TableLazyLoadEvent, Table } from '@openng/optimus-ui/table';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { CardModule } from '@openng/optimus-ui/card';
+import { MessageService } from '@openng/optimus-ui/api';
 import { TopUpService } from './services/top-up.service';
 import { TopUpDto } from '../../core/models/top-up.model';
 import { LanguageService } from '../../core/services/language.service';

@@ -1,6 +1,6 @@
 import { DOCUMENT, DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { MessageService } from 'primeng/api';
+import { MessageService } from '@openng/optimus-ui/api';
 import { TimeoutError, firstValueFrom, timeout } from 'rxjs';
 import { OrderService } from '../../orders/services/order.service';
 import { AuthService } from '../../../core/auth/auth.service';

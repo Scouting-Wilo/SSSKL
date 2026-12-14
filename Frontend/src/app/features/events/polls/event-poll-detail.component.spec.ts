@@ -5,7 +5,7 @@ import localeNl from '@angular/common/locales/nl';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
-import { MessageService } from 'primeng/api';
+import { MessageService } from '@openng/optimus-ui/api';
 import { vi } from 'vitest';
 import EventPollDetailComponent from './event-poll-detail.component';
 import { EventPollService } from '../services/event-poll.service';

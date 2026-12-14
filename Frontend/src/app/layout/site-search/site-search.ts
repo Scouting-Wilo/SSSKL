@@ -1,4 +1,4 @@
-import { MenuItem } from 'primeng/api';
+import { MenuItem } from '@openng/optimus-ui/api';
 import { SearchResultsDto } from '../../core/models/search.model';
 
 /** A page from the menu that the search can open. */

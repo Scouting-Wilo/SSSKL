@@ -1,9 +1,9 @@
 import { Component, ChangeDetectionStrategy, signal, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
-import { TableModule } from 'primeng/table';
-import { AvatarModule } from 'primeng/avatar';
-import { CarouselModule } from 'primeng/carousel';
-import { TagModule } from 'primeng/tag';
+import { TableModule } from '@openng/optimus-ui/table';
+import { AvatarModule } from '@openng/optimus-ui/avatar';
+import { CarouselModule } from '@openng/optimus-ui/carousel';
+import { TagModule } from '@openng/optimus-ui/tag';
 import { LeaderboardEntryDto } from '../../../core/models/leaderboard.model';
 import { ProductDto } from '../../../core/models/product.model';
 import { OrderDto } from '../../../core/models/order.model';

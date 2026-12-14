@@ -5,15 +5,15 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { AuthService } from './core/auth/auth.service';
 import { AchievementPopupService } from './features/achievements/services/achievement-popup.service';
 import { UserProfileDrawerService } from './core/services/user-profile-drawer.service';
-import { MessageService, ConfirmationService } from 'primeng/api';
+import { MessageService, ConfirmationService } from '@openng/optimus-ui/api';
 import { provideRouter } from '@angular/router';
 import { ThemeService } from './core/services/theme.service';
 import { PushNotificationService } from './core/services/push-notification.service';
 import { SwPush } from '@angular/service-worker';
 import { vi } from 'vitest';
-import { providePrimeNG } from 'primeng/config';
+import { provideOptimus } from '@openng/optimus-ui/config';
 import { FeatureTourService } from './features/discover/feature-tour.service';
-import Aura from '@primeuix/themes/aura';
+import Aura from '@openng/optimus-ui-themes/aura';
 import { AppUpdateService } from './core/services/app-update.service';
 import { EmbeddedService } from './core/services/embedded.service';
 
@@ -36,7 +36,7 @@ describe('App', () => {
       imports: [App, NoopAnimationsModule],
       providers: [
         provideRouter([]),
-        providePrimeNG({ theme: { preset: Aura } }),
+        provideOptimus({ theme: { preset: Aura } }),
         { provide: ThemeService, useValue: { init: () => {} } },
         { provide: AuthService, useValue: mockAuthService },
         { provide: AchievementPopupService, useValue: mockPopupService },

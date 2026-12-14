@@ -1,5 +1,5 @@
 import { Component, ChangeDetectionStrategy } from '@angular/core';
-import { CardModule } from 'primeng/card';
+import { CardModule } from '@openng/optimus-ui/card';
 import { BrandingComponent } from '../../shared/components/branding/branding.component';
 import { NgOptimizedImage } from '@angular/common';
 import { StoreBadgeComponent } from '../../shared/components/store-badge/store-badge.component';

@@ -3,7 +3,7 @@ import { Component } from '@angular/core';
 import { Router, provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
-import { ConfirmationService, MessageService } from 'primeng/api';
+import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { MainLayoutComponent } from './main-layout.component';
 import { EmbeddedService } from '../../core/services/embedded.service';
 import { signal } from '@angular/core';

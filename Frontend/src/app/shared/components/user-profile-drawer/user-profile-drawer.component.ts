@@ -1,29 +1,29 @@
 import { Component, ChangeDetectionStrategy, inject, signal, effect, ViewChild, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { DrawerModule } from 'primeng/drawer';
-import { ButtonModule } from 'primeng/button';
-import { ProgressSpinnerModule } from 'primeng/progressspinner';
+import { DrawerModule } from '@openng/optimus-ui/drawer';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { ProgressSpinnerModule } from '@openng/optimus-ui/progressspinner';
 import { UserProfileDrawerService } from '../../../core/services/user-profile-drawer.service';
 import { ApplicationUserDto } from '../../../core/models/application-user.model';
 import { environment } from '../../../../environments/environment';
 import { ResolveApiUrlPipe } from '../../pipes/resolve-api-url.pipe';
 import { AuthService } from '../../../core/auth/auth.service';
 import { LanguageService } from '../../../core/services/language.service';
-import { EditorModule } from 'primeng/editor';
+import { EditorModule } from '@openng/optimus-ui/editor';
 import { FormsModule } from '@angular/forms';
 import { ProcessedContentPipe } from '../../pipes/processed-content.pipe';
-import { ConfirmDialogModule } from 'primeng/confirmdialog';
-import { ConfirmationService, MessageService } from 'primeng/api';
+import { ConfirmDialogModule } from '@openng/optimus-ui/confirmdialog';
+import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { Router, RouterModule } from '@angular/router';
 import { AchievementService } from '../../../features/achievements/services/achievement.service';
 import { AchievementEntry } from '../../../core/models/achievement.model';
-import { TooltipModule } from 'primeng/tooltip';
+import { TooltipModule } from '@openng/optimus-ui/tooltip';
 import { QuoteService } from '../../../features/quotes/services/quote.service';
 import { QuoteDto } from '../../../core/models/quote.model';
 import { UserStat } from '../../../core/models/user-stat.model';
 import { ApplicationUserService } from '../../../features/users/services/application-user.service';
-import { ProgressBarModule } from 'primeng/progressbar';
+import { ProgressBarModule } from '@openng/optimus-ui/progressbar';
 
 @Component({
   selector: 'app-user-profile-drawer',
@@ -378,7 +378,7 @@ export class UserProfileDrawerComponent {
     // Safety check: clicking the trigger (like leaderboard name or avatar) should be handled by the trigger itself.
     // If we're clicking outside the drawer, we close it.
     // Since profile drawer can be opened from many places, we mostly rely on checking if it's NOT in the drawer.
-    // We also check for PrimeNG overlays (like confirmation dialogs) to avoid closing when a dialog is open.
+    // We also check for Optimus UI overlays (like confirmation dialogs) to avoid closing when a dialog is open.
     const isOverlay = !!target.closest('.p-dialog-mask') || !!target.closest('.p-confirm-dialog');
 
     if (!isInsideDrawer && !isOverlay) {

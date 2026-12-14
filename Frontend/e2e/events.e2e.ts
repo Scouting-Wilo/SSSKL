@@ -3,12 +3,18 @@ import { SEEDED_EVENT, USERS, storageStatePath } from './support/users';
 
 test.use({ storageState: storageStatePath('user') });
 
-/** Picks a day in next month from a PrimeNG datepicker (typing a date is not parsed reliably). */
+/** Picks a day in next month from an Optimus UI datepicker (typing a date is not parsed reliably). */
 async function pickDayNextMonth(page: Page, pickerId: string, day: number) {
   await page.locator(`#${pickerId} input`).click();
   const calendar = page.getByRole('dialog', { name: 'Choose Date' });
   await calendar.getByRole('button', { name: 'Next Month' }).click();
-  await calendar.getByRole('gridcell', { name: new RegExp(`, \\w+ ${day}, \\d{4}$`) }).filter({ hasNot: page.locator('[aria-disabled="true"]') }).first().click();
+  // Day cells are named by their number only; skip the trailing days of the months around it.
+  await calendar
+    .locator('td.p-datepicker-day-cell:not(.p-datepicker-other-month)')
+    .filter({ has: page.getByText(String(day), { exact: true }) })
+    .filter({ hasNot: page.locator('[aria-disabled="true"]') })
+    .first()
+    .click();
   await page.keyboard.press('Escape');
   await expect(calendar).toBeHidden();
 }

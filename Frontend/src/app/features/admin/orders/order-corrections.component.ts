@@ -2,10 +2,10 @@ import { ChangeDetectionStrategy, Component, OnInit, inject, output, signal } fr
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
-import { ButtonModule } from 'primeng/button';
-import { CardModule } from 'primeng/card';
-import { InputTextModule } from 'primeng/inputtext';
-import { MessageService } from 'primeng/api';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { CardModule } from '@openng/optimus-ui/card';
+import { InputTextModule } from '@openng/optimus-ui/inputtext';
+import { MessageService } from '@openng/optimus-ui/api';
 import { finalize } from 'rxjs';
 import { OrderService } from '../../orders/services/order.service';
 import { OrderCorrectionDto } from '../../../core/models/order.model';

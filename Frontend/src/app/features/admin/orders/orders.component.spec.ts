@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
-import { MessageService, ConfirmationService } from 'primeng/api';
+import { MessageService, ConfirmationService } from '@openng/optimus-ui/api';
 import OrdersComponent from './orders.component';
 import { OrderService } from '../../orders/services/order.service';
 import { AuthService } from '../../../core/auth/auth.service';

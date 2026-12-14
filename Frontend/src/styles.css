@@ -1,8 +1,8 @@
 @import "quill/dist/quill.core.css";
 @import "quill/dist/quill.snow.css";
-@import 'primeicons/primeicons.css';
+@import '@openng/icons/openng-icons.css';
 @import 'tailwindcss';
-@import "tailwindcss-primeui";
+@import "@openng/optimus-ui-tailwindcss";
 
 /* You can add global styles to this file, and also import other style files */
 body {
@@ -24,7 +24,7 @@ body {
 /*
  * Keep bottom toasts clear of fixed bottom bars (e.g. the POS payment sheet on phones).
  * A page with such a bar sets --app-bottom-offset on <html> to the bar's height.
- * PrimeNG positions the toast with an inline style (bottom: 20px), hence !important;
+ * Optimus UI positions the toast with an inline style (bottom: 20px), hence !important;
  * without an offset the result is the same 20px.
  */
 .p-toast.p-toast-bottom-left,

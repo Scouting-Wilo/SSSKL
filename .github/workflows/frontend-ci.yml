@@ -144,7 +144,6 @@ jobs:
     - name: Run E2E tests
       env:
         CI: 'true'
-        PRIMEUI_LICENSE_KEY: ${{ secrets.PRIMEUI_LICENSE_KEY }}
       run: npm run e2e
 
     - name: Upload Playwright report
@@ -222,9 +221,8 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: VERSION=${{ needs.version.outputs.version }}
-          # Without them the build still works: PrimeUI shows its license banner, no source maps go to Sentry
+          # Without it the build still works, but no source maps go to Sentry
           secrets: |
-            primeui_license_key=${{ secrets.PRIMEUI_LICENSE_KEY }}
             sentry_auth_token=${{ github.event_name != 'pull_request' && secrets.SENTRY_AUTH_TOKEN || '' }}
           cache-from: type=gha,scope=ssskl-frontend
           cache-to: type=gha,mode=max,scope=ssskl-frontend

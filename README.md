@@ -52,7 +52,7 @@ SSSKL is a modern, full-stack management and Point of Sale (POS) system designed
 
 | Component | Technology |
 | :--- | :--- |
-| **Frontend** | Angular 21, PrimeNG, SignalR |
+| **Frontend** | Angular 22, Optimus UI, SignalR |
 | **Backend** | .NET (C#), ASP.NET Core Identity, Entity Framework Core |
 | **Orchestration** | .NET Aspire |
 | **Database** | Microsoft SQL Server |

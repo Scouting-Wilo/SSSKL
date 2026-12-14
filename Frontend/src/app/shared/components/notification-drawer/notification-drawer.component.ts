@@ -1,9 +1,9 @@
 import { Component, ChangeDetectionStrategy, inject, signal, effect, HostListener, ElementRef } from '@angular/core';
 import { trigger, transition, style, animate, group } from '@angular/animations';
 import { CommonModule, DatePipe } from '@angular/common';
-import { DrawerModule } from 'primeng/drawer';
-import { ButtonModule } from 'primeng/button';
-import { ProgressSpinnerModule } from 'primeng/progressspinner';
+import { DrawerModule } from '@openng/optimus-ui/drawer';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { ProgressSpinnerModule } from '@openng/optimus-ui/progressspinner';
 import { Router } from '@angular/router';
 import { NotificationService } from '../../../core/services/notification.service';
 import { LanguageService } from '../../../core/services/language.service';

@@ -1,8 +1,8 @@
 import { Component, ChangeDetectionStrategy, inject, effect, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { DialogModule } from 'primeng/dialog';
-import { ButtonModule } from 'primeng/button';
-import { CarouselModule } from 'primeng/carousel';
+import { DialogModule } from '@openng/optimus-ui/dialog';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { CarouselModule } from '@openng/optimus-ui/carousel';
 import { AchievementPopupService } from '../../../features/achievements/services/achievement-popup.service';
 import confetti from 'canvas-confetti';
 import { LanguageService } from '../../../core/services/language.service';

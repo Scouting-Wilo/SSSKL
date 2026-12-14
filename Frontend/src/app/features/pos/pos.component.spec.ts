@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { of, throwError } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ConfirmationService, MessageService } from 'primeng/api';
+import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { vi } from 'vitest';
 import { Router } from '@angular/router';
 import PosComponent, { ALL_PRODUCTS, UNCATEGORIZED, frequentFirst, orderByCategory, KIOSK_RESET_MS, KIOSK_SCREENSAVER_MS } from './pos.component';

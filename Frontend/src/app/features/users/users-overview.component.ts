@@ -1,12 +1,12 @@
 import { Component, ChangeDetectionStrategy, inject, signal, OnInit } from '@angular/core';
 import { CurrencyPipe } from '@angular/common';
-import { TableModule } from 'primeng/table';
-import { CardModule } from 'primeng/card';
-import { ButtonModule } from 'primeng/button';
+import { TableModule } from '@openng/optimus-ui/table';
+import { CardModule } from '@openng/optimus-ui/card';
+import { ButtonModule } from '@openng/optimus-ui/button';
 import { ApplicationUserService } from './services/application-user.service';
 import { ApplicationUserDto } from '../../core/models/application-user.model';
 import { LanguageService } from '../../core/services/language.service';
-import { AvatarModule } from 'primeng/avatar';
+import { AvatarModule } from '@openng/optimus-ui/avatar';
 import { ResolveApiUrlPipe } from '../../shared/pipes/resolve-api-url.pipe';
 import { UserProfileDrawerService } from '../../core/services/user-profile-drawer.service';
 import { AuthService } from '../../core/auth/auth.service';
@@ -33,10 +33,10 @@ import { AuthService } from '../../core/auth/auth.service';
         <ng-template #header>
           <tr>
             <th pSortableColumn="fullName">
-              {{ ls.t().name }} <p-sort-icon field="fullName"></p-sort-icon>
+              {{ ls.t().name }} <p-sortIcon field="fullName"></p-sortIcon>
             </th>
             <th pSortableColumn="saldo">
-              {{ ls.t().balance }} <p-sort-icon field="saldo"></p-sort-icon>
+              {{ ls.t().balance }} <p-sortIcon field="saldo"></p-sortIcon>
             </th>
           </tr>
         </ng-template>

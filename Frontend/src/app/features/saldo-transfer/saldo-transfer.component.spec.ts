@@ -5,7 +5,7 @@ import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/route
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { MessageService } from 'primeng/api';
+import { MessageService } from '@openng/optimus-ui/api';
 import SaldoTransferComponent, { maxSendable } from './saldo-transfer.component';
 import { SaldoTransferService } from './services/saldo-transfer.service';
 import { AuthService } from '../../core/auth/auth.service';
