@@ -188,4 +188,91 @@ public class AccessHardeningIntegrationTests : IntegrationTestBase
         // Reading the status (what the app does) still needs nothing
         (await client.PostAsJsonAsync("/api/v1/identity/manage/2fa", new { }, CT)).StatusCode.Should().Be(HttpStatusCode.OK);
     }
+
+    private async Task<string[]> TurnOnTwoFactorAsync(string userId, bool removePassword = false)
+    {
+        await using var scope = Factory.Services.CreateAsyncScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var stored = (await userManager.FindByIdAsync(userId))!;
+        if (removePassword) (await userManager.RemovePasswordAsync(stored)).Succeeded.Should().BeTrue();
+        await userManager.ResetAuthenticatorKeyAsync(stored);
+        await userManager.SetTwoFactorEnabledAsync(stored, true);
+        return (await userManager.GenerateNewTwoFactorRecoveryCodesAsync(stored, 3))!.ToArray();
+    }
+
+    [TestMethod]
+    public async Task AuthenticatorKey_IsOnlyHandedOutWhileTwoFactorIsOff()
+    {
+        var user = await CreateUserAsync(Roles.User);
+        var client = await LoginAsync(user);
+
+        var setup = await ReadJsonAsync<JsonElement>(await client.PostAsJsonAsync("/api/v1/identity/manage/2fa", new { }, CT));
+        setup.GetProperty("isTwoFactorEnabled").GetBoolean().Should().BeFalse();
+        setup.GetProperty("sharedKey").GetString().Should().NotBeNullOrEmpty("setting 2FA up needs the key");
+
+        await TurnOnTwoFactorAsync(user.Id);
+
+        var status = await ReadJsonAsync<JsonElement>(await client.PostAsJsonAsync("/api/v1/identity/manage/2fa", new { }, CT));
+        status.GetProperty("isTwoFactorEnabled").GetBoolean().Should().BeTrue();
+        status.GetProperty("sharedKey").GetString().Should().BeEmpty("a session alone must not get the authenticator's secret");
+    }
+
+    [TestMethod]
+    public async Task AddingAPasskey_NeedsThePassword()
+    {
+        var user = await CreateUserAsync(Roles.User);
+        var client = await LoginAsync(user);
+
+        var plain = await client.GetAsync("/api/v1/identity/PasskeyCreationOptions", CT);
+        plain.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await plain.Content.ReadAsStringAsync(CT)).Should().Contain("ReauthenticationRequired");
+        (await client.PostAsJsonAsync("/api/v1/identity/PasskeyCreationOptions", new { }, CT))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await client.PostAsJsonAsync("/api/v1/identity/PasskeyCreationOptions", new { password = "wrong-" + Password }, CT))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        var options = await client.PostAsJsonAsync("/api/v1/identity/PasskeyCreationOptions", new { password = Password }, CT);
+        options.StatusCode.Should().Be(HttpStatusCode.OK, await Describe(options));
+        (await ReadJsonAsync<JsonElement>(options)).TryGetProperty("challenge", out _).Should().BeTrue();
+
+        var info = await ReadJsonAsync<JsonElement>(await client.GetAsync("/api/v1/identity/manage/info", CT));
+        info.GetProperty("hasPassword").GetBoolean().Should().BeTrue();
+    }
+
+    [TestMethod]
+    public async Task AddingAPasskey_WithTwoFactorOn_AlsoNeedsASecondFactor()
+    {
+        var user = await CreateUserAsync(Roles.User);
+        var client = await LoginAsync(user);
+        var recoveryCodes = await TurnOnTwoFactorAsync(user.Id);
+
+        (await client.PostAsJsonAsync("/api/v1/identity/PasskeyCreationOptions", new { password = Password }, CT))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await client.PostAsJsonAsync("/api/v1/identity/PasskeyCreationOptions", new { twoFactorCode = recoveryCodes[0] }, CT))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        var options = await client.PostAsJsonAsync("/api/v1/identity/PasskeyCreationOptions", new { password = Password, twoFactorCode = recoveryCodes[1] }, CT);
+        options.StatusCode.Should().Be(HttpStatusCode.OK, await Describe(options));
+    }
+
+    [TestMethod]
+    public async Task EmailChange_WithoutAPassword_NeedsASecondFactor()
+    {
+        var user = await CreateUserAsync(Roles.User);
+        var client = await LoginAsync(user);
+        var recoveryCodes = await TurnOnTwoFactorAsync(user.Id, removePassword: true);
+        var newEmail = $"zonder-{Guid.NewGuid():N}"[..15] + "@example.com";
+
+        var info = await ReadJsonAsync<JsonElement>(await client.GetAsync("/api/v1/identity/manage/info", CT));
+        info.GetProperty("hasPassword").GetBoolean().Should().BeFalse("the SPA then confirms with a passkey");
+
+        var refused = await client.PostAsJsonAsync("/api/v1/identity/manage/info", new { newEmail }, CT);
+        refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await refused.Content.ReadAsStringAsync(CT)).Should().Contain("ReauthenticationRequired");
+
+        var changed = await client.PostAsJsonAsync("/api/v1/identity/manage/info", new { newEmail, twoFactorCode = recoveryCodes[0] }, CT);
+        changed.StatusCode.Should().Be(HttpStatusCode.OK, await Describe(changed));
+        Factory.Emails.Sent.Should().Contain(e => e.Kind == FakeEmailSender.Confirm && e.To == newEmail);
+    }
 }
+

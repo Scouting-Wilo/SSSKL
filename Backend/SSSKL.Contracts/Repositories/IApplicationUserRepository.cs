@@ -17,6 +17,8 @@ public interface IApplicationUserRepository
     public Task<ApplicationUser> GetById(string id);
     public Task<ApplicationUser?> FindById(string id);
     public Task<IList<string>> GetAllIds();
+    /// <summary>The ids of the users that have a profile picture.</summary>
+    public Task<IList<string>> GetIdsWithProfilePicture();
     public Task<ApplicationUser> GetByUsername(string username);
     public Task<IList<ApplicationUser>> GetAllForAdmin();
     /// <summary>Ids of members who order (not kiosk, guest, reviewer or archived accounts).</summary>

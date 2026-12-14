@@ -72,6 +72,12 @@ public static class GlobalSettingsKeys
     /// </summary>
     public const string FeatureTourResetOn = "FeatureTourResetOn";
 
+    /// <summary>
+    /// When the profile pictures uploaded before their metadata was stripped were re-encoded (ISO 8601, UTC). Set once by
+    /// the one-off cleanup (<c>StripProfilePictureMetadataCommand</c>); empty: not done yet.
+    /// </summary>
+    public const string ProfilePictureMetadataStrippedOn = "ProfilePictureMetadataStrippedOn";
+
     /// <summary>Google Maps JavaScript API key of the site (referrer-restricted). Admins only.</summary>
     public const string GoogleMapsApiKey = "GoogleMapsApiKey";
 

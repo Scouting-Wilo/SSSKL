@@ -1,4 +1,8 @@
 using FluentAssertions;
+using Microsoft.Extensions.Logging.Abstractions;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.Metadata.Profiles.Exif;
+using SixLabors.ImageSharp.PixelFormats;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
@@ -8,6 +12,7 @@ using SSSKL.Application.Features.Leaderboards.Queries.GetLeaderboard;
 using SSSKL.Application.Features.Users;
 using SSSKL.Application.Features.Users.Commands.DeleteProfilePicture;
 using SSSKL.Application.Features.Users.Commands.DeleteUser;
+using SSSKL.Application.Features.Users.Commands.StripProfilePictureMetadata;
 using SSSKL.Application.Features.Users.Commands.UpdateProfilePicture;
 using SSSKL.Application.Features.Users.Commands.UpdateUser;
 using SSSKL.Application.Features.Users.Queries.GetUserDetails;
@@ -1169,6 +1174,116 @@ public class UserHandlerTests
         await _mockUserImageRepository.Received(1).Delete(image);
         await _mockBlobAgent.Received(1).DeleteFileToBlobAsync("old.png");
     }
+
+    [TestMethod]
+    public async Task UpdateProfilePictureAsync_DropsTheGpsLocationOfThePhoto()
+    {
+        var userId = "user-gps";
+        var user = CreateApplicationUser(userId);
+        ((FakeUserManager)_fakeUserManager).FindByIdFunc = _ => Task.FromResult<ApplicationUser?>(user);
+
+        byte[]? stored = null;
+        _mockBlobAgent.UploadFileToBlobAsync(Arg.Any<string>(), "image/png", Arg.Any<Stream>())
+            .Returns(call =>
+            {
+                using var copy = new MemoryStream();
+                call.Arg<Stream>().CopyTo(copy);
+                stored = copy.ToArray();
+                return new BlobStorageItem { Id = Guid.NewGuid(), FileName = "gps.png", Uri = "http://test.com/gps.png" };
+            });
+
+        await using var photo = await PhotoWithGpsAsync();
+        await UpdateProfilePictureAsync(userId, photo);
+
+        stored.Should().NotBeNull();
+        using var result = Image.Load(stored!);
+        result.Width.Should().Be(ProfilePictures.Size);
+        HasGps(result).Should().BeFalse();
+        result.Metadata.XmpProfile.Should().BeNull();
+    }
+
+    [TestMethod]
+    public async Task StripProfilePictureMetadata_ReencodesOldPicturesOnce()
+    {
+        var user = CreateApplicationUser("user-old-picture");
+        var oldImage = new UserImage { Id = Guid.NewGuid(), FileName = "old.jpg", User = user };
+        user.ProfileImageId = oldImage.Id;
+        ((FakeUserManager)_fakeUserManager).FindByIdFunc = _ => Task.FromResult<ApplicationUser?>(user);
+        _mockUserRepository.GetIdsWithProfilePicture().Returns(new List<string> { user.Id });
+        _mockUserImageRepository.GetById(oldImage.Id).Returns(oldImage);
+        _mockBlobAgent.OpenDownloadStreamAsync("old.jpg").Returns(async _ => (Stream)await PhotoWithGpsAsync());
+
+        byte[]? stored = null;
+        var newItem = new BlobStorageItem { Id = Guid.NewGuid(), FileName = "new.png", Uri = "http://test.com/new.png" };
+        _mockBlobAgent.UploadFileToBlobAsync(Arg.Any<string>(), "image/png", Arg.Any<Stream>())
+            .Returns(call =>
+            {
+                using var copy = new MemoryStream();
+                call.Arg<Stream>().CopyTo(copy);
+                stored = copy.ToArray();
+                return newItem;
+            });
+        var settings = Substitute.For<IGlobalSettingRepository>();
+        var now = new DateTime(2026, 12, 14, 22, 0, 0, DateTimeKind.Utc);
+        var sut = new StripProfilePictureMetadataHandler(_mockUserRepository, _fakeUserManager, _mockUserImageRepository,
+            _mockBlobAgent, settings, NullLogger<StripProfilePictureMetadataHandler>.Instance);
+
+        var count = await sut.Handle(new StripProfilePictureMetadataCommand(now), CancellationToken.None);
+
+        count.Should().Be(1);
+        user.ProfileImageId.Should().Be(newItem.Id, "a new id gives the picture a new URL, past any cache");
+        using (var result = Image.Load(stored!))
+        {
+            HasGps(result).Should().BeFalse();
+        }
+        await _mockBlobAgent.Received(1).DeleteFileToBlobAsync("old.jpg");
+        await _mockUserImageRepository.Received(1).Delete(oldImage);
+        await settings.Received(1).Upsert(GlobalSettingsKeys.ProfilePictureMetadataStrippedOn, "2026-12-14T22:00:00.0000000Z");
+
+        // Once done, later runs do nothing.
+        settings.GetByKey(GlobalSettingsKeys.ProfilePictureMetadataStrippedOn)
+            .Returns(new GlobalSetting { Key = GlobalSettingsKeys.ProfilePictureMetadataStrippedOn, Value = "2026-12-14T22:00:00.0000000Z" });
+        _mockUserRepository.ClearReceivedCalls();
+        (await sut.Handle(new StripProfilePictureMetadataCommand(now), CancellationToken.None)).Should().Be(0);
+        await _mockUserRepository.DidNotReceive().GetIdsWithProfilePicture();
+    }
+
+    [TestMethod]
+    public async Task StripProfilePictureMetadata_WhenAPictureFails_IsNotMarkedDone()
+    {
+        var user = CreateApplicationUser("user-broken-picture");
+        var image = new UserImage { Id = Guid.NewGuid(), FileName = "broken.jpg", User = user };
+        user.ProfileImageId = image.Id;
+        ((FakeUserManager)_fakeUserManager).FindByIdFunc = _ => Task.FromResult<ApplicationUser?>(user);
+        _mockUserRepository.GetIdsWithProfilePicture().Returns(new List<string> { user.Id });
+        _mockUserImageRepository.GetById(image.Id).Returns(image);
+        _mockBlobAgent.OpenDownloadStreamAsync("broken.jpg").Returns(_ => (Stream)new MemoryStream([1, 2, 3]));
+        var settings = Substitute.For<IGlobalSettingRepository>();
+        var sut = new StripProfilePictureMetadataHandler(_mockUserRepository, _fakeUserManager, _mockUserImageRepository,
+            _mockBlobAgent, settings, NullLogger<StripProfilePictureMetadataHandler>.Instance);
+
+        var count = await sut.Handle(new StripProfilePictureMetadataCommand(DateTime.UtcNow), CancellationToken.None);
+
+        count.Should().Be(0);
+        user.ProfileImageId.Should().Be(image.Id);
+        await settings.DidNotReceive().Upsert(Arg.Any<string>(), Arg.Any<string>());
+    }
+
+    private static async Task<MemoryStream> PhotoWithGpsAsync()
+    {
+        using var source = new Image<Rgba32>(800, 600);
+        var exif = new ExifProfile();
+        exif.SetValue(ExifTag.GPSLatitudeRef, "N");
+        exif.SetValue(ExifTag.GPSLatitude, [new Rational(52, 1), new Rational(5, 1), new Rational(0, 1)]);
+        source.Metadata.ExifProfile = exif;
+        var stream = new MemoryStream();
+        await source.SaveAsJpegAsync(stream);
+        stream.Position = 0;
+        return stream;
+    }
+
+    private static bool HasGps(Image image) =>
+        image.Metadata.ExifProfile?.TryGetValue(ExifTag.GPSLatitude, out _) == true;
 
     #endregion
 

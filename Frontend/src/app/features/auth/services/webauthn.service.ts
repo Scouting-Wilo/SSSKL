@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { AuthService } from '../../../core/auth/auth.service';
+import { AuthService, OwnerConfirmation } from '../../../core/auth/auth.service';
 import { Observable, from, of, throwError } from 'rxjs';
 import { catchError, switchMap } from 'rxjs/operators';
 
@@ -35,10 +35,10 @@ export class WebAuthnService {
   }
 
   /**
-   * Initiates the Passkey registration flow.
+   * Initiates the Passkey registration flow. The API only starts it once the owner is confirmed (`confirmation`).
    */
-  public register(name?: string): Observable<any> {
-    return this.authService.getPasskeyCreationOptions().pipe(
+  public register(confirmation: OwnerConfirmation, name?: string): Observable<any> {
+    return this.authService.getPasskeyCreationOptions(confirmation).pipe(
       switchMap((options: any) => {
         // Handle both wrapped (FIDO2-Net-Lib) and unwrapped (.NET 10 Identity) options
         const publicKey = options.publicKey || options;
@@ -125,7 +125,7 @@ export class WebAuthnService {
 
   /**
    * Asks the browser for a passkey of the signed-in user and returns the assertion without signing in, to confirm
-   * a sensitive change (turning 2FA off); the API checks that the passkey belongs to the user.
+   * a sensitive change (turning 2FA off, adding a passkey); the API checks that the passkey belongs to the user.
    */
   public confirmWithPasskey(): Observable<any> {
     return this.assert();

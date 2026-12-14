@@ -58,7 +58,7 @@ public static class RateLimitingRegistrations
 
             options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
             {
-                var path = context.Request.Path;
+                var path = Normalize(context.Request.Path);
                 var limits = context.RequestServices.GetRequiredService<IOptionsMonitor<RateLimitingOptions>>().CurrentValue;
                 var ip = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
 
@@ -110,7 +110,7 @@ public static class RateLimitingRegistrations
             return null;
 
         var method = context.Request.Method;
-        if (HttpMethods.IsGet(method) && path.Equals(PlacesPath, StringComparison.OrdinalIgnoreCase))
+        if (HttpMethods.IsGet(method) && Normalize(path).Equals(PlacesPath, StringComparison.OrdinalIgnoreCase))
         {
             return TokenBucket("places:" + userId, limits.PlacesPermitLimit, limits.PlacesWindowSeconds);
         }
@@ -136,6 +136,18 @@ public static class RateLimitingRegistrations
 
     private static bool Matches(PathString path, string[] candidates) =>
         candidates.Any(c => path.Equals(c, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// The path without trailing slashes: routing sends <c>/identity/login/</c> to the same endpoint as
+    /// <c>/identity/login</c>, so the limits must not tell them apart either.
+    /// </summary>
+    internal static PathString Normalize(PathString path)
+    {
+        var value = path.Value;
+        if (string.IsNullOrEmpty(value) || !value.EndsWith('/')) return path;
+        var trimmed = value.TrimEnd('/');
+        return trimmed.Length == 0 ? new PathString("/") : new PathString(trimmed);
+    }
 }
 
 /// <summary>

@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using Microsoft.AspNetCore.Http;
 using SSSKL.Web.Test.Integration.Infrastructure;
 
 namespace SSSKL.Web.Test.Integration;
@@ -134,5 +135,41 @@ public class RateLimitingTests
         var limited = await client.PostAsJsonAsync("/api/v1/identity/login", new { userName = "nobody", password = "wrong" }, TestContext.CancellationToken);
 
         Assert.AreEqual(HttpStatusCode.TooManyRequests, limited.StatusCode);
+    }
+
+    [TestMethod]
+    public async Task TrailingSlashes_ShareTheLimitOfThePath()
+    {
+        // Routing sends /login/ to the same endpoint as /login, so it must not get a limit of its own (or none).
+        await using var factory = new SssklWebApplicationFactory()
+            .WithSetting("RateLimiting:SignInPermitLimit", "2")
+            .WithSetting("RateLimiting:EmailPermitLimit", "2");
+        var client = factory.CreateClient();
+        var login = new { userName = "nobody", password = "wrong" };
+
+        Assert.AreNotEqual(HttpStatusCode.TooManyRequests, (await client.PostAsJsonAsync("/api/v1/identity/login", login, TestContext.CancellationToken)).StatusCode);
+        Assert.AreNotEqual(HttpStatusCode.TooManyRequests, (await client.PostAsJsonAsync("/api/v1/identity/login/", login, TestContext.CancellationToken)).StatusCode);
+        Assert.AreEqual(HttpStatusCode.TooManyRequests, (await client.PostAsJsonAsync("/api/v1/identity/login//", login, TestContext.CancellationToken)).StatusCode);
+        Assert.AreEqual(HttpStatusCode.TooManyRequests, (await client.PostAsJsonAsync("/api/v1/identity/LOGIN/", login, TestContext.CancellationToken)).StatusCode);
+
+        var email = new { email = "nobody@example.com" };
+        for (var i = 0; i < 2; i++)
+        {
+            Assert.AreNotEqual(HttpStatusCode.TooManyRequests,
+                (await client.PostAsJsonAsync("/api/v1/identity/forgotPassword/", email, TestContext.CancellationToken)).StatusCode, $"request {i + 1} was limited");
+        }
+        Assert.AreEqual(HttpStatusCode.TooManyRequests,
+            (await client.PostAsJsonAsync("/api/v1/identity/forgotPassword/", email, TestContext.CancellationToken)).StatusCode);
+    }
+
+    [TestMethod]
+    [DataRow("/api/v1/identity/login/", "/api/v1/identity/login")]
+    [DataRow("/api/v1/identity/login///", "/api/v1/identity/login")]
+    [DataRow("/api/v1/identity/login", "/api/v1/identity/login")]
+    [DataRow("/", "/")]
+    [DataRow("//", "/")]
+    public void Normalize_DropsTrailingSlashes(string path, string expected)
+    {
+        Assert.AreEqual(expected, SSSKL.Web.Registrations.RateLimitingRegistrations.Normalize(new PathString(path)).Value);
     }
 }

@@ -93,7 +93,8 @@ public static class WebImage
         }
     }
 
-    private static void StripMetadata(Image image)
+    /// <summary>Drops every metadata profile (EXIF incl. GPS, XMP, IPTC, ICC, CICP) of the image and its frames.</summary>
+    public static void StripMetadata(Image image)
     {
         image.Metadata.ExifProfile = null;
         image.Metadata.XmpProfile = null;
