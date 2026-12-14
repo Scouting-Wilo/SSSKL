@@ -6,7 +6,7 @@ using NSubstitute;
 using System.Security.Claims;
 using Microsoft.Extensions.Configuration;
 using SSSKL.Contracts.Dto;
-using MediatR;
+using Mediator;
 using SSSKL.Application.Features.Notifications.Commands.MarkAllNotificationsRead;
 using SSSKL.Application.Features.Notifications.Commands.MarkNotificationRead;
 using SSSKL.Application.Features.Notifications.Commands.SendCustomNotification;

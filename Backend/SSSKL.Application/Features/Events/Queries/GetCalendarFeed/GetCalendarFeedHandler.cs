@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Application.Features.Events.Calendar;
 using SSSKL.Application.Shared;
 using SSSKL.Contracts.Repositories;
@@ -15,7 +15,7 @@ internal sealed class GetCalendarFeedHandler(
     /// <summary>How long past events stay in the feed.</summary>
     public const int PastDays = 30;
 
-    public async Task<string?> Handle(GetCalendarFeedQuery request, CancellationToken cancellationToken)
+    public async ValueTask<string?> Handle(GetCalendarFeedQuery request, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(request.Token)) return null;
 

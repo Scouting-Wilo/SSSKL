@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Application.Features.Notifications.Commands.SendScheduledNotifications;
 
 namespace SSSKL.Web.Services;

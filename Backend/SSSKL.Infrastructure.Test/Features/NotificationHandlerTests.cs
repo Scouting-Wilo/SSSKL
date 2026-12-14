@@ -50,29 +50,29 @@ public class NotificationHandlerTests : RepositoryTest
 
     // The tests below were written against NotificationService; these helpers send the same calls to the handlers.
 
-    private Task<IReadOnlyList<NotificationDto>> GetNotificationsAsync(string userId, bool unreadOnly, int skip, int take) =>
-        new GetNotificationsHandler(_notificationRepository).Handle(new GetNotificationsQuery(userId, unreadOnly, skip, take), CancellationToken.None);
+    private async Task<IReadOnlyList<NotificationDto>> GetNotificationsAsync(string userId, bool unreadOnly, int skip, int take) =>
+        await new GetNotificationsHandler(_notificationRepository).Handle(new GetNotificationsQuery(userId, unreadOnly, skip, take), CancellationToken.None);
 
-    private Task<int> GetUnreadCountAsync(string userId) =>
-        new GetUnreadNotificationCountHandler(_notificationRepository).Handle(new GetUnreadNotificationCountQuery(userId), CancellationToken.None);
+    private async Task<int> GetUnreadCountAsync(string userId) =>
+        await new GetUnreadNotificationCountHandler(_notificationRepository).Handle(new GetUnreadNotificationCountQuery(userId), CancellationToken.None);
 
-    private Task MarkAsReadAsync(Guid id, string userId) =>
-        new MarkNotificationReadHandler(_notificationRepository).Handle(new MarkNotificationReadCommand(id, userId), CancellationToken.None);
+    private async Task MarkAsReadAsync(Guid id, string userId) =>
+        await new MarkNotificationReadHandler(_notificationRepository).Handle(new MarkNotificationReadCommand(id, userId), CancellationToken.None);
 
-    private Task MarkAllAsReadAsync(string userId) =>
-        new MarkAllNotificationsReadHandler(_notificationRepository).Handle(new MarkAllNotificationsReadCommand(userId), CancellationToken.None);
+    private async Task MarkAllAsReadAsync(string userId) =>
+        await new MarkAllNotificationsReadHandler(_notificationRepository).Handle(new MarkAllNotificationsReadCommand(userId), CancellationToken.None);
 
-    private Task SubscribeAsync(string userId, PushSubscriptionDto dto) =>
-        new SubscribePushHandler(_pushSubscriptionRepository).Handle(new SubscribePushCommand(userId, dto), CancellationToken.None);
+    private async Task SubscribeAsync(string userId, PushSubscriptionDto dto) =>
+        await new SubscribePushHandler(_pushSubscriptionRepository).Handle(new SubscribePushCommand(userId, dto), CancellationToken.None);
 
-    private Task UnsubscribeAsync(string userId, string endpoint) =>
-        new UnsubscribePushHandler(_pushSubscriptionRepository).Handle(new UnsubscribePushCommand(userId, endpoint), CancellationToken.None);
+    private async Task UnsubscribeAsync(string userId, string endpoint) =>
+        await new UnsubscribePushHandler(_pushSubscriptionRepository).Handle(new UnsubscribePushCommand(userId, endpoint), CancellationToken.None);
 
     private Task CreateNotificationAsync(string userId, string title, string message, string? linkUri = null, bool sendPush = false) =>
         _userNotifier.NotifyAsync(userId, title, message, linkUri, sendPush);
 
-    private Task CreateCustomNotificationAsync(CreateCustomNotificationDto dto) =>
-        new SendCustomNotificationHandler(_userNotifier, Substitute.For<IAuditLog>()).Handle(new SendCustomNotificationCommand(dto), CancellationToken.None);
+    private async Task CreateCustomNotificationAsync(CreateCustomNotificationDto dto) =>
+        await new SendCustomNotificationHandler(_userNotifier, Substitute.For<IAuditLog>()).Handle(new SendCustomNotificationCommand(dto), CancellationToken.None);
 
     [TestCleanup]
     public void TestCleanup()

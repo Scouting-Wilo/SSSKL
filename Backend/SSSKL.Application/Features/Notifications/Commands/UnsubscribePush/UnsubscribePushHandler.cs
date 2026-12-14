@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Contracts.Repositories;
 
 namespace SSSKL.Application.Features.Notifications.Commands.UnsubscribePush;
@@ -6,6 +6,9 @@ namespace SSSKL.Application.Features.Notifications.Commands.UnsubscribePush;
 internal sealed class UnsubscribePushHandler(IPushSubscriptionRepository pushSubscriptionRepository)
     : IRequestHandler<UnsubscribePushCommand>
 {
-    public Task Handle(UnsubscribePushCommand request, CancellationToken cancellationToken) =>
-        pushSubscriptionRepository.Delete(request.UserId, request.Endpoint);
+    public async ValueTask<Unit> Handle(UnsubscribePushCommand request, CancellationToken cancellationToken)
+    {
+        await pushSubscriptionRepository.Delete(request.UserId, request.Endpoint);
+        return Unit.Value;
+    }
 }

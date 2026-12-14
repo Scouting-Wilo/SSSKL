@@ -50,7 +50,7 @@ public class AnnouncementHandlerTests
         var sut = new GetAllAnnouncementsHandler(_mockRepository);
 
         // Act
-        Func<Task> action = () => sut.Handle(new GetAllAnnouncementsQuery(), CancellationToken.None);
+        Func<Task> action = async () => await sut.Handle(new GetAllAnnouncementsQuery(), CancellationToken.None);
 
         // Assert
         await action.Should().ThrowAsync<InvalidOperationException>().WithMessage("Database error");
@@ -97,7 +97,7 @@ public class AnnouncementHandlerTests
         var sut = new GetAnnouncementByIdHandler(_mockRepository);
 
         // Act
-        Func<Task> action = () => sut.Handle(new GetAnnouncementByIdQuery(id), CancellationToken.None);
+        Func<Task> action = async () => await sut.Handle(new GetAnnouncementByIdQuery(id), CancellationToken.None);
 
         // Assert
         await action.Should().ThrowAsync<NotFoundException>();
@@ -112,7 +112,7 @@ public class AnnouncementHandlerTests
         var sut = new GetAnnouncementByIdHandler(_mockRepository);
 
         // Act
-        Func<Task> action = () => sut.Handle(new GetAnnouncementByIdQuery(id), CancellationToken.None);
+        Func<Task> action = async () => await sut.Handle(new GetAnnouncementByIdQuery(id), CancellationToken.None);
 
         // Assert
         await action.Should().ThrowAsync<NotFoundException>().WithMessage("Announcement not found");
@@ -145,7 +145,7 @@ public class AnnouncementHandlerTests
         var sut = new CreateAnnouncementHandler(_mockRepository);
 
         // Act
-        Func<Task> action = () => sut.Handle(new CreateAnnouncementCommand(new AnnouncementCreateDto { Message = "x" }), CancellationToken.None);
+        Func<Task> action = async () => await sut.Handle(new CreateAnnouncementCommand(new AnnouncementCreateDto { Message = "x" }), CancellationToken.None);
 
         // Assert
         await action.Should().ThrowAsync<InvalidOperationException>().WithMessage("Database error");
@@ -179,7 +179,7 @@ public class AnnouncementHandlerTests
         var sut = new UpdateAnnouncementHandler(_mockRepository);
 
         // Act
-        Func<Task> action = () => sut.Handle(new UpdateAnnouncementCommand(id, new AnnouncementUpdateDto { Message = "x" }), CancellationToken.None);
+        Func<Task> action = async () => await sut.Handle(new UpdateAnnouncementCommand(id, new AnnouncementUpdateDto { Message = "x" }), CancellationToken.None);
 
         // Assert
         await action.Should().ThrowAsync<NotFoundException>();
@@ -210,7 +210,7 @@ public class AnnouncementHandlerTests
         var sut = new DeleteAnnouncementHandler(_mockRepository);
 
         // Act
-        Func<Task> action = () => sut.Handle(new DeleteAnnouncementCommand(id), CancellationToken.None);
+        Func<Task> action = async () => await sut.Handle(new DeleteAnnouncementCommand(id), CancellationToken.None);
 
         // Assert
         await action.Should().ThrowAsync<NotFoundException>();

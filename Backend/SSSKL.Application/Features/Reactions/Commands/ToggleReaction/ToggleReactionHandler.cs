@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Application.Shared;
 using SSSKL.Contracts.Events;
 using SSSKL.Contracts.Repositories;
@@ -17,7 +17,7 @@ internal sealed class ToggleReactionHandler(
     IUserStatRepository userStatRepository,
     ReactionAccess reactionAccess) : IRequestHandler<ToggleReactionCommand>
 {
-    public async Task Handle(ToggleReactionCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Unit> Handle(ToggleReactionCommand request, CancellationToken cancellationToken)
     {
         var targetType = ReactionMappings.ParseTargetType(request.TargetType);
         var targetId = request.TargetId;
@@ -30,7 +30,7 @@ internal sealed class ToggleReactionHandler(
         {
             await reactionRepository.Delete(existing);
             await userStatRepository.RecalculateByUserId(existing.UserId);
-            return;
+            return Unit.Value;
         }
 
         var reaction = new Reaction
@@ -56,6 +56,8 @@ internal sealed class ToggleReactionHandler(
         }
 
         await eventDispatcher.DispatchAsync(new ReactionAddedEvent(reaction));
+
+        return Unit.Value;
     }
 
     private async Task NotifyEventOrganisers(Guid eventId, string userId, string actorName)

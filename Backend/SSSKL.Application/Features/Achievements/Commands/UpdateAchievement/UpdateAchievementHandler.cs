@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Application.Util;
 using SSSKL.Contracts.Agents;
 using SSSKL.Contracts.Repositories;
@@ -10,7 +10,7 @@ internal sealed class UpdateAchievementHandler(
     IAchievementRepository achievementRepository,
     IBlobStorageAgent blobStorageAgent) : IRequestHandler<UpdateAchievementCommand>
 {
-    public async Task Handle(UpdateAchievementCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Unit> Handle(UpdateAchievementCommand request, CancellationToken cancellationToken)
     {
         var dto = request.Achievement;
         var achievement = new Achievement
@@ -29,7 +29,7 @@ internal sealed class UpdateAchievementHandler(
         if (request.NewImage != null)
         {
             await ReplaceImage(achievement, request.NewImage, request.NewImageContentType);
-            return;
+            return Unit.Value;
         }
 
         if (dto.Image != null)
@@ -52,6 +52,8 @@ internal sealed class UpdateAchievementHandler(
         }
 
         await achievementRepository.Update(achievement);
+
+        return Unit.Value;
     }
 
     private async Task ReplaceImage(Achievement achievement, Stream newImageContent, string? newImageContentType)

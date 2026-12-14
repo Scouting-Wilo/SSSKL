@@ -1,6 +1,8 @@
 using FluentAssertions;
-using MediatR;
+using Mediator;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using NSubstitute;
 using SSSKL.Application.Events;
 using SSSKL.Domain.Entities;
 using SSSKL.Domain.Events;
@@ -10,78 +12,65 @@ namespace SSSKL.Application.Test.Events;
 [TestClass]
 public class DomainEventDispatcherTests
 {
-    // MediatR collapses handlers that share an implementation type, so each fake needs its own class.
-    private sealed class FirstHandler : INotificationHandler<OrderPlacedEvent>
+    private sealed class RecordingHandler : INotificationHandler<OrderPlacedEvent>
     {
         public List<OrderPlacedEvent> Received { get; } = [];
 
-        public Task Handle(OrderPlacedEvent notification, CancellationToken cancellationToken)
+        public ValueTask Handle(OrderPlacedEvent notification, CancellationToken cancellationToken)
         {
             Received.Add(notification);
-            return Task.CompletedTask;
-        }
-    }
-
-    private sealed class SecondHandler : INotificationHandler<OrderPlacedEvent>
-    {
-        public List<OrderPlacedEvent> Received { get; } = [];
-
-        public Task Handle(OrderPlacedEvent notification, CancellationToken cancellationToken)
-        {
-            Received.Add(notification);
-            return Task.CompletedTask;
+            return ValueTask.CompletedTask;
         }
     }
 
     private sealed class ThrowingHandler : INotificationHandler<OrderPlacedEvent>
     {
-        public Task Handle(OrderPlacedEvent notification, CancellationToken cancellationToken) =>
+        public ValueTask Handle(OrderPlacedEvent notification, CancellationToken cancellationToken) =>
             throw new InvalidOperationException("boom");
-    }
-
-    private static ServiceProvider BuildProvider(params INotificationHandler<OrderPlacedEvent>[] handlers)
-    {
-        var services = new ServiceCollection().AddLogging();
-        services.AddMediatR(cfg =>
-        {
-            // Scan an assembly without handlers; the fakes below are registered as instances.
-            cfg.RegisterServicesFromAssemblyContaining<IMediator>();
-            cfg.NotificationPublisherType = typeof(ResilientNotificationPublisher);
-        });
-        foreach (var handler in handlers)
-            services.AddSingleton(handler);
-        return services.BuildServiceProvider();
     }
 
     private static OrderPlacedEvent CreateEvent() =>
         new(new Order { User = new ApplicationUser { Id = "user" } });
 
+    private static ValueTask PublishAsync(params INotificationHandler<OrderPlacedEvent>[] handlers) =>
+        new ResilientNotificationPublisher(NullLogger<ResilientNotificationPublisher>.Instance)
+            .Publish(new NotificationHandlers<OrderPlacedEvent>(handlers, isArray: true), CreateEvent(), CancellationToken.None);
+
     [TestMethod]
-    public async Task DispatchAsync_InvokesEveryRegisteredHandler()
+    public async Task DispatchAsync_PublishesTheEventInANewScope()
     {
-        var first = new FirstHandler();
-        var second = new SecondHandler();
-        await using var provider = BuildProvider(first, second);
+        var publisher = Substitute.For<IPublisher>();
+        var services = new ServiceCollection();
+        services.AddScoped(_ => publisher);
+        await using var provider = services.BuildServiceProvider();
         var sut = new DomainEventDispatcher(provider.GetRequiredService<IServiceScopeFactory>());
         var domainEvent = CreateEvent();
 
         await sut.DispatchAsync(domainEvent);
 
-        first.Received.Should().ContainSingle().Which.Should().BeSameAs(domainEvent);
-        second.Received.Should().ContainSingle().Which.Should().BeSameAs(domainEvent);
+        await publisher.Received(1).Publish(domainEvent, Arg.Any<CancellationToken>());
     }
 
     [TestMethod]
-    public async Task DispatchAsync_WhenHandlerThrows_StillInvokesOtherHandlersAndDoesNotThrow()
+    public async Task Publish_InvokesEveryHandler()
     {
-        var second = new SecondHandler();
-        await using var provider = BuildProvider(new ThrowingHandler(), second);
-        var sut = new DomainEventDispatcher(provider.GetRequiredService<IServiceScopeFactory>());
-        var domainEvent = CreateEvent();
+        var first = new RecordingHandler();
+        var second = new RecordingHandler();
 
-        var act = () => sut.DispatchAsync(domainEvent);
+        await PublishAsync(first, second);
+
+        first.Received.Should().ContainSingle();
+        second.Received.Should().ContainSingle();
+    }
+
+    [TestMethod]
+    public async Task Publish_WhenHandlerThrows_StillInvokesOtherHandlersAndDoesNotThrow()
+    {
+        var second = new RecordingHandler();
+
+        var act = async () => await PublishAsync(new ThrowingHandler(), second);
 
         await act.Should().NotThrowAsync();
-        second.Received.Should().ContainSingle().Which.Should().BeSameAs(domainEvent);
+        second.Received.Should().ContainSingle();
     }
 }

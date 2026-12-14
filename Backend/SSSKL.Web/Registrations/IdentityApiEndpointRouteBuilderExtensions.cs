@@ -829,7 +829,7 @@ public static class IdentityApiEndpointRouteBuilderExtensions
     {
         try
         {
-            await sp.GetRequiredService<MediatR.ISender>().Send(new NotifyPendingRegistrationCommand(userId));
+            await sp.GetRequiredService<Mediator.ISender>().Send(new NotifyPendingRegistrationCommand(userId));
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

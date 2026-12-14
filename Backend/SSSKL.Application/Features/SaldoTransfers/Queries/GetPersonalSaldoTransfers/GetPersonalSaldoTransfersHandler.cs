@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Contracts.Dto.Api.v1;
 using SSSKL.Contracts.Repositories;
 
@@ -9,7 +9,7 @@ internal sealed class GetPersonalSaldoTransfersHandler(ISaldoTransferRepository 
 {
     public const int MaxTake = 100;
 
-    public async Task<PaginationObject<SaldoTransferDto>> Handle(GetPersonalSaldoTransfersQuery request, CancellationToken cancellationToken)
+    public async ValueTask<PaginationObject<SaldoTransferDto>> Handle(GetPersonalSaldoTransfersQuery request, CancellationToken cancellationToken)
     {
         var skip = Math.Max(0, request.Skip);
         var take = Math.Clamp(request.Take, 1, MaxTake);

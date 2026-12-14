@@ -59,7 +59,7 @@ public class ProductHandlerTests
         var sut = new GetProductByIdHandler(_mockRepository, _settings);
 
         // Act
-        Func<Task> action = () => sut.Handle(new GetProductByIdQuery(productId), CancellationToken.None);
+        Func<Task> action = async () => await sut.Handle(new GetProductByIdQuery(productId), CancellationToken.None);
 
         // Assert
         await action.Should().ThrowAsync<NotFoundException>().WithMessage("Product not found");
@@ -74,7 +74,7 @@ public class ProductHandlerTests
         var sut = new GetProductByIdHandler(_mockRepository, _settings);
 
         // Act
-        Func<Task> action = () => sut.Handle(new GetProductByIdQuery(productId), CancellationToken.None);
+        Func<Task> action = async () => await sut.Handle(new GetProductByIdQuery(productId), CancellationToken.None);
 
         // Assert
         await action.Should().ThrowAsync<InvalidOperationException>().WithMessage("Database connection error");
@@ -126,7 +126,7 @@ public class ProductHandlerTests
         var sut = new GetAllProductsHandler(_mockRepository, _settings);
 
         // Act
-        Func<Task> action = () => sut.Handle(new GetAllProductsQuery(), CancellationToken.None);
+        Func<Task> action = async () => await sut.Handle(new GetAllProductsQuery(), CancellationToken.None);
 
         // Assert
         await action.Should().ThrowAsync<InvalidOperationException>().WithMessage("Database connection error");
@@ -199,7 +199,7 @@ public class ProductHandlerTests
         var sut = new GetAvailableProductsHandler(_mockRepository, _settings);
 
         // Act
-        Func<Task> action = () => sut.Handle(new GetAvailableProductsQuery(), CancellationToken.None);
+        Func<Task> action = async () => await sut.Handle(new GetAvailableProductsQuery(), CancellationToken.None);
 
         // Assert
         await action.Should().ThrowAsync<InvalidOperationException>().WithMessage("Database connection error");
@@ -235,7 +235,7 @@ public class ProductHandlerTests
         var sut = new CreateProductHandler(_mockRepository, Substitute.For<IProductCategoryRepository>(), Substitute.For<IAuditLog>());
 
         // Act
-        Func<Task> action = () => sut.Handle(new CreateProductCommand(dto), CancellationToken.None);
+        Func<Task> action = async () => await sut.Handle(new CreateProductCommand(dto), CancellationToken.None);
 
         // Assert
         await action.Should().ThrowAsync<InvalidOperationException>().WithMessage("Duplicate product name");
@@ -277,7 +277,7 @@ public class ProductHandlerTests
         var sut = new UpdateProductHandler(_mockRepository, Substitute.For<IProductCategoryRepository>(), Substitute.For<IAuditLog>());
 
         // Act
-        Func<Task> action = () => sut.Handle(new UpdateProductCommand(id, dto), CancellationToken.None);
+        Func<Task> action = async () => await sut.Handle(new UpdateProductCommand(id, dto), CancellationToken.None);
 
         // Assert
         await action.Should().ThrowAsync<NotFoundException>().WithMessage("Product not found");
@@ -295,7 +295,7 @@ public class ProductHandlerTests
         var sut = new UpdateProductHandler(_mockRepository, Substitute.For<IProductCategoryRepository>(), Substitute.For<IAuditLog>());
 
         // Act
-        Func<Task> action = () => sut.Handle(new UpdateProductCommand(id, dto), CancellationToken.None);
+        Func<Task> action = async () => await sut.Handle(new UpdateProductCommand(id, dto), CancellationToken.None);
 
         // Assert
         await action.Should().ThrowAsync<InvalidOperationException>().WithMessage("Concurrency conflict occurred");
@@ -329,7 +329,7 @@ public class ProductHandlerTests
         var sut = new DeleteProductHandler(_mockRepository, Substitute.For<IBlobStorageAgent>(), Substitute.For<IAuditLog>());
 
         // Act
-        Func<Task> action = () => sut.Handle(new DeleteProductCommand(productId), CancellationToken.None);
+        Func<Task> action = async () => await sut.Handle(new DeleteProductCommand(productId), CancellationToken.None);
 
         // Assert
         await action.Should().ThrowAsync<NotFoundException>().WithMessage("Product not found");
@@ -346,7 +346,7 @@ public class ProductHandlerTests
         var sut = new DeleteProductHandler(_mockRepository, Substitute.For<IBlobStorageAgent>(), Substitute.For<IAuditLog>());
 
         // Act
-        Func<Task> action = () => sut.Handle(new DeleteProductCommand(productId), CancellationToken.None);
+        Func<Task> action = async () => await sut.Handle(new DeleteProductCommand(productId), CancellationToken.None);
 
         // Assert
         await action.Should().ThrowAsync<ArgumentException>().WithMessage("Invalid product ID");

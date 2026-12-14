@@ -6,11 +6,11 @@ using SSSKL.Web.Test.Integration.Infrastructure;
 namespace SSSKL.Web.Test.Integration;
 
 /// <summary>
-/// Sends requests through the real host, so controllers, MediatR handler registration and the
+/// Sends requests through the real host, so controllers, Mediator handler registration and the
 /// global exception handler are exercised together.
 /// </summary>
 [TestClass]
-public class MediatRPipelineTests : IntegrationTestBase
+public class MediatorPipelineTests : IntegrationTestBase
 {
     private static SssklWebApplicationFactory _factory = null!;
     protected override SssklWebApplicationFactory Factory => _factory;

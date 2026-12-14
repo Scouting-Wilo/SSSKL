@@ -16,8 +16,8 @@ public class NotifyPendingRegistrationHandlerTests
     private readonly IRoleRepository _roleRepository = Substitute.For<IRoleRepository>();
     private readonly IUserNotifier _notifier = Substitute.For<IUserNotifier>();
 
-    private Task Handle(string userId) =>
-        new NotifyPendingRegistrationHandler(_users, _roles, _roleRepository, _notifier)
+    private async Task Handle(string userId) =>
+        await new NotifyPendingRegistrationHandler(_users, _roles, _roleRepository, _notifier)
             .Handle(new NotifyPendingRegistrationCommand(userId), CancellationToken.None);
 
     [TestInitialize]

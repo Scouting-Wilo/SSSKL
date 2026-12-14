@@ -56,8 +56,8 @@ public class OrderCommandHandlerTests
         _deleteSut = new DeleteOrderHandler(_mockOrderRepository, _mockUserStatRepository, _settings, TimeProvider.System, Substitute.For<IAuditLog>());
     }
 
-    private Task Create(OrderSubmitDto dto, string? actingUserId) =>
-        _createSut.Handle(new CreateOrderCommand(dto, actingUserId), CancellationToken.None);
+    private async Task Create(OrderSubmitDto dto, string? actingUserId) =>
+        await _createSut.Handle(new CreateOrderCommand(dto, actingUserId), CancellationToken.None);
 
     #region DeleteOrder Tests
 
@@ -100,7 +100,7 @@ public class OrderCommandHandlerTests
         _mockOrderRepository.GetById(orderId).Returns(CreateOrder(orderId, "user1", "Product 1", 1, 10m));
 
         // Act
-        Func<Task> act = () => _deleteSut.Handle(new DeleteOrderCommand(orderId, "someone-else", IsAdmin: false), CancellationToken.None);
+        Func<Task> act = async () => await _deleteSut.Handle(new DeleteOrderCommand(orderId, "someone-else", IsAdmin: false), CancellationToken.None);
 
         // Assert
         await act.Should().ThrowAsync<UnauthorizedAccessException>();
@@ -115,7 +115,7 @@ public class OrderCommandHandlerTests
         _mockOrderRepository.GetById(orderId).Throws(new NotFoundException("Order not found"));
 
         // Act
-        Func<Task> act = () => _deleteSut.Handle(new DeleteOrderCommand(orderId, null, IsAdmin: true), CancellationToken.None);
+        Func<Task> act = async () => await _deleteSut.Handle(new DeleteOrderCommand(orderId, null, IsAdmin: true), CancellationToken.None);
 
         // Assert
         await act.Should().ThrowAsync<NotFoundException>().WithMessage("Order not found");
@@ -131,7 +131,7 @@ public class OrderCommandHandlerTests
         _mockOrderRepository.Delete(orderId).Returns(Task.FromException(new ArgumentException("Invalid order ID")));
 
         // Act
-        Func<Task> act = () => _deleteSut.Handle(new DeleteOrderCommand(orderId, null, IsAdmin: true), CancellationToken.None);
+        Func<Task> act = async () => await _deleteSut.Handle(new DeleteOrderCommand(orderId, null, IsAdmin: true), CancellationToken.None);
 
         // Assert
         await act.Should().ThrowAsync<ArgumentException>().WithMessage("Invalid order ID");

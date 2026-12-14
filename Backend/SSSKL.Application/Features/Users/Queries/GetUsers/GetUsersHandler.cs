@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Contracts.Dto.Api.v1;
 using SSSKL.Contracts.Repositories;
 using SSSKL.Domain.Constants;
@@ -10,7 +10,7 @@ internal sealed class GetUsersHandler(
     IRoleRepository roleRepository)
     : IRequestHandler<GetUsersQuery, PaginationObject<ApplicationUserDto>>
 {
-    public async Task<PaginationObject<ApplicationUserDto>> Handle(GetUsersQuery request, CancellationToken cancellationToken)
+    public async ValueTask<PaginationObject<ApplicationUserDto>> Handle(GetUsersQuery request, CancellationToken cancellationToken)
     {
         if (!request.ForAdmin)
         {

@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Contracts.Repositories;
 using SSSKL.Domain.Entities;
 
@@ -7,7 +7,7 @@ namespace SSSKL.Application.Features.Announcements.Commands.CreateAnnouncement;
 internal sealed class CreateAnnouncementHandler(IAnnouncementRepository announcementRepository)
     : IRequestHandler<CreateAnnouncementCommand, Announcement>
 {
-    public async Task<Announcement> Handle(CreateAnnouncementCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Announcement> Handle(CreateAnnouncementCommand request, CancellationToken cancellationToken)
     {
         var dto = request.Announcement;
         var announcement = new Announcement

@@ -1,7 +1,7 @@
 namespace SSSKL.Mobile.Domain.Models;
 
 // Client-side copies of the API DTOs (SSSKL.Contracts), limited to the fields the app uses.
-// SSSKL.Contracts isn't referenced because it pulls in Domain, Identity.Stores and MediatR.
+// SSSKL.Contracts isn't referenced because it pulls in Domain, Identity.Stores and Mediator.
 
 public sealed record CurrentUser
 {

@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Application.Shared;
 using SSSKL.Contracts.Repositories;
 using SSSKL.Domain.Constants;
@@ -11,7 +11,7 @@ internal sealed class DeleteTopUpHandler(
     IAuditLog auditLog)
     : IRequestHandler<DeleteTopUpCommand>
 {
-    public async Task Handle(DeleteTopUpCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Unit> Handle(DeleteTopUpCommand request, CancellationToken cancellationToken)
     {
         var topUp = await topUpRepository.GetById(request.Id);
         await topUpRepository.Delete(request.Id);
@@ -23,5 +23,7 @@ internal sealed class DeleteTopUpHandler(
             Amount = -topUp.Saldo,
             Before = new { saldo = topUp.Saldo, createdOn = topUp.CreatedOn }
         }, cancellationToken);
+
+        return Unit.Value;
     }
 }

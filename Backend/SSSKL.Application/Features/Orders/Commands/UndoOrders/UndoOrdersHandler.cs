@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using Microsoft.Extensions.Logging;
 using SSSKL.Application.Shared;
 using SSSKL.Contracts.Repositories;
@@ -17,7 +17,7 @@ internal sealed class UndoOrdersHandler(
     IAuditLog auditLog,
     ILogger<UndoOrdersHandler> logger) : IRequestHandler<UndoOrdersCommand>
 {
-    public async Task Handle(UndoOrdersCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Unit> Handle(UndoOrdersCommand request, CancellationToken cancellationToken)
     {
         var ids = request.OrderIds?.Distinct().ToList() ?? [];
         if (ids.Count == 0)
@@ -64,5 +64,7 @@ internal sealed class UndoOrdersHandler(
                 logger.LogError(ex, "Undo notifications failed after the orders were deleted");
             }
         }
+
+        return Unit.Value;
     }
 }

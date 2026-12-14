@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Contracts.Dto.Api.v1;
 using SSSKL.Contracts.Repositories;
 
@@ -7,7 +7,7 @@ namespace SSSKL.Application.Features.Products.Queries.GetProducts;
 internal sealed class GetProductsHandler(IProductRepository productRepository, IGlobalSettingRepository settingRepository)
     : IRequestHandler<GetProductsQuery, PaginationObject<ProductDto>>
 {
-    public async Task<PaginationObject<ProductDto>> Handle(GetProductsQuery request, CancellationToken cancellationToken)
+    public async ValueTask<PaginationObject<ProductDto>> Handle(GetProductsQuery request, CancellationToken cancellationToken)
     {
         var threshold = await LowStock.GetThreshold(settingRepository);
         var products = await productRepository.GetAll(request.Skip, request.Take);

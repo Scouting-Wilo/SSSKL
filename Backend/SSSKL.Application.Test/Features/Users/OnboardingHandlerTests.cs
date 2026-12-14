@@ -31,8 +31,8 @@ public class OnboardingHandlerTests
         _tokens.GetForUser("u1").Returns([]);
     }
 
-    private Task<Contracts.Dto.Api.v1.OnboardingDto> Get(string id = "u1") =>
-        new GetOnboardingHandler(_userManager, _subscriptions, _tokens).Handle(new GetOnboardingQuery(id), CancellationToken.None);
+    private async Task<Contracts.Dto.Api.v1.OnboardingDto> Get(string id = "u1") =>
+        await new GetOnboardingHandler(_userManager, _subscriptions, _tokens).Handle(new GetOnboardingQuery(id), CancellationToken.None);
 
     [TestMethod]
     public async Task NewMember_HasNothingDone()

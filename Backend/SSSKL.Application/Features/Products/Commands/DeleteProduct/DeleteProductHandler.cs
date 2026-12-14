@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Application.Shared;
 using SSSKL.Contracts.Agents;
 using SSSKL.Contracts.Repositories;
@@ -12,7 +12,7 @@ internal sealed class DeleteProductHandler(
     IAuditLog auditLog)
     : IRequestHandler<DeleteProductCommand>
 {
-    public async Task Handle(DeleteProductCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Unit> Handle(DeleteProductCommand request, CancellationToken cancellationToken)
     {
         // Throws NotFoundException for an unknown id, which the API turns into a 404.
         var product = await productRepository.GetById(request.Id);
@@ -25,5 +25,7 @@ internal sealed class DeleteProductHandler(
         {
             Before = ProductAudit.Snapshot(product)
         }, cancellationToken);
+
+        return Unit.Value;
     }
 }

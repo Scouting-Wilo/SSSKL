@@ -41,8 +41,8 @@ public class OrderUxTests
         _settings = Substitute.For<IGlobalSettingRepository>();
     }
 
-    private Task Undo(IList<Guid> ids, string userId, bool isAdmin = false, bool notifyOthers = true) =>
-        new UndoOrdersHandler(_orders, _userStats, _users, _notifier, _settings, _time, Substitute.For<IAuditLog>(), NullLogger<UndoOrdersHandler>.Instance)
+    private async Task Undo(IList<Guid> ids, string userId, bool isAdmin = false, bool notifyOthers = true) =>
+        await new UndoOrdersHandler(_orders, _userStats, _users, _notifier, _settings, _time, Substitute.For<IAuditLog>(), NullLogger<UndoOrdersHandler>.Instance)
             .Handle(new UndoOrdersCommand(ids, userId, isAdmin, notifyOthers), CancellationToken.None);
 
     private static Order OrderFor(string userId, string? placedById, DateTime createdOn) => new()

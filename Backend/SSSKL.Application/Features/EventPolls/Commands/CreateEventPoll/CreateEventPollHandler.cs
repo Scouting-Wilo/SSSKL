@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Application.Shared;
 using SSSKL.Contracts.Dto.Api;
 using SSSKL.Contracts.Repositories;
@@ -15,7 +15,7 @@ internal sealed class CreateEventPollHandler(
     TimeProvider timeProvider,
     ILogger<CreateEventPollHandler> logger) : IRequestHandler<CreateEventPollCommand, EventPollDto>
 {
-    public async Task<EventPollDto> Handle(CreateEventPollCommand request, CancellationToken cancellationToken)
+    public async ValueTask<EventPollDto> Handle(CreateEventPollCommand request, CancellationToken cancellationToken)
     {
         var poll = new EventPoll { CreatorId = request.CreatorId };
         EventPollAccess.ApplyDetails(poll, request.Poll);

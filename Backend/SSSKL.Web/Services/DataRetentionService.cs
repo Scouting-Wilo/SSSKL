@@ -1,4 +1,4 @@
-using MediatR;
+using Mediator;
 using SSSKL.Application.Features.Maintenance.Commands.ApplyRetention;
 using SSSKL.Application.Features.Users.Commands.StripProfilePictureMetadata;
 
