@@ -101,7 +101,8 @@ import { UserProfileDrawerService } from '../../core/services/user-profile-drawe
                   "
                   [routerLink]="['/events', event.id]"
                 >
-                  <ng-template #header>
+                  <!-- pTemplate, not #header: p-data-view would take a #header inside it as its own header. -->
+                  <ng-template pTemplate="header">
                     <div
                       class="relative h-48 w-full bg-surface-100 dark:bg-surface-800 flex items-center justify-center"
                     >
