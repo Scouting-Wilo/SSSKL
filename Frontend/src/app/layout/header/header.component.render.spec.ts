@@ -1,9 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { Component, signal } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
-import { of } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { HeaderComponent } from './header.component';
 import { AuthService } from '../../core/auth/auth.service';
@@ -14,7 +14,7 @@ import { UserProfileDrawerService } from '../../core/services/user-profile-drawe
 class Blank {}
 
 describe('HeaderComponent (render)', () => {
-  function render(roles: string[] | null) {
+  function render(roles: string[] | null, unreadCount: () => Observable<number> = () => of(0)) {
     const currentUser = signal<{ id: string; roles: string[]; saldo: number } | null>(
       roles ? { id: 'me', roles, saldo: 3 } : null,
     );
@@ -33,7 +33,7 @@ describe('HeaderComponent (render)', () => {
         },
         {
           provide: NotificationService,
-          useValue: { unreadCount: signal(0), fetchUnreadCount: vi.fn(() => of(0)), getNotifications: vi.fn(() => of([])) },
+          useValue: { unreadCount: signal(0), fetchUnreadCount: vi.fn(unreadCount), getNotifications: vi.fn(() => of([])) },
         },
         { provide: HttpClient, useValue: { get: vi.fn(() => of({ items: [] })) } },
         { provide: UserProfileDrawerService, useValue: { open: vi.fn() } },
@@ -65,5 +65,15 @@ describe('HeaderComponent (render)', () => {
     const { fixture, root } = render(null);
     expect(fixture.componentInstance.canSearch()).toBe(false);
     expect(root.querySelector('app-site-search')).toBeNull();
+  });
+
+  it('keeps a failed unread count out of the error handler', () => {
+    // SSSKL-FRONTEND-4: the API answered 403 while the App Service was stopped; the bare subscribe() made it unhandled.
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const failure = new HttpErrorResponse({ status: 403, url: '/api/v1/notifications/unread-count' });
+
+    expect(() => render(['User'], () => throwError(() => failure))).not.toThrow();
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('unread notification count'), failure);
+    warn.mockRestore();
   });
 });

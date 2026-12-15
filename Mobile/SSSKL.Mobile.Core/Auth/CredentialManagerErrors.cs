@@ -13,13 +13,21 @@ public static class CredentialManagerErrors
     /// <summary><c>NoCredentialException.TYPE_FRAMEWORK_TYPE_NO_CREDENTIAL</c>.</summary>
     public const string NoCredentialType = "android.credentials.GetCredentialException.TYPE_NO_CREDENTIAL";
 
+    /// <summary>
+    /// <c>GetPublicKeyCredentialDomException</c> with WebAuthn's <c>NotAllowedError</c>: the passkey provider's
+    /// answer when the user closes its sheet (some providers, e.g. Google Password Manager, send this instead of
+    /// a cancellation) or lets it time out. Never a fault of the app, so it counts as canceled.
+    /// </summary>
+    public const string NotAllowedDomType =
+        "androidx.credentials.TYPE_GET_PUBLIC_KEY_CREDENTIAL_DOM_EXCEPTION/androidx.credentials.TYPE_NOT_ALLOWED_ERROR";
+
     public const string CancellationClassName = "androidx.credentials.exceptions.GetCredentialCancellationException";
 
     public const string NoCredentialClassName = "androidx.credentials.exceptions.NoCredentialException";
 
     public static Exception ToPasskeyException(string? type, string? javaClassName, string? message, Exception? inner = null)
     {
-        if (type == UserCanceledType || javaClassName == CancellationClassName)
+        if (type == UserCanceledType || type == NotAllowedDomType || javaClassName == CancellationClassName)
         {
             return new PasskeyCanceledException(message, inner);
         }

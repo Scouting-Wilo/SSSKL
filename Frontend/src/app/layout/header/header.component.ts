@@ -101,7 +101,7 @@ export class HeaderComponent implements OnInit {
 
   ngOnInit() {
     if (this.authService.isAuthenticated()) {
-      this.notificationService.fetchUnreadCount().subscribe();
+      this.refreshUnreadCount();
     }
 
     this.router.events.pipe(
@@ -109,9 +109,19 @@ export class HeaderComponent implements OnInit {
     ).subscribe(() => {
       this.notificationDrawerService.close();
       if (this.authService.isAuthenticated()) {
-        this.notificationService.fetchUnreadCount().subscribe();
+        this.refreshUnreadCount();
         this.authService.refreshCurrentUser();
       }
+    });
+  }
+
+  /**
+   * The badge is best effort: a failed count (API restarting or down, an expired session that the auth
+   * interceptor already handles) keeps the last count instead of surfacing as an unhandled error.
+   */
+  private refreshUnreadCount(): void {
+    this.notificationService.fetchUnreadCount().subscribe({
+      error: (err: unknown) => console.warn('Failed to fetch the unread notification count:', err)
     });
   }
 }

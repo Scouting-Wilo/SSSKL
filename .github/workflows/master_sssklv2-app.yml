@@ -89,6 +89,28 @@ jobs:
           tenant-id: ${{ secrets.AZUREAPPSERVICE_TENANTID_5C5CD7DA74434C6B8A323C5E4759198B }}
           subscription-id: ${{ secrets.AZUREAPPSERVICE_SUBSCRIPTIONID_5E33CED8F77E4A82B340892973A038D8 }}
 
+      # Without this, the deploy unpacks the new files over wwwroot (clean: true deletes the old ones first) while
+      # the old process still runs, which then crashes with BadImageFormatException loading a half-replaced DLL
+      # (SSSKL-API-4/5). Run from package mounts the zip read-only and swaps it in one go on the restart.
+      # Best effort: without the rights to read or change app settings the deploy goes ahead as before.
+      - name: Run the app from the deployment package
+        run: |
+          set -u
+          app='sssklv2-app'
+          if ! rg=$(az webapp list --query "[?name=='$app'].resourceGroup | [0]" -o tsv) || [ -z "$rg" ]; then
+            echo "::warning::Could not find $app to check WEBSITE_RUN_FROM_PACKAGE"; exit 0
+          fi
+          if ! current=$(az webapp config appsettings list -g "$rg" -n "$app" --query "[?name=='WEBSITE_RUN_FROM_PACKAGE'].value | [0]" -o tsv); then
+            echo "::warning::Could not read the app settings of $app; set WEBSITE_RUN_FROM_PACKAGE=1 in the portal"; exit 0
+          fi
+          if [ "$current" = "1" ]; then
+            echo "WEBSITE_RUN_FROM_PACKAGE is already 1"
+          elif az webapp config appsettings set -g "$rg" -n "$app" --settings WEBSITE_RUN_FROM_PACKAGE=1 -o none; then
+            echo "Set WEBSITE_RUN_FROM_PACKAGE=1"
+          else
+            echo "::warning::Could not set WEBSITE_RUN_FROM_PACKAGE=1 on $app; set it in the portal"
+          fi
+
       - name: Deploy to Azure Web App
         id: deploy-to-webapp
         uses: azure/webapps-deploy@02a81bead70021f5284939794bcec79c271ab383 # v3.0.8
