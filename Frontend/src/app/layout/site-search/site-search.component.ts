@@ -14,6 +14,9 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { ButtonModule } from '@openng/optimus-ui/button';
 import { DialogModule } from '@openng/optimus-ui/dialog';
+import { IconFieldModule } from '@openng/optimus-ui/iconfield';
+import { InputIconModule } from '@openng/optimus-ui/inputicon';
+import { InputTextModule } from '@openng/optimus-ui/inputtext';
 import { Subject, catchError, debounceTime, distinctUntilChanged, of, switchMap } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { SearchResultsDto } from '../../core/models/search.model';
@@ -42,7 +45,16 @@ const FAILED = 'failed' as const;
  */
 @Component({
   selector: 'app-site-search',
-  imports: [ButtonModule, DialogModule, DatePipe, CurrencyPipe, ResolveApiUrlPipe],
+  imports: [
+    ButtonModule,
+    DialogModule,
+    IconFieldModule,
+    InputIconModule,
+    InputTextModule,
+    DatePipe,
+    CurrencyPipe,
+    ResolveApiUrlPipe,
+  ],
   host: { '(document:keydown)': 'onDocumentKeydown($event)' },
   template: `
     <p-button
@@ -73,12 +85,14 @@ const FAILED = 'failed' as const;
       (onHide)="reset()"
     >
       <div class="flex flex-col gap-3">
-        <div class="relative">
-          <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-surface-500" aria-hidden="true"></i>
+        <p-iconfield iconPosition="left">
+          <p-inputicon class="pi pi-search" aria-hidden="true" />
           <input
             #input
+            pInputText
+            [fluid]="true"
             type="search"
-            class="p-inputtext w-full !pl-9"
+            class="site-search-input"
             role="combobox"
             autocomplete="off"
             aria-autocomplete="list"
@@ -92,7 +106,7 @@ const FAILED = 'failed' as const;
             (input)="onInput($event)"
             (keydown)="onInputKeydown($event)"
           />
-        </div>
+        </p-iconfield>
 
         <p class="sr-only" aria-live="polite" role="status">{{ status() }}</p>
 
@@ -171,6 +185,14 @@ const FAILED = 'failed' as const;
     </p-dialog>
   `,
   styles: `
+    /* Browsers draw their own clear button and rounding on search inputs; keep the theme's look. */
+    .site-search-input {
+      appearance: none;
+    }
+    .site-search-input::-webkit-search-cancel-button,
+    .site-search-input::-webkit-search-decoration {
+      appearance: none;
+    }
     .site-search-active {
       background: var(--p-highlight-background);
       color: var(--p-highlight-color);
