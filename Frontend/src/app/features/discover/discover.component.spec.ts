@@ -93,4 +93,19 @@ describe('DiscoverComponent', () => {
 
     expect(hrefs.some(h => !!h && new URL(h).hostname === 'play.google.com')).toBe(true);
   });
+
+  it('scrolls to the features without a fragment link, which would reload the app', () => {
+    const fixture = render();
+    const root = el(fixture);
+    expect(root.querySelector('a[href^="#"]')).toBeNull();
+    const section = root.querySelector('#discover-features') as HTMLElement;
+    const scroll = vi.fn();
+    section.scrollIntoView = scroll;
+
+    const browse = Array.from(root.querySelectorAll('button')).find(b => b.textContent?.includes('Bekijk alles'))!;
+    browse.click();
+
+    expect(scroll).toHaveBeenCalled();
+    expect(document.activeElement?.id).toBe('discover-features-title');
+  });
 });

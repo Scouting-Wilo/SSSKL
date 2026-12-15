@@ -19,6 +19,7 @@ import { CardModule } from '@openng/optimus-ui/card';
 import { TagModule } from '@openng/optimus-ui/tag';
 import { DividerModule } from '@openng/optimus-ui/divider';
 import { DialogModule } from '@openng/optimus-ui/dialog';
+import { MenuModule } from '@openng/optimus-ui/menu';
 import { EventService } from '../services/event.service';
 import { LanguageService } from '../../../core/services/language.service';
 import { AuthService } from '../../../core/auth/auth.service';
@@ -29,7 +30,7 @@ import {
   isEventOrganiser,
 } from '../../../core/models/event.model';
 import { ProgressSpinnerModule } from '@openng/optimus-ui/progressspinner';
-import { MessageService } from '@openng/optimus-ui/api';
+import { MenuItem, MessageService } from '@openng/optimus-ui/api';
 import { Title } from '@angular/platform-browser';
 import { environment } from '../../../../environments/environment';
 import { AvatarModule } from '@openng/optimus-ui/avatar';
@@ -55,6 +56,7 @@ import { ReactionListComponent } from '../../../shared/components/reaction-list/
     ProcessedContentPipe,
     ReactionListComponent,
     DialogModule,
+    MenuModule,
   ],
   template: `
     <div class="max-w-4xl mx-auto">
@@ -143,61 +145,29 @@ import { ReactionListComponent } from '../../../shared/components/reaction-list/
         </div>
       } @else if (event()) {
         <div class="flex flex-col gap-6">
-          <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-            <div class="flex items-center gap-3">
+          <div class="flex justify-between items-center gap-3">
+            <div class="flex items-center gap-3 min-w-0">
               <p-button
                 icon="pi pi-arrow-left"
                 [text]="true"
                 severity="secondary"
                 routerLink="/events"
               />
-              <h1 class="text-3xl font-bold m-0 text-surface-900 dark:text-surface-0">
+              <h1 class="text-3xl font-bold m-0 text-surface-900 dark:text-surface-0 break-words min-w-0">
                 {{ event()?.title }}
               </h1>
             </div>
 
-            <div class="flex gap-2 flex-wrap">
-              <p-button
-                [label]="ls.t().share"
-                icon="pi pi-share-alt"
-                [outlined]="true"
-                severity="secondary"
-                (onClick)="share()"
-              />
-              @if (event(); as e) {
-                <a
-                  class="p-button p-button-outlined p-button-secondary no-underline"
-                  [href]="eventService.calendarPath(e.id) | resolveApiUrl"
-                  download
-                >
-                  <i class="pi pi-calendar-plus" aria-hidden="true"></i>
-                  <span class="p-button-label">{{ ls.t().add_to_calendar }}</span>
-                </a>
-              }
-              @if (canEdit()) {
-                <p-button
-                  [label]="ls.t().edit"
-                  icon="pi pi-pencil"
-                  severity="secondary"
-                  [routerLink]="['/events', $safeNavigationMigration(event()?.id), 'edit']"
-                />
-                <p-button
-                  label="Afbeelding wijzigen"
-                  icon="pi pi-image"
-                  severity="secondary"
-                  [outlined]="true"
-                  (onClick)="triggerImageUpload()"
-                />
-              }
-              @if (canDelete()) {
-                <p-button
-                  [label]="ls.t().delete"
-                  icon="pi pi-trash"
-                  severity="danger"
-                  (onClick)="deleteEvent()"
-                />
-              }
-            </div>
+            <p-button
+              icon="pi pi-ellipsis-v"
+              severity="secondary"
+              [outlined]="true"
+              [rounded]="true"
+              [ariaLabel]="ls.t().more_actions"
+              aria-haspopup="menu"
+              (onClick)="actionsMenu.toggle($event)"
+            />
+            <p-menu #actionsMenu [model]="actionItems()" [popup]="true" appendTo="body" />
           </div>
 
           <div class="grid grid-cols-12 gap-6">
@@ -643,6 +613,30 @@ export default class EventDetailComponent implements OnInit {
     return user.roles.includes('Admin') || user.id === currentEvent.creatorId;
   });
 
+  /** The actions under the "..." button next to the title. */
+  actionItems = computed<MenuItem[]>(() => {
+    const e = this.event();
+    if (!e) return [];
+    const t = this.ls.t();
+    const items: MenuItem[] = [
+      { label: t.share, icon: 'pi pi-share-alt', command: () => this.share() },
+      { label: t.add_to_calendar, icon: 'pi pi-calendar-plus', command: () => this.downloadCalendar(e.id) },
+    ];
+    if (this.canEdit()) {
+      items.push(
+        { label: t.edit, icon: 'pi pi-pencil', routerLink: ['/events', e.id, 'edit'] },
+        { label: t.event_change_image, icon: 'pi pi-image', command: () => this.triggerImageUpload() },
+      );
+    }
+    if (this.canDelete()) {
+      items.push(
+        { separator: true },
+        { label: t.delete, icon: 'pi pi-trash', styleClass: 'menu-item-danger', command: () => this.deleteEvent() },
+      );
+    }
+    return items;
+  });
+
   organisers = computed(() => {
     const currentEvent = this.event();
     return currentEvent ? eventOrganisers(currentEvent) : [];
@@ -766,6 +760,14 @@ export default class EventDetailComponent implements OnInit {
   shareUrl(event: EventDto): string {
     // /share goes to the API like /api does (Front Door, Caddy, the dev proxy)
     return new URL(`/share/events/${encodeURIComponent(event.id)}`, environment.apiUrl || this.document.baseURI).href;
+  }
+
+  /** Downloads the event as .ics, like a link with the download attribute. */
+  downloadCalendar(id: string): void {
+    const link = this.document.createElement('a');
+    link.href = this.urlService.resolveApiUrl(this.eventService.calendarPath(id)) ?? '';
+    link.download = '';
+    link.click();
   }
 
   triggerImageUpload(): void {

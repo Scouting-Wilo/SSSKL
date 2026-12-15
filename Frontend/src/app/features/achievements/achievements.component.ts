@@ -81,7 +81,8 @@ import { TierBadgeComponent } from '../../shared/components/tier-badge/tier-badg
                   [routerLink]="['/achievements', entry.id]"
                 >
                   <p-card class="h-full achievement-card" [class.locked]="!entry.completed" [ngClass]="'tier-accent-' + entry.tier.toLowerCase()">
-                    <ng-template #header>
+                    <!-- pTemplate, not #header: p-data-view would take a #header inside it as its own header. -->
+                    <ng-template pTemplate="header">
                       <div class="tier-strip h-1.5 w-full rounded-t-lg" [ngClass]="'tier-strip-' + entry.tier.toLowerCase()"></div>
                       <div class="flex justify-center bg-surface-50/50 dark:bg-surface-800/50 items-center overflow-hidden min-h-[12rem]">
                         @if (entry.imageUrl) {

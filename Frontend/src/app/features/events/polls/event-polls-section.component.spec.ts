@@ -50,10 +50,28 @@ describe('EventPollsSectionComponent', () => {
     expect(section.needsAnswer(p({}))).toBe(true);
   });
 
-  it('stays empty when the polls cannot be loaded', () => {
+  it('stays hidden when the polls cannot be loaded', () => {
     service = { getPolls: vi.fn(() => throwError(() => new Error('x'))) };
     const fixture = create();
     expect(fixture.componentInstance.loaded()).toBe(true);
-    expect(fixture.nativeElement.textContent).toContain('Er lopen geen peilingen.');
+    expect(fixture.nativeElement.querySelector('section')).toBeNull();
+  });
+
+  it('stays hidden without an open poll, also when closed ones exist', () => {
+    const closed = { ...base, id: 'closed', title: 'Dicht', isClosed: true, votingClosed: true, eventId: 'e1' };
+    service = { getPolls: vi.fn(() => of({ items: [closed], totalCount: 1 })) };
+    const fixture = create();
+    expect(fixture.componentInstance.activeCount()).toBe(0);
+    expect(fixture.nativeElement.querySelector('section')).toBeNull();
+    expect(fixture.nativeElement.textContent).not.toContain('Peilingen');
+  });
+
+  it('shows the section, without a create button, when a poll is open', () => {
+    service = { getPolls: vi.fn(() => of({ items: [{ ...base, id: 'open', title: 'Open' }], totalCount: 1 })) };
+    const fixture = create();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('section')).toBeTruthy();
+    expect(el.textContent).toContain('Open');
+    expect(el.textContent).not.toContain('Nieuwe peiling');
   });
 });

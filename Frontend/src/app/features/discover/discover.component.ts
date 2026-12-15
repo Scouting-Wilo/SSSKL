@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, OnInit, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { NgOptimizedImage } from '@angular/common';
 import { RouterLink } from '@angular/router';
@@ -63,9 +63,10 @@ const ACCENTS: Record<Accent, string> = {
             <i class="pi pi-shopping-cart" aria-hidden="true"></i>{{ ls.t().discover_start }}
           </a>
           }
-          <a href="#discover-features" class="inline-flex items-center gap-2 rounded-full border border-white/60 text-white font-semibold px-5 py-2.5 no-underline hover:bg-white/10">
+          <!-- A button, not href="#...": with <base href="/"> a fragment link loads /#... and restarts the app. -->
+          <button type="button" (click)="browseFeatures()" class="inline-flex items-center gap-2 rounded-full border border-white/60 bg-transparent text-white font-semibold text-base px-5 py-2.5 cursor-pointer hover:bg-white/10">
             {{ ls.t().discover_browse }}<i class="pi pi-arrow-down" aria-hidden="true"></i>
-          </a>
+          </button>
         </div>
       </section>
 
@@ -74,7 +75,7 @@ const ACCENTS: Record<Accent, string> = {
 
       <!-- Features -->
       <section id="discover-features" aria-labelledby="discover-features-title" class="scroll-mt-20">
-        <h2 id="discover-features-title" class="text-xl font-semibold mt-0 mb-4">{{ ls.t().discover_features_title }}</h2>
+        <h2 id="discover-features-title" tabindex="-1" class="text-xl font-semibold mt-0 mb-4">{{ ls.t().discover_features_title }}</h2>
         <ul class="list-none m-0 p-0 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           @for (feature of features(); track feature.id; let i = $index) {
             <li class="discover-tile" [style.animation-delay.ms]="i * 40">
@@ -148,6 +149,7 @@ export default class DiscoverComponent implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly http = inject(HttpClient);
   private readonly tour = inject(FeatureTourService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly appStoreUrl = APP_STORE_URL;
   readonly playStoreUrl = PLAY_STORE_URL;
@@ -193,6 +195,15 @@ export default class DiscoverComponent implements OnInit {
       // 403: limited to other roles. Anything else (offline, ...) shows the tile; the page explains itself.
       catchError(err => of(err?.status !== 403)),
     ).subscribe(ok => this.canAccessQuotes.set(ok));
+  }
+
+  /** Scrolls to the feature tiles and moves focus there, without touching the URL. */
+  browseFeatures(): void {
+    const title = this.host.nativeElement.querySelector<HTMLElement>('#discover-features-title');
+    if (!title) return;
+    const reduceMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    title.closest('section')?.scrollIntoView?.({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+    title.focus({ preventScroll: true });
   }
 
   accent(accent: Accent): string {
