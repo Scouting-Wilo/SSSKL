@@ -7,57 +7,47 @@ import { LanguageService } from '../../../core/services/language.service';
 import { EventPollDto } from '../../../core/models/event-poll.model';
 import { EventPollService } from '../services/event-poll.service';
 
-/** The "Peilingen" section on the events page: open polls first; closed ones on request. Members only. */
+/**
+ * The "Peilingen" section on the events page: open polls, closed ones on request. Shows nothing while there is no
+ * open poll ("Nieuwe peiling" is in the events page's "..." menu). Members only.
+ */
 @Component({
   selector: 'app-event-polls-section',
   imports: [DatePipe, RouterLink, ButtonModule, TagModule],
   template: `
-    <section class="flex flex-col gap-3" aria-labelledby="polls-heading">
-      <div class="flex flex-wrap items-center justify-between gap-3">
+    @if (activeCount() > 0) {
+      <section class="flex flex-col gap-3" aria-labelledby="polls-heading">
         <div>
           <h2 id="polls-heading" class="text-xl font-bold m-0 text-surface-900 dark:text-surface-0">
             {{ ls.t().polls }}
           </h2>
           <p class="text-surface-500 m-0 text-sm">{{ ls.t().polls_desc }}</p>
         </div>
-        <p-button
-          [label]="ls.t().poll_new"
-          icon="pi pi-calendar-plus"
-          severity="secondary"
-          [outlined]="true"
-          routerLink="/events/polls/new"
-        />
-      </div>
 
-      @if (loaded()) {
-        @if (visiblePolls().length === 0) {
-          <p class="text-surface-500 m-0 text-sm">{{ ls.t().poll_none }}</p>
-        } @else {
-          <ul class="list-none p-0 m-0 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-            @for (poll of visiblePolls(); track poll.id) {
-              <li>
-                <a
-                  [routerLink]="['/events/polls', poll.id]"
-                  class="poll-card flex items-center gap-3 p-3 rounded-xl border no-underline h-full"
-                  [class.poll-card-highlight]="needsAnswer(poll)"
-                >
-                  <i class="pi pi-calendar-plus text-xl text-primary-600 dark:text-primary-400" aria-hidden="true"></i>
-                  <span class="flex flex-col min-w-0 flex-1">
-                    <span class="font-bold truncate text-surface-900 dark:text-surface-0">{{ poll.title }}</span>
-                    <span class="text-sm text-surface-600 dark:text-surface-300">
-                      @if (!poll.votingClosed && poll.deadline) {
-                        {{ ls.translate('poll_deadline', { date: (poll.deadline | date: 'd MMM, HH:mm') ?? '' }) }}
-                      } @else {
-                        {{ ls.translate('poll_respondents', { count: poll.respondentCount }) }}
-                      }
-                    </span>
+        <ul class="list-none p-0 m-0 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+          @for (poll of visiblePolls(); track poll.id) {
+            <li>
+              <a
+                [routerLink]="['/events/polls', poll.id]"
+                class="poll-card flex items-center gap-3 p-3 rounded-xl border no-underline h-full"
+                [class.poll-card-highlight]="needsAnswer(poll)"
+              >
+                <i class="pi pi-calendar-plus text-xl text-primary-600 dark:text-primary-400" aria-hidden="true"></i>
+                <span class="flex flex-col min-w-0 flex-1">
+                  <span class="font-bold truncate text-surface-900 dark:text-surface-0">{{ poll.title }}</span>
+                  <span class="text-sm text-surface-600 dark:text-surface-300">
+                    @if (!poll.votingClosed && poll.deadline) {
+                      {{ ls.translate('poll_deadline', { date: (poll.deadline | date: 'd MMM, HH:mm') ?? '' }) }}
+                    } @else {
+                      {{ ls.translate('poll_respondents', { count: poll.respondentCount }) }}
+                    }
                   </span>
-                  <p-tag [value]="statusOf(poll)" [severity]="severityOf(poll)" />
-                </a>
-              </li>
-            }
-          </ul>
-        }
+                </span>
+                <p-tag [value]="statusOf(poll)" [severity]="severityOf(poll)" />
+              </a>
+            </li>
+          }
+        </ul>
         @if (closedCount() > 0) {
           <div>
             <p-button
@@ -68,8 +58,8 @@ import { EventPollService } from '../services/event-poll.service';
             />
           </div>
         }
-      }
-    </section>
+      </section>
+    }
   `,
   styles: [
     `
@@ -104,6 +94,7 @@ export class EventPollsSectionComponent implements OnInit {
   readonly visiblePolls = computed(() =>
     this.showClosed() ? this.polls() : this.polls().filter((p) => isActive(p)),
   );
+  readonly activeCount = computed(() => this.polls().filter((p) => isActive(p)).length);
   readonly closedCount = computed(() => this.polls().filter((p) => !isActive(p)).length);
 
   ngOnInit(): void {

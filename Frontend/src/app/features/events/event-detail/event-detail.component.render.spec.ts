@@ -75,6 +75,7 @@ describe('EventDetailComponent (rendered)', () => {
   }
 
   const text = () => (fixture.nativeElement as HTMLElement).textContent ?? '';
+  const actions = () => component.actionItems().map((i) => i.label).filter(Boolean);
 
   beforeEach(() => {
     currentUser = signal<any>({ id: 'creator', roles: ['Leiding'] });
@@ -91,7 +92,8 @@ describe('EventDetailComponent (rendered)', () => {
     expect(text()).toContain('Toegestane Rollen');
     expect(text()).toContain('+1');
     expect(text()).toContain('user-d1');
-    expect(text()).toContain('Afbeelding wijzigen');
+    expect(actions()).toEqual(['Delen', 'Agenda', 'Bewerken', 'Afbeelding wijzigen', 'Verwijderen']);
+    expect(el.querySelector('p-button[icon="pi pi-ellipsis-v"]')).toBeTruthy();
     expect(el.querySelector('a[href*="google.com/maps"]')?.getAttribute('href')).toContain('52.1,5.1');
     expect(el.querySelector('.rich-text-content')?.innerHTML).toContain('kamp');
   });
@@ -133,8 +135,8 @@ describe('EventDetailComponent (rendered)', () => {
     expect(text()).toContain('Organisatoren');
     expect(text()).toContain('user-creator');
     expect(text()).toContain('user-co');
-    expect(text()).toContain('Afbeelding wijzigen');
-    expect(text()).not.toContain('Verwijderen');
+    expect(actions()).toContain('Afbeelding wijzigen');
+    expect(actions()).not.toContain('Verwijderen');
 
     const names = Array.from(el.querySelectorAll<HTMLButtonElement>('li button'));
     names.find((b) => b.textContent?.includes('user-co'))?.click();
@@ -166,7 +168,7 @@ describe('EventDetailComponent (rendered)', () => {
     create(evt());
 
     expect(text()).toContain('Je hebt niet de juiste rol');
-    expect(text()).not.toContain('Afbeelding wijzigen');
+    expect(actions()).toEqual(['Delen', 'Agenda']);
   });
 
   it('shows a login button to anonymous visitors', () => {
@@ -200,12 +202,34 @@ describe('EventDetailComponent (rendered)', () => {
     expect(document.body.textContent).toContain('Geen afbeelding beschikbaar');
   });
 
-  it('links the calendar download', () => {
+  it('downloads the calendar file from the menu', () => {
     create(evt());
-    const link = (fixture.nativeElement as HTMLElement).querySelector('a[download]');
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      expect(this.getAttribute('href')).toBe('https://api/api/v1/Events/e1/calendar');
+      expect(this.hasAttribute('download')).toBe(true);
+    });
 
-    expect(link?.getAttribute('href')).toBe('https://api/api/v1/Events/e1/calendar');
-    expect(link?.textContent).toContain('Agenda');
+    component.actionItems().find((i) => i.label === 'Agenda')?.command?.({});
+
+    expect(click).toHaveBeenCalledTimes(1);
+    click.mockRestore();
+  });
+
+  it('runs share, image and delete from the menu', () => {
+    create(evt());
+    const share = vi.spyOn(component, 'share').mockImplementation(() => undefined);
+    const image = vi.spyOn(component, 'triggerImageUpload').mockImplementation(() => undefined);
+    const del = vi.spyOn(component, 'deleteEvent').mockImplementation(() => undefined);
+    const run = (label: string) => component.actionItems().find((i) => i.label === label)?.command?.({});
+
+    run('Delen');
+    run('Afbeelding wijzigen');
+    run('Verwijderen');
+
+    expect(share).toHaveBeenCalled();
+    expect(image).toHaveBeenCalled();
+    expect(del).toHaveBeenCalled();
+    expect(component.actionItems().find((i) => i.label === 'Bewerken')?.routerLink).toEqual(['/events', 'e1', 'edit']);
   });
 
   it('shows the capacity and deadline, and disables accepting when full', () => {

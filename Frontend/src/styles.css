@@ -102,3 +102,13 @@ body {
     text-align: center;
   }
 }
+
+/* A destructive entry in a popup menu (MenuItem styleClass), e.g. "Verwijderen" under an event's "..." button. */
+.p-menu .menu-item-danger .p-menu-item-label,
+.p-menu .menu-item-danger .p-menu-item-icon {
+  color: var(--p-red-600);
+}
+.app-dark .p-menu .menu-item-danger .p-menu-item-label,
+.app-dark .p-menu .menu-item-danger .p-menu-item-icon {
+  color: var(--p-red-400);
+}

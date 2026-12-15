@@ -9,6 +9,10 @@ import { EventService } from './services/event.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { EventDto, PaginationObject } from '../../core/models/event.model';
 import { UserProfileDrawerService } from '../../core/services/user-profile-drawer.service';
+import { EventPollService } from './services/event-poll.service';
+import { of } from 'rxjs';
+import { vi } from 'vitest';
+import { MessageService } from '@openng/optimus-ui/api';
 
 function event(id: string, imageUrl: string | null, end: string): EventDto {
   return {
@@ -51,5 +55,34 @@ describe('EventsComponent', () => {
     expect(root.querySelector('.p-dataview-header')).toBeNull();
     const sources = Array.from(root.querySelectorAll('img')).map(img => img.getAttribute('src'));
     expect(sources).toEqual(['/api/v1/blob/event/image/1', '/api/v1/blob/event/image/2']);
+  });
+
+  it('puts the calendar feed and a new poll under the "..." menu for members', () => {
+    const getCalendarFeed = vi.fn(() => of({ path: '/api/v1/Events/feed/x.ics' }));
+    TestBed.configureTestingModule({
+      imports: [EventsComponent, NoopAnimationsModule],
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: { isAuthenticated: () => true, currentUser: signal({ id: 'u', roles: ['User'] }) } },
+        { provide: EventService, useValue: { getEvents: () => of({ items: [], totalCount: 0 }), getCalendarFeed } },
+        { provide: EventPollService, useValue: { getPolls: () => of({ items: [], totalCount: 0 }) } },
+        { provide: MessageService, useValue: { add: vi.fn() } },
+        { provide: UserProfileDrawerService, useValue: { open: () => undefined } },
+      ],
+    });
+    const fixture = TestBed.createComponent(EventsComponent);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const items = fixture.componentInstance.actionItems();
+
+    expect(items.map((i) => i.label)).toEqual(['Abonneren in agenda', 'Nieuwe peiling']);
+    expect(items[1].routerLink).toBe('/events/polls/new');
+    expect(root.querySelector('p-button[icon="pi pi-ellipsis-v"]')).toBeTruthy();
+    // No open polls: no polls section and no separate calendar button.
+    expect(root.textContent).not.toContain('Peilingen');
+    expect(root.textContent).not.toContain('Abonneren in agenda');
+
+    items[0].command?.({});
+    expect(getCalendarFeed).toHaveBeenCalled();
   });
 });

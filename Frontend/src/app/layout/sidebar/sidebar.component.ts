@@ -143,34 +143,34 @@ import { EmbeddedService } from '../../core/services/embedded.service';
       background: rgba(0, 0, 0, 0.5);
       z-index: 999;
     }
-    ::ng-deep .p-menu {
+    :host ::ng-deep .p-menu {
       background: transparent !important;
       border: 0 !important;
       padding: 1rem 0;
       height: auto !important;
     }
-    ::ng-deep .p-menu .p-menu-item-link {
+    :host ::ng-deep .p-menu .p-menu-item-link {
       background: transparent !important;
       color: var(--p-surface-200, #cbd5e1) !important;
       padding: 0.75rem 1.5rem;
     }
-    ::ng-deep .p-menu .p-menu-item-link:hover {
+    :host ::ng-deep .p-menu .p-menu-item-link:hover {
       background: var(--p-surface-700, #334155) !important;
       color: white !important;
     }
-    ::ng-deep .p-menu .p-menu-item-icon {
+    :host ::ng-deep .p-menu .p-menu-item-icon {
       color: var(--p-surface-200, #cbd5e1) !important;
     }
-    ::ng-deep .p-menu .p-menu-item-link.p-menu-item-link-active,
-    ::ng-deep .p-menu .p-menu-item-link.router-link-active,
-    ::ng-deep .p-menu .p-highlight > .p-menu-item-link {
+    :host ::ng-deep .p-menu .p-menu-item-link.p-menu-item-link-active,
+    :host ::ng-deep .p-menu .p-menu-item-link.router-link-active,
+    :host ::ng-deep .p-menu .p-highlight > .p-menu-item-link {
       background: var(--p-surface-800, #1e293b) !important;
       color: var(--p-primary-color, #3b82f6) !important;
       border-right: 3px solid var(--p-primary-color, #3b82f6);
     }
-    ::ng-deep .p-menu .p-menu-item-link.p-menu-item-link-active .p-menu-item-icon,
-    ::ng-deep .p-menu .p-menu-item-link.router-link-active .p-menu-item-icon,
-    ::ng-deep .p-menu .p-highlight > .p-menu-item-link .p-menu-item-icon {
+    :host ::ng-deep .p-menu .p-menu-item-link.p-menu-item-link-active .p-menu-item-icon,
+    :host ::ng-deep .p-menu .p-menu-item-link.router-link-active .p-menu-item-icon,
+    :host ::ng-deep .p-menu .p-highlight > .p-menu-item-link .p-menu-item-icon {
       color: var(--p-primary-color, #3b82f6) !important;
     }
 

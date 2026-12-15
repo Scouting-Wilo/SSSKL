@@ -4,12 +4,15 @@ import {
   inject,
   signal,
   computed,
+  viewChild,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterModule } from '@angular/router';
 import { CardModule } from '@openng/optimus-ui/card';
 import { DataViewModule, DataViewLazyLoadEvent } from '@openng/optimus-ui/dataview';
 import { ButtonModule } from '@openng/optimus-ui/button';
+import { MenuModule } from '@openng/optimus-ui/menu';
+import { MenuItem } from '@openng/optimus-ui/api';
 import { TagModule } from '@openng/optimus-ui/tag';
 import { ToggleButtonModule } from '@openng/optimus-ui/togglebutton';
 import { EventService } from './services/event.service';
@@ -33,6 +36,7 @@ import { UserProfileDrawerService } from '../../core/services/user-profile-drawe
     CardModule,
     DataViewModule,
     ButtonModule,
+    MenuModule,
     TagModule,
     ProgressSpinnerModule,
     ToggleButtonModule,
@@ -52,9 +56,6 @@ import { UserProfileDrawerService } from '../../core/services/user-profile-drawe
           <p class="text-surface-500 m-0">{{ ls.t().no_events_desc }}</p>
         </div>
         <div class="flex flex-wrap items-center gap-3">
-          @if (authService.isAuthenticated()) {
-            <app-calendar-feed [autoOpen]="openCalendar" />
-          }
           <p-toggle-button
             [(ngModel)]="futureOnly"
             onLabel="Toekomstig"
@@ -70,6 +71,19 @@ import { UserProfileDrawerService } from '../../core/services/user-profile-drawe
               [routerLink]="['/events/new']"
               severity="primary"
             />
+          }
+          @if (authService.isAuthenticated()) {
+            <p-button
+              icon="pi pi-ellipsis-v"
+              severity="secondary"
+              [outlined]="true"
+              [rounded]="true"
+              [ariaLabel]="ls.t().more_actions"
+              aria-haspopup="menu"
+              (onClick)="actionsMenu.toggle($event)"
+            />
+            <p-menu #actionsMenu [model]="actionItems()" [popup]="true" appendTo="body" />
+            <app-calendar-feed #calendarFeed [autoOpen]="openCalendar" [showButton]="false" />
           }
         </div>
       </div>
@@ -264,6 +278,20 @@ export default class EventsComponent {
     const user = this.authService.currentUser();
     if (!user) return false;
     return user.roles.includes('Admin') || user.roles.includes('User');
+  });
+
+  private readonly calendarFeed = viewChild<CalendarFeedComponent>('calendarFeed');
+
+  /** The actions under the "..." button: the calendar feed and, for members, a new date poll. */
+  actionItems = computed<MenuItem[]>(() => {
+    const t = this.ls.t();
+    const items: MenuItem[] = [
+      { label: t.calendar_subscribe, icon: 'pi pi-calendar-plus', command: () => this.calendarFeed()?.open() },
+    ];
+    if (this.canCreate()) {
+      items.push({ label: t.poll_new, icon: 'pi pi-check-square', routerLink: '/events/polls/new' });
+    }
+    return items;
   });
 
   rows = 12;

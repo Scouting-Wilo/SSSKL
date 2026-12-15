@@ -17,13 +17,15 @@ import { CalendarFeedDto } from '../../../core/models/event.model';
   imports: [ButtonModule, DialogModule, InputTextModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <p-button
-      [label]="ls.t().calendar_subscribe"
-      icon="pi pi-calendar-plus"
-      [outlined]="true"
-      severity="secondary"
-      (onClick)="open()"
-    />
+    @if (showButton()) {
+      <p-button
+        [label]="ls.t().calendar_subscribe"
+        icon="pi pi-calendar-plus"
+        [outlined]="true"
+        severity="secondary"
+        (onClick)="open()"
+      />
+    }
 
     <p-dialog
       [header]="ls.t().calendar_subscribe"
@@ -82,6 +84,9 @@ export class CalendarFeedComponent implements OnInit {
 
   /** Opens the dialog straight away (the onboarding checklist links to /events?calendar=1). */
   readonly autoOpen = input(false);
+
+  /** False when a menu elsewhere opens the dialog through open(). */
+  readonly showButton = input(true);
 
   ngOnInit(): void {
     if (this.autoOpen()) this.open();
