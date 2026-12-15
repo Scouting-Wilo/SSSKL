@@ -17,6 +17,18 @@ public class CredentialManagerErrorsTests
     }
 
     [TestMethod]
+    public void ToPasskeyException_NotAllowedDomError_IsCanceled()
+    {
+        // SSSKL-MOBILE-5: the provider answered a closed sheet with WebAuthn's NotAllowedError.
+        var result = CredentialManagerErrors.ToPasskeyException(
+            CredentialManagerErrors.NotAllowedDomType,
+            "androidx.credentials.exceptions.publickeycredential.GetPublicKeyCredentialDomException",
+            "User canceled the request");
+
+        result.Should().BeOfType<PasskeyCanceledException>();
+    }
+
+    [TestMethod]
     public void ToPasskeyException_CancellationClass_IsCanceled()
     {
         CredentialManagerErrors.ToPasskeyException(null, CredentialManagerErrors.CancellationClassName, "x")
