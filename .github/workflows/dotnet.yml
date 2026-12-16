@@ -49,16 +49,18 @@ jobs:
     runs-on: ubuntu-latest
     # PostgreSQL for the tests that need a real server (DatabaseProviderTests); without SSSKL_TEST_POSTGRES they
     # are inconclusive.
-    # The official image from the ECR Public mirror: anonymous Docker Hub pulls hit its rate limit (429) on shared runners.
+    # The Docker Hardened Image (dhi.io), pulled with the DOCKERHUB_USERNAME/DOCKERHUB_TOKEN secrets (a Docker Hub
+    # account; also set as Dependabot secrets). It has no shell for a --health-cmd, so a step waits for it instead.
     services:
       postgres:
-        image: public.ecr.aws/docker/library/postgres:18
+        image: dhi.io/postgres:18
+        credentials:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
         env:
           POSTGRES_PASSWORD: postgres
         ports:
           - 5432:5432
-        options: >-
-          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
@@ -76,6 +78,9 @@ jobs:
     - name: Build
       run: dotnet build --no-restore
 
+    - name: Wait for PostgreSQL
+      run: for i in $(seq 1 30); do pg_isready -h localhost -p 5432 && exit 0; sleep 2; done; exit 1
+
     - name: Test
       env:
         SSSKL_TEST_POSTGRES: Host=localhost;Username=postgres;Password=postgres
@@ -91,13 +96,14 @@ jobs:
     # Same PostgreSQL as the build job, so the PostgreSQL code paths count for coverage
     services:
       postgres:
-        image: public.ecr.aws/docker/library/postgres:18
+        image: dhi.io/postgres:18
+        credentials:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
         env:
           POSTGRES_PASSWORD: postgres
         ports:
           - 5432:5432
-        options: >-
-          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     permissions:
       contents: read
       id-token: write # secretless SonarCloud analysis: the auth step trades the job's OIDC token for a SonarCloud token
@@ -134,6 +140,9 @@ jobs:
         uses: SonarSource/sonarqube-auth-action@b372e2c2930aadfcc4f4399446da1e12772709ad # v1.2
         with:
           project-key: scouting-wilo_SSSKL_Backend
+
+      - name: Wait for PostgreSQL
+        run: for i in $(seq 1 30); do pg_isready -h localhost -p 5432 && exit 0; sleep 2; done; exit 1
 
       - name: Build and analyze
         env:
@@ -194,8 +203,17 @@ jobs:
           labels: |
             org.opencontainers.image.title=SSSKL API
 
-      # Only the few RUN steps of the final stage need emulation; the .NET build cross-compiles
-      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      # The final stage has no RUN steps (the .NET build cross-compiles), so no QEMU is needed.
+      # Docker Hub (BuildKit image, no anonymous rate limit) and dhi.io (the hardened base images) take the same account.
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: dhi.io
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0

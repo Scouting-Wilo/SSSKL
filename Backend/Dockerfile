@@ -1,4 +1,5 @@
-# The SSSKL API as a container: a Release build of SSSKL.Web, run as the non-root `app` user on port 8080.
+# The SSSKL API as a container: a Release build of SSSKL.Web, run as the non-root `nonroot` user (65532) on port 8080.
+# Both stages use Docker Hardened Images (dhi.io): pulling them needs `docker login dhi.io` with a Docker Hub account.
 # Build from the repository root (it needs Directory.Build.props and Directory.Packages.props):
 #   docker buildx build -f Backend/Dockerfile --build-arg VERSION=1.2.3 .
 # CI (.github/workflows/dotnet.yml) builds it for linux/amd64 and linux/arm64 and pushes it to
@@ -6,7 +7,7 @@
 
 # The build stage always runs on the machine's own platform and cross-compiles for the target one,
 # so an arm64 image needs no slow emulation; only the final stage is per architecture.
-FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0 AS build
+FROM --platform=$BUILDPLATFORM dhi.io/dotnet:11-sdk AS build
 ARG TARGETARCH
 # The app version; CI passes the release tag (1.4.0) or 0.0.0-ci.<commit> for a build of master
 ARG VERSION=0.0.0-local
@@ -28,8 +29,11 @@ COPY Backend/ Backend/
 # Sentry symbol upload stays off here (no SENTRY_AUTH_TOKEN); the App Service deploy does that.
 RUN dotnet publish Backend/SSSKL.Web/SSSKL.Web.csproj -c Release -a $TARGETARCH -o /app --no-restore \
       -p:Version=$VERSION -p:UseAppHost=false
+# The runtime image has no shell, so the /data folders are made here and copied in with their owner
+RUN mkdir -p /out/data/keys /out/data/blobs
 
-FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS final
+# Minimal runtime: no shell or package manager, runs as nonroot
+FROM dhi.io/aspnetcore:11 AS final
 ARG VERSION=0.0.0-local
 LABEL org.opencontainers.image.title="SSSKL API" \
       org.opencontainers.image.source="https://github.com/Scouting-Wilo/SSSKL" \
@@ -37,9 +41,9 @@ LABEL org.opencontainers.image.title="SSSKL API" \
 WORKDIR /app
 COPY --from=build /app .
 
-# Everything the app writes lives in /data (a volume), owned by `app` so a new volume is writable:
+# Everything the app writes lives in /data (a volume), owned by `nonroot` so a new volume is writable:
 # the data protection keys (logins survive a restart) and, with Storage__Provider=LocalFile, the uploaded files.
-RUN mkdir -p /data/keys /data/blobs && chown -R app:app /data
+COPY --from=build --chown=65532:65532 /out/data /data
 
 ENV ASPNETCORE_ENVIRONMENT=Production \
     ASPNETCORE_HTTP_PORTS=8080 \
@@ -48,7 +52,7 @@ ENV ASPNETCORE_ENVIRONMENT=Production \
     Storage__LocalRoot=/data/blobs \
     Azure__SignalR__Enabled=false
 
-USER app
+USER nonroot
 EXPOSE 8080
 VOLUME ["/data"]
 ENTRYPOINT ["dotnet", "SSSKL.Web.dll"]

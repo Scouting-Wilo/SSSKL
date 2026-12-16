@@ -8,20 +8,21 @@
 
 services:
   postgres:
-    image: postgres:18
+    # Docker Hardened Image: `docker login dhi.io` first. Data in /var/lib/postgresql/18/data, user postgres (70)
+    image: dhi.io/postgres:18
     restart: unless-stopped
     environment:
       POSTGRES_DB: ssskl
       POSTGRES_USER: ssskl
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ssskl -d ssskl"]
+      test: ["CMD", "pg_isready", "-U", "ssskl", "-d", "ssskl"]
       interval: 10s
       timeout: 5s
       retries: 12
       start_period: 10s
     volumes:
-      # PostgreSQL 18 images keep their data in a version folder under /var/lib/postgresql
+      # PostgreSQL 18 images keep their data in a version folder under /var/lib/postgresql (here 18/data)
       - postgres-data:/var/lib/postgresql
 
   api:
@@ -63,10 +64,11 @@ services:
   # Optional HTTPS address via a Cloudflare Tunnel: set CLOUDFLARE_TUNNEL_TOKEN in .env, then
   # docker compose --profile tunnel up -d. In Cloudflare the public hostname points to http://frontend:8080.
   cloudflared:
-    image: cloudflare/cloudflared:latest
+    image: dhi.io/cloudflared:2026
     profiles: ["tunnel"]
     restart: unless-stopped
-    command: tunnel --no-autoupdate run
+    # The image's entrypoint already passes --no-autoupdate
+    command: tunnel run
     environment:
       TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
     depends_on:

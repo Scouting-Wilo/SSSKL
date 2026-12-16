@@ -52,10 +52,11 @@ services:
   # docker compose -f docker-compose.external.yml --profile tunnel up -d.
   # In Cloudflare the public hostname points to http://frontend:8080.
   cloudflared:
-    image: cloudflare/cloudflared:latest
+    image: dhi.io/cloudflared:2026
     profiles: ["tunnel"]
     restart: unless-stopped
-    command: tunnel --no-autoupdate run
+    # The image's entrypoint already passes --no-autoupdate
+    command: tunnel run
     environment:
       TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
     depends_on:
