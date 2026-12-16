@@ -57,7 +57,7 @@ public class AchievementEventHandlerTests
         var order = new Order { User = user, Product = product, Amount = 2, Paid = 15, CreatedOn = DateTime.UtcNow };
         _userStats.GetOrCreateByUserId(user.Id).Returns(stats);
         _productStats.GetOrCreate(user.Id, product.Id).Returns(productStats);
-        _orders.GetPersonal(user.UserName).Returns(new List<Order> { order });
+        _orders.GetPersonalCountSince(user.Id, order.CreatedOn.AddHours(-1)).Returns(3);
         _achievements.GetUncompletedAchievementsForUser(user.Id).Returns(new List<Achievement> { achievement });
 
         await _sut.Handle(new OrderPlacedEvent(order), CancellationToken.None);
@@ -66,6 +66,8 @@ public class AchievementEventHandlerTests
         stats.TotalOrders.Should().Be(1);
         stats.TotalItemsBought.Should().Be(2);
         stats.CurrentStreak.Should().Be(1);
+        stats.MaxOrdersPerHour.Should().Be(3);
+        await _userStats.Received(1).Update(stats);
         productStats.TotalAmount.Should().Be(2);
         productStats.TotalSpent.Should().Be(15);
         await _productStats.Received(1).Update(productStats);
@@ -86,7 +88,7 @@ public class AchievementEventHandlerTests
         stats.MaxSingleTopUp.Should().Be(25);
         stats.MinMinutesBetweenTopUp.Should().Be(10);
         stats.CurrentStreak.Should().Be(1);
-        await _userStats.Received(2).Update(stats);
+        await _userStats.Received(1).Update(stats);
     }
 
     [TestMethod]
@@ -126,7 +128,7 @@ public class AchievementEventHandlerTests
 
         voterStats.QuoteVotesGiven.Should().Be(1);
         authorStats.QuoteVotesReceived.Should().Be(1);
-        await _userStats.Received(2).Update(voterStats);
+        await _userStats.Received(1).Update(voterStats);
         await _userStats.Received(1).Update(authorStats);
     }
 }
