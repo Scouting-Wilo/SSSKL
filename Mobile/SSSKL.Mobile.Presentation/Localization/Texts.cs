@@ -488,6 +488,7 @@ public static class Texts
     public static string AdminRoles => "Rollen";
     public static string AdminAchievements => "Achievements";
     public static string AdminAnnouncements => "Mededelingen";
+    public static string AdminLiveDisplayMemes => "Live display memes";
     public static string AdminSendNotification => "Notificatie verzenden";
     public static string AdminGlobalSettings => "Globale instellingen";
     public static string AdminAuditLog => "Auditlog";

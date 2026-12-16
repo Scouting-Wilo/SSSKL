@@ -78,6 +78,12 @@ public static class GlobalSettingsKeys
     /// </summary>
     public const string ProfilePictureMetadataStrippedOn = "ProfilePictureMetadataStrippedOn";
 
+    /// <summary>
+    /// When the memes that used to be built into the website were added to the live display memes (ISO 8601, UTC). Set
+    /// once by the one-off import (<c>ImportDefaultMemesCommand</c>); empty: not done yet.
+    /// </summary>
+    public const string LiveDisplayDefaultMemesImportedOn = "LiveDisplayDefaultMemesImportedOn";
+
     /// <summary>Google Maps JavaScript API key of the site (referrer-restricted). Admins only.</summary>
     public const string GoogleMapsApiKey = "GoogleMapsApiKey";
 

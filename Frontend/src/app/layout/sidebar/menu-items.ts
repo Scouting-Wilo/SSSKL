@@ -86,6 +86,7 @@ export function buildMenuItems(t: Texts, options: MenuOptions): MenuItem[] {
         { label: t.roles, icon: 'pi pi-id-card', routerLink: '/admin/roles' },
         { label: t.achievements, icon: 'pi pi-verified', routerLink: '/admin/achievements' },
         { label: t.announcements, icon: 'pi pi-megaphone', routerLink: '/admin/announcements' },
+        { label: t.live_display_memes, icon: 'pi pi-images', routerLink: '/admin/live-display-memes' },
         { label: t.send_notification, icon: 'pi pi-bell', routerLink: '/admin/notifications' },
         { label: t.audit_log, icon: 'pi pi-history', routerLink: '/admin/audit' },
         {

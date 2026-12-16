@@ -141,6 +141,13 @@ if (!builder.Environment.IsTestLike() && builder.Configuration.GetValue("Retenti
     builder.Services.AddHostedService<DataRetentionService>();
 }
 
+// One-off: the memes that used to be built into the website become live display memes admins can manage.
+// Not in the test environments; LiveDisplay:ImportDefaultMemes=false turns it off.
+if (!builder.Environment.IsTestLike() && builder.Configuration.GetValue("LiveDisplay:ImportDefaultMemes", true))
+{
+    builder.Services.AddHostedService<DefaultMemesImportService>();
+}
+
 var app = builder.Build();
 
 await app.InitializeDatabaseAsync();
