@@ -305,9 +305,6 @@ namespace SSSKL.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("AchievementId");
 
-                    b.HasIndex("Id")
-                        .IsUnique();
-
                     b.HasIndex("UserId");
 
                     b.ToTable("AchievementEntry");
@@ -878,8 +875,7 @@ namespace SSSKL.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Id")
-                        .IsUnique();
+                    b.HasIndex("UserId", "CreatedOn");
 
                     b.HasIndex("UserId", "IsRead");
 
@@ -972,6 +968,8 @@ namespace SSSKL.Infrastructure.Persistence.Migrations
                         .HasColumnType("nvarchar(450)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CreatedOn");
 
                     b.HasIndex("ProductId", "CreatedOn");
 
@@ -1208,9 +1206,6 @@ namespace SSSKL.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Id")
-                        .IsUnique();
-
                     b.HasIndex("UserId", "Endpoint")
                         .IsUnique();
 
@@ -1273,9 +1268,6 @@ namespace SSSKL.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ApplicationUserId");
 
-                    b.HasIndex("Id")
-                        .IsUnique();
-
                     b.HasIndex("QuoteId");
 
                     b.ToTable("QuoteAuthor");
@@ -1300,9 +1292,6 @@ namespace SSSKL.Infrastructure.Persistence.Migrations
                         .HasColumnType("nvarchar(450)");
 
                     b.HasKey("Id");
-
-                    b.HasIndex("Id")
-                        .IsUnique();
 
                     b.HasIndex("UserId");
 
@@ -1338,9 +1327,6 @@ namespace SSSKL.Infrastructure.Persistence.Migrations
                         .HasColumnType("nvarchar(450)");
 
                     b.HasKey("Id");
-
-                    b.HasIndex("Id")
-                        .IsUnique();
 
                     b.HasIndex("UserId");
 
@@ -1414,7 +1400,9 @@ namespace SSSKL.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("UserId");
+                    b.HasIndex("CreatedOn");
+
+                    b.HasIndex("UserId", "CreatedOn");
 
                     b.ToTable("TopUp");
                 });
@@ -1487,9 +1475,6 @@ namespace SSSKL.Infrastructure.Persistence.Migrations
                         .HasColumnType("nvarchar(450)");
 
                     b.HasKey("Id");
-
-                    b.HasIndex("Id")
-                        .IsUnique();
 
                     b.HasIndex("UserId")
                         .IsUnique();

@@ -77,6 +77,12 @@ public class OrderRepository(IDbContextFactory<ApplicationDbContext> dbContextFa
         return await GetPersonalQueryable(username, context).ToListAsync();
     }
     
+    public async Task<int> GetPersonalCountSince(string userId, DateTime from)
+    {
+        await using var context = await dbContextFactory.CreateDbContextAsync();
+        return await context.Order.CountAsync(x => x.User.Id == userId && x.CreatedOn >= from);
+    }
+
     public async Task<IEnumerable<Order>> GetLatest(int take = 10)
     {
         var time = DateTime.Now.AddHours(-12);

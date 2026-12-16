@@ -209,6 +209,19 @@ public class OrderRepositoryTests : RepositoryTest
         Assert.IsEmpty(await _sut.GetPersonalSince("someone-else", DateTime.MinValue));
     }
 
+    [TestMethod]
+    public async Task GetPersonalCountSince_CountsOnlyTheUsersOrdersFromTheDateOn()
+    {
+        var now = DateTime.UtcNow;
+        await SaveOrdersDirectly(
+            CreateTestOrder(now.AddHours(-2)),
+            CreateTestOrder(now.AddMinutes(-30)),
+            CreateTestOrder(now.AddMinutes(-5)));
+
+        Assert.AreEqual(2, await _sut.GetPersonalCountSince(TestUser.Id, now.AddHours(-1)));
+        Assert.AreEqual(0, await _sut.GetPersonalCountSince("someone-else", DateTime.MinValue));
+    }
+
     #endregion
 
     #region CreateRange Tests

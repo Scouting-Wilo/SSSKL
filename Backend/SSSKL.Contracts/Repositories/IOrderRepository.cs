@@ -10,6 +10,8 @@ public interface IOrderRepository
     public Task<IList<Order>> GetAll(int skip, int take);
     public Task<IList<Order>> GetPersonal(string username, int skip, int take);
     public Task<IList<Order>> GetPersonal(string username);
+    /// <summary>The number of orders of the user placed at or after <paramref name="from"/>.</summary>
+    public Task<int> GetPersonalCountSince(string userId, DateTime from);
     public Task<IEnumerable<Order>> GetLatest(int take = 10);
     /// <summary>
     /// Saves the orders and lowers saldo and tracked stock, in one transaction. Returns false, and saves nothing,

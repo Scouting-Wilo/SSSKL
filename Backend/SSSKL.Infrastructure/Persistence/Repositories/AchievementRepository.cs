@@ -231,26 +231,18 @@ public class AchievementRepository(IDbContextFactory<ApplicationDbContext> dbCon
         }
     }
 
-    public async Task<IEnumerable<Achievement>> GetUncompletedAchievementsForUser(string username)
+    public async Task<IEnumerable<Achievement>> GetUncompletedAchievementsForUser(string userId)
     {
         await using var context = await dbContextFactory.CreateDbContextAsync();
 
-        // Resolve the user for the provided username. If user doesn't exist, return all achievements.
-        var user = await context.Users.SingleOrDefaultAsync(u => u.UserName == username);
-        if (user == null)
-        {
-            return await context.Achievement
-                .OrderBy(achievement => achievement.CreatedOn)
-                .ToListAsync();
-        }
-
-        // Query completed achievement IDs using shadow FK properties to ensure translation
+        // Completed achievement IDs through the shadow FK properties, so it translates to one NOT EXISTS query.
+        // A user without entries (or an unknown id) gets every achievement.
         var completedAchievementIds = context.AchievementEntry
-            .Where(entry => EF.Property<string>(entry, "UserId") == user.Id)
+            .Where(entry => EF.Property<string>(entry, "UserId") == userId)
             .Select(entry => EF.Property<Guid>(entry, "AchievementId"));
 
-        // Get all achievements that are NOT in the completed list
         return await context.Achievement
+            .AsNoTracking()
             .Where(achievement => !completedAchievementIds.Contains(achievement.Id))
             .OrderBy(achievement => achievement.CreatedOn)
             .ToListAsync();

@@ -41,17 +41,14 @@ public partial class AchievementEventHandler(
         }
         stats.LastOrderDate = domainEvent.OccurredOn;
         
-        // Update MaxOrdersPerHour
-        var hourAgo = domainEvent.OccurredOn.AddHours(-1);
-        if (order.User.UserName is { } userName)
-        {
-            var orders = await orderRepository.GetPersonal(userName);
-            var recentOrdersCount = orders.Count(o => o.CreatedOn >= hourAgo);
-            if (recentOrdersCount > stats.MaxOrdersPerHour) stats.MaxOrdersPerHour = recentOrdersCount;
-        }
-        
+        // Update MaxOrdersPerHour: a count in the database (UserId, CreatedOn index), not the whole order history.
+        // Order times are stored in the server's local time, so the window starts from the order's own time.
+        var placedOn = order.CreatedOn == default ? DateTime.Now : order.CreatedOn;
+        var recentOrdersCount = await orderRepository.GetPersonalCountSince(order.User.Id, placedOn.AddHours(-1));
+        if (recentOrdersCount > stats.MaxOrdersPerHour) stats.MaxOrdersPerHour = recentOrdersCount;
+
+        UpdateStreak(stats, domainEvent.OccurredOn);
         await userStatRepository.Update(stats);
-        await UpdateStreak(stats, domainEvent.OccurredOn);
 
         if (order.Product != null)
         {
@@ -82,10 +79,10 @@ public partial class AchievementEventHandler(
         }
         stats.LastTopUpDate = domainEvent.OccurredOn;
 
-        
+
+        UpdateStreak(stats, domainEvent.OccurredOn);
         await userStatRepository.Update(stats);
-        await UpdateStreak(stats, domainEvent.OccurredOn);
-        
+
         await CheckAndAwardAchievements(topUp.User.Id, stats);
     }
 
@@ -95,7 +92,7 @@ public partial class AchievementEventHandler(
         var stats = await userStatRepository.GetOrCreateByUserId(quote.CreatedById);
         
         stats.QuoteCount += 1;
-        await UpdateStreak(stats, domainEvent.OccurredOn);
+        UpdateStreak(stats, domainEvent.OccurredOn);
         
         await userStatRepository.Update(stats);
         await CheckAndAwardAchievements(quote.CreatedById, stats);
@@ -107,7 +104,7 @@ public partial class AchievementEventHandler(
         var stats = await userStatRepository.GetOrCreateByUserId(vote.UserId);
         
         stats.QuoteVotesGiven += 1;
-        await UpdateStreak(stats, domainEvent.OccurredOn);
+        UpdateStreak(stats, domainEvent.OccurredOn);
         await userStatRepository.Update(stats);
 
         // Also update QuoteVotesReceived for authors
@@ -131,13 +128,14 @@ public partial class AchievementEventHandler(
         var stats = await userStatRepository.GetOrCreateByUserId(reaction.UserId);
         
         stats.ReactionCount += 1;
-        await UpdateStreak(stats, domainEvent.OccurredOn);
+        UpdateStreak(stats, domainEvent.OccurredOn);
         
         await userStatRepository.Update(stats);
         await CheckAndAwardAchievements(reaction.UserId, stats);
     }
 
-    private async Task UpdateStreak(UserStat stats, DateTime occurredOn)
+    /// <summary>Changes the streak in memory; the caller saves the stats once.</summary>
+    private static void UpdateStreak(UserStat stats, DateTime occurredOn)
     {
         if (!stats.LastActivityDate.HasValue)
         {
@@ -160,7 +158,6 @@ public partial class AchievementEventHandler(
         }
 
         stats.LastActivityDate = occurredOn;
-        await userStatRepository.Update(stats);
     }
 
     private async Task CheckAndAwardAchievements(string userId, UserStat stats)

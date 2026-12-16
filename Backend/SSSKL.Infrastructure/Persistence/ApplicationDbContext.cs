@@ -143,6 +143,9 @@ namespace SSSKL.Infrastructure.Persistence
                 .HasIndex("UserId", "CreatedOn");
             builder.Entity<Order>()
                 .HasIndex("ProductId", "CreatedOn");
+            // The admin order list and the live display's latest orders sort or filter on the time alone
+            builder.Entity<Order>()
+                .HasIndex(o => o.CreatedOn);
             
             builder.Entity<TopUp>()
                 .Property(s => s.CreatedOn )
@@ -150,7 +153,14 @@ namespace SSSKL.Infrastructure.Persistence
             builder.Entity<TopUp>()
                 .Property(t => t.Description)
                 .HasMaxLength(Domain.Entities.TopUp.MaxDescriptionLength);
+            // Personal saldo history (newest first) and the admin top-up list, like the order indexes
+            builder.Entity<TopUp>()
+                .HasIndex("UserId", "CreatedOn");
+            builder.Entity<TopUp>()
+                .HasIndex(t => t.CreatedOn);
             
+            // These unique Id indexes repeat the primary key, but SQL Server may have bound the foreign keys that point
+            // at these tables to them (it can't drop them then), so they stay. Unreferenced tables no longer have one.
             builder.Entity<AchievementImage>()
                 .HasIndex(p => p.Id)
                 .IsUnique();
@@ -187,9 +197,6 @@ namespace SSSKL.Infrastructure.Persistence
                 .OnDelete(DeleteBehavior.NoAction);
             
             builder.Entity<UserStat>()
-                .HasIndex(p => p.Id)
-                .IsUnique();
-            builder.Entity<UserStat>()
                 .HasIndex(p => p.UserId)
                 .IsUnique();
             builder.Entity<UserStat>()
@@ -212,9 +219,6 @@ namespace SSSKL.Infrastructure.Persistence
                 .HasForeignKey(e => e.ProductId)
                 .OnDelete(DeleteBehavior.Cascade);
             
-            builder.Entity<AchievementEntry>()
-                .HasIndex(p => p.Id)
-                .IsUnique();
             builder.Entity<AchievementEntry>()
                 .Property(s => s.CreatedOn )
                 .HasDefaultValueSql(localNow);
@@ -318,9 +322,6 @@ namespace SSSKL.Infrastructure.Persistence
                 .HasDefaultValueSql(localNow);
 
             builder.Entity<Reaction>()
-                .HasIndex(p => p.Id)
-                .IsUnique();
-            builder.Entity<Reaction>()
                 .Property(s => s.CreatedOn)
                 .HasDefaultValueSql(utcNow)
                 .HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
@@ -333,9 +334,6 @@ namespace SSSKL.Infrastructure.Persistence
                 .HasIndex(p => new { p.TargetId, p.TargetType });
 
             builder.Entity<Notification>()
-                .HasIndex(p => p.Id)
-                .IsUnique();
-            builder.Entity<Notification>()
                 .Property(s => s.CreatedOn)
                 .HasDefaultValueSql(utcNow)
                 .HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
@@ -347,10 +345,10 @@ namespace SSSKL.Infrastructure.Persistence
             // Supports unread-count/unread-only queries without scanning all of a user's notifications
             builder.Entity<Notification>()
                 .HasIndex(n => new { n.UserId, n.IsRead });
+            // The notification list pages through a user's notifications newest first
+            builder.Entity<Notification>()
+                .HasIndex(n => new { n.UserId, n.CreatedOn });
 
-            builder.Entity<PushSubscription>()
-                .HasIndex(p => p.Id)
-                .IsUnique();
             builder.Entity<PushSubscription>()
                 .HasIndex(p => new { p.UserId, p.Endpoint })
                 .IsUnique();
@@ -505,9 +503,6 @@ namespace SSSKL.Infrastructure.Persistence
                 );
 
             builder.Entity<QuoteAuthor>()
-                .HasIndex(p => p.Id)
-                .IsUnique();
-            builder.Entity<QuoteAuthor>()
                 .Property(s => s.CreatedOn)
                 .HasDefaultValueSql(utcNow)
                 .HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
@@ -517,9 +512,6 @@ namespace SSSKL.Infrastructure.Persistence
                 .HasForeignKey(e => e.ApplicationUserId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            builder.Entity<QuoteVote>()
-                .HasIndex(p => p.Id)
-                .IsUnique();
             builder.Entity<QuoteVote>()
                 .Property(s => s.CreatedOn)
                 .HasDefaultValueSql(utcNow)
