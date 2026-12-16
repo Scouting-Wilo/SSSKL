@@ -17,7 +17,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261216215544_LiveDisplayMemes";
+    public override string LastMigrationId => "20261216215739_QueryIndexes";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -342,9 +342,6 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.HasIndex("AchievementId");
-
-                b.HasIndex("Id")
-                    .IsUnique();
 
                 b.HasIndex("UserId");
 
@@ -912,8 +909,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
-                b.HasIndex("Id")
-                    .IsUnique();
+                b.HasIndex("UserId", "CreatedOn");
 
                 b.HasIndex("UserId", "IsRead");
 
@@ -1006,6 +1002,8 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text");
 
                 b.HasKey("Id");
+
+                b.HasIndex("CreatedOn");
 
                 b.HasIndex("ProductId", "CreatedOn");
 
@@ -1242,9 +1240,6 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
-                b.HasIndex("Id")
-                    .IsUnique();
-
                 b.HasIndex("UserId", "Endpoint")
                     .IsUnique();
 
@@ -1307,9 +1302,6 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("ApplicationUserId");
 
-                b.HasIndex("Id")
-                    .IsUnique();
-
                 b.HasIndex("QuoteId");
 
                 b.ToTable("QuoteAuthor");
@@ -1334,9 +1326,6 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text");
 
                 b.HasKey("Id");
-
-                b.HasIndex("Id")
-                    .IsUnique();
 
                 b.HasIndex("UserId");
 
@@ -1372,9 +1361,6 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text");
 
                 b.HasKey("Id");
-
-                b.HasIndex("Id")
-                    .IsUnique();
 
                 b.HasIndex("UserId");
 
@@ -1447,7 +1433,9 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
-                b.HasIndex("UserId");
+                b.HasIndex("CreatedOn");
+
+                b.HasIndex("UserId", "CreatedOn");
 
                 b.ToTable("TopUp");
             });
@@ -1521,9 +1509,6 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
-                b.HasIndex("Id")
-                    .IsUnique();
-
                 b.HasIndex("UserId")
                     .IsUnique();
 
@@ -1545,13 +1530,6 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.HasBaseType("SSSKL.Domain.Entities.BlobStorageItem");
 
                 b.HasDiscriminator().HasValue("EventImage");
-            });
-
-        modelBuilder.Entity("SSSKL.Domain.Entities.LiveDisplayMeme", b =>
-            {
-                b.HasBaseType("SSSKL.Domain.Entities.BlobStorageItem");
-
-                b.HasDiscriminator().HasValue("LiveDisplayMeme");
             });
 
         modelBuilder.Entity("SSSKL.Domain.Entities.ProductImage", b =>

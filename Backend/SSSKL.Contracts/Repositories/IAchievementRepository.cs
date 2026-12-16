@@ -17,5 +17,6 @@ public interface IAchievementRepository
     Task UpdateAchievementEntryRange(IEnumerable<AchievementEntry> entries);
     Task Delete(Guid id);
     Task DeleteAchievementEntryRange(IEnumerable<AchievementEntry> entries);
-    Task<IEnumerable<Achievement>> GetUncompletedAchievementsForUser(string username);
+    /// <summary>The achievements the user (by id) hasn't completed yet.</summary>
+    Task<IEnumerable<Achievement>> GetUncompletedAchievementsForUser(string userId);
 }

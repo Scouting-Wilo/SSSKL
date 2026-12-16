@@ -13,8 +13,8 @@ using SSSKL.Infrastructure.Persistence;
 namespace SSSKL.Infrastructure.PostgreSql.Migrations;
 
 [DbContext(typeof(ApplicationDbContext))]
-[Migration("20261216215544_LiveDisplayMemes")]
-partial class _20261216215544_LiveDisplayMemes
+[Migration("20261216215739_QueryIndexes")]
+partial class _20261216215739_QueryIndexes
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -340,9 +340,6 @@ partial class _20261216215544_LiveDisplayMemes
                 b.HasKey("Id");
 
                 b.HasIndex("AchievementId");
-
-                b.HasIndex("Id")
-                    .IsUnique();
 
                 b.HasIndex("UserId");
 
@@ -910,8 +907,7 @@ partial class _20261216215544_LiveDisplayMemes
 
                 b.HasKey("Id");
 
-                b.HasIndex("Id")
-                    .IsUnique();
+                b.HasIndex("UserId", "CreatedOn");
 
                 b.HasIndex("UserId", "IsRead");
 
@@ -1004,6 +1000,8 @@ partial class _20261216215544_LiveDisplayMemes
                     .HasColumnType("text");
 
                 b.HasKey("Id");
+
+                b.HasIndex("CreatedOn");
 
                 b.HasIndex("ProductId", "CreatedOn");
 
@@ -1240,9 +1238,6 @@ partial class _20261216215544_LiveDisplayMemes
 
                 b.HasKey("Id");
 
-                b.HasIndex("Id")
-                    .IsUnique();
-
                 b.HasIndex("UserId", "Endpoint")
                     .IsUnique();
 
@@ -1305,9 +1300,6 @@ partial class _20261216215544_LiveDisplayMemes
 
                 b.HasIndex("ApplicationUserId");
 
-                b.HasIndex("Id")
-                    .IsUnique();
-
                 b.HasIndex("QuoteId");
 
                 b.ToTable("QuoteAuthor");
@@ -1332,9 +1324,6 @@ partial class _20261216215544_LiveDisplayMemes
                     .HasColumnType("text");
 
                 b.HasKey("Id");
-
-                b.HasIndex("Id")
-                    .IsUnique();
 
                 b.HasIndex("UserId");
 
@@ -1370,9 +1359,6 @@ partial class _20261216215544_LiveDisplayMemes
                     .HasColumnType("text");
 
                 b.HasKey("Id");
-
-                b.HasIndex("Id")
-                    .IsUnique();
 
                 b.HasIndex("UserId");
 
@@ -1445,7 +1431,9 @@ partial class _20261216215544_LiveDisplayMemes
 
                 b.HasKey("Id");
 
-                b.HasIndex("UserId");
+                b.HasIndex("CreatedOn");
+
+                b.HasIndex("UserId", "CreatedOn");
 
                 b.ToTable("TopUp");
             });
@@ -1519,9 +1507,6 @@ partial class _20261216215544_LiveDisplayMemes
 
                 b.HasKey("Id");
 
-                b.HasIndex("Id")
-                    .IsUnique();
-
                 b.HasIndex("UserId")
                     .IsUnique();
 
@@ -1543,13 +1528,6 @@ partial class _20261216215544_LiveDisplayMemes
                 b.HasBaseType("SSSKL.Domain.Entities.BlobStorageItem");
 
                 b.HasDiscriminator().HasValue("EventImage");
-            });
-
-        modelBuilder.Entity("SSSKL.Domain.Entities.LiveDisplayMeme", b =>
-            {
-                b.HasBaseType("SSSKL.Domain.Entities.BlobStorageItem");
-
-                b.HasDiscriminator().HasValue("LiveDisplayMeme");
             });
 
         modelBuilder.Entity("SSSKL.Domain.Entities.ProductImage", b =>
