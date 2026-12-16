@@ -8,6 +8,7 @@ namespace SSSKL.Application.Features.LiveDisplay;
 /// <summary>Stores an uploaded meme: re-encoded like event images, uploaded to blob storage, then saved.</summary>
 internal static class MemeStore
 {
+    /// <summary>Re-encodes and uploads the image and saves it as a meme; the blob is deleted again if saving fails.</summary>
     /// <exception cref="ArgumentException">The file isn't an image the server can read (Dutch message for the user).</exception>
     public static async Task<LiveDisplayMeme> AddAsync(
         ILiveDisplayMemeRepository repository,
