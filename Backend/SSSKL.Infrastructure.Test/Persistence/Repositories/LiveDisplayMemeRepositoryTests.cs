@@ -11,6 +11,8 @@ public class LiveDisplayMemeRepositoryTests : RepositoryTest
 {
     private LiveDisplayMemeRepository _sut = null!;
 
+    public TestContext TestContext { get; set; } = null!;
+
     [TestInitialize]
     public void TestInitialize()
     {
@@ -37,7 +39,7 @@ public class LiveDisplayMemeRepositoryTests : RepositoryTest
         {
             // Other blobs share the table and must not show up as memes.
             context.ProductImage.Add(new ProductImage { Id = Guid.NewGuid(), FileName = "p.jpg", ContentType = "image/jpeg" });
-            await context.SaveChangesAsync();
+            await context.SaveChangesAsync(TestContext.CancellationToken);
         }
 
         (await _sut.GetAll()).Select(m => m.FileName).Should().Equal("new.jpg", "old.jpg");
