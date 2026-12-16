@@ -4,12 +4,14 @@ SSSKL ships as two Docker images, which CI builds for `linux/amd64` and `linux/a
 
 | Image | Built from | Contents |
 | :--- | :--- | :--- |
-| `ghcr.io/scouting-wilo/ssskl-api` | `Backend/Dockerfile` | The API (`SSSKL.Web`), port 8080, as the non-root `app` user. |
+| `ghcr.io/scouting-wilo/ssskl-api` | `Backend/Dockerfile` | The API (`SSSKL.Web`), port 8080, as the non-root `nonroot` user (65532). |
 | `ghcr.io/scouting-wilo/ssskl-frontend` | `Frontend/Dockerfile` | The Angular build, served by Caddy on port 8080 (`Frontend/Caddyfile`). |
 
 Caddy in the frontend image passes `/api/*` and `/hubs/*` (SignalR, including WebSockets) on to the `api` container. The browser only talks to the frontend container, so the SPA and the API share one origin and need no CORS.
 
 The Azure deploys (App Service for the API, Static Web Apps for the SPA) stay in place next to the images.
+
+**Docker Hardened Images.** Both images are built on [Docker Hardened Images](https://docs.docker.com/dhi/) (`dhi.io`: `dotnet:11-sdk` and `aspnetcore:11` for the API, `node:26-dev` and `caddy:2.11` for the frontend). The runtime images have no shell or package manager, so a Dockerfile can't `RUN` anything in its final stage. The compose files also use them for PostgreSQL (`dhi.io/postgres:18`) and the Cloudflare Tunnel (`dhi.io/cloudflared:2026`); SQL Server has no hardened image and stays `mcr.microsoft.com/mssql/server`. Pulling from `dhi.io` needs a (free) Docker Hub account: `docker login dhi.io`. CI logs in with the repository secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` (a Docker Hub personal access token, read-only is enough), which Dependabot needs as Dependabot secrets too.
 
 ## Releases
 
@@ -86,6 +88,11 @@ The app is at `http://<host>:8080` (`PORT` in `.env`). The API creates and migra
 - The SMTP, Turnstile and other settings are kept in the database and edited in the app's admin settings, not in `.env`.
 
 **Updating:** `docker compose pull && docker compose up -d`. Pin a version with `APP_VERSION=3.13.0` in `.env`.
+
+**Upgrading an installation that ran the images from before the hardened ones:**
+- Run `docker login dhi.io` on the server first.
+- The API now runs as user 65532 instead of `app` (1654). Give it the existing `api-data` volume once, or it can't write its keys and uploads: `docker run --rm -v <project>_api-data:/data busybox chown -R 65532:65532 /data` (the volume name is in `docker volume ls`).
+- `dhi.io/postgres:18` runs as user 70 and keeps its data in `/var/lib/postgresql/18/data`, where the official image used user 999 and `18/docker`. An existing `postgres-data` volume isn't picked up: dump it with the old image (`pg_dump`) and restore it into the new one.
 
 **SignalR:** the API serves its own SignalR hub (`Azure__SignalR__Enabled=false`). That is enough for one API container. With more instances, use Azure SignalR: set `AZURE_SIGNALR_ENABLED=true` and `AZURE_SIGNALR_CONNECTION_STRING` (external file).
 

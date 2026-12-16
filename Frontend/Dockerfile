@@ -5,9 +5,10 @@
 # Optional build secret: --secret id=sentry_auth_token,env=SENTRY_AUTH_TOKEN (uploads source maps to Sentry).
 # CI (.github/workflows/frontend-ci.yml) builds it for linux/amd64 and linux/arm64 and pushes it to
 # ghcr.io/scouting-wilo/ssskl-frontend. See docs/docker.md.
+# Both stages use Docker Hardened Images (dhi.io): pulling them needs `docker login dhi.io` with a Docker Hub account.
 
 # The build output is plain JS/CSS, the same for every architecture: build it once, on the machine's own platform
-FROM --platform=$BUILDPLATFORM node:26-slim AS build
+FROM --platform=$BUILDPLATFORM dhi.io/node:26-dev AS build
 # The app version; CI passes the release tag (1.4.0) or 0.0.0-ci.<commit> for a build of master
 ARG VERSION=0.0.0-local
 WORKDIR /repo
@@ -22,7 +23,8 @@ COPY Frontend/ ./
 RUN --mount=type=secret,id=sentry_auth_token,env=SENTRY_AUTH_TOKEN \
     APP_VERSION=$VERSION npm run build
 
-FROM caddy:2.11 AS final
+# Minimal runtime: no shell or package manager, runs as nonroot (65532)
+FROM dhi.io/caddy:2.11 AS final
 ARG VERSION=0.0.0-local
 LABEL org.opencontainers.image.title="SSSKL web app" \
       org.opencontainers.image.source="https://github.com/Scouting-Wilo/SSSKL" \
@@ -34,9 +36,6 @@ COPY --from=build /repo/Frontend/dist/SSSKL/browser /srv
 ENV API_UPSTREAM=api:8080
 EXPOSE 8080
 
-# Run as an unprivileged user: Caddy listens on 8080, so it needs no root. It only writes to
-# /data and /config (its XDG dirs), which the user gets to own.
-RUN addgroup -S -g 10001 caddy \
-    && adduser -S -D -H -u 10001 -G caddy caddy \
-    && chown -R caddy:caddy /data /config
-USER caddy
+# Caddy listens on 8080, so it needs no root. It only writes to /data and /config (its XDG dirs),
+# which the image's nonroot user already owns.
+USER nonroot

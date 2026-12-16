@@ -1,4 +1,11 @@
 version: 2
+# The Docker Hardened Images (dhi.io) need a Docker Hub account: Dependabot secrets DOCKERHUB_USERNAME/DOCKERHUB_TOKEN.
+registries:
+  dhi:
+    type: docker-registry
+    url: https://dhi.io
+    username: ${{secrets.DOCKERHUB_USERNAME}}
+    password: ${{secrets.DOCKERHUB_TOKEN}}
 # Groups keep Dependabot to roughly one PR per ecosystem and update type: a dependency lands in the
 # first group it matches. `applies-to: security-updates` groups bundle the security fixes too.
 updates:
@@ -56,14 +63,16 @@ updates:
   # Base images of Backend/Dockerfile and Frontend/Dockerfile
   - package-ecosystem: docker
     directories: ["/Backend", "/Frontend"]
+    registries: [dhi]
     schedule:
       interval: weekly
     groups:
       docker:
         patterns: ["*"]
-  # Images in docker-compose.yml and docker-compose.external.yml
+  # Images in the docker-compose*.yml files
   - package-ecosystem: docker-compose
     directory: /
+    registries: [dhi]
     schedule:
       interval: monthly
     groups:
