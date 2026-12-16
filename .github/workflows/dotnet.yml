@@ -49,9 +49,10 @@ jobs:
     runs-on: ubuntu-latest
     # PostgreSQL for the tests that need a real server (DatabaseProviderTests); without SSSKL_TEST_POSTGRES they
     # are inconclusive.
+    # The official image from the ECR Public mirror: anonymous Docker Hub pulls hit its rate limit (429) on shared runners.
     services:
       postgres:
-        image: postgres:18
+        image: public.ecr.aws/docker/library/postgres:18
         env:
           POSTGRES_PASSWORD: postgres
         ports:
@@ -90,7 +91,7 @@ jobs:
     # Same PostgreSQL as the build job, so the PostgreSQL code paths count for coverage
     services:
       postgres:
-        image: postgres:18
+        image: public.ecr.aws/docker/library/postgres:18
         env:
           POSTGRES_PASSWORD: postgres
         ports:
