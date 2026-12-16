@@ -24,6 +24,7 @@ import * as signalR from '@microsoft/signalr';
 import confetti from 'canvas-confetti';
 import { ResolveApiUrlPipe } from '../../../shared/pipes/resolve-api-url.pipe';
 import { UrlService } from '../../../core/services/url.service';
+import { LiveDisplayMemeService } from '../../admin/services/live-display-meme.service';
 
 interface AchievementEvent {
   achievementName: string;
@@ -34,7 +35,7 @@ interface AchievementEvent {
 import { AvatarModule } from '@openng/optimus-ui/avatar';
 import { CarouselModule } from '@openng/optimus-ui/carousel';
 import { TagModule } from '@openng/optimus-ui/tag';
-import { switchMap, forkJoin, of, map, Observable } from 'rxjs';
+import { switchMap, forkJoin, of, map, Observable, catchError } from 'rxjs';
 import * as QRCode from 'qrcode';
 
 interface Slide {
@@ -47,29 +48,29 @@ interface Slide {
   meme?: string;
 }
 
-const MEMES = [
-  '50bs13.jpg',
-  '517shd.jpg',
-  '5oblti.jpg',
-  '5obm28.jpg',
-  '5obm7r.jpg',
-  '5obmb5.jpg',
-  '5obmkl.jpg',
-  '5obmoo.jpg',
-  '5obmqq.jpg',
-  '5obmsv.jpg',
-  '5obmvx.jpg',
-  '5obmz5.jpg',
-  '5obn56.jpg',
-  '5obna4.jpg',
-  '5obnrk.jpg',
-  '5obntm.jpg',
-  '5obnxp.jpg',
-  '5obo2h.jpg',
-  '5obo98.jpg',
-  '5obobd.jpg',
-  '5oboef.jpg',
-];
+/**
+ * Gives each in-between slide a meme from `memes` (image URLs): a shuffled pass through the list, so a
+ * meme only repeats within one round once every meme has had its turn. No memes: every slide gets none.
+ */
+export function assignMemes<T extends { type: Slide['type']; meme?: string }>(
+  slides: T[],
+  memes: string[],
+  random: () => number = Math.random,
+): T[] {
+  let deck: string[] = [];
+  return slides.map((slide) => {
+    if (slide.type !== 'between') return slide;
+    if (memes.length === 0) return { ...slide, meme: undefined };
+    if (deck.length === 0) {
+      deck = [...memes];
+      for (let i = deck.length - 1; i > 0; i--) {
+        const j = Math.floor(random() * (i + 1));
+        [deck[i], deck[j]] = [deck[j], deck[i]];
+      }
+    }
+    return { ...slide, meme: deck.pop() };
+  });
+}
 
 import { AutoScrollDirective } from '../../../shared/directives/auto-scroll.directive';
 
@@ -368,21 +369,25 @@ import { AutoScrollDirective } from '../../../shared/directives/auto-scroll.dire
                   </div>
                 } @else {
                   <!-- In-between Slide -->
+                  <!-- Without memes (none configured on the admin page) only the QR code and the agenda show. -->
                   <div
-                    class="grid grid-cols-[1fr_1fr_1fr] gap-8 flex-1 min-h-0 w-full items-center"
+                    class="grid gap-8 flex-1 min-h-0 w-full items-center"
+                    [style.grid-template-columns]="slide.meme ? '1fr 1fr 1fr' : '1fr 1fr'"
                   >
-                    <!-- Left: Meme -->
-                    <div class="flex flex-col h-full justify-center overflow-hidden">
-                      <div
-                        class="glass-panel p-4 rounded-3xl overflow-hidden shadow-2xl border-white/10 hover:scale-[1.02] transition-transform duration-500"
-                      >
-                        <img
-                          [src]="'/images/memes/' + slide.meme"
-                          class="w-full h-full object-contain rounded-2xl"
-                          alt="Meme"
-                        />
+                    @if (slide.meme) {
+                      <!-- Left: Meme -->
+                      <div class="flex flex-col h-full justify-center overflow-hidden">
+                        <div
+                          class="glass-panel p-4 rounded-3xl overflow-hidden shadow-2xl border-white/10 hover:scale-[1.02] transition-transform duration-500"
+                        >
+                          <img
+                            [src]="slide.meme | resolveApiUrl"
+                            class="w-full h-full object-contain rounded-2xl"
+                            alt="Meme"
+                          />
+                        </div>
                       </div>
-                    </div>
+                    }
 
                     <!-- Middle: QR and Link -->
                     <div class="flex flex-col items-center justify-center text-center gap-12">
@@ -1018,6 +1023,7 @@ export class LiveDisplayComponent implements OnInit, OnDestroy {
   private orderService = inject(OrderService);
   private eventService = inject(EventService);
   private publicService = inject(PublicService);
+  private memeService = inject(LiveDisplayMemeService);
   private datePipe = inject(DatePipe);
   private urlService = inject(UrlService);
   private router = inject(Router);
@@ -1037,6 +1043,8 @@ export class LiveDisplayComponent implements OnInit, OnDestroy {
   // Cycling mode signals
   slides = signal<Slide[]>([]);
   publicEvents = signal<EventDto[]>([]);
+  /** Image URLs of the memes configured on the admin page (Live display memes). */
+  memes = signal<string[]>([]);
   domain = signal<string>('ssskl.scoutingwilo.nl');
   isCycling = signal<boolean>(false);
   currentRole = signal<string | undefined>(undefined);
@@ -1188,6 +1196,7 @@ export class LiveDisplayComponent implements OnInit, OnDestroy {
       products: this.productService.getProducts(0, 100, true),
       events: this.eventService.getPublicEvents(0, 5, true, role),
       domain: this.publicService.getDomain(),
+      memes: this.memeUrls(),
     })
       .pipe(
         switchMap((data) => {
@@ -1197,6 +1206,7 @@ export class LiveDisplayComponent implements OnInit, OnDestroy {
           );
           this.publicEvents.set(data.events.items);
           this.domain.set(data.domain);
+          this.memes.set(data.memes);
           if (data.domain) {
             void this.generateQRCode('https://' + data.domain);
           }
@@ -1226,32 +1236,38 @@ export class LiveDisplayComponent implements OnInit, OnDestroy {
           const finalSlides: Slide[] = [];
           productSlides.forEach((ps) => {
             finalSlides.push({ ...ps, index: finalSlides.length });
-            finalSlides.push({
-              type: 'between',
-              meme: this.getRandomMeme(),
-              index: finalSlides.length,
-            } as any);
+            finalSlides.push({ type: 'between', index: finalSlides.length });
           });
-          this.slides.set(finalSlides);
+          this.slides.set(assignMemes(finalSlides, this.memes()));
           this.loading.set(false);
         },
         error: () => this.loading.set(false),
       });
   }
 
-  getRandomMeme(): string {
-    return MEMES[Math.floor(Math.random() * MEMES.length)];
+  /** The configured memes' image URLs; none when they can't be loaded, so the display keeps running. */
+  private memeUrls(): Observable<string[]> {
+    return this.memeService.getAll().pipe(
+      map((memes) => memes.map((m) => m.imageUrl)),
+      catchError(() => of([] as string[])),
+    );
   }
 
+  /**
+   * After each round: fetch the memes again (so changes on the admin page show without reloading the display) and
+   * deal them out anew. When the fetch fails the last known memes stay.
+   */
   refreshMemes() {
-    this.slides.update((currentSlides) =>
-      currentSlides.map((s) => {
-        if (s.type === 'between') {
-          return { ...s, meme: this.getRandomMeme() };
-        }
-        return s;
-      }),
-    );
+    this.memeService
+      .getAll()
+      .pipe(map((memes) => memes.map((m) => m.imageUrl)))
+      .subscribe({
+        next: (urls) => {
+          this.memes.set(urls);
+          this.slides.update((current) => assignMemes(current, urls));
+        },
+        error: () => this.slides.update((current) => assignMemes(current, this.memes())),
+      });
   }
 
   private initSignalR() {

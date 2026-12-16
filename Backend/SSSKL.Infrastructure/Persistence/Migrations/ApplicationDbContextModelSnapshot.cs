@@ -1514,6 +1514,13 @@ namespace SSSKL.Infrastructure.Persistence.Migrations
                     b.HasDiscriminator().HasValue("EventImage");
                 });
 
+            modelBuilder.Entity("SSSKL.Domain.Entities.LiveDisplayMeme", b =>
+                {
+                    b.HasBaseType("SSSKL.Domain.Entities.BlobStorageItem");
+
+                    b.HasDiscriminator().HasValue("LiveDisplayMeme");
+                });
+
             modelBuilder.Entity("SSSKL.Domain.Entities.ProductImage", b =>
                 {
                     b.HasBaseType("SSSKL.Domain.Entities.BlobStorageItem");

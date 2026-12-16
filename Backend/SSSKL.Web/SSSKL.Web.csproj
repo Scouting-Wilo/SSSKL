@@ -34,6 +34,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The memes the website used to have built in; imported once into the live display memes (DefaultMemesImportService). -->
+    <EmbeddedResource Include="Resources\Memes\*.jpg" LogicalName="SSSKL.Web.Memes.%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Sentry.AspNetCore" />
     <PackageReference Include="FluentValidation.AspNetCore" />
     <PackageReference Include="HtmlSanitizer" />

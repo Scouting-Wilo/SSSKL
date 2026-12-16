@@ -219,6 +219,7 @@ public static class InfrastructureServiceCollectionExtensions
             .AddTransient<IAuditRepository, AuditRepository>()
             .AddTransient<IProductRepository, ProductRepository>()
             .AddTransient<IProductCategoryRepository, ProductCategoryRepository>()
+            .AddTransient<ILiveDisplayMemeRepository, LiveDisplayMemeRepository>()
             .AddTransient<ITopUpRepository, TopUpRepository>()
             .AddTransient<ISaldoTransferRepository, SaldoTransferRepository>()
             .AddTransient<IAnnouncementRepository, AnnouncementRepository>()

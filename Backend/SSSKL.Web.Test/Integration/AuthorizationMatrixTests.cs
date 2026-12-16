@@ -60,6 +60,10 @@ public class AuthorizationMatrixTests : IntegrationTestBase
         yield return ["POST", "/api/v1/applicationuser/stats/recalculate-all", Roles.User, HttpStatusCode.Forbidden];
         yield return ["POST", "/api/v1/notifications/custom", Roles.User, HttpStatusCode.Forbidden];
         yield return ["PUT", "/api/v1/globalsettings/QuotesFeatureAllowedRoles", Roles.User, HttpStatusCode.Forbidden];
+        yield return ["POST", "/api/v1/livedisplaymeme", Roles.User, HttpStatusCode.Forbidden];
+        yield return ["DELETE", $"/api/v1/livedisplaymeme/{id}", Roles.User, HttpStatusCode.Forbidden];
+        yield return ["POST", "/api/v1/livedisplaymeme", Roles.Kiosk, HttpStatusCode.Forbidden];
+        yield return ["POST", "/api/v1/livedisplaymeme", Anonymous, HttpStatusCode.Unauthorized];
         // Kiosk accounts can order but not create events or manage stock.
         yield return ["POST", "/api/v1/events", Roles.Kiosk, HttpStatusCode.Forbidden];
         yield return ["POST", "/api/v1/product", Roles.Kiosk, HttpStatusCode.Forbidden];

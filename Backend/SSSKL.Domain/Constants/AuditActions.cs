@@ -31,6 +31,9 @@ public static class AuditActions
     public const string ProductCategoriesReordered = "Product.CategoriesReordered";
     public const string ProductCategoryDeleted = "Product.CategoryDeleted";
 
+    public const string LiveDisplayMemeAdded = "LiveDisplay.MemeAdded";
+    public const string LiveDisplayMemeDeleted = "LiveDisplay.MemeDeleted";
+
     public const string SettingUpdated = "Setting.Updated";
 
     public const string RoleCreated = "Role.Created";
@@ -45,7 +48,7 @@ public static class AuditActions
 
     /// <summary>The categories, in the order the admin page lists them.</summary>
     public static readonly IReadOnlyList<string> Categories =
-        ["TopUp", "Order", "User", "Product", "Setting", "Role", "Notification", "Achievement", "Maintenance"];
+        ["TopUp", "Order", "User", "Product", "LiveDisplay", "Setting", "Role", "Notification", "Achievement", "Maintenance"];
 
     public static string CategoryOf(string action)
     {

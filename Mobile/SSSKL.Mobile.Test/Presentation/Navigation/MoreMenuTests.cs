@@ -56,7 +56,7 @@ public class MoreMenuTests
         // Assert
         sections.Single(s => s.Title == Texts.SectionAdmin).Entries.Select(e => e.Path).Should().Equal(
             "admin/orders", "admin/products", "admin/topups", "admin/users", "admin/roles",
-            "admin/achievements", "admin/announcements", "admin/notifications", "admin/global-settings",
+            "admin/achievements", "admin/announcements", "admin/live-display-memes", "admin/notifications", "admin/global-settings",
             "admin/audit");
     }
 

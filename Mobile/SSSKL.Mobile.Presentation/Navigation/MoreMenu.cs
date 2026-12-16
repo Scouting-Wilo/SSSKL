@@ -87,6 +87,7 @@ public static class MoreMenu
                 new(Texts.AdminRoles, Icons.Id, "admin/roles"),
                 new(Texts.AdminAchievements, Icons.Rosette, "admin/achievements"),
                 new(Texts.AdminAnnouncements, Icons.Speakerphone, "admin/announcements"),
+                new(Texts.AdminLiveDisplayMemes, Icons.Photo, "admin/live-display-memes"),
                 new(Texts.AdminSendNotification, Icons.Bell, "admin/notifications"),
                 new(Texts.AdminGlobalSettings, Icons.AdjustmentsHorizontal, "admin/global-settings"),
                 new(Texts.AdminAuditLog, Icons.History, "admin/audit"),

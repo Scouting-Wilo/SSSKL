@@ -10,6 +10,7 @@ namespace SSSKL.Infrastructure.Persistence
         public DbSet<Product> Product { get; set; } = default!;
         public DbSet<ProductCategory> ProductCategory { get; set; } = default!;
         public DbSet<ProductImage> ProductImage { get; set; } = default!;
+        public DbSet<LiveDisplayMeme> LiveDisplayMeme { get; set; } = default!;
         public DbSet<OldUserMigration> OldUserMigration { get; set; } = default!;
         public DbSet<Order> Order { get; set; } = default!;
         public DbSet<TopUp> TopUp { get; set; } = default!;
