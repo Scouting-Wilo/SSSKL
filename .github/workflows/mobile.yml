@@ -27,6 +27,9 @@ env:
   DOTNET_VERSION: '11.0.x'
   # .NET for iOS 27.2 needs exactly this Xcode (runner image xcode-27); keep in step with mobile-release.yml.
   XCODE_APP: /Applications/Xcode_27.2.app
+  # The workload set that carries .NET for iOS 27.2 (27.2.11078). Workload set 11.0.101.2 brought iOS 27.3, which
+  # refuses to build without Xcode 27.3; move both together once the runner image has that Xcode.
+  MAUI_WORKLOAD_VERSION: 11.0.101.1
 
 jobs:
   changes:
@@ -126,7 +129,7 @@ jobs:
         xcodebuild -version
 
     - name: Install MAUI iOS workload
-      run: dotnet workload install maui-ios
+      run: dotnet workload install maui-ios --version "$MAUI_WORKLOAD_VERSION"
 
     - name: Build iOS
       # Restore evaluates every target framework; limit it to the one this runner has the workload for.
@@ -181,7 +184,7 @@ jobs:
         distribution: 'zulu'
 
     - name: Install MAUI workloads
-      run: dotnet workload install maui-android maui-ios
+      run: dotnet workload install maui-android maui-ios --version "$MAUI_WORKLOAD_VERSION"
 
     - name: Install Android SDK packages
       # Uses the image's SDK when it has one and adds the platform and build tools this app needs.
