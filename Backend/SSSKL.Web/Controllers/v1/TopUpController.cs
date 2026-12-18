@@ -59,7 +59,7 @@ public class TopUpController(ISender sender) : ControllerBase
             return BadRequest(ModelState);
         }
 
-        var topUp = await sender.Send(new CreateTopUpCommand(dto.UserName, dto.Saldo));
+        var topUp = await sender.Send(new CreateTopUpCommand(dto.UserName, dto.Saldo, dto.Description));
         return CreatedAtAction(nameof(GetById), new { id = topUp.Id }, topUp);
     }
 

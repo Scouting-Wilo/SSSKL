@@ -47,6 +47,12 @@ public interface IAppNavigator
     /// closes; does nothing while one is already showing.
     /// </summary>
     Task ShowScreensaverAsync();
+
+    /// <summary>
+    /// Admins: shows the top-up sheet for a member. Completes when it closes: true when a top-up was booked
+    /// (so the caller refreshes the saldo it shows).
+    /// </summary>
+    Task<bool> ShowTopUpAsync(TopUpTarget target);
 }
 
 /// <summary>Haptic feedback; does nothing where the device has none.</summary>

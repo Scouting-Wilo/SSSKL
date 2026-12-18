@@ -125,6 +125,19 @@ public class TopUpHandlerTests
     }
 
     [TestMethod]
+    [DataRow("  Contant  ", "Contant")]
+    [DataRow("   ", null)]
+    [DataRow(null, null)]
+    public async Task CreateTopUp_StoresTheTrimmedDescription_BlankAsNone(string? description, string? expected)
+    {
+        _mockUserRepository.GetByUsername("testUser").Returns(new ApplicationUser { Id = "id", UserName = "testUser" });
+
+        await CreateHandler().Handle(new CreateTopUpCommand("testUser", 20m, description), CancellationToken.None);
+
+        await _mockRepository.Received(1).Create(Arg.Is<TopUp>(t => t.Description == expected));
+    }
+
+    [TestMethod]
     public async Task CreateTopUp_WhenUserNotFound_ShouldPropagateNotFoundException()
     {
         // Arrange

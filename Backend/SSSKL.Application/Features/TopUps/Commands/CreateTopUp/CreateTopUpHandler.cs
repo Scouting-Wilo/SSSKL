@@ -27,7 +27,8 @@ internal sealed class CreateTopUpHandler(
         var topUp = new TopUp
         {
             User = user,
-            Saldo = request.Saldo
+            Saldo = request.Saldo,
+            Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim()
         };
 
         await topUpRepository.Create(topUp);
@@ -37,7 +38,7 @@ internal sealed class CreateTopUpHandler(
             TargetUserId = user.Id,
             TargetUserName = user.UserName,
             Amount = topUp.Saldo,
-            After = new { saldo = topUp.Saldo }
+            After = new { saldo = topUp.Saldo, description = topUp.Description }
         }, cancellationToken);
         await adminAlerts.TopUpBookedAsync(user.Id, user.UserName, topUp.Saldo, cancellationToken);
         await eventDispatcher.DispatchAsync(new TopUpEvent(topUp));

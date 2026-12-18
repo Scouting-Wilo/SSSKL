@@ -51,6 +51,21 @@ public class TopUpIntegrationTests : IntegrationTestBase
     }
 
     [TestMethod]
+    public async Task Create_WithDescription_StoresIt_AndRefusesTooLong()
+    {
+        var (admin, _) = await CreateAuthenticatedClientAsync(Roles.Admin);
+        var user = await CreateUserAsync(Roles.User);
+
+        var response = await admin.PostAsJsonAsync("/api/v1/topup", new { userName = user.UserName, saldo = 10m, description = "Contant" }, CT);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Created, await Describe(response));
+        (await ReadJsonAsync<JsonElement>(response)).GetProperty("description").GetString().Should().Be("Contant");
+
+        var tooLong = await admin.PostAsJsonAsync("/api/v1/topup", new { userName = user.UserName, saldo = 10m, description = new string('x', 101) }, CT);
+        tooLong.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [TestMethod]
     public async Task Create_ZeroSaldo_Returns400()
     {
         var (admin, _) = await CreateAuthenticatedClientAsync(Roles.Admin);

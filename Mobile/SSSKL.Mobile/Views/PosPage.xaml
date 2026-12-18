@@ -27,6 +27,9 @@
                     <VerticalStackLayout x:Name="ProductsSection" Spacing="12">
                         <Label Text="{Binding CannotOrderText}" IsVisible="{Binding CannotOrder}" Style="{StaticResource Notice}" />
 
+                        <!-- "Vandaag": today's events and unanswered polls (its own view model, set in code) -->
+                        <controls:TodayStripView x:Name="TodayStrip" />
+
                         <Label Text="{x:Static loc:Texts.Products}" Style="{StaticResource SectionHeader}" SemanticProperties.HeadingLevel="Level2" />
                         <!-- Tiles per row follow the column's width (PosLayout.ProductColumns, set from code) -->
                         <!-- Category chips ("Alles" first), only when the products fall in more than one group. One

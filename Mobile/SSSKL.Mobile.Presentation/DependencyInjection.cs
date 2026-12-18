@@ -14,6 +14,8 @@ public static class DependencyInjection
         services.AddSingleton<WebNavigationPolicy>();
 
         services.AddTransient<PosViewModel>();
+        services.AddTransient<TodayStripViewModel>();
+        services.AddTransient<AdminTopUpViewModel>();
         services.AddTransient<ProfileViewModel>();
         services.AddTransient<DiscoverViewModel>();
         services.AddTransient<MoreViewModel>();
