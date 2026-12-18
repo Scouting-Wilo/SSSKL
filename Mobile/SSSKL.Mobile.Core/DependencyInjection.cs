@@ -24,6 +24,7 @@ public static class DependencyInjection
         services.AddSingleton<PasskeySignIn>();
         services.AddSingleton<CurrentUserService>();
         services.AddSingleton<ThemePreference>();
+        services.AddSingleton<FestivePreference>();
         services.AddSingleton<AchievementPopupCoordinator>();
         services.AddSingleton<WhatsNewCoordinator>();
         services.AddSingleton<PushEvents>();

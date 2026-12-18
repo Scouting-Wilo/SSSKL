@@ -22,7 +22,10 @@ public static class WebSessionScript
     /// <summary>Where the SPA's ThemeService keeps the colour mode.</summary>
     public const string ThemeStorageKey = "sssklv2-theme-mode";
 
-    public static string Build(string webOrigin, string appVersion, TokenSet? tokens, ThemeMode theme = ThemeMode.Auto)
+    /// <summary>Where the SPA's FestiveService keeps the member's choice for the Christmas look ("off" turns it off).</summary>
+    public const string FestiveStorageKey = "sssklv2-festive";
+
+    public static string Build(string webOrigin, string appVersion, TokenSet? tokens, ThemeMode theme = ThemeMode.Auto, bool festive = true)
     {
         var origin = Js(webOrigin);
         var version = Js(appVersion);
@@ -30,7 +33,8 @@ public static class WebSessionScript
             ? ""
             : $"localStorage.setItem('access_token',{Js(tokens.AccessToken)});" +
               $"localStorage.setItem('refresh_token',{Js(tokens.RefreshToken)});";
-        var setTheme = $"localStorage.setItem('{ThemeStorageKey}',{Js(ThemePreference.ToWebValue(theme))});";
+        var setTheme = $"localStorage.setItem('{ThemeStorageKey}',{Js(ThemePreference.ToWebValue(theme))});" +
+                       (festive ? $"localStorage.removeItem('{FestiveStorageKey}');" : $"localStorage.setItem('{FestiveStorageKey}','off');");
 
         return "(function(){" +
                $"if(location.origin!=={origin})return;" +

@@ -15,17 +15,20 @@ public sealed class WebSession
 {
     private readonly AppEndpoints _endpoints;
     private readonly ThemePreference _theme;
+    private readonly FestivePreference _festive;
     private readonly ILogger<WebSession> _logger;
     private TokenSet? _tokens;
 
-    public WebSession(AppEndpoints endpoints, AuthSession session, ThemePreference theme, ILogger<WebSession> logger)
+    public WebSession(AppEndpoints endpoints, AuthSession session, ThemePreference theme, FestivePreference festive, ILogger<WebSession> logger)
     {
         _endpoints = endpoints;
         _theme = theme;
+        _festive = festive;
         _logger = logger;
         Script = Build(null);
         session.TokensChanged += (_, tokens) => Update(tokens);
         theme.Changed += (_, _) => Update(_tokens);
+        festive.Changed += (_, _) => Update(_tokens);
     }
 
     public static string AppVersion => AppInfo.Current.VersionString;
@@ -63,5 +66,5 @@ public sealed class WebSession
         }
     }
 
-    private string Build(TokenSet? tokens) => WebSessionScript.Build(_endpoints.WebOrigin, AppVersion, tokens, _theme.Mode);
+    private string Build(TokenSet? tokens) => WebSessionScript.Build(_endpoints.WebOrigin, AppVersion, tokens, _theme.Mode, _festive.Enabled);
 }

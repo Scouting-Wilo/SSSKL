@@ -20,6 +20,7 @@ public sealed partial class SettingsViewModel(
     IUserDialogs dialogs,
     IAppNavigator navigator,
     ThemePreference theme,
+    FestivePreference festive,
     PushRegistration push,
     ILogger<SettingsViewModel> logger) : ObservableObject
 {
@@ -77,6 +78,15 @@ public sealed partial class SettingsViewModel(
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsAuto), nameof(IsLight), nameof(IsDark))]
     public partial ThemeMode Theme { get; set; } = theme.Mode;
+
+    /// <summary>The Christmas switch only shows in the season (or when the admins turned the look on).</summary>
+    public bool ShowFestive => festive.SeasonActive;
+
+    /// <summary>The Christmas look (lights on Kassa, snow on the welcome page and the live display) on this phone.</summary>
+    [ObservableProperty]
+    public partial bool FestiveEnabled { get; set; } = festive.Enabled;
+
+    partial void OnFestiveEnabledChanged(bool value) => festive.SetEnabled(value);
 
     public bool IsAuto => Theme == ThemeMode.Auto;
     public bool IsLight => Theme == ThemeMode.Light;
