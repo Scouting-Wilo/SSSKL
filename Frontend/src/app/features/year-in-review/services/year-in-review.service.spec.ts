@@ -1,0 +1,46 @@
+import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { YearInReviewService, hasYearInReview } from './year-in-review.service';
+
+describe('YearInReviewService', () => {
+  let service: YearInReviewService;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    service = TestBed.inject(YearInReviewService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('keeps the loaded status, and clears it on failure or sign-out', () => {
+    service.refreshStatus();
+    http.expectOne('/api/v1/yearinreview').flush({ available: true, year: 2026, isPreview: false });
+    expect(service.status()?.year).toBe(2026);
+
+    service.refreshStatus();
+    http.expectOne('/api/v1/yearinreview').flush(null, { status: 500, statusText: 'x' });
+    expect(service.status()).toBeNull();
+
+    service.status.set({ available: true, year: 2026, isPreview: false });
+    service.clearStatus();
+    expect(service.status()).toBeNull();
+  });
+
+  it('asks for a year when given one', () => {
+    service.getReview(2026).subscribe();
+    http.expectOne('/api/v1/yearinreview/me?year=2026').flush({});
+    service.getReview().subscribe();
+    http.expectOne('/api/v1/yearinreview/me').flush({});
+  });
+
+  it('is there for members and admins only', () => {
+    expect(hasYearInReview(['User'])).toBe(true);
+    expect(hasYearInReview(['Admin'])).toBe(true);
+    expect(hasYearInReview(['Kiosk'])).toBe(false);
+    expect(hasYearInReview(['Guest', 'Reviewer'])).toBe(false);
+    expect(hasYearInReview(null)).toBe(false);
+  });
+});

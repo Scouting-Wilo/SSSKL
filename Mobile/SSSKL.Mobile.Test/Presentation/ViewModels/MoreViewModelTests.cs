@@ -95,6 +95,57 @@ public class MoreViewModelTests
     }
 
     [TestMethod]
+    [DataRow(true, false, true)]
+    [DataRow(true, true, false)]
+    [DataRow(false, false, false)]
+    public async Task LoadAsync_ListsTheJaaroverzichtWhileMembersCanOpenIt(bool available, bool preview, bool listed)
+    {
+        // Arrange
+        _api.GetYearInReviewStatusAsync(Arg.Any<CancellationToken>())
+            .Returns(new YearInReviewStatus { Available = available, IsPreview = preview, Year = 2026 });
+        var sut = CreateSut();
+
+        // Act
+        await sut.LoadCommand.ExecuteAsync(null);
+
+        // Assert
+        var entry = sut.Sections.SelectMany(s => s.Entries).FirstOrDefault(e => e.Path == MoreMenu.YearInReviewPath);
+        (entry is not null).Should().Be(listed);
+        if (listed) entry!.Title.Should().Be("Jaaroverzicht 2026");
+    }
+
+    [TestMethod]
+    public async Task LoadAsync_JaaroverzichtStatusFails_StillShowsTheMenu()
+    {
+        // Arrange
+        _api.GetYearInReviewStatusAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new HttpRequestException("offline"));
+        var sut = CreateSut();
+
+        // Act
+        await sut.LoadCommand.ExecuteAsync(null);
+
+        // Assert
+        sut.Sections.SelectMany(s => s.Entries).Should().NotContain(e => e.Path == MoreMenu.YearInReviewPath);
+        sut.Sections.SelectMany(s => s.Entries).Should().Contain(e => e.Path == "events");
+    }
+
+    [TestMethod]
+    public async Task LoadAsync_KnownKiosk_DoesNotAskForTheJaaroverzicht()
+    {
+        // Arrange: the account is known from an earlier load.
+        _api.GetMeAsync(Arg.Any<CancellationToken>()).Returns(Jan with { Roles = [RoleNames.Kiosk] });
+        await _currentUser.RefreshAsync();
+        _api.ClearReceivedCalls();
+        var sut = CreateSut();
+
+        // Act
+        await sut.LoadCommand.ExecuteAsync(null);
+
+        // Assert
+        await _api.DidNotReceive().GetYearInReviewStatusAsync(Arg.Any<CancellationToken>());
+    }
+
+    [TestMethod]
     public async Task LoadAsync_UserFailsWithoutCache_ShowsAnError()
     {
         // Arrange

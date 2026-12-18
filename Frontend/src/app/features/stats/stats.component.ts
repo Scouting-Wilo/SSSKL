@@ -15,10 +15,15 @@ import { AchievementService } from '../achievements/services/achievement.service
 import { ApplicationUserService } from '../users/services/application-user.service';
 import { ResolveApiUrlPipe } from '../../shared/pipes/resolve-api-url.pipe';
 import { FriendlyDatePipe } from '../../shared/pipes/friendly-date.pipe';
+import { FilterChipOption, FilterChipsComponent } from '../../shared/components/filter-chips/filter-chips.component';
+import { YearInReviewDto } from '../../core/models/year-in-review.model';
+import { YearInReviewService, hasYearInReview } from '../year-in-review/services/year-in-review.service';
+
+export type StatsScope = 'all' | 'year';
 
 @Component({
   selector: 'app-stats',
-  imports: [CommonModule, CurrencyPipe, DatePipe, DecimalPipe, ProgressSpinnerModule, RouterModule, TagModule, ButtonModule, ResolveApiUrlPipe, FriendlyDatePipe],
+  imports: [CommonModule, CurrencyPipe, DatePipe, DecimalPipe, ProgressSpinnerModule, RouterModule, TagModule, ButtonModule, ResolveApiUrlPipe, FriendlyDatePipe, FilterChipsComponent],
   template: `
     <div class="max-w-6xl mx-auto flex flex-col gap-6">
       <header class="flex flex-col gap-1">
@@ -44,9 +49,52 @@ import { FriendlyDatePipe } from '../../shared/pipes/friendly-date.pipe';
             }
           </div>
         }
+        @if (canShowYear()) {
+          <div class="mt-3"><app-filter-chips [options]="scopeOptions()" [label]="ls.t().stats_scope" [(value)]="scope" /></div>
+        }
       </header>
 
-      @if (loading()) {
+      @if (scope() === 'year' && canShowYear()) {
+        @if (yearLoading()) {
+          <div class="flex justify-center items-center p-16">
+            <p-progress-spinner [ariaLabel]="ls.t().loading"></p-progress-spinner>
+          </div>
+        } @else if (yearReview(); as y) {
+          <section class="grid grid-cols-2 md:grid-cols-4 gap-3" [attr.aria-label]="ls.t().stats_highlights">
+            @for (item of yearHighlights(y); track item.label) {
+              <div class="p-4 rounded-xl border border-surface-200 dark:border-surface-700 bg-surface-0 dark:bg-surface-900 shadow-sm">
+                <div class="flex items-center justify-between gap-2 text-surface-500">
+                  <span class="text-sm">{{ item.label }}</span>
+                  <i [class]="'pi ' + item.icon + ' text-primary'" aria-hidden="true"></i>
+                </div>
+                <strong class="block mt-2 text-2xl tabular-nums text-surface-900 dark:text-surface-0">{{ item.value }}</strong>
+              </div>
+            }
+          </section>
+
+          <section class="year-card p-5 rounded-xl border border-surface-200 dark:border-surface-700 bg-surface-0 dark:bg-surface-900">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+              <h2 class="text-xl font-semibold m-0 flex items-center gap-2"><i class="pi pi-calendar text-primary" aria-hidden="true"></i>{{ ls.t().stats_year_title }}</h2>
+              @if (yearInReviewLink()) {
+                <a routerLink="/jaaroverzicht" class="text-primary text-sm font-medium">{{ ls.translate('yir_menu', { year: yearInReviewLink() ?? '' }) }}</a>
+              }
+            </div>
+            <dl class="stat-list">
+              <div><dt>{{ ls.t().stats_year_items }}</dt><dd>{{ y.totalItems | number }}</dd></div>
+              <div><dt>{{ ls.t().stats_total_orders }}</dt><dd>{{ y.totalOrders | number }}</dd></div>
+              <div><dt>{{ ls.t().stats_total_spent }}</dt><dd>{{ y.totalSpent | currency:'EUR':'symbol':'1.2-2' }}</dd></div>
+              <div><dt>{{ ls.t().stats_total_top_up }}</dt><dd>{{ y.totalTopUp | currency:'EUR':'symbol':'1.2-2' }}</dd></div>
+              <div><dt>{{ ls.t().stats_year_active_days }}</dt><dd>{{ y.activeDays | number }}</dd></div>
+              <div><dt>{{ ls.t().stats_year_favourite }}</dt><dd>{{ y.topProducts[0]?.name ?? ls.t().stats_year_none }}</dd></div>
+              <div><dt>{{ ls.t().stats_year_busiest }}</dt><dd>{{ y.busiestEvening ? (y.busiestEvening.date | date:'EEEE d MMMM') : ls.t().stats_year_none }}</dd></div>
+              <div><dt>{{ ls.t().stats_year_events }}</dt><dd>{{ y.eventsAttended | number }}</dd></div>
+              <div><dt>{{ ls.t().stats_year_rank }}</dt><dd>{{ y.rank ? ls.translate('stats_year_rank_value', { rank: y.rank, count: y.rankOf }) : ls.t().stats_year_none }}</dd></div>
+            </dl>
+          </section>
+        } @else {
+          <p class="text-surface-500">{{ ls.t().stats_year_failed }}</p>
+        }
+      } @else if (loading()) {
         <div class="flex justify-center items-center p-16">
           <p-progress-spinner [ariaLabel]="ls.t().loading"></p-progress-spinner>
         </div>
@@ -157,6 +205,26 @@ export class StatsComponent {
   readonly viewingOwnStats = signal(true);
   readonly displayedUserName = signal<string | null>(null);
   private readonly displayedUserId = signal<string | null>(null);
+  private readonly yearInReview = inject(YearInReviewService);
+
+  /** "Dit jaar" or "Altijd"; this year's numbers only exist for your own statistics. */
+  readonly scope = signal<StatsScope>('all');
+  readonly yearReview = signal<YearInReviewDto | null>(null);
+  readonly yearLoading = signal(false);
+  private yearRequested = false;
+
+  readonly canShowYear = computed(() => this.viewingOwnStats() && hasYearInReview(this.authService.currentUser()?.roles));
+
+  readonly scopeOptions = computed<FilterChipOption<StatsScope>[]>(() => [
+    { value: 'all', label: this.ls.t().stats_scope_all },
+    { value: 'year', label: this.ls.t().stats_scope_year },
+  ]);
+
+  /** The Jaaroverzicht's year, when it can be opened. */
+  readonly yearInReviewLink = computed(() => {
+    const status = this.yearInReview.status();
+    return status?.available ? (status.year ?? null) : null;
+  });
 
   constructor() {
     effect(() => {
@@ -170,6 +238,30 @@ export class StatsComponent {
       this.viewingOwnStats.set(userId === user.id);
       this.load(userId, userId !== user.id);
     });
+    // This year's numbers load the first time "Dit jaar" is chosen.
+    effect(() => {
+      if (this.scope() === 'year' && this.canShowYear() && !this.yearRequested) {
+        this.yearRequested = true;
+        this.loadYear();
+      }
+    });
+  }
+
+  private loadYear(): void {
+    this.yearLoading.set(true);
+    this.yearInReview.getReview(new Date().getFullYear()).subscribe({
+      next: review => { this.yearReview.set(review); this.yearLoading.set(false); },
+      error: () => { this.yearReview.set(null); this.yearLoading.set(false); this.yearRequested = false; },
+    });
+  }
+
+  yearHighlights(review: YearInReviewDto): { label: string; value: string | number; icon: string }[] {
+    return [
+      { label: this.ls.t().stats_orders, value: review.totalOrders, icon: 'pi-shopping-cart' },
+      { label: this.ls.t().stats_spent, value: formatCurrency(review.totalSpent, this.locale, '€', 'EUR', '1.2-2'), icon: 'pi-wallet' },
+      { label: this.ls.t().stats_year_longest_streak, value: this.ls.translate(review.longestStreak === 1 ? 'yir_share_streak_one' : 'yir_share_streak_value', { count: review.longestStreak }), icon: 'pi-bolt' },
+      { label: this.ls.t().stats_year_events, value: review.eventsAttended, icon: 'pi-calendar' }
+    ];
   }
 
   private load(userId: string, loadUserName: boolean): void {

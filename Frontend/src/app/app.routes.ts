@@ -123,6 +123,12 @@ export const routes: Routes = [
         title: 'Instellingen - SSSKL'
       },
       {
+        path: 'jaaroverzicht',
+        loadComponent: () => import('./features/year-in-review/year-in-review.component'),
+        canActivate: [authGuard],
+        title: 'Jaaroverzicht - SSSKL'
+      },
+      {
         path: 'stats',
         loadComponent: () => import('./features/stats/stats.component').then(m => m.StatsComponent),
         canActivate: [authGuard, nativePageGuard],

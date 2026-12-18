@@ -24,6 +24,7 @@ import { LanguageService } from '../../core/services/language.service';
 import { UserProfileDrawerService } from '../../core/services/user-profile-drawer.service';
 import { ResolveApiUrlPipe } from '../../shared/pipes/resolve-api-url.pipe';
 import { buildMenuItems, probeQuotesAccess } from '../sidebar/menu-items';
+import { YearInReviewService } from '../../features/year-in-review/services/year-in-review.service';
 import { MIN_SEARCH_LENGTH, SiteSearchService } from './site-search.service';
 import {
   SearchResultItem,
@@ -219,6 +220,12 @@ export class SiteSearchComponent {
   /** Null until the first open probes the quotes API. */
   private readonly canAccessQuotes = signal<boolean | null>(null);
 
+  private readonly yearInReview = inject(YearInReviewService);
+  private readonly yearInReviewYear = computed(() => {
+    const status = this.yearInReview.status();
+    return status?.available && !status.isPreview ? (status.year ?? null) : null;
+  });
+
   private readonly isAdmin = computed(() => this.auth.currentUser()?.roles?.includes('Admin') ?? false);
 
   /** The pages of the sidebar menu (including the admin pages for admins). */
@@ -230,6 +237,7 @@ export class SiteSearchComponent {
         embedded: false,
         canAccessQuotes: this.canAccessQuotes() ?? false,
         roles: this.auth.currentUser()?.roles ?? null,
+        yearInReviewYear: this.yearInReviewYear(),
       }),
     ),
   );

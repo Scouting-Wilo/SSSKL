@@ -28,6 +28,22 @@ public class MoreMenuTests
     }
 
     [TestMethod]
+    [DataRow(RoleNames.User, true)]
+    [DataRow(RoleNames.Admin, true)]
+    [DataRow(RoleNames.Kiosk, false)]
+    [DataRow(RoleNames.Reviewer, false)]
+    public void Build_WithJaaroverzichtYear_ListsItFirstForMembers(string role, bool listed)
+    {
+        // Act
+        var general = MoreMenu.Build(User(role), canAccessQuotes: true, yearInReviewYear: 2026)
+            .Single(s => s.Title == Texts.SectionGeneral);
+
+        // Assert
+        (general.Entries[0].Path == MoreMenu.YearInReviewPath).Should().Be(listed);
+        if (listed) general.Entries[0].Title.Should().Be("Jaaroverzicht 2026");
+    }
+
+    [TestMethod]
     public void Build_NoQuotesAccess_HidesQuotes() =>
         Paths(MoreMenu.Build(User(RoleNames.User), canAccessQuotes: false))
             .Should().NotContain("quotes");

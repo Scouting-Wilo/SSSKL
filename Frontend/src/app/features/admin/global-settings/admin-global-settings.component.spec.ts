@@ -136,6 +136,21 @@ describe('AdminGlobalSettingsComponent', () => {
     expect(settingsService.updateSetting).toHaveBeenCalledWith('LargeTopUpAlertThreshold', { value: '' });
   });
 
+  it('saves the Jaaroverzicht go-live day, empty to hide it', () => {
+    const component = create();
+    const control = component.globalSettingsForm.controls.yearInReviewLiveOn;
+    control.setValue('20 december');
+    expect(control.valid).toBe(false);
+
+    control.setValue('2026-12-20');
+    control.markAsDirty();
+    component.save();
+    expect(settingsService.updateSetting).toHaveBeenCalledWith('YearInReviewLiveOn', { value: '2026-12-20' });
+
+    control.setValue('');
+    expect(control.valid).toBe(true);
+  });
+
   it('saves the order rules: a negative minimum saldo and whole hours', () => {
     const component = create();
     const { minimumSaldo, orderSelfDeleteHours } = component.globalSettingsForm.controls;

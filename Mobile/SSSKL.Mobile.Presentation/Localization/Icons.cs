@@ -42,6 +42,7 @@ public static class Icons
     public const string Photo = "ti_photo.png";
     public const string Plus = "ti_plus.png";
     public const string Rosette = "ti_rosette_discount_check.png";
+    public const string Gift = "ti_gift.png";
     public const string Key = "ti_key.png";
     public const string Settings = "ti_settings.png";
     public const string ShoppingCart = "ti_shopping_cart.png";

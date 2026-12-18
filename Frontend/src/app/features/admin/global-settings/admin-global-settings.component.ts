@@ -1,6 +1,6 @@
 import { Component, ChangeDetectionStrategy, inject, signal, OnInit, DestroyRef, ElementRef, afterNextRender } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { EditorModule } from '@openng/optimus-ui/editor';
 import { ButtonModule } from '@openng/optimus-ui/button';
@@ -35,6 +35,7 @@ interface SettingsSection {
   selector: 'app-admin-global-settings',
   imports: [
     ReactiveFormsModule,
+    RouterLink,
     TabsModule,
     EditorModule,
     ButtonModule,
@@ -98,6 +99,18 @@ interface SettingsSection {
                                      optionLabel="name" optionValue="name" [placeholder]="ls.t().gs_quotes_roles_placeholder"
                                      display="chip" class="w-full" />
                       <small class="text-surface-500">{{ ls.t().gs_quotes_roles_help }}</small>
+                    </div>
+                  </p-card>
+
+                  <!-- Jaaroverzicht: the day members can open it (for 60 days) -->
+                  <p-card [header]="ls.t().gs_yir_title" [subheader]="ls.t().gs_yir_desc">
+                    <div class="flex flex-col gap-2">
+                      <label for="yearInReviewLiveOn" class="font-bold">{{ ls.t().gs_yir_live_on }}</label>
+                      <input pInputText type="date" id="yearInReviewLiveOn" formControlName="yearInReviewLiveOn"
+                             aria-describedby="yearInReviewLiveOnHelp" class="w-full md:w-56"
+                             [attr.aria-invalid]="globalSettingsForm.controls.yearInReviewLiveOn.invalid" />
+                      <small id="yearInReviewLiveOnHelp" class="text-surface-500">{{ ls.t().gs_yir_live_on_help }}</small>
+                      <a routerLink="/jaaroverzicht" class="text-primary text-sm font-medium">{{ ls.t().gs_yir_preview }}</a>
                     </div>
                   </p-card>
 
@@ -306,7 +319,7 @@ interface SettingsSection {
 export default class AdminGlobalSettingsComponent implements OnInit {
   /** The page's tabs, each with the form controls it shows (for the unsaved and invalid markers). */
   readonly sections: readonly SettingsSection[] = [
-    { id: 'general', label: 'gs_tab_general', icon: 'pi pi-sliders-h', controls: ['whatsNewContent', 'quotesAllowedRoles'] },
+    { id: 'general', label: 'gs_tab_general', icon: 'pi pi-sliders-h', controls: ['whatsNewContent', 'quotesAllowedRoles', 'yearInReviewLiveOn'] },
     { id: 'orders', label: 'gs_tab_orders', icon: 'pi pi-wallet',
       controls: ['minimumSaldo', 'orderSelfDeleteHours', 'lowBalanceThreshold', 'saldoReminderThreshold', 'largeTopUpAlertThreshold'] },
     { id: 'integrations', label: 'gs_tab_integrations', icon: 'pi pi-link',
@@ -353,6 +366,7 @@ export default class AdminGlobalSettingsComponent implements OnInit {
     googleMapsApiKey: 'GoogleMapsApiKey',
     googleMapsMapId: 'GoogleMapsMapId',
     quotesAllowedRoles: 'QuotesFeatureAllowedRoles',
+    yearInReviewLiveOn: 'YearInReviewLiveOn',
     emailSmtpServer: 'EmailSmtpServer',
     emailSmtpPort: 'EmailSmtpPort',
     emailSmtpUsername: 'EmailSmtpUsername',
@@ -376,6 +390,9 @@ export default class AdminGlobalSettingsComponent implements OnInit {
 
   /** Euro amounts such as "5", "-20" or "2,50". */
   private static readonly moneyPattern = /^\s*-?\d+([.,]\d{1,2})?\s*$/;
+
+  /** A day (yyyy-MM-dd, what a date input gives) or empty. */
+  private static readonly dayPattern = /^(\d{4}-\d{2}-\d{2})?$/;
 
   /** Whole hours such as "0" or "24". */
   private static readonly hoursPattern = /^\s*\d{1,4}\s*$/;
@@ -407,6 +424,7 @@ export default class AdminGlobalSettingsComponent implements OnInit {
     googleMapsApiKey: [''],
     googleMapsMapId: [''],
     quotesAllowedRoles: [[] as string[]],
+    yearInReviewLiveOn: ['', Validators.pattern(AdminGlobalSettingsComponent.dayPattern)],
     emailSmtpServer: [''],
     emailSmtpPort: [''],
     emailSmtpUsername: [''],
@@ -490,6 +508,7 @@ export default class AdminGlobalSettingsComponent implements OnInit {
       mapsKey: get('GoogleMapsApiKey'),
       mapId: get('GoogleMapsMapId'),
       quotesRoles: get('QuotesFeatureAllowedRoles'),
+      yearInReviewLiveOn: get('YearInReviewLiveOn'),
       emailServer: get('EmailSmtpServer'),
       emailPort: get('EmailSmtpPort'),
       emailUser: get('EmailSmtpUsername'),
@@ -520,6 +539,7 @@ export default class AdminGlobalSettingsComponent implements OnInit {
           googleMapsApiKey: results.mapsKey.value,
           googleMapsMapId: results.mapId.value,
           quotesAllowedRoles: results.quotesRoles.value ? results.quotesRoles.value.split(',').map(r => r.trim()) : [],
+          yearInReviewLiveOn: results.yearInReviewLiveOn.value,
           emailSmtpServer: results.emailServer.value,
           emailSmtpPort: results.emailPort.value,
           emailSmtpUsername: results.emailUser.value,

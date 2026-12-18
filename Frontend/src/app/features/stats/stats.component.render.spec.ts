@@ -9,6 +9,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { AchievementService } from '../achievements/services/achievement.service';
 import { ApplicationUserService } from '../users/services/application-user.service';
 import { UrlService } from '../../core/services/url.service';
+import { YearInReviewService } from '../year-in-review/services/year-in-review.service';
 
 describe('StatsComponent (rendered)', () => {
   let fixture: ComponentFixture<StatsComponent>;
@@ -16,6 +17,7 @@ describe('StatsComponent (rendered)', () => {
   let entries: any[];
   let query: BehaviorSubject<any>;
   let roles: string[];
+  let yearInReview: { status: ReturnType<typeof signal<any>>; getReview: ReturnType<typeof vi.fn> };
 
   const stats = {
     totalOrders: 4,
@@ -49,6 +51,7 @@ describe('StatsComponent (rendered)', () => {
         { provide: MessageService, useValue: { add: vi.fn() } },
         { provide: UrlService, useValue: { resolveApiUrl: (u: string | null | undefined) => (u ? `https://api${u}` : undefined) } },
         { provide: ActivatedRoute, useValue: { queryParamMap: query, snapshot: { queryParamMap: query.value } } },
+        { provide: YearInReviewService, useValue: yearInReview },
       ],
     });
     fixture = TestBed.createComponent(StatsComponent);
@@ -69,6 +72,56 @@ describe('StatsComponent (rendered)', () => {
     ];
     query = new BehaviorSubject(convertToParamMap({}));
     roles = ['User'];
+    yearInReview = {
+      status: signal<any>(null),
+      getReview: vi.fn(() => of({
+        year: 2026, displayName: 'Ik', totalOrders: 30, totalItems: 77, totalSpent: 99.5, totalTopUp: 120, activeDays: 21,
+        topProducts: [{ name: 'Cola', items: 40, spent: 40 }], longestStreak: 5, busiestEvening: { date: '2026-03-07', items: 9, spent: 12 },
+        eventsAttended: 4, bestQuote: null, rank: 2, rankOf: 30,
+      })),
+    };
+  });
+
+  const chip = (label: string) => Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('.filter-chip'))
+    .find(b => b.textContent?.trim() === label);
+
+  it('switches to this year\'s numbers, loading them once', () => {
+    create();
+    expect(yearInReview.getReview).not.toHaveBeenCalled();
+    chip('Dit jaar')!.click();
+    fixture.detectChanges();
+    expect(yearInReview.getReview).toHaveBeenCalledWith(new Date().getFullYear());
+    expect(text()).toContain('Dit jaar in cijfers');
+    expect(text()).toContain('Cola');
+    expect(text()).toContain('#2 van 30');
+    expect(text()).not.toContain('Jaaroverzicht 2026');
+
+    chip('Altijd')!.click();
+    fixture.detectChanges();
+    chip('Dit jaar')!.click();
+    fixture.detectChanges();
+    expect(yearInReview.getReview).toHaveBeenCalledTimes(1);
+  });
+
+  it('links to the Jaaroverzicht while it is open, and says so when the year fails to load', () => {
+    yearInReview.status.set({ available: true, year: 2026, isPreview: false });
+    create();
+    chip('Dit jaar')!.click();
+    fixture.detectChanges();
+    expect(text()).toContain('Jaaroverzicht 2026');
+
+    TestBed.resetTestingModule();
+    yearInReview.getReview = vi.fn(() => throwError(() => new Error('x')));
+    create();
+    chip('Dit jaar')!.click();
+    fixture.detectChanges();
+    expect(text()).toContain('De cijfers van dit jaar konden niet worden geladen.');
+  });
+
+  it('has no year switch for another member or a kiosk', () => {
+    roles = ['Kiosk'];
+    create();
+    expect(chip('Dit jaar')).toBeUndefined();
   });
 
   it('renders the own stats with records and achievements', () => {
