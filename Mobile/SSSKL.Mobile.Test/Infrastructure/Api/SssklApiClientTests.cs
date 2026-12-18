@@ -31,6 +31,25 @@ public class SssklApiClientTests
     }
 
     [TestMethod]
+    [DataRow(SaldoHistoryFilter.All, "all")]
+    [DataRow(SaldoHistoryFilter.Orders, "orders")]
+    [DataRow(SaldoHistoryFilter.TopUps, "topups")]
+    [DataRow(SaldoHistoryFilter.Transfers, "transfers")]
+    public async Task GetSaldoHistoryAsync_SendsThePageAndFilter(SaldoHistoryFilter filter, string expected)
+    {
+        // Arrange
+        var handler = new StubHttpHandler((_, _) => StubHttpHandler.Json("""{"items":[],"totalCount":0,"currentSaldo":5}"""));
+
+        // Act
+        var page = await CreateSut(handler).GetSaldoHistoryAsync(20, 10, filter, TestContext.CancellationToken);
+
+        // Assert
+        page.CurrentSaldo.Should().Be(5);
+        handler.Requests.Single().Request.RequestUri.Should()
+            .Be($"https://api.test/api/v1/SaldoHistory?skip=20&take=10&filter={expected}");
+    }
+
+    [TestMethod]
     [DataRow(HttpStatusCode.NoContent)]
     [DataRow(HttpStatusCode.NotFound)]
     public async Task GetGlobalSettingAsync_UnsetSetting_ReturnsNull(HttpStatusCode status)
