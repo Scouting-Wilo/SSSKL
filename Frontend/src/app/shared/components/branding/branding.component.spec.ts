@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
 import { AppVersionService } from '../../../core/services/app-version.service';
 import { BrandingComponent } from './branding.component';
+import { FestiveService } from '../../../core/services/festive.service';
 
 describe('BrandingComponent', () => {
   beforeEach(async () => {
@@ -52,5 +53,20 @@ describe('BrandingComponent', () => {
     component.onClick();
 
     expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('wears a Santa hat in the Christmas season, hidden from screen readers', () => {
+    const fixture = TestBed.createComponent(BrandingComponent);
+    const festive = TestBed.inject(FestiveService);
+    festive.mode.set('on');
+    fixture.detectChanges();
+    const hat = fixture.nativeElement.querySelector('.santa-hat') as SVGElement | null;
+    expect(hat).not.toBeNull();
+    expect(hat?.getAttribute('aria-hidden')).toBe('true');
+    expect(fixture.nativeElement.querySelector('h2').textContent.trim()).toBe('SSSKL');
+
+    festive.mode.set('off');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.santa-hat')).toBeNull();
   });
 });

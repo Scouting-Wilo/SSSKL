@@ -15,6 +15,9 @@ import { BrandingComponent } from '../../shared/components/branding/branding.com
 import { TurnstileComponent } from '../../shared/components/turnstile/turnstile.component';
 import { TurnstileService, isTurnstileFailure } from '../../core/services/turnstile.service';
 import { EmbeddedService } from '../../core/services/embedded.service';
+import { FestiveService } from '../../core/services/festive.service';
+import { ThemeService } from '../../core/services/theme.service';
+import { SnowfallComponent } from '../../shared/components/festive/snowfall.component';
 
 /** Passkey autofill gives up after this many failed sign-ins in a row (e.g. offline), until the next attempt. */
 const MAX_AUTOFILL_FAILURES = 3;
@@ -32,10 +35,14 @@ const MAX_AUTOFILL_FAILURES = 3;
     CheckboxModule,
     RouterModule,
     BrandingComponent,
-    TurnstileComponent
+    TurnstileComponent,
+    SnowfallComponent
   ],
   template: `
     <div class="login-wrapper">
+      @if (festive.christmas()) {
+        <app-snowfall class="absolute inset-0" [color]="theme.isDark() ? '255, 255, 255' : '148, 163, 184'" />
+      }
       <p-card class="login-card">
         <ng-template #header>
           <div class="flex items-center justify-between p-5 pb-0">
@@ -144,10 +151,14 @@ const MAX_AUTOFILL_FAILURES = 3;
       align-items: center;
       height: 100vh;
       background-color: var(--surface-ground);
+      position: relative;
+      overflow: hidden;
     }
     .login-card {
       width: 100%;
       max-width: 400px;
+      position: relative;
+      z-index: 1;
     }
     .field {
       margin-bottom: 1.5rem;
@@ -196,6 +207,8 @@ export default class LoginComponent {
   protected readonly turnstileToken = signal<string | null>(null);
   private readonly turnstileWidget = viewChild(TurnstileComponent);
   private readonly embedded = inject(EmbeddedService);
+  protected readonly festive = inject(FestiveService);
+  protected readonly theme = inject(ThemeService);
 
   // Passkey autofill: a pending conditional passkey request, so the browser offers passkeys in the user name
   // field's autofill. Only one passkey request can be pending, so it's stopped before every other login.

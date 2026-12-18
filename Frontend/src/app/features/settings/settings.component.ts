@@ -15,6 +15,7 @@ import { DialogModule } from '@openng/optimus-ui/dialog';
 import { FormsModule } from '@angular/forms';
 import { FileUploadModule } from '@openng/optimus-ui/fileupload';
 import { ThemeService } from '../../core/services/theme.service';
+import { FestiveService } from '../../core/services/festive.service';
 import { LanguageService } from '../../core/services/language.service';
 import { PushNotificationService } from '../../core/services/push-notification.service';
 import { ToggleSwitchModule } from '@openng/optimus-ui/toggleswitch';
@@ -98,6 +99,17 @@ import { RetentionInfoComponent } from './retention-info.component';
                   <p class="text-sm text-surface-500 mt-3">
                     {{ ls.t().color_mode_desc }}
                   </p>
+                  <!-- Only in the Christmas season (or when the admins turned it on), else the switch does nothing. -->
+                  @if (festive.seasonActive()) {
+                    <div class="flex items-center justify-between gap-4 mt-4 pt-4 border-t border-surface-200 dark:border-surface-700">
+                      <div class="flex flex-col gap-1 min-w-0 flex-1">
+                        <label for="festiveToggle" class="font-semibold">{{ ls.t().festive_toggle }}</label>
+                        <p id="festiveToggleDesc" class="text-sm text-surface-500 leading-tight m-0">{{ ls.t().festive_toggle_desc }}</p>
+                      </div>
+                      <p-toggleswitch inputId="festiveToggle"
+                                      [ngModel]="festive.enabled()" (ngModelChange)="festive.setEnabled($event)" />
+                    </div>
+                  }
                 </div>
 
                 <div class="p-4 bg-surface-50 dark:bg-surface-800/50 rounded-lg border border-surface-200 dark:border-surface-700">
@@ -475,6 +487,7 @@ export default class SettingsComponent {
   authService = inject(AuthService);
   webAuthnService = inject(WebAuthnService);
   themeService = inject(ThemeService);
+  protected readonly festive = inject(FestiveService);
   ls = inject(LanguageService);
   pushService = inject(PushNotificationService);
   private fb = inject(FormBuilder);
