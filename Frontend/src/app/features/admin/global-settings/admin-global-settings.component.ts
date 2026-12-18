@@ -12,9 +12,11 @@ import { GlobalSettingsService } from '../services/global-settings.service';
 import { LanguageService } from '../../../core/services/language.service';
 import { MultiSelectModule } from '@openng/optimus-ui/multiselect';
 import { ToggleSwitchModule } from '@openng/optimus-ui/toggleswitch';
+import { SelectButtonModule } from '@openng/optimus-ui/selectbutton';
 import { RoleService } from '../../admin/services/role.service';
 import { Role } from '../../../core/models/role.model';
 import { finalize, forkJoin, of, catchError, map } from 'rxjs';
+import { CHRISTMAS_THEME_SETTING, ChristmasThemeMode, FestiveService, parseChristmasThemeMode } from '../../../core/services/festive.service';
 
 @Component({
   selector: 'app-admin-global-settings',
@@ -29,7 +31,8 @@ import { finalize, forkJoin, of, catchError, map } from 'rxjs';
     PasswordModule,
     DividerModule,
     MultiSelectModule,
-    ToggleSwitchModule
+    ToggleSwitchModule,
+    SelectButtonModule
   ],
   template: `
     <div class="flex flex-col gap-6 max-w-4xl mx-auto pb-12">
@@ -250,7 +253,17 @@ import { finalize, forkJoin, of, catchError, map } from 'rxjs';
                     [loading]="resettingDiscover()" (onClick)="confirmResetDiscover()" />
         </p-card>
 
-        <!-- Quotes Feature Configuration -->
+        <!-- The Christmas look (FestiveService): automatic in the season, always or never -->
+        <p-card [header]="ls.t().christmas_theme_title" [subheader]="ls.t().christmas_theme_desc">
+          <div class="flex flex-col gap-2">
+            <span id="christmasThemeLabel" class="font-bold">{{ ls.t().christmas_theme_label }}</span>
+            <p-selectbutton formControlName="christmasTheme" [options]="christmasThemeOptions" optionLabel="label" optionValue="value"
+                            [allowEmpty]="false" ariaLabelledBy="christmasThemeLabel" class="w-fit" />
+            <small class="text-surface-500">{{ ls.t().christmas_theme_help }}</small>
+          </div>
+        </p-card>
+
+                <!-- Quotes Feature Configuration -->
         <p-card header="Quotes Feature" subheader="Configureer wie de Quotes feature mag gebruiken.">
           <div class="flex flex-col gap-2">
             <label for="quotesRoles" class="font-bold">Toegestane Rollen</label>
@@ -329,7 +342,8 @@ export default class AdminGlobalSettingsComponent implements OnInit {
     retentionNotificationsDays: 'RetentionNotificationsDays',
     retentionAuditDays: 'RetentionAuditDays',
     retentionPushTokensDays: 'RetentionPushTokensDays',
-    retentionUnconfirmedAccountDays: 'RetentionUnconfirmedAccountDays'
+    retentionUnconfirmedAccountDays: 'RetentionUnconfirmedAccountDays',
+    christmasTheme: CHRISTMAS_THEME_SETTING
   } as const;
 
   /** Euro amounts such as "5", "-20" or "2,50". */
@@ -354,6 +368,7 @@ export default class AdminGlobalSettingsComponent implements OnInit {
   private readonly confirmationService = inject(ConfirmationService);
   readonly resettingDiscover = signal(false);
   ls = inject(LanguageService);
+  private readonly festive = inject(FestiveService);
 
   saving = signal<boolean>(false);
   sendingTestEmail = signal<boolean>(false);
@@ -383,8 +398,15 @@ export default class AdminGlobalSettingsComponent implements OnInit {
     retentionNotificationsDays: ['', Validators.pattern(AdminGlobalSettingsComponent.daysPattern)],
     retentionAuditDays: ['', Validators.pattern(AdminGlobalSettingsComponent.daysPattern)],
     retentionPushTokensDays: ['', Validators.pattern(AdminGlobalSettingsComponent.daysPattern)],
-    retentionUnconfirmedAccountDays: ['', Validators.pattern(AdminGlobalSettingsComponent.daysPattern)]
+    retentionUnconfirmedAccountDays: ['', Validators.pattern(AdminGlobalSettingsComponent.daysPattern)],
+    christmasTheme: ['auto' as ChristmasThemeMode]
   });
+
+  readonly christmasThemeOptions: { label: string; value: ChristmasThemeMode }[] = [
+    { label: this.ls.t().christmas_theme_auto, value: 'auto' },
+    { label: this.ls.t().christmas_theme_on, value: 'on' },
+    { label: this.ls.t().christmas_theme_off, value: 'off' }
+  ];
 
   availableRoles = signal<Role[]>([]);
   private readonly roleService = inject(RoleService);
@@ -430,7 +452,8 @@ export default class AdminGlobalSettingsComponent implements OnInit {
       retentionNotificationsDays: get('RetentionNotificationsDays'),
       retentionAuditDays: get('RetentionAuditDays'),
       retentionPushTokensDays: get('RetentionPushTokensDays'),
-      retentionUnconfirmedAccountDays: get('RetentionUnconfirmedAccountDays')
+      retentionUnconfirmedAccountDays: get('RetentionUnconfirmedAccountDays'),
+      christmasTheme: get(CHRISTMAS_THEME_SETTING)
     }).subscribe({
       next: (results) => {
         this.passwordIsSet.set(results.emailPassExists);
@@ -457,7 +480,8 @@ export default class AdminGlobalSettingsComponent implements OnInit {
           retentionNotificationsDays: results.retentionNotificationsDays.value,
           retentionAuditDays: results.retentionAuditDays.value,
           retentionPushTokensDays: results.retentionPushTokensDays.value,
-          retentionUnconfirmedAccountDays: results.retentionUnconfirmedAccountDays.value
+          retentionUnconfirmedAccountDays: results.retentionUnconfirmedAccountDays.value,
+          christmasTheme: parseChristmasThemeMode(results.christmasTheme.value)
         });
         this.globalSettingsForm.markAsPristine();
       },
@@ -533,6 +557,8 @@ export default class AdminGlobalSettingsComponent implements OnInit {
       .subscribe({
         next: () => {
           this.messageService.add({ severity: 'success', summary: this.ls.t().success, detail: this.ls.t().global_settings_updated });
+          // Shows the new choice at once, not only after the next page load.
+          this.festive.mode.set(formValue.christmasTheme);
           if (formValue.emailSmtpPassword.trim()) this.passwordIsSet.set(true);
           if (formValue.turnstileSecretKey.trim()) this.turnstileSecretIsSet.set(true);
           controls.emailSmtpPassword.reset('');
