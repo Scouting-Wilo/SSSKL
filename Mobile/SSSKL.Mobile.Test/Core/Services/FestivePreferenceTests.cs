@@ -79,7 +79,7 @@ public class FestivePreferenceTests
         // Arrange
         _store.Set(FestivePreference.ModeStoreKey, "off");
         var sut = CreateSut(new DateTime(2026, 12, 24));
-        _api.GetGlobalSettingAsync(FestivePreference.SettingKey, Arg.Any<CancellationToken>()).Returns((GlobalSetting?)null);
+        _api.GetGlobalSettingAsync(FestivePreference.SettingKey, Arg.Any<CancellationToken>()).Returns(Task.FromResult<GlobalSetting?>(null));
 
         // Act
         await sut.RefreshAsync();
