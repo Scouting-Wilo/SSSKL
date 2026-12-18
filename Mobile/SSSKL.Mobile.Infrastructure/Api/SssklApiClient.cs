@@ -290,6 +290,17 @@ public sealed class SssklApiClient(HttpClient httpClient) : ISssklApi
     public Task<SearchResults> SearchAsync(string query, int take, CancellationToken cancellationToken = default) =>
         GetAsync($"api/v1/search?q={Uri.EscapeDataString(query)}&take={take}", ApiJsonContext.Default.SearchResults, cancellationToken);
 
+    public Task<TodayOverview> GetTodayAsync(CancellationToken cancellationToken = default) =>
+        GetAsync("api/v1/Today", ApiJsonContext.Default.TodayOverview, cancellationToken);
+
+    public async Task<TopUpItem> CreateTopUpAsync(TopUpCreate topUp, CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.PostAsJsonAsync("api/v1/TopUp", topUp, ApiJsonContext.Default.TopUpCreate, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync(ApiJsonContext.Default.TopUpItem, cancellationToken)
+               ?? throw new ApiException(response.StatusCode, "Empty response");
+    }
+
     public Task<Page<EventPollItem>> GetEventPollsAsync(int skip, int take, CancellationToken cancellationToken = default) =>
         GetAsync($"api/v1/EventPolls?skip={skip}&take={take}", ApiJsonContext.Default.PageEventPollItem, cancellationToken);
 

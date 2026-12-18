@@ -22,6 +22,7 @@ import {
   OfflineOrderQueueService, QueuedOrder, SEND_TIMEOUT_MS, isConnectionError, isFailed, isPending, isStale
 } from './services/offline-order-queue.service';
 import { OnboardingCardComponent } from '../onboarding/onboarding-card.component';
+import { TodayStripComponent } from './today-strip.component';
 
 /** Show the people search field once the list no longer fits comfortably on a phone screen. */
 const USER_SEARCH_THRESHOLD = 6;
@@ -87,11 +88,13 @@ function initialsOf(name: string): string {
 
 @Component({
   selector: 'app-pos',
-  imports: [CurrencyPipe, DatePipe, SkeletonModule, DialogModule, ConfirmDialogModule, ResolveApiUrlPipe, OnboardingCardComponent],
+  imports: [CurrencyPipe, DatePipe, SkeletonModule, DialogModule, ConfirmDialogModule, ResolveApiUrlPipe, OnboardingCardComponent, TodayStripComponent],
   template: `
   <div class="pos-page text-surface-900 dark:text-surface-0">
     <!-- New members: passkey, push, picture, calendar (hides itself when done, dismissed or not a member) -->
     <div class="w-full max-w-7xl mx-auto"><app-onboarding-card /></div>
+    <!-- Today's events with your RSVP and polls you haven't answered (hides itself when empty or dismissed) -->
+    <div class="w-full max-w-7xl mx-auto"><app-today-strip /></div>
     @if (isLoading()) {
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-8" [attr.aria-label]="ls.t().loading" aria-busy="true">
         <div class="lg:col-span-4 grid grid-cols-2 gap-2.5">

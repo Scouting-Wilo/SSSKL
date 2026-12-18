@@ -26,6 +26,7 @@ public sealed partial class UserProfileViewModel(
     public const int RecentAchievementCount = 4;
 
     private string _userId = "";
+    private UserSummary? _profile;
 
     public ObservableCollection<AchievementChip> RecentAchievements { get; } = [];
 
@@ -48,6 +49,10 @@ public sealed partial class UserProfileViewModel(
 
     [ObservableProperty]
     public partial bool IsAdmin { get; set; }
+
+    /// <summary>Admins: the member's saldo above the top-up button.</summary>
+    [ObservableProperty]
+    public partial string SaldoText { get; set; } = "";
 
     [ObservableProperty]
     public partial string TotalOrders { get; set; } = "";
@@ -91,6 +96,8 @@ public sealed partial class UserProfileViewModel(
             var achievements = await achievementsTask;
             var stats = await statsTask;
 
+            _profile = profile;
+            SaldoText = IsAdmin ? Display.Money(profile.Saldo) : "";
             DisplayName = profile.DisplayName;
             UserName = "@" + profile.UserName;
             Initials = UserItemViewModel.InitialsOf(profile.DisplayName);
@@ -129,6 +136,20 @@ public sealed partial class UserProfileViewModel(
 
     [RelayCommand]
     private Task OpenAchievementsAsync() => navigator.OpenAsync($"achievements?userId={Uri.EscapeDataString(_userId)}");
+
+    /// <summary>Admins: the top-up sheet for this member; reloads the profile after a top-up.</summary>
+    [RelayCommand]
+    private async Task TopUpAsync()
+    {
+        if (!IsAdmin || _profile is not { } profile)
+        {
+            return;
+        }
+        if (await navigator.ShowTopUpAsync(new TopUpTarget(profile.Id, profile.UserName, profile.DisplayName, profile.Saldo)))
+        {
+            await LoadAsync();
+        }
+    }
 
     [RelayCommand]
     private Task OpenStatsAsync() => navigator.OpenAsync($"stats?userId={Uri.EscapeDataString(_userId)}");

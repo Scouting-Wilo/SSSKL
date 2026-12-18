@@ -527,3 +527,20 @@ public sealed record SaldoTransferCreate
     public decimal Amount { get; init; }
     public string? Message { get; init; }
 }
+
+/// <summary><c>GET today</c>: Kassa's "Vandaag" strip. Times are UTC.</summary>
+public sealed record TodayOverview
+{
+    /// <summary>Today in the club's time zone (yyyy-MM-dd): a dismissal holds for this day.</summary>
+    public string Date { get; init; } = "";
+    /// <summary>Events that still run today, by start.</summary>
+    public IReadOnlyList<EventItem> Events { get; init; } = [];
+    /// <summary>Date polls you haven't answered, soonest deadline first (at most 3).</summary>
+    public IReadOnlyList<EventPollItem> OpenPolls { get; init; } = [];
+}
+
+/// <summary><c>POST topup</c> (admins): adds <see cref="Saldo"/> to the member's saldo, with an optional note.</summary>
+public sealed record TopUpCreate(string UserName, decimal Saldo, string? Description);
+
+/// <summary>Who an admin tops up from the app's top-up sheet.</summary>
+public sealed record TopUpTarget(string UserId, string UserName, string DisplayName, decimal Saldo);

@@ -399,4 +399,32 @@ public class EventRepositoryTests : RepositoryTest
         await using var context = new ApplicationDbContext(GetOptions());
         (await context.EventOrganiser.CountAsync(TestContext.CancellationToken)).Should().Be(0);
     }
+
+    [TestMethod]
+    public async Task GetRunningBetween_ReturnsEventsStillRunningBeforeTheEnd_HidingRoleEvents()
+    {
+        var now = new DateTime(2026, 12, 18, 12, 0, 0, DateTimeKind.Utc);
+        var midnight = new DateTime(2026, 12, 18, 23, 0, 0, DateTimeKind.Utc);
+        var role = new IdentityRole("Bestuur") { NormalizedName = "BESTUUR" };
+        Event Make(string title, DateTime start, DateTime end) => new()
+        {
+            Id = Guid.NewGuid(), Title = title, Description = "", CreatorId = TestUser.Id, StartDateTime = start, EndDateTime = end
+        };
+        var running = Make("Loopt", now.AddHours(-2), now.AddHours(1));
+        var tonight = Make("Vanavond", now.AddHours(8), now.AddHours(10));
+        var ended = Make("Afgelopen", now.AddHours(-4), now.AddHours(-1));
+        var tomorrow = Make("Morgen", midnight.AddHours(1), midnight.AddHours(3));
+        var restricted = Make("Bestuur", now.AddHours(3), now.AddHours(4));
+        restricted.RequiredRoles = new List<IdentityRole> { role };
+        _context.Event.AddRange(running, tonight, ended, tomorrow, restricted);
+        running.Responses.Add(new EventResponse { EventId = running.Id, UserId = TestUser.Id, Status = EventResponseStatus.Accepted });
+        await _context.SaveChangesAsync(TestContext.CancellationToken);
+
+        var member = await _repository.GetRunningBetween(now, midnight, ["User"], false);
+        var admin = await _repository.GetRunningBetween(now, midnight, ["Admin"], true);
+
+        member.Select(e => e.Title).Should().Equal("Loopt", "Vanavond");
+        member[0].Responses.Should().ContainSingle(r => r.User != null && r.UserId == TestUser.Id);
+        admin.Select(e => e.Title).Should().Equal("Loopt", "Bestuur", "Vanavond");
+    }
 }

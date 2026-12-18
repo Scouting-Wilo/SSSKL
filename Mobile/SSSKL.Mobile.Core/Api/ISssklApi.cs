@@ -133,6 +133,10 @@ public interface ISssklApi
     /// </summary>
     Task<SearchResults> SearchAsync(string query, int take, CancellationToken cancellationToken = default);
     /// <summary>The date polls you may answer: open ones first.</summary>
+    /// <summary>Kassa's "Vandaag" strip: today's events and the polls you haven't answered (members and admins).</summary>
+    Task<TodayOverview> GetTodayAsync(CancellationToken cancellationToken = default);
+    /// <summary>Admins: tops up a member's saldo and returns the booked top-up.</summary>
+    Task<TopUpItem> CreateTopUpAsync(TopUpCreate topUp, CancellationToken cancellationToken = default);
     Task<Page<EventPollItem>> GetEventPollsAsync(int skip, int take, CancellationToken cancellationToken = default);
     Task<EventPollItem> GetEventPollAsync(Guid id, CancellationToken cancellationToken = default);
     /// <summary>Sets your <see cref="EventPollAnswer"/> for one option; returns the poll as it is now.</summary>

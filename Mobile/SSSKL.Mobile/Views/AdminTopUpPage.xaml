@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- The admins' top-up sheet (from Saldolijst or a member's profile): amount, quick amounts and an optional note. -->
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:controls="clr-namespace:SSSKL.Mobile.Controls"
+             xmlns:vm="clr-namespace:SSSKL.Mobile.Presentation.ViewModels;assembly=SSSKL.Mobile.Presentation"
+             xmlns:loc="clr-namespace:SSSKL.Mobile.Presentation.Localization;assembly=SSSKL.Mobile.Presentation"
+             x:Class="SSSKL.Mobile.Views.AdminTopUpPage"
+             x:DataType="vm:AdminTopUpViewModel"
+             controls:ReadableWidth.Maximum="0"
+             Title="{x:Static loc:Texts.TopUpSheetTitle}"
+             Shell.NavBarIsVisible="False">
+    <Grid RowDefinitions="Auto,*">
+        <!-- Sheet header: title and close button -->
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Padding="16,8"
+              BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceLight}, Dark={StaticResource SurfaceDark}}">
+            <Label Text="{x:Static loc:Texts.TopUpSheetTitle}" Style="{StaticResource Title}" VerticalOptions="Center"
+                   SemanticProperties.HeadingLevel="Level1" />
+            <Button Grid.Column="1" Text="{x:Static loc:Texts.Close}" Style="{StaticResource SecondaryButton}"
+                    VerticalOptions="Center" Command="{Binding CancelCommand}" />
+        </Grid>
+        <BoxView Grid.Row="0" HeightRequest="1" VerticalOptions="End"
+                 Color="{AppThemeBinding Light={StaticResource BorderLight}, Dark={StaticResource BorderDark}}" />
+
+        <ScrollView Grid.Row="1">
+            <VerticalStackLayout Padding="16" Spacing="16" MaximumWidthRequest="560">
+                <VerticalStackLayout Spacing="2">
+                    <Label Text="{Binding Title}" FontAttributes="Bold" FontSize="{StaticResource FontSizeHeadline}"
+                           TextColor="{AppThemeBinding Light={StaticResource HeadingLight}, Dark={StaticResource HeadingDark}}" />
+                    <Label Text="{Binding CurrentSaldoText}" Style="{StaticResource Muted}" />
+                </VerticalStackLayout>
+
+                <Border Style="{StaticResource Group}" Padding="16">
+                    <VerticalStackLayout Spacing="14">
+                        <VerticalStackLayout Spacing="6">
+                            <Label Text="{x:Static loc:Texts.TopUpAmount}" Style="{StaticResource FieldLabel}" />
+                            <Border Style="{StaticResource FieldBox}">
+                                <Entry x:Name="AmountEntry" Text="{Binding AmountText}" Placeholder="{x:Static loc:Texts.SaldoTransferAmountPlaceholder}"
+                                       Keyboard="Numeric" MaxLength="8" ReturnType="Next"
+                                       SemanticProperties.Description="{x:Static loc:Texts.TopUpAmount}" />
+                            </Border>
+                            <Label Text="{Binding AfterText}" Style="{StaticResource Muted}" IsVisible="{Binding HasAfter}" />
+                        </VerticalStackLayout>
+
+                        <!-- Quick amounts -->
+                        <VerticalStackLayout Spacing="6">
+                            <Label Text="{x:Static loc:Texts.TopUpQuickAmounts}" Style="{StaticResource FieldLabel}" />
+                            <HorizontalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding QuickAmounts}">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:QuickAmount">
+                                        <Button Text="{Binding Label}" Style="{StaticResource SecondaryButton}" MinimumWidthRequest="88"
+                                                Command="{Binding SetAmountCommand, Source={RelativeSource AncestorType={x:Type vm:AdminTopUpViewModel}}, x:DataType=vm:AdminTopUpViewModel}"
+                                                CommandParameter="{Binding .}" />
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </HorizontalStackLayout>
+                        </VerticalStackLayout>
+
+                        <VerticalStackLayout Spacing="6">
+                            <Label Text="{x:Static loc:Texts.TopUpDescription}" Style="{StaticResource FieldLabel}" />
+                            <Border Style="{StaticResource FieldBox}">
+                                <Entry Text="{Binding Description}" Placeholder="{x:Static loc:Texts.TopUpDescriptionPlaceholder}"
+                                       MaxLength="100" Keyboard="Text" ReturnType="Done"
+                                       SemanticProperties.Description="{x:Static loc:Texts.TopUpDescription}" />
+                            </Border>
+                        </VerticalStackLayout>
+
+                        <Grid>
+                            <Button Text="{x:Static loc:Texts.TopUpSubmit}" Command="{Binding SubmitCommand}" Style="{StaticResource PrimaryButton}">
+                                <Button.Behaviors>
+                                    <controls:PressScaleBehavior />
+                                </Button.Behaviors>
+                            </Button>
+                            <ActivityIndicator IsRunning="{Binding IsSubmitting}" IsVisible="{Binding IsSubmitting}" Color="White"
+                                               HorizontalOptions="End" Margin="0,0,16,0" />
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
+</ContentPage>

@@ -6,6 +6,8 @@ using SSSKL.Mobile.Core.Api;
 using SSSKL.Mobile.Core.Configuration;
 using SSSKL.Mobile.Core.Navigation;
 using SSSKL.Mobile.Core.Services;
+using SSSKL.Mobile.Domain.Models;
+using SSSKL.Mobile.Presentation.Localization;
 
 namespace SSSKL.Mobile.Presentation.ViewModels;
 
@@ -25,6 +27,9 @@ public sealed partial class SaldoListViewModel(
     public const int MaxUsers = 1000;
 
     private List<MemberRow> _all = [];
+
+    /// <summary>The loaded members by id, for the top-up sheet (it needs the user name and saldo).</summary>
+    private Dictionary<string, UserSummary> _users = [];
 
     public ObservableCollection<MemberRow> Members { get; } = [];
 
@@ -61,6 +66,7 @@ public sealed partial class SaldoListViewModel(
         {
             var me = currentUser.User?.Id;
             var page = await api.GetUsersAsync(0, MaxUsers);
+            _users = page.Items.ToDictionary(u => u.Id, StringComparer.Ordinal);
             _all = page.Items
                 .OrderBy(u => u.Saldo)
                 .ThenBy(u => u.DisplayName, StringComparer.CurrentCultureIgnoreCase)
@@ -83,9 +89,37 @@ public sealed partial class SaldoListViewModel(
         }
     }
 
+    /// <summary>Admins top members up from here (the API only lets admins).</summary>
+    public bool CanTopUp => currentUser.User?.IsInRole(RoleNames.Admin) ?? false;
+
+    /// <summary>
+    /// Opens the member's profile; admins first choose between the profile and the top-up sheet.
+    /// </summary>
     [RelayCommand]
-    private Task OpenAsync(MemberRow member) =>
-        member.UserId is null ? Task.CompletedTask : navigator.OpenAsync(NativeRoutes.UserProfilePath(member.UserId));
+    private async Task OpenAsync(MemberRow member)
+    {
+        if (member.UserId is null)
+        {
+            return;
+        }
+        if (CanTopUp && _users.TryGetValue(member.UserId, out var user))
+        {
+            var choice = await dialogs.ActionSheetAsync(member.Name, Texts.Cancel, null, Texts.TopUpAction, Texts.TopUpViewProfile);
+            if (choice == Texts.TopUpAction)
+            {
+                if (await navigator.ShowTopUpAsync(new TopUpTarget(user.Id, user.UserName, user.DisplayName, user.Saldo)))
+                {
+                    await LoadAsync();
+                }
+                return;
+            }
+            if (choice != Texts.TopUpViewProfile)
+            {
+                return;
+            }
+        }
+        await navigator.OpenAsync(NativeRoutes.UserProfilePath(member.UserId));
+    }
 
     partial void OnQueryChanged(string value) => ApplyFilter();
 
