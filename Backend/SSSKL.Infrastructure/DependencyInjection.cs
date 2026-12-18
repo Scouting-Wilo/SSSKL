@@ -223,6 +223,7 @@ public static class InfrastructureServiceCollectionExtensions
             .AddTransient<ITopUpRepository, TopUpRepository>()
             .AddTransient<ISaldoTransferRepository, SaldoTransferRepository>()
             .AddTransient<ISaldoHistoryRepository, SaldoHistoryRepository>()
+            .AddTransient<IYearInReviewRepository, YearInReviewRepository>()
             .AddTransient<IAnnouncementRepository, AnnouncementRepository>()
             .AddTransient<IAchievementRepository, AchievementRepository>()
             .AddTransient<IEventRepository, EventRepository>()

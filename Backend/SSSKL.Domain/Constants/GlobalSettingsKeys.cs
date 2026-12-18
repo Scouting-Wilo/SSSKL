@@ -84,6 +84,13 @@ public static class GlobalSettingsKeys
     /// </summary>
     public const string LiveDisplayDefaultMemesImportedOn = "LiveDisplayDefaultMemesImportedOn";
 
+    /// <summary>
+    /// The day (yyyy-MM-dd, club time) the Jaaroverzicht goes live for members. It covers the calendar year of that
+    /// day (from July on) or the year before (January to June), and stays open for 60 days. Empty: not scheduled
+    /// (admins can still preview it). Public.
+    /// </summary>
+    public const string YearInReviewLiveOn = "YearInReviewLiveOn";
+
     /// <summary>Google Maps JavaScript API key of the site (referrer-restricted). Admins only.</summary>
     public const string GoogleMapsApiKey = "GoogleMapsApiKey";
 
