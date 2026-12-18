@@ -32,10 +32,11 @@ type SettingsTab = (typeof TABS)[number];
 
 import { DevicesCardComponent } from './devices-card.component';
 import { RetentionInfoComponent } from './retention-info.component';
+import { FriendlyDatePipe } from '../../shared/pipes/friendly-date.pipe';
 @Component({
   selector: 'app-settings',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, FormsModule, ButtonModule, InputTextModule, TagModule, TabsModule, ConfirmDialogModule, SelectButtonModule, CardModule, DialogModule, FileUploadModule, ToggleSwitchModule, NotificationPreferencesComponent, DevicesCardComponent, RetentionInfoComponent],
+  imports: [FriendlyDatePipe, CommonModule, ReactiveFormsModule, FormsModule, ButtonModule, InputTextModule, TagModule, TabsModule, ConfirmDialogModule, SelectButtonModule, CardModule, DialogModule, FileUploadModule, ToggleSwitchModule, NotificationPreferencesComponent, DevicesCardComponent, RetentionInfoComponent],
   providers: [ConfirmationService],
   template: `
     <div class="max-w-3xl mx-auto">
@@ -238,7 +239,7 @@ import { RetentionInfoComponent } from './retention-info.component';
                         <div class="flex items-center justify-between p-3 bg-surface-0 dark:bg-surface-900 rounded border border-surface-200 dark:border-surface-700">
                           <div class="flex flex-col gap-1">
                             <span class="font-medium">{{ passkey.displayName || ('Passkey ' + ($index + 1)) }}</span>
-                            <span class="text-xs text-surface-500">{{ passkey.createdAt | date:'dd/MM/yyyy HH:mm' }}</span>
+                            <span class="text-xs text-surface-500">{{ passkey.createdAt | friendlyDate }}</span>
                           </div>
                           <p-button 
                             icon="pi pi-trash" 

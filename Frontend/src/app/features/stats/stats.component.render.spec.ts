@@ -75,9 +75,9 @@ describe('StatsComponent (rendered)', () => {
     create();
 
     expect(text()).toContain('Mijn statistieken');
-    expect(text()).toContain('Laatste herberekening');
+    expect(text()).not.toContain('Statistieken herberekenen');
     expect(text()).toContain('Totale bestellingen');
-    expect(text()).toContain('Gebeurtenis heeft nog niet plaatsgevonden');
+    expect(text()).toContain('Nog niet');
     expect(text()).toContain('Met plaatje');
     expect(text()).toContain('Zonder plaatje');
     expect((fixture.nativeElement as HTMLElement).querySelector('img')?.getAttribute('src')).toBe('https://api/img/a1');
@@ -91,6 +91,7 @@ describe('StatsComponent (rendered)', () => {
 
     expect(text()).toContain('Gebruikersprofiel');
     expect(text()).toContain('Statistieken van Jan Jansen');
+    expect(text()).toContain('Statistieken herberekenen');
     expect(text()).toContain('Nog geen achievements behaald.');
   });
 

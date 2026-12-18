@@ -57,6 +57,37 @@ describe('EventsComponent', () => {
     expect(sources).toEqual(['/api/v1/blob/event/image/1', '/api/v1/blob/event/image/2']);
   });
 
+  it('links each card from its title, shows a date block without an image and no paginator for one page', () => {
+    const getEvents = vi.fn(() => of({ items: [event('c', null, '2099-01-09T10:00:00')], totalCount: 1 } as PaginationObject<EventDto>));
+    TestBed.configureTestingModule({
+      imports: [EventsComponent, NoopAnimationsModule],
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: { isAuthenticated: () => false, currentUser: signal(null) } },
+        { provide: EventService, useValue: { getEvents } },
+        { provide: UserProfileDrawerService, useValue: { open: () => undefined } },
+      ],
+    });
+    const fixture = TestBed.createComponent(EventsComponent);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+
+    const link = root.querySelector<HTMLAnchorElement>('a.card-link');
+    expect(link?.getAttribute('href')).toBe('/events/c');
+    expect(link?.textContent?.trim()).toBe('Event c');
+    expect(root.querySelector('.date-cover')?.textContent).toContain('9');
+    expect(root.querySelector('img')).toBeNull();
+    expect(root.querySelector('.p-paginator')).toBeNull();
+
+    // "Komend" / "Alles" chips reload from the first page
+    const chips = Array.from(root.querySelectorAll<HTMLButtonElement>('.filter-chip'));
+    expect(chips.map(c => c.textContent?.trim())).toEqual(['Komend', 'Alles']);
+    chips[1].click();
+    fixture.detectChanges();
+    expect(getEvents).toHaveBeenLastCalledWith(0, 12, false);
+    expect(fixture.componentInstance.futureOnly).toBe(false);
+  });
+
   it('puts the calendar feed and a new poll under the "..." menu for members', () => {
     const getCalendarFeed = vi.fn(() => of({ path: '/api/v1/Events/feed/x.ics' }));
     TestBed.configureTestingModule({

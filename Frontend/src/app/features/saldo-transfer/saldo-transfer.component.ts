@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal, viewChild } from '@angular/core';
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { CurrencyPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -17,6 +17,7 @@ import { SaldoTransferDto, SaldoTransferRecipientDto } from '../../core/models/s
 import { LanguageService } from '../../core/services/language.service';
 import { newRequestId } from '../../shared/utils/request-id';
 import { SaldoTransferService } from './services/saldo-transfer.service';
+import { FriendlyDatePipe } from '../../shared/pipes/friendly-date.pipe';
 
 /** Limits the API enforces too (SaldoTransferCreateDtoValidator). */
 export const MAX_TRANSFER_AMOUNT = 1000;
@@ -34,7 +35,7 @@ export function maxSendable(saldo: number | null | undefined): number {
  */
 @Component({
   selector: 'app-saldo-transfer',
-  imports: [ReactiveFormsModule, CurrencyPipe, DatePipe, RouterLink, ButtonModule, CardModule, InputNumberModule, InputTextModule,
+  imports: [FriendlyDatePipe, ReactiveFormsModule, CurrencyPipe, RouterLink, ButtonModule, CardModule, InputNumberModule, InputTextModule,
     SelectModule, TableModule],
   template: `
     <div class="flex flex-wrap justify-between items-center gap-2 mb-4">
@@ -110,7 +111,7 @@ export function maxSendable(saldo: number | null | undefined): number {
           </ng-template>
           <ng-template #body let-t>
             <tr>
-              <td class="whitespace-nowrap">{{ t.createdOn | date: 'dd-MM-yyyy HH:mm' }}</td>
+              <td class="whitespace-nowrap">{{ t.createdOn | friendlyDate }}</td>
               <td>
                 {{ ls.translate(t.incoming ? 'saldo_transfer_from_name' : 'saldo_transfer_to_name', { name: t.incoming ? t.senderName : t.recipientName }) }}
                 @if (t.message) {

@@ -72,7 +72,7 @@ import { ProgressBarModule } from '@openng/optimus-ui/progressbar';
             <div class="relative group mt-2">
               <div class="w-40 h-40 border-4 border-primary shadow-lg rounded-full overflow-hidden flex items-center justify-center bg-surface-100 dark:bg-surface-800">
                 @if (u.profilePictureUrl; as url) {
-                  <img [src]="url | resolveApiUrl" class="w-full h-full object-cover" alt="Profile picture" />
+                  <img [src]="url | resolveApiUrl" class="w-full h-full object-cover" [alt]="ls.t().profile_picture_of.replace('{name}', u.fullName)" />
                 } @else {
                   <span class="text-6xl font-bold uppercase text-surface-500 dark:text-surface-400">
                     {{ u.fullName.substring(0,1) || '?' }}

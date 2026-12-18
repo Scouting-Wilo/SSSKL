@@ -19,11 +19,13 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { ReactionService } from '../../../core/services/reaction.service';
 import { TextareaModule } from '@openng/optimus-ui/textarea';
 import { FormsModule } from '@angular/forms';
+import { FriendlyDatePipe } from '../../pipes/friendly-date.pipe';
 
 @Component({
   selector: 'app-reaction-item',
   standalone: true,
   imports: [
+    FriendlyDatePipe,
     CommonModule,
     AvatarModule,
     ButtonModule,
@@ -55,7 +57,7 @@ import { FormsModule } from '@angular/forms';
             @{{ reaction.userName }}
           </span>
           <span class="text-xs text-muted-color">
-            {{ reaction.createdOn | date: 'short' }}
+            {{ reaction.createdOn | friendlyDate }}
           </span>
         </div>
 
@@ -213,7 +215,7 @@ import { FormsModule } from '@angular/forms';
                         </span>
                       }
                       <span class="text-[10px] opacity-40">{{
-                        child.createdOn | date: 'short'
+                        child.createdOn | friendlyDate
                       }}</span>
                     </div>
                     <span

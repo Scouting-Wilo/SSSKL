@@ -90,24 +90,18 @@ describe('StatsComponent', () => {
     expect(component.achievements()).toEqual([]);
   });
 
-  it('limits recalculation to once a week for non-admins', () => {
+  it('only lets admins recalculate', () => {
     create();
-    expect(component.canRecalculate()).toBe(true);
-
-    component.stats.set({ ...stats, lastStatsRecalculatedAt: new Date().toISOString() });
-    expect(component.canRecalculate()).toBe(false);
+    expect(component.isAdmin()).toBe(false);
     component.recalculateStats();
     expect(userService.recalculateUserStats).not.toHaveBeenCalled();
 
-    component.stats.set({ ...stats, lastStatsRecalculatedAt: '2020-01-01T00:00:00Z' });
-    expect(component.canRecalculate()).toBe(true);
-
     currentUser.set({ id: 'me', roles: ['Admin'] });
-    component.stats.set({ ...stats, lastStatsRecalculatedAt: new Date().toISOString() });
-    expect(component.canRecalculate()).toBe(true);
+    expect(component.isAdmin()).toBe(true);
   });
 
   it('recalculates stats', () => {
+    currentUser.set({ id: 'me', roles: ['Admin'] });
     create();
     component.recalculateStats();
     expect(userService.recalculateUserStats).toHaveBeenCalledWith('me');
@@ -117,6 +111,7 @@ describe('StatsComponent', () => {
   });
 
   it('explains a rate-limited or failed recalculation', () => {
+    currentUser.set({ id: 'me', roles: ['Admin'] });
     create();
     userService.recalculateUserStats.mockReturnValue(throwError(() => ({ status: 429 })));
     component.recalculateStats();
@@ -134,9 +129,11 @@ describe('StatsComponent', () => {
 
   it('formats highlights, minutes and unset dates', () => {
     create();
-    expect(component.highlights(stats).map((h) => h.value)).toEqual([4, '12.50', '3 dagen', 1]);
+    expect(component.highlights(stats).map((h) => h.value)).toEqual([4, '€12.50', '3 dagen', 1]);
     expect(component.minutes(2147483647)).toBe('Geen gegevens');
     expect(component.minutes(5)).toBe('5 min.');
+    expect(component.minutes(180)).toBe('3 uur');
+    expect(component.minutes(2880)).toBe('2 dagen');
     expect(component.isDateUnset()).toBe(true);
     expect(component.isDateUnset('0001-01-01T00:00:00')).toBe(true);
     expect(component.isDateUnset('2026-01-01T00:00:00Z')).toBe(false);
