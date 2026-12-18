@@ -36,7 +36,8 @@ public sealed class Snowfall(Random random)
     /// <summary>Fills a new area with flakes at random heights; a size the snow already has keeps its flakes.</summary>
     public void Resize(float width, float height, double density = 1)
     {
-        if (width == Width && height == Height)
+        // Sizes come from layout in fractions of a unit; under half a unit is the same size.
+        if (MathF.Abs(width - Width) < 0.5f && MathF.Abs(height - Height) < 0.5f)
         {
             return;
         }
