@@ -222,6 +222,7 @@ public static class InfrastructureServiceCollectionExtensions
             .AddTransient<ILiveDisplayMemeRepository, LiveDisplayMemeRepository>()
             .AddTransient<ITopUpRepository, TopUpRepository>()
             .AddTransient<ISaldoTransferRepository, SaldoTransferRepository>()
+            .AddTransient<ISaldoHistoryRepository, SaldoHistoryRepository>()
             .AddTransient<IAnnouncementRepository, AnnouncementRepository>()
             .AddTransient<IAchievementRepository, AchievementRepository>()
             .AddTransient<IEventRepository, EventRepository>()

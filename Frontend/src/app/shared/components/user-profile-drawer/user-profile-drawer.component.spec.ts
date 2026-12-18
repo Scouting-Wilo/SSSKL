@@ -56,6 +56,7 @@ describe('UserProfileDrawerComponent', () => {
     mockLanguageService = {
       t: signal({
         profile: 'Profile',
+        profile_picture_of: 'Picture of {name}',
         change_picture: 'Change Picture',
         user_settings: 'Settings',
         description: 'About Me',

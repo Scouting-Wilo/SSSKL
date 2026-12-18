@@ -14,22 +14,23 @@ import { ButtonModule } from '@openng/optimus-ui/button';
 import { MenuModule } from '@openng/optimus-ui/menu';
 import { MenuItem } from '@openng/optimus-ui/api';
 import { TagModule } from '@openng/optimus-ui/tag';
-import { ToggleButtonModule } from '@openng/optimus-ui/togglebutton';
 import { EventService } from './services/event.service';
 import { LanguageService } from '../../core/services/language.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { EventDto } from '../../core/models/event.model';
 import { ProgressSpinnerModule } from '@openng/optimus-ui/progressspinner';
-import { FormsModule } from '@angular/forms';
 import { AvatarModule } from '@openng/optimus-ui/avatar';
 import { ResolveApiUrlPipe } from '../../shared/pipes/resolve-api-url.pipe';
 import { CalendarFeedComponent } from './calendar-feed/calendar-feed.component';
 import { EventPollsSectionComponent } from './polls/event-polls-section.component';
 import { UserProfileDrawerService } from '../../core/services/user-profile-drawer.service';
+import { FilterChipOption, FilterChipsComponent } from '../../shared/components/filter-chips/filter-chips.component';
+import { FriendlyDatePipe } from '../../shared/pipes/friendly-date.pipe';
+
+type EventPeriod = 'upcoming' | 'all';
 
 @Component({
   selector: 'app-events',
-  standalone: true,
   imports: [
     CommonModule,
     RouterModule,
@@ -39,12 +40,12 @@ import { UserProfileDrawerService } from '../../core/services/user-profile-drawe
     MenuModule,
     TagModule,
     ProgressSpinnerModule,
-    ToggleButtonModule,
-    FormsModule,
     AvatarModule,
     ResolveApiUrlPipe,
     CalendarFeedComponent,
     EventPollsSectionComponent,
+    FilterChipsComponent,
+    FriendlyDatePipe,
   ],
   template: `
     <div class="flex flex-col gap-6">
@@ -56,13 +57,11 @@ import { UserProfileDrawerService } from '../../core/services/user-profile-drawe
           <p class="text-surface-500 m-0">{{ ls.t().no_events_desc }}</p>
         </div>
         <div class="flex flex-wrap items-center gap-3">
-          <p-toggle-button
-            [(ngModel)]="futureOnly"
-            onLabel="Toekomstig"
-            offLabel="Alle"
-            onIcon="pi pi-calendar"
-            offIcon="pi pi-calendar-plus"
-            (onChange)="loadEvents()"
+          <app-filter-chips
+            [options]="periodOptions()"
+            [label]="ls.t().events_period"
+            [value]="futureOnly ? 'upcoming' : 'all'"
+            (valueChange)="setPeriod($event)"
           />
           @if (canCreate()) {
             <p-button
@@ -96,7 +95,7 @@ import { UserProfileDrawerService } from '../../core/services/user-profile-drawe
       <p-data-view
         [value]="events()"
         layout="grid"
-        [paginator]="true"
+        [paginator]="totalRecords() > rows"
         paginatorStyleClass="mt-6"
         [rows]="rows"
         [totalRecords]="totalRecords()"
@@ -108,12 +107,12 @@ import { UserProfileDrawerService } from '../../core/services/user-profile-drawe
           <div class="grid grid-cols-12 gap-6">
             @for (event of items; track event.id) {
               <div class="col-span-12 sm:col-span-6 lg:col-span-4 xl:col-span-3">
+                <!-- The title is the card's link; its ::after covers the card, so the whole card stays clickable. -->
                 <p-card
                   [class]="
-                    'h-full overflow-hidden hover:shadow-lg transition-all duration-300 border border-surface-200 dark:border-surface-700 cursor-pointer ' +
+                    'event-card relative h-full overflow-hidden hover:shadow-lg transition-all duration-300 border border-surface-200 dark:border-surface-700 ' +
                     (isPassed(event.endDateTime) ? 'opacity-60 grayscale-[0.5]' : '')
                   "
-                  [routerLink]="['/events', event.id]"
                 >
                   <!-- pTemplate, not #header: p-data-view would take a #header inside it as its own header. -->
                   <ng-template pTemplate="header">
@@ -121,15 +120,21 @@ import { UserProfileDrawerService } from '../../core/services/user-profile-drawe
                       class="relative h-48 w-full bg-surface-100 dark:bg-surface-800 flex items-center justify-center"
                     >
                       @if (event.imageUrl) {
+                        <!-- Decorative: the title below names the event -->
                         <img
                           [src]="event.imageUrl | resolveApiUrl"
-                          alt="Event Image"
+                          alt=""
                           class="w-full h-full object-cover"
                         />
                       } @else {
-                        <i
-                          class="pi pi-calendar text-5xl text-surface-300 dark:text-surface-600"
-                        ></i>
+                        <!-- No image: a date block on the brand colour instead of an empty grey box -->
+                        <div class="date-cover w-full h-full flex items-center justify-center" aria-hidden="true">
+                          <div class="date-block flex flex-col items-center leading-none">
+                            <span class="text-sm font-bold uppercase tracking-widest">{{ (event.startDateTime | date: 'MMM')?.replace('.', '') }}</span>
+                            <span class="text-5xl font-extrabold my-1">{{ event.startDateTime | date: 'd' }}</span>
+                            <span class="text-sm font-semibold">{{ event.startDateTime | date: 'EEEE' }}</span>
+                          </div>
+                        </div>
                       }
                       <div class="absolute top-3 left-3">
                         @if (isPassed(event.endDateTime)) {
@@ -146,14 +151,14 @@ import { UserProfileDrawerService } from '../../core/services/user-profile-drawe
                             severity="success"
                             class="event-response-tag event-response-tag-success"
                             icon="pi pi-check"
-                            value="Aangemeld"
+                            [value]="ls.t().event_response_accepted"
                           ></p-tag>
                         } @else if (event.userResponse === 'Declined') {
                           <p-tag
                             severity="danger"
                             class="event-response-tag event-response-tag-danger"
                             icon="pi pi-times"
-                            value="Afgemeld"
+                            [value]="ls.t().event_response_declined"
                           ></p-tag>
                         }
                       </div>
@@ -164,17 +169,17 @@ import { UserProfileDrawerService } from '../../core/services/user-profile-drawe
                     <h2
                       class="text-xl font-bold m-0 text-surface-900 dark:text-surface-0 line-clamp-1"
                     >
-                      {{ event.title }}
+                      <a class="card-link" [routerLink]="['/events', event.id]">{{ event.title }}</a>
                     </h2>
 
                     <div class="flex items-center gap-2 text-surface-500 text-sm">
-                      <i class="pi pi-clock"></i>
-                      <span>{{ event.startDateTime | date: 'd MMM yyyy, HH:mm' }}</span>
+                      <i class="pi pi-clock" aria-hidden="true"></i>
+                      <span>{{ event.startDateTime | friendlyDate }}</span>
                     </div>
 
                     @if (event.locationName) {
                       <div class="flex items-center gap-2 text-surface-500 text-sm">
-                        <i class="pi pi-map-marker text-primary-500"></i>
+                        <i class="pi pi-map-marker text-primary-500" aria-hidden="true"></i>
                         <span class="truncate">{{ event.locationName }}</span>
                       </div>
                     }
@@ -185,7 +190,7 @@ import { UserProfileDrawerService } from '../../core/services/user-profile-drawe
                       [class.justify-center]="event.acceptedUsers.length === 0"
                       [class.items-center]="true"
                     >
-                      <div class="flex -space-x-2">
+                      <div class="avatars relative flex -space-x-2">
                         @for (user of event.acceptedUsers.slice(0, 3); track user.userId) {
                           <p-avatar
                             [image]="(user.profilePictureUrl | resolveApiUrl) || undefined"
@@ -213,8 +218,8 @@ import { UserProfileDrawerService } from '../../core/services/user-profile-drawe
                           </div>
                         }
                       </div>
-                      <span class="text-xs text-surface-500"
-                        >{{ event.acceptedUsers.length }} {{ ls.t().attendees }}</span
+                      <span class="text-xs text-surface-500 whitespace-nowrap"
+                        >{{ event.acceptedUsers.length }} {{ ls.t().attendees.toLowerCase() }}</span
                       >
                     </div>
                   </div>
@@ -237,6 +242,20 @@ import { UserProfileDrawerService } from '../../core/services/user-profile-drawe
   `,
   styles: [
     `
+      /* Stretched link: the title's ::after covers the card; the avatars sit above it and open profiles. */
+      .card-link { color: inherit; text-decoration: none; }
+      .card-link::after { content: ''; position: absolute; inset: 0; z-index: 1; }
+      .card-link:focus-visible { outline: none; }
+      :host ::ng-deep .event-card:has(.card-link:focus-visible) {
+        outline: 2px solid var(--p-primary-500);
+        outline-offset: 3px;
+      }
+      .avatars { z-index: 2; }
+      .date-cover {
+        background: linear-gradient(135deg, var(--p-primary-600), var(--p-primary-900));
+        color: #fff;
+      }
+
       :host ::ng-deep .p-dataview-content {
         background: transparent !important;
         border: none !important;
@@ -298,7 +317,19 @@ export default class EventsComponent {
   first = 0;
   futureOnly = true;
 
-  constructor() {}
+  readonly periodOptions = computed<FilterChipOption<EventPeriod>[]>(() => [
+    { value: 'upcoming', label: this.ls.t().events_upcoming },
+    { value: 'all', label: this.ls.t().events_all },
+  ]);
+
+  setPeriod(period: EventPeriod): void {
+    const futureOnly = period === 'upcoming';
+    if (futureOnly !== this.futureOnly) {
+      this.futureOnly = futureOnly;
+      this.first = 0;
+      this.loadEvents();
+    }
+  }
 
   isPassed(date?: string): boolean {
     if (!date) return false;

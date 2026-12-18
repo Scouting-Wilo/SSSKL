@@ -52,7 +52,7 @@ import { FROM_APP_STATE } from '../../core/services/native-bridge.service';
       <p-data-view 
         [value]="quotes()" 
         layout="grid" 
-        [paginator]="true" 
+        [paginator]="totalRecords() > rows" 
         paginatorStyleClass="mt-6"
         [rows]="rows" 
         [totalRecords]="totalRecords()"

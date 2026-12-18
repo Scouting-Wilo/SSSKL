@@ -33,6 +33,26 @@ public static class Display
         return local.Date == ToLocal(nowUtc).Date ? local.ToString("HH:mm", Dutch) : local.ToString("d MMM, HH:mm", Dutch);
     }
 
+    /// <summary>
+    /// The site's date style: "Vandaag, 20:15", "Gisteren, 09:00", "Morgen, ...", otherwise "za 12 dec, 20:15", with
+    /// the year only when it isn't this year (relative to <paramref name="nowUtc"/>).
+    /// </summary>
+    public static string FriendlyDateTime(DateTime utc, DateTime nowUtc) => $"{FriendlyDay(utc, nowUtc)}, {ToLocal(utc).ToString("HH:mm", Dutch)}";
+
+    /// <summary>"Vandaag", "Gisteren", "Morgen" or "za 12 dec" (with the year when it isn't this year).</summary>
+    public static string FriendlyDay(DateTime utc, DateTime nowUtc)
+    {
+        var local = ToLocal(utc).Date;
+        var today = ToLocal(nowUtc).Date;
+        return (local - today).Days switch
+        {
+            0 => "Vandaag",
+            -1 => "Gisteren",
+            1 => "Morgen",
+            _ => local.ToString(local.Year == today.Year ? "ddd d MMM" : "ddd d MMM yyyy", Dutch).Replace(".", "")
+        };
+    }
+
     /// <summary>The API sends DateTime.MinValue (or nothing) for events that didn't happen yet.</summary>
     public static bool IsUnset(DateTime? value) => value is null || value.Value.Year <= 1;
 

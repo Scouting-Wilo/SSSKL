@@ -33,6 +33,7 @@ namespace SSSKL.Mobile.Infrastructure.Serialization;
 [JsonSerializable(typeof(List<NotificationItem>))]
 [JsonSerializable(typeof(Page<OrderItem>))]
 [JsonSerializable(typeof(Page<TopUpItem>))]
+[JsonSerializable(typeof(SaldoHistoryPage))]
 [JsonSerializable(typeof(Page<SaldoTransferItem>))]
 [JsonSerializable(typeof(SaldoTransferItem))]
 [JsonSerializable(typeof(List<SaldoTransferRecipient>))]

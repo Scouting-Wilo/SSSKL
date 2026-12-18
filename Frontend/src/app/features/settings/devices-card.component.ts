@@ -1,15 +1,15 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
-import { DatePipe } from '@angular/common';
 import { ButtonModule } from '@openng/optimus-ui/button';
 import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { DevicesService, UserDevice } from '../../core/services/devices.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { LanguageService } from '../../core/services/language.service';
+import { FriendlyDatePipe } from '../../shared/pipes/friendly-date.pipe';
 
 /** The devices that get the user's notifications, and "sign out everywhere". Part of the security tab. */
 @Component({
   selector: 'app-devices-card',
-  imports: [DatePipe, ButtonModule],
+  imports: [FriendlyDatePipe, ButtonModule],
   template: `
     <div class="p-4 bg-surface-50 dark:bg-surface-800/50 rounded-lg border border-surface-200 dark:border-surface-700">
       <h3 class="text-xl font-semibold mb-4 flex items-center gap-2">
@@ -25,7 +25,7 @@ import { LanguageService } from '../../core/services/language.service';
               <i class="pi text-xl text-surface-500" [class]="device.kind === 'App' ? 'pi-mobile' : 'pi-globe'" aria-hidden="true"></i>
               <div class="flex flex-col gap-1">
                 <span class="font-medium">{{ label(device) }}</span>
-                <span class="text-xs text-surface-500">{{ ls.t().devices_last_seen }} {{ device.lastSeenOn | date:'dd/MM/yyyy HH:mm' }}</span>
+                <span class="text-xs text-surface-500">{{ ls.t().devices_last_seen }} {{ device.lastSeenOn | friendlyDate }}</span>
               </div>
             </div>
             <p-button icon="pi pi-trash" severity="danger" [text]="true" [ariaLabel]="ls.t().devices_remove"

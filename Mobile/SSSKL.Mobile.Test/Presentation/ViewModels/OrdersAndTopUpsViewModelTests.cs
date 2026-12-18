@@ -237,32 +237,78 @@ public class OrdersAndTopUpsViewModelTests
         sut.Items.Should().HaveCount(1);
     }
 
-    [TestMethod]
-    public async Task TopUps_Load_ShowsTheRowsAndTheSaldo()
+    private static readonly DateTime Now = new(2026, 7, 2, 10, 0, 0, DateTimeKind.Utc);
+
+    private TopUpsViewModel TopUps()
     {
-        // Arrange
-        _api.GetPersonalTopUpsAsync(Arg.Is(0), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(new Page<TopUpItem>
+        var time = Substitute.For<TimeProvider>();
+        time.GetUtcNow().Returns(new DateTimeOffset(Now));
+        return new TopUpsViewModel(_api, _currentUser, _dialogs, time, NullLogger<TopUpsViewModel>.Instance);
+    }
+
+    private void ReturnHistory(SaldoHistoryFilter filter, params SaldoHistoryEntry[] items) =>
+        _api.GetSaldoHistoryAsync(Arg.Is(0), Arg.Any<int>(), filter, Arg.Any<CancellationToken>()).Returns(new SaldoHistoryPage
         {
-            Items = [new TopUpItem { Id = Guid.NewGuid(), Saldo = 20m, CreatedOn = new DateTime(2026, 7, 1, 12, 0, 0) }],
-            TotalCount = 1
+            Items = items,
+            TotalCount = items.Length,
+            CurrentSaldo = 12.5m
         });
-        var sut = new TopUpsViewModel(_api, _currentUser, _dialogs, NullLogger<TopUpsViewModel>.Instance);
+
+    [TestMethod]
+    public async Task TopUps_Load_ShowsEveryKindWithTheBalanceAndTheSaldo()
+    {
+        // Arrange: 12:00 UTC is 14:00 in Amsterdam in July; "now" is the next day.
+        var at = new DateTime(2026, 7, 1, 12, 0, 0);
+        ReturnHistory(SaldoHistoryFilter.All,
+            new SaldoHistoryEntry { Id = Guid.NewGuid(), Kind = "transferIn", CreatedOn = at, Amount = 2m, OtherUserName = "Bram J", Description = "Pizza", BalanceAfter = 12.5m },
+            new SaldoHistoryEntry { Id = Guid.NewGuid(), Kind = "order", CreatedOn = at, Amount = -1.2m, ProductName = "Bier", Quantity = 2, OtherUserName = "Anna V", BalanceAfter = 10.5m },
+            new SaldoHistoryEntry { Id = Guid.NewGuid(), Kind = "charge", CreatedOn = at, Amount = -5m, Description = "Contributie", BalanceAfter = 11.7m },
+            new SaldoHistoryEntry { Id = Guid.NewGuid(), Kind = "topUp", CreatedOn = new DateTime(2026, 6, 20, 12, 0, 0), Amount = 20m, BalanceAfter = 16.7m },
+            new SaldoHistoryEntry { Id = Guid.NewGuid(), Kind = "transferOut", CreatedOn = at, Amount = -3m, OtherUserName = "Bram J" });
+        var sut = TopUps();
 
         // Act
         await sut.LoadCommand.ExecuteAsync(null);
 
-        // Assert: 12:00 UTC is 14:00 in Amsterdam in July.
-        sut.Items.Should().ContainSingle().Which.Should().Be(new TopUpRow(sut.Items[0].Id, "€ 20,00", "01-07-2026 14:00"));
-        sut.Saldo.Should().Be("€ -1,50");
-        sut.IsSaldoNegative.Should().BeTrue();
+        // Assert
+        sut.Saldo.Should().Be("€ 12,50");
+        sut.IsSaldoNegative.Should().BeFalse();
+        sut.Items.Select(r => r.Title).Should().Equal("Van Bram J", "2× Bier", "Contributie", "Opwaardering", "Naar Bram J");
+        sut.Items[0].Detail.Should().Be("Gisteren, 14:00 · Pizza");
+        sut.Items[0].AmountText.Should().Be("+€ 2,00");
+        sut.Items[0].IsIncoming.Should().BeTrue();
+        sut.Items[1].Detail.Should().Be("Gisteren, 14:00 · besteld door Anna V");
+        sut.Items[1].AmountText.Should().Be("−€ 1,20");
+        sut.Items[1].BalanceText.Should().Be("Saldo € 10,50");
+        sut.Items[2].Detail.Should().Be("Gisteren, 14:00 · Afschrijving");
+        sut.Items[3].Detail.Should().Be("za 20 jun, 14:00");
+        sut.Items[4].HasBalance.Should().BeFalse();
+    }
+
+    [TestMethod]
+    public async Task TopUps_SetFilter_ReloadsThatList()
+    {
+        // Arrange
+        ReturnHistory(SaldoHistoryFilter.All, new SaldoHistoryEntry { Id = Guid.NewGuid(), Kind = "topUp", CreatedOn = Now, Amount = 5m });
+        ReturnHistory(SaldoHistoryFilter.Orders, new SaldoHistoryEntry { Id = Guid.NewGuid(), Kind = "order", CreatedOn = Now, Amount = -1m, ProductName = "Cola" });
+        var sut = TopUps();
+        await sut.LoadCommand.ExecuteAsync(null);
+
+        // Act
+        await sut.SetFilterCommand.ExecuteAsync(SaldoHistoryFilter.Orders);
+
+        // Assert
+        sut.Filter.Should().Be(SaldoHistoryFilter.Orders);
+        sut.Items.Should().ContainSingle().Which.Title.Should().Be("1× Cola");
     }
 
     [TestMethod]
     public async Task TopUps_FirstLoadFails_ShowsTheErrorState()
     {
         // Arrange
-        _api.GetPersonalTopUpsAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ThrowsAsync(new HttpRequestException("offline"));
-        var sut = new TopUpsViewModel(_api, _currentUser, _dialogs, NullLogger<TopUpsViewModel>.Instance);
+        _api.GetSaldoHistoryAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<SaldoHistoryFilter>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new HttpRequestException("offline"));
+        var sut = TopUps();
 
         // Act
         await sut.LoadCommand.ExecuteAsync(null);
@@ -274,7 +320,8 @@ public class OrdersAndTopUpsViewModelTests
         sut.IsLoading.Should().BeFalse();
 
         // A retry that works clears the error
-        _api.GetPersonalTopUpsAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(new Page<TopUpItem>());
+        _api.GetSaldoHistoryAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<SaldoHistoryFilter>(), Arg.Any<CancellationToken>())
+            .Returns(new SaldoHistoryPage());
         await sut.LoadCommand.ExecuteAsync(null);
         sut.HasLoadError.Should().BeFalse();
         sut.IsEmpty.Should().BeTrue();
@@ -339,19 +386,5 @@ public class OrdersAndTopUpsViewModelTests
         sut.HasLoadError.Should().BeFalse();
         sut.Items.Should().ContainSingle();
         await _dialogs.DidNotReceiveWithAnyArgs().AlertAsync(default!, default!);
-    }
-
-    [TestMethod]
-    public void TopUpRow_ShowsAChargeWithItsDescription()
-    {
-        var row = TopUpRow.From(new TopUpItem
-        {
-            Id = Guid.NewGuid(), Saldo = -25m, CreatedOn = new DateTime(2026, 7, 1, 12, 0, 0), Description = " Contributie 2027 ",
-        });
-
-        row.IsCharge.Should().BeTrue();
-        row.HasNote.Should().BeTrue();
-        row.Note.Should().Be("Contributie 2027");
-        row.Description.Should().Be("€ -25,00, Contributie 2027, 01-07-2026 14:00");
     }
 }
