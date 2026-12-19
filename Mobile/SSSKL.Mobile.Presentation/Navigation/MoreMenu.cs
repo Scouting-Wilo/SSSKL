@@ -38,6 +38,7 @@ public static class MoreMenu
     /// <summary>The SPA's Jaaroverzicht (story cards and a picture to share); opens in the WebView.</summary>
     public const string YearInReviewPath = "jaaroverzicht";
 
+    /// <summary>Builds the menu sections the user may see.</summary>
     /// <param name="yearInReviewYear">The Jaaroverzicht's year while members can open it; null hides the entry.</param>
     public static IReadOnlyList<MenuSection> Build(CurrentUser user, bool canAccessQuotes, int? yearInReviewYear = null)
     {
