@@ -8,6 +8,7 @@ using SSSKL.Mobile.Core.Push;
 using SSSKL.Mobile.Core.Services;
 using SSSKL.Mobile.Core.Widgets;
 using SSSKL.Mobile.Domain.Auth;
+using SSSKL.Mobile.Domain.Models;
 using SSSKL.Mobile.Presentation.Localization;
 using SSSKL.Mobile.Presentation.Navigation;
 using SSSKL.Mobile.Presentation.Services;
@@ -135,6 +136,25 @@ public sealed class AppNavigator(
                 _screensaver = null;
             }
         });
+    }
+
+    public async Task<bool> ShowTopUpAsync(TopUpTarget target)
+    {
+        var page = await MainThread.InvokeOnMainThreadAsync<AdminTopUpPage?>(async () =>
+        {
+            if (_window?.Page is not { } root)
+            {
+                return null;
+            }
+            var sheet = services.GetRequiredService<AdminTopUpPage>();
+            sheet.Prepare(target);
+            // On top of whatever is modal already (none usually); pushes from the top page so it shows over it.
+            var modals = root.Navigation.ModalStack;
+            var host = modals.Count > 0 ? modals[^1] : root;
+            await host.Navigation.PushModalAsync(sheet, animated: true);
+            return sheet;
+        });
+        return page is not null && await page.Result;
     }
 
     /// <summary>

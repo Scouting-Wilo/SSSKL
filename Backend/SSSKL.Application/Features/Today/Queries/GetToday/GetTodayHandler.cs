@@ -1,0 +1,50 @@
+using System.Globalization;
+using Mediator;
+using SSSKL.Application.Features.EventPolls;
+using SSSKL.Application.Features.Events;
+using SSSKL.Application.Shared;
+using SSSKL.Application.Util;
+using SSSKL.Contracts.Dto.Api.v1;
+using SSSKL.Contracts.Repositories;
+
+namespace SSSKL.Application.Features.Today.Queries.GetToday;
+
+internal sealed class GetTodayHandler(
+    IEventRepository eventRepository,
+    IEventPollRepository pollRepository,
+    IUserRoleProvider roleProvider,
+    TimeProvider timeProvider) : IRequestHandler<GetTodayQuery, TodayDto>
+{
+    /// <summary>The most open polls shown; the strip links to the events page for the rest.</summary>
+    internal const int MaxPolls = 3;
+
+    /// <summary>How many polls are looked at to find the unanswered ones (open polls come first).</summary>
+    private const int PollWindow = 50;
+
+    public async ValueTask<TodayDto> Handle(GetTodayQuery request, CancellationToken cancellationToken)
+    {
+        var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(nowUtc, DutchTime.Zone));
+        var midnightLocal = today.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified);
+        var midnightUtc = TimeZoneInfo.ConvertTimeToUtc(midnightLocal, DutchTime.Zone);
+
+        var (roles, isAdmin) = await EventAccess.GetUserAccess(roleProvider, request.UserId);
+        var events = await eventRepository.GetRunningBetween(nowUtc, midnightUtc, roles, isAdmin);
+
+        var polls = await pollRepository.GetAll(0, PollWindow, roles, isAdmin);
+        var openPolls = polls
+            .Select(p => p.ToDto(request.UserId, isAdmin, nowUtc))
+            .Where(p => !p.VotingClosed && !p.HasAnswered)
+            .OrderBy(p => p.Deadline ?? DateTime.MaxValue)
+            .ThenByDescending(p => p.CreatedOn)
+            .Take(MaxPolls)
+            .ToList();
+
+        return new TodayDto
+        {
+            Date = today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            Events = events.Select(e => e.ToDto(request.UserId)).ToList(),
+            OpenPolls = openPolls
+        };
+    }
+}

@@ -23,6 +23,18 @@
                         <Label Text="{Binding UserName}" Style="{StaticResource Muted}" HorizontalTextAlignment="Center" />
                     </VerticalStackLayout>
 
+                    <!-- Admins: the saldo and the native top-up sheet -->
+                    <Border Style="{StaticResource Card}" IsVisible="{Binding IsAdmin}">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <VerticalStackLayout VerticalOptions="Center">
+                                <Label Text="{x:Static loc:Texts.MemberSaldo}" Style="{StaticResource Muted}" />
+                                <Label Text="{Binding SaldoText}" Style="{StaticResource Stat}" />
+                            </VerticalStackLayout>
+                            <Button Grid.Column="1" Text="{x:Static loc:Texts.TopUpAction}" Command="{Binding TopUpCommand}"
+                                    Style="{StaticResource PrimaryButton}" VerticalOptions="Center" />
+                        </Grid>
+                    </Border>
+
                     <!-- Admins: orders, streak and the statistics -->
                     <VerticalStackLayout Spacing="8" IsVisible="{Binding HasStats}">
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="8">

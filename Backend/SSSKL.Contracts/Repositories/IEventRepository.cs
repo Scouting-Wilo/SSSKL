@@ -9,6 +9,11 @@ public interface IEventRepository
     Task<int> GetCount(bool futureOnly = false, IList<string>? userRoles = null, bool isAdmin = false, string? requiredRole = null);
     Task<Event?> GetById(Guid id);
     /// <summary>The events that end at or after <paramref name="endsAfter"/> and the user may see, with their responses, by start.</summary>
+    /// <summary>
+    /// The events the user may see that haven't ended by <paramref name="endsAfter"/> and start before
+    /// <paramref name="startsBefore"/>, with everything <c>ToDto</c> needs, by start.
+    /// </summary>
+    Task<IList<Event>> GetRunningBetween(DateTime endsAfter, DateTime startsBefore, IList<string>? userRoles, bool isAdmin);
     Task<IList<Event>> GetForCalendar(DateTime endsAfter, IList<string>? userRoles, bool isAdmin);
     Task Add(Event entity);
     Task Update(Event entity);

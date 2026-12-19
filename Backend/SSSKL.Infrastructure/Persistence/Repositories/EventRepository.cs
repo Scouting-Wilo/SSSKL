@@ -50,6 +50,34 @@ public class EventRepository(IDbContextFactory<ApplicationDbContext> dbContextFa
             .ToListAsync();
     }
 
+    public async Task<IList<Event>> GetRunningBetween(DateTime endsAfter, DateTime startsBefore, IList<string>? userRoles, bool isAdmin)
+    {
+        await using var context = await dbContextFactory.CreateDbContextAsync();
+
+        var query = context.Event
+            .AsNoTracking()
+            .Include(e => e.Creator)
+            .Include(e => e.Organisers)
+                .ThenInclude(o => o.User)
+            .Include(e => e.Image)
+            .Include(e => e.RequiredRoles)
+            .Include(e => e.Responses)
+                .ThenInclude(r => r.User)
+            .AsSplitQuery()
+            .Where(e => e.EndDateTime >= endsAfter && e.StartDateTime < startsBefore);
+
+        if (!isAdmin)
+        {
+            query = query.Where(e => !e.RequiredRoles.Any() ||
+                                     (userRoles != null && e.RequiredRoles.Any(r => userRoles.Contains(r.Name!))));
+        }
+
+        return await query
+            .OrderBy(e => e.StartDateTime)
+            .ThenBy(e => e.Id)
+            .ToListAsync();
+    }
+
     public async Task<IList<Event>> Search(string term, int take, IList<string>? userRoles, bool isAdmin)
     {
         var lower = term.ToLowerInvariant();

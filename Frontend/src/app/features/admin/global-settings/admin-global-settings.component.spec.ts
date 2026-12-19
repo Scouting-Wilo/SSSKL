@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
@@ -18,6 +19,12 @@ describe('AdminGlobalSettingsComponent', () => {
   let confirmation: { confirm: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
+    // Optimus UI's tab list measures itself; jsdom has no ResizeObserver.
+    globalThis.ResizeObserver ??= class {
+      observe() { /* not needed in jsdom */ }
+      unobserve() { /* not needed in jsdom */ }
+      disconnect() { /* not needed in jsdom */ }
+    } as unknown as typeof ResizeObserver;
     confirmation = { confirm: vi.fn((options: { accept: () => void }) => options.accept()) };
     settings = {
       WhatsNewContent: '<p>Nieuw</p>',
@@ -38,7 +45,8 @@ describe('AdminGlobalSettingsComponent', () => {
         { provide: GlobalSettingsService, useValue: settingsService },
         { provide: RoleService, useValue: { getAllRoles: vi.fn(() => of([])) } },
         { provide: MessageService, useValue: { add: vi.fn() } },
-        { provide: ConfirmationService, useValue: confirmation }
+        { provide: ConfirmationService, useValue: confirmation },
+        provideRouter([])
       ]
     });
   });
@@ -75,8 +83,10 @@ describe('AdminGlobalSettingsComponent', () => {
     expect(form.turnstileSiteKey).toBe('site-key');
   });
 
-  it('renders the Turnstile card with the secret marked as set', () => {
+  it('renders the Turnstile card with the secret marked as set on the security tab', () => {
     const fixture = TestBed.createComponent(AdminGlobalSettingsComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.selectTab('security');
     fixture.detectChanges();
     const text = fixture.nativeElement.textContent as string;
 
@@ -199,5 +209,75 @@ describe('AdminGlobalSettingsComponent', () => {
     expect(call).toBeTruthy();
     expect(Date.parse((call![1] as { value: string }).value)).toBeGreaterThan(Date.now() - 60_000);
     expect(component.resettingDiscover()).toBe(false);
+  });
+
+  it('groups the settings into tabs and opens the one named in ?tab=', async () => {
+    await TestBed.inject(Router).navigateByUrl('/?tab=privacy');
+    const fixture = TestBed.createComponent(AdminGlobalSettingsComponent);
+    fixture.detectChanges();
+
+    const tabs = Array.from(fixture.nativeElement.querySelectorAll('p-tab') as NodeListOf<HTMLElement>).map(t => t.textContent?.trim());
+    expect(tabs).toEqual(['Algemeen', 'Bestellingen en saldo', 'Koppelingen', 'Beveiliging', 'Privacy']);
+    expect(fixture.componentInstance.activeTab()).toBe('privacy');
+  });
+
+  it('ignores an unknown ?tab= and keeps the general tab', async () => {
+    await TestBed.inject(Router).navigateByUrl('/?tab=nope');
+    expect(create().activeTab()).toBe('general');
+  });
+
+  it('marks the tabs with unsaved or invalid fields and counts the changes', () => {
+    const fixture = TestBed.createComponent(AdminGlobalSettingsComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    const c = component.globalSettingsForm.controls;
+
+    c.minimumSaldo.setValue('-5');
+    c.minimumSaldo.markAsDirty();
+    c.retentionAuditDays.setValue('lang');
+    c.retentionAuditDays.markAsDirty();
+    fixture.detectChanges();
+
+    expect(component.sectionDirty('orders')).toBe(true);
+    expect(component.sectionDirty('security')).toBe(false);
+    expect(component.sectionInvalid('privacy')).toBe(true);
+    expect(component.sectionInvalid('orders')).toBe(false);
+    expect(component.dirtyCount()).toBe(2);
+    expect(fixture.nativeElement.querySelector('.section-dot')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.save-bar').textContent).toContain('Controleer de rood gemarkeerde velden');
+  });
+
+  it('shows how many changes are unsaved', () => {
+    const fixture = TestBed.createComponent(AdminGlobalSettingsComponent);
+    fixture.detectChanges();
+    const c = fixture.componentInstance.globalSettingsForm.controls;
+    c.minimumSaldo.setValue('-5');
+    c.minimumSaldo.markAsDirty();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.save-bar').textContent).toContain('1 niet-opgeslagen wijziging(en)');
+  });
+
+  it('hides the save bar while nothing changed', () => {
+    const fixture = TestBed.createComponent(AdminGlobalSettingsComponent);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.save-bar')).toBeNull();
+  });
+
+  it('discards changes back to the loaded values', () => {
+    const component = create();
+    const c = component.globalSettingsForm.controls;
+    c.turnstileSiteKey.setValue('other');
+    c.turnstileSiteKey.markAsDirty();
+    c.turnstileSecretKey.setValue('typed');
+    c.turnstileSecretKey.markAsDirty();
+
+    component.discard();
+
+    expect(c.turnstileSiteKey.value).toBe('site-key');
+    expect(c.turnstileSecretKey.value).toBe('');
+    expect(component.globalSettingsForm.dirty).toBe(false);
+    expect(component.dirtyCount()).toBe(0);
   });
 });

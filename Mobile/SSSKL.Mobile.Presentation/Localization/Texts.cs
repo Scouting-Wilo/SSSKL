@@ -461,6 +461,42 @@ public static class Texts
     public static string SectionAdmin => "Beheer";
     public static string SectionApp => "App";
     public static string MySaldoPage => "Mijn saldo";
+    // "Vandaag" on Kassa
+    public static string TodayTitle => "Vandaag";
+    public static string TodayDismiss => "Verbergen tot morgen";
+    public static string TodayNow => "Nu";
+    public static string TodayUntilFormat => "tot {0}";
+    public static string TodayGoing => "Je bent erbij";
+    public static string TodayNotGoing => "Je komt niet";
+    public static string TodayQuestion => "Kom je?";
+    public static string TodayYes => "Ik kom";
+    public static string TodayNo => "Ik kan niet";
+    public static string TodayFull => "Vol";
+    public static string TodayClosed => "Aanmelden is gesloten";
+    public static string TodayRsvpFailed => "Je reactie kon niet worden opgeslagen.";
+    public static string TodayPoll => "Peiling";
+    public static string TodayPollDeadlineFormat => "Invullen vóór {0}";
+    public static string TodayPollNoDeadline => "Nog niet ingevuld";
+
+    // Admin top-up sheet
+    public static string TopUpSheetTitle => "Opwaarderen";
+    public static string TopUpAction => "Opwaarderen";
+    public static string TopUpForFormat => "Opwaarderen voor {0}";
+    public static string TopUpCurrentFormat => "Huidig saldo {0}";
+    public static string TopUpAfterFormat => "Daarna {0}";
+    public static string TopUpAmount => "Bedrag";
+    public static string TopUpQuickAmounts => "Snel kiezen";
+    public static string TopUpDescription => "Omschrijving (optioneel)";
+    public static string TopUpDescriptionPlaceholder => "Bijv. contant of overboeking";
+    public static string TopUpSubmit => "Opwaarderen";
+    public static string TopUpInvalidAmount => "Vul een bedrag in, bijvoorbeeld 20 of 12,50.";
+    public static string TopUpTooMuchFormat => "Maximaal {0} per keer.";
+    public static string TopUpDoneFormat => "{0} opgewaardeerd voor {1}";
+    public static string TopUpFailed => "Opwaarderen is mislukt. Probeer het opnieuw.";
+    public static string TopUpUnknown => "Er kwam geen antwoord, dus het is niet zeker of het is gelukt. Kijk eerst naar het saldo voordat je het opnieuw probeert.";
+    public static string TopUpViewProfile => "Profiel bekijken";
+    public static string MemberSaldo => "Saldo";
+
     public static string SaldoTransferPage => "Saldo overmaken";
     public static string SaldoTransferHint => "Stuur een deel van je saldo naar een ander lid. Je kunt alleen versturen wat je hebt: je saldo gaat hierdoor nooit onder € 0.";
     public static string SaldoTransferTo => "Naar";

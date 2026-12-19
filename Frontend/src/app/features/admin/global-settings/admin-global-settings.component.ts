@@ -1,5 +1,6 @@
-import { Component, ChangeDetectionStrategy, inject, signal, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, ChangeDetectionStrategy, inject, signal, OnInit, DestroyRef, ElementRef, afterNextRender } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { EditorModule } from '@openng/optimus-ui/editor';
 import { ButtonModule } from '@openng/optimus-ui/button';
@@ -7,6 +8,7 @@ import { CardModule } from '@openng/optimus-ui/card';
 import { InputTextModule } from '@openng/optimus-ui/inputtext';
 import { PasswordModule } from '@openng/optimus-ui/password';
 import { DividerModule } from '@openng/optimus-ui/divider';
+import { TabsModule } from '@openng/optimus-ui/tabs';
 import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { GlobalSettingsService } from '../services/global-settings.service';
 import { LanguageService } from '../../../core/services/language.service';
@@ -18,12 +20,24 @@ import { Role } from '../../../core/models/role.model';
 import { finalize, forkJoin, of, catchError, map } from 'rxjs';
 import { CHRISTMAS_THEME_SETTING, ChristmasThemeMode, FestiveService, parseChristmasThemeMode } from '../../../core/services/festive.service';
 
+type SettingsForm = AdminGlobalSettingsComponent['globalSettingsForm'];
+type FormControlName = keyof SettingsForm['controls'];
+type FormValue = ReturnType<SettingsForm['getRawValue']>;
+
+type SettingsSectionId = 'general' | 'orders' | 'integrations' | 'security' | 'privacy';
+
+interface SettingsSection {
+  id: SettingsSectionId;
+  label: 'gs_tab_general' | 'gs_tab_orders' | 'gs_tab_integrations' | 'gs_tab_security' | 'gs_tab_privacy';
+  icon: string;
+  controls: readonly FormControlName[];
+}
+
 @Component({
   selector: 'app-admin-global-settings',
-  standalone: true,
   imports: [
-    CommonModule,
     ReactiveFormsModule,
+    TabsModule,
     EditorModule,
     ButtonModule,
     CardModule,
@@ -35,282 +49,267 @@ import { CHRISTMAS_THEME_SETTING, ChristmasThemeMode, FestiveService, parseChris
     SelectButtonModule
   ],
   template: `
-    <div class="flex flex-col gap-6 max-w-4xl mx-auto pb-12">
-      <div class="flex justify-between items-center">
-        <h1 class="text-2xl font-bold m-0 text-surface-900 dark:text-surface-0">{{ ls.t().global_settings_admin }}</h1>
-      </div>
+    <div class="flex flex-col gap-4 max-w-4xl mx-auto pb-12">
+      <h1 class="text-2xl font-bold m-0 text-surface-900 dark:text-surface-0">{{ ls.t().global_settings_admin }}</h1>
 
-      <form [formGroup]="globalSettingsForm" (ngSubmit)="save()" class="flex flex-col gap-6">
-        <!-- API Configuration -->
-        <p-card header="API Configuratie" subheader="Configureer externe API details hier.">
-          <div class="flex flex-col gap-4">
-            <div class="flex flex-col gap-2">
-              <label for="googleMapsApiKey" class="font-bold">Google Maps API Key</label>
-              <p-password 
-                id="googleMapsApiKey" 
-                formControlName="googleMapsApiKey" 
-                [toggleMask]="true" 
-                [feedback]="false" 
-                class="w-full" 
-                inputStyleClass="w-full"
-                [placeholder]="'AIza...'"
-              ></p-password>
-              <small class="text-surface-500">Deze sleutel wordt gebruikt voor de locatiezoeker en kaartweergave.</small>
-            </div>
-
-            <div class="flex flex-col gap-2">
-              <label for="googleMapsMapId" class="font-bold">Google Maps Map ID</label>
-              <input 
-                pInputText
-                id="googleMapsMapId" 
-                formControlName="googleMapsMapId" 
-                class="w-full" 
-                [placeholder]="'8e0a97...'"
-              />
-              <small class="text-surface-500">Vereist voor moderne "Advanced Markers". Maak deze aan in de Google Maps Console.</small>
-            </div>
-          </div>
-        </p-card>
-
-        <!-- Email Configuration -->
-        <p-card header="Email Configuratie (SMTP)" subheader="Configureer de SMTP server voor het versturen van emails.">
-          <div class="flex flex-col gap-4">
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div class="flex flex-col gap-2">
-                <label for="emailSmtpServer" class="font-bold">SMTP Server</label>
-                <input pInputText id="emailSmtpServer" formControlName="emailSmtpServer" placeholder="smtp.gmail.com" />
-              </div>
-              <div class="flex flex-col gap-2">
-                <label for="emailSmtpPort" class="font-bold">SMTP Poort</label>
-                <input pInputText id="emailSmtpPort" formControlName="emailSmtpPort" placeholder="587" />
-              </div>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div class="flex flex-col gap-2">
-                <label for="emailSmtpUsername" class="font-bold">Gebruikersnaam / Email</label>
-                <input pInputText id="emailSmtpUsername" formControlName="emailSmtpUsername" placeholder="info@domain.com" />
-              </div>
-              <div class="flex flex-col gap-2">
-                <label for="emailSmtpPassword" class="font-bold">Wachtwoord / App Password</label>
-                <p-password 
-                  id="emailSmtpPassword" 
-                  formControlName="emailSmtpPassword" 
-                  [toggleMask]="true" 
-                  [feedback]="false" 
-                  class="w-full" 
-                  inputStyleClass="w-full"
-                  [placeholder]="passwordIsSet() ? '●●●●●●●● (reeds ingesteld)' : 'App wachtwoord invoeren'"
-                ></p-password>
-                @if (passwordIsSet() && !globalSettingsForm.controls.emailSmtpPassword.dirty) {
-                  <small class="text-emerald-600 flex items-center gap-1"><i class="pi pi-lock"></i> Wachtwoord is ingesteld. Laat leeg om het huidige wachtwoord te behouden.</small>
+      <form [formGroup]="globalSettingsForm" (ngSubmit)="save()" class="flex flex-col gap-4">
+        <p-tabs [value]="activeTab()" (valueChange)="selectTab($event)" scrollable>
+          <p-tablist [attr.aria-label]="ls.t().gs_sections">
+            @for (section of sections; track section.id) {
+              <p-tab [value]="section.id" class="flex items-center gap-2">
+                <i [class]="section.icon" aria-hidden="true"></i>
+                <span>{{ ls.t()[section.label] }}</span>
+                @if (sectionInvalid(section.id)) {
+                  <i class="pi pi-exclamation-circle text-red-500 text-sm" [attr.title]="ls.t().gs_section_invalid"></i>
+                  <span class="sr-only">({{ ls.t().gs_section_invalid }})</span>
+                } @else if (sectionDirty(section.id)) {
+                  <span class="section-dot w-2 h-2 rounded-full bg-primary" [attr.title]="ls.t().gs_section_unsaved"></span>
+                  <span class="sr-only">({{ ls.t().gs_section_unsaved }})</span>
                 }
+              </p-tab>
+            }
+          </p-tablist>
+
+          <p-tabpanels class="!px-0">
+            <!-- Algemeen -->
+            <p-tabpanel value="general">
+              <div class="flex flex-col gap-4">
+                <p-card [header]="ls.t().whats_new_settings_section_title" [subheader]="ls.t().whats_new_settings_section_desc">
+                  <p-editor formControlName="whatsNewContent" [style]="{ height: '320px' }">
+                    <ng-template #header>
+                      <span class="ql-formats">
+                        <button type="button" class="ql-bold" aria-label="Bold"></button>
+                        <button type="button" class="ql-italic" aria-label="Italic"></button>
+                        <button type="button" class="ql-underline" aria-label="Underline"></button>
+                      </span>
+                      <span class="ql-formats">
+                        <button type="button" class="ql-list" value="ordered" aria-label="Ordered List"></button>
+                        <button type="button" class="ql-list" value="bullet" aria-label="Bullet List"></button>
+                      </span>
+                      <span class="ql-formats">
+                        <button type="button" class="ql-link" aria-label="Insert Link"></button>
+                      </span>
+                    </ng-template>
+                  </p-editor>
+                </p-card>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <p-card [header]="ls.t().gs_quotes_title" [subheader]="ls.t().gs_quotes_desc">
+                    <div class="flex flex-col gap-2">
+                      <label for="quotesRoles" class="font-bold">{{ ls.t().gs_quotes_roles }}</label>
+                      <p-multiselect inputId="quotesRoles" formControlName="quotesAllowedRoles" [options]="availableRoles()"
+                                     optionLabel="name" optionValue="name" [placeholder]="ls.t().gs_quotes_roles_placeholder"
+                                     display="chip" class="w-full" />
+                      <small class="text-surface-500">{{ ls.t().gs_quotes_roles_help }}</small>
+                    </div>
+                  </p-card>
+
+                  <!-- The Christmas look (FestiveService): automatic in the season, always or never -->
+                  <p-card [header]="ls.t().christmas_theme_title" [subheader]="ls.t().christmas_theme_desc">
+                    <div class="flex flex-col gap-2">
+                      <span id="christmasThemeLabel" class="font-bold">{{ ls.t().christmas_theme_label }}</span>
+                      <p-selectbutton formControlName="christmasTheme" [options]="christmasThemeOptions" optionLabel="label" optionValue="value"
+                                      [allowEmpty]="false" ariaLabelledBy="christmasThemeLabel" class="w-fit" />
+                      <small class="text-surface-500">{{ ls.t().christmas_theme_help }}</small>
+                    </div>
+                  </p-card>
+
+                  <!-- "Ontdek SSSKL": show the page once more to everyone -->
+                  <p-card [header]="ls.t().discover_reset_title" [subheader]="ls.t().discover_reset_desc">
+                    <p-button type="button" icon="pi pi-refresh" severity="secondary" [label]="ls.t().discover_reset_button"
+                              [loading]="resettingDiscover()" (onClick)="confirmResetDiscover()" />
+                  </p-card>
+                </div>
               </div>
-            </div>
+            </p-tabpanel>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div class="flex flex-col gap-2">
-                <label for="emailSenderEmail" class="font-bold">Afzender Email</label>
-                <input pInputText id="emailSenderEmail" formControlName="emailSenderEmail" placeholder="no-reply@domain.com" />
+            <!-- Bestellingen en saldo -->
+            <p-tabpanel value="orders">
+              <div class="flex flex-col gap-4">
+                <p-card [header]="ls.t().gs_orders_title" [subheader]="ls.t().gs_orders_desc">
+                  <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="flex flex-col gap-2">
+                      <label for="minimumSaldo" class="font-bold">{{ ls.t().minimum_saldo }}</label>
+                      <input pInputText id="minimumSaldo" formControlName="minimumSaldo" inputmode="decimal" placeholder="-10,00"
+                             aria-describedby="minimumSaldoHelp" class="w-full md:w-48"
+                             [attr.aria-invalid]="globalSettingsForm.controls.minimumSaldo.invalid" />
+                      <small id="minimumSaldoHelp" class="text-surface-500">{{ ls.t().minimum_saldo_help }}</small>
+                    </div>
+                    <div class="flex flex-col gap-2">
+                      <label for="orderSelfDeleteHours" class="font-bold">{{ ls.t().order_self_delete_hours }}</label>
+                      <input pInputText id="orderSelfDeleteHours" formControlName="orderSelfDeleteHours" inputmode="numeric" placeholder="24"
+                             aria-describedby="orderSelfDeleteHoursHelp" class="w-full md:w-48"
+                             [attr.aria-invalid]="globalSettingsForm.controls.orderSelfDeleteHours.invalid" />
+                      <small id="orderSelfDeleteHoursHelp" class="text-surface-500">{{ ls.t().order_self_delete_hours_help }}</small>
+                    </div>
+                  </div>
+                </p-card>
+
+                <p-card [header]="ls.t().gs_saldo_alerts_title" [subheader]="ls.t().gs_saldo_alerts_desc">
+                  <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="flex flex-col gap-2">
+                      <label for="lowBalanceThreshold" class="font-bold">{{ ls.t().low_balance_threshold }}</label>
+                      <input pInputText id="lowBalanceThreshold" formControlName="lowBalanceThreshold" inputmode="decimal" placeholder="5,00"
+                             aria-describedby="lowBalanceThresholdHelp" class="w-full md:w-48"
+                             [attr.aria-invalid]="globalSettingsForm.controls.lowBalanceThreshold.invalid" />
+                      <small id="lowBalanceThresholdHelp" class="text-surface-500">{{ ls.t().low_balance_threshold_help }}</small>
+                    </div>
+                    <div class="flex flex-col gap-2">
+                      <label for="saldoReminderThreshold" class="font-bold">{{ ls.t().saldo_reminder_threshold }}</label>
+                      <input pInputText id="saldoReminderThreshold" formControlName="saldoReminderThreshold" inputmode="decimal" placeholder="0,00"
+                             aria-describedby="saldoReminderThresholdHelp" class="w-full md:w-48"
+                             [attr.aria-invalid]="globalSettingsForm.controls.saldoReminderThreshold.invalid" />
+                      <small id="saldoReminderThresholdHelp" class="text-surface-500">{{ ls.t().saldo_reminder_threshold_help }}</small>
+                    </div>
+                    <div class="flex flex-col gap-2">
+                      <label for="largeTopUpAlertThreshold" class="font-bold">{{ ls.t().large_top_up_alert_threshold }}</label>
+                      <input pInputText id="largeTopUpAlertThreshold" formControlName="largeTopUpAlertThreshold" inputmode="decimal" placeholder="100"
+                             aria-describedby="largeTopUpAlertThresholdHelp" class="w-full md:w-48"
+                             [attr.aria-invalid]="globalSettingsForm.controls.largeTopUpAlertThreshold.invalid" />
+                      <small id="largeTopUpAlertThresholdHelp" class="text-surface-500">{{ ls.t().large_top_up_alert_threshold_help }}</small>
+                    </div>
+                  </div>
+                </p-card>
               </div>
-              <div class="flex flex-col gap-2">
-                <label for="emailSenderName" class="font-bold">Afzender Naam</label>
-                <input pInputText id="emailSenderName" formControlName="emailSenderName" placeholder="Scouting Wilo" />
+            </p-tabpanel>
+
+            <!-- Koppelingen -->
+            <p-tabpanel value="integrations">
+              <div class="flex flex-col gap-4">
+                <p-card [header]="ls.t().gs_maps_title" [subheader]="ls.t().gs_maps_desc">
+                  <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="flex flex-col gap-2">
+                      <label for="googleMapsApiKey" class="font-bold">{{ ls.t().gs_maps_key }}</label>
+                      <p-password inputId="googleMapsApiKey" formControlName="googleMapsApiKey" [toggleMask]="true" [feedback]="false"
+                                  class="w-full" inputStyleClass="w-full" placeholder="AIza..." />
+                      <small class="text-surface-500">{{ ls.t().gs_maps_key_help }}</small>
+                    </div>
+                    <div class="flex flex-col gap-2">
+                      <label for="googleMapsMapId" class="font-bold">{{ ls.t().gs_maps_id }}</label>
+                      <input pInputText id="googleMapsMapId" formControlName="googleMapsMapId" class="w-full" placeholder="8e0a97..." />
+                      <small class="text-surface-500">{{ ls.t().gs_maps_id_help }}</small>
+                    </div>
+                  </div>
+                </p-card>
+
+                <p-card [header]="ls.t().gs_email_title" [subheader]="ls.t().gs_email_desc">
+                  <div class="flex flex-col gap-4">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div class="flex flex-col gap-2">
+                        <label for="emailSmtpServer" class="font-bold">{{ ls.t().gs_email_server }}</label>
+                        <input pInputText id="emailSmtpServer" formControlName="emailSmtpServer" placeholder="smtp.gmail.com" />
+                      </div>
+                      <div class="flex flex-col gap-2">
+                        <label for="emailSmtpPort" class="font-bold">{{ ls.t().gs_email_port }}</label>
+                        <input pInputText id="emailSmtpPort" formControlName="emailSmtpPort" inputmode="numeric" placeholder="587" />
+                      </div>
+                      <div class="flex flex-col gap-2">
+                        <label for="emailSmtpUsername" class="font-bold">{{ ls.t().gs_email_username }}</label>
+                        <input pInputText id="emailSmtpUsername" formControlName="emailSmtpUsername" placeholder="info@domain.com" />
+                      </div>
+                      <div class="flex flex-col gap-2">
+                        <label for="emailSmtpPassword" class="font-bold">{{ ls.t().gs_email_password }}</label>
+                        <p-password inputId="emailSmtpPassword" formControlName="emailSmtpPassword" [toggleMask]="true" [feedback]="false"
+                                    class="w-full" inputStyleClass="w-full"
+                                    [placeholder]="passwordIsSet() ? ls.t().gs_secret_set_placeholder : ls.t().gs_email_password_placeholder" />
+                        @if (passwordIsSet() && !globalSettingsForm.controls.emailSmtpPassword.dirty) {
+                          <small class="text-emerald-600 flex items-center gap-1"><i class="pi pi-lock" aria-hidden="true"></i> {{ ls.t().gs_password_set }}</small>
+                        }
+                      </div>
+                      <div class="flex flex-col gap-2">
+                        <label for="emailSenderEmail" class="font-bold">{{ ls.t().gs_email_sender_email }}</label>
+                        <input pInputText id="emailSenderEmail" formControlName="emailSenderEmail" placeholder="no-reply@domain.com" />
+                      </div>
+                      <div class="flex flex-col gap-2">
+                        <label for="emailSenderName" class="font-bold">{{ ls.t().gs_email_sender_name }}</label>
+                        <input pInputText id="emailSenderName" formControlName="emailSenderName" placeholder="Scouting Wilo" />
+                      </div>
+                    </div>
+
+                    <p-divider />
+
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                      <span class="text-surface-600 dark:text-surface-300 text-sm">{{ ls.t().gs_email_test_hint }}</span>
+                      <p-button type="button" [label]="ls.t().gs_email_test" icon="pi pi-envelope" severity="secondary"
+                                (onClick)="testEmail()" [loading]="sendingTestEmail()" />
+                    </div>
+                  </div>
+                </p-card>
               </div>
-            </div>
+            </p-tabpanel>
 
-            <p-divider></p-divider>
-            
-            <div class="flex items-center justify-between">
-              <span class="text-surface-600 text-sm">Sla de instellingen eerst op voordat je een test-email verstuurt.</span>
-              <p-button 
-                label="Verstuur Test Email" 
-                icon="pi pi-envelope" 
-                severity="secondary" 
-                (onClick)="testEmail()" 
-                [loading]="sendingTestEmail()" />
-            </div>
-          </div>
-        </p-card>
-        
-        <!-- Cloudflare Turnstile -->
-        <p-card header="Beveiliging (Cloudflare Turnstile)" subheader="Botbescherming op inloggen, registreren, wachtwoord vergeten en bevestigingsmail opnieuw versturen.">
-          <div class="flex flex-col gap-4">
-            <div class="flex items-center gap-3">
-              <p-toggleswitch inputId="turnstileEnabled" formControlName="turnstileEnabled" />
-              <label for="turnstileEnabled" class="font-bold">Turnstile inschakelen</label>
-            </div>
-            <small class="text-surface-500">Werkt pas als zowel de sitekey als de geheime sleutel zijn ingevuld. Wijzigingen zijn binnen 30 seconden actief.</small>
+            <!-- Beveiliging -->
+            <p-tabpanel value="security">
+              <p-card [header]="ls.t().gs_turnstile_title" [subheader]="ls.t().gs_turnstile_desc">
+                <div class="flex flex-col gap-4">
+                  <div class="flex items-center gap-3">
+                    <p-toggleswitch inputId="turnstileEnabled" formControlName="turnstileEnabled" />
+                    <label for="turnstileEnabled" class="font-bold">{{ ls.t().gs_turnstile_enabled }}</label>
+                  </div>
+                  <small class="text-surface-500">{{ ls.t().gs_turnstile_enabled_help }}</small>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div class="flex flex-col gap-2">
-                <label for="turnstileSiteKey" class="font-bold">Sitekey</label>
-                <input pInputText id="turnstileSiteKey" formControlName="turnstileSiteKey" placeholder="0x4AAAAAAA..." />
-              </div>
-              <div class="flex flex-col gap-2">
-                <label for="turnstileSecretKey" class="font-bold">Geheime sleutel</label>
-                <p-password
-                  inputId="turnstileSecretKey"
-                  formControlName="turnstileSecretKey"
-                  [toggleMask]="true"
-                  [feedback]="false"
-                  class="w-full"
-                  inputStyleClass="w-full"
-                  [placeholder]="turnstileSecretIsSet() ? '●●●●●●●● (reeds ingesteld)' : '0x4AAAAAAA...'"
-                ></p-password>
-                @if (turnstileSecretIsSet() && !globalSettingsForm.controls.turnstileSecretKey.dirty) {
-                  <small class="text-emerald-600 flex items-center gap-1"><i class="pi pi-lock"></i> Sleutel is ingesteld. Laat leeg om de huidige te behouden.</small>
-                }
-              </div>
-            </div>
+                  <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="flex flex-col gap-2">
+                      <label for="turnstileSiteKey" class="font-bold">{{ ls.t().gs_turnstile_site_key }}</label>
+                      <input pInputText id="turnstileSiteKey" formControlName="turnstileSiteKey" placeholder="0x4AAAAAAA..." />
+                    </div>
+                    <div class="flex flex-col gap-2">
+                      <label for="turnstileSecretKey" class="font-bold">{{ ls.t().gs_turnstile_secret }}</label>
+                      <p-password inputId="turnstileSecretKey" formControlName="turnstileSecretKey" [toggleMask]="true" [feedback]="false"
+                                  class="w-full" inputStyleClass="w-full"
+                                  [placeholder]="turnstileSecretIsSet() ? ls.t().gs_secret_set_placeholder : '0x4AAAAAAA...'" />
+                      @if (turnstileSecretIsSet() && !globalSettingsForm.controls.turnstileSecretKey.dirty) {
+                        <small class="text-emerald-600 flex items-center gap-1"><i class="pi pi-lock" aria-hidden="true"></i> {{ ls.t().gs_key_set }}</small>
+                      }
+                    </div>
+                  </div>
 
-            <div class="flex flex-col gap-2">
-              <label for="turnstileAllowedHostnames" class="font-bold">Toegestane hostnamen</label>
-              <input pInputText id="turnstileAllowedHostnames" formControlName="turnstileAllowedHostnames" placeholder="ssskl.scoutingwilo.nl" />
-              <small class="text-surface-500">Kommagescheiden. Leeg laten om de standaard domeinen van de app te gebruiken. Gebruik nooit localhost in productie.</small>
-            </div>
-          </div>
-        </p-card>
+                  <div class="flex flex-col gap-2">
+                    <label for="turnstileAllowedHostnames" class="font-bold">{{ ls.t().gs_turnstile_hosts }}</label>
+                    <input pInputText id="turnstileAllowedHostnames" formControlName="turnstileAllowedHostnames" placeholder="ssskl.scoutingwilo.nl" />
+                    <small class="text-surface-500">{{ ls.t().gs_turnstile_hosts_help }}</small>
+                  </div>
+                </div>
+              </p-card>
+            </p-tabpanel>
 
-        <!-- Push warnings -->
-        <p-card header="Pushmeldingen" subheader="Waarschuwingen die leden en beheerders automatisch krijgen.">
-          <div class="flex flex-col gap-2">
-            <label for="lowBalanceThreshold" class="font-bold">{{ ls.t().low_balance_threshold }}</label>
-            <input pInputText id="lowBalanceThreshold" formControlName="lowBalanceThreshold" inputmode="decimal" placeholder="5,00"
-                   aria-describedby="lowBalanceThresholdHelp" class="w-full md:w-48" />
-            <small id="lowBalanceThresholdHelp" class="text-surface-500">{{ ls.t().low_balance_threshold_help }}</small>
-          </div>
-          <div class="flex flex-col gap-2 mt-4">
-            <label for="saldoReminderThreshold" class="font-bold">{{ ls.t().saldo_reminder_threshold }}</label>
-            <input pInputText id="saldoReminderThreshold" formControlName="saldoReminderThreshold" inputmode="decimal" placeholder="0,00"
-                   aria-describedby="saldoReminderThresholdHelp" class="w-full md:w-48" />
-            <small id="saldoReminderThresholdHelp" class="text-surface-500">{{ ls.t().saldo_reminder_threshold_help }}</small>
-          </div>
-          <div class="flex flex-col gap-2 mt-4">
-            <label for="largeTopUpAlertThreshold" class="font-bold">{{ ls.t().large_top_up_alert_threshold }}</label>
-            <input pInputText id="largeTopUpAlertThreshold" formControlName="largeTopUpAlertThreshold" inputmode="decimal" placeholder="100"
-                   aria-describedby="largeTopUpAlertThresholdHelp" class="w-full md:w-48"
-                   [attr.aria-invalid]="globalSettingsForm.controls.largeTopUpAlertThreshold.invalid" />
-            <small id="largeTopUpAlertThresholdHelp" class="text-surface-500">{{ ls.t().large_top_up_alert_threshold_help }}</small>
-          </div>
-        </p-card>
+            <!-- Privacy -->
+            <p-tabpanel value="privacy">
+              <p-card [header]="ls.t().retention_settings_title" [subheader]="ls.t().retention_settings_desc">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  @for (field of retentionFields; track field.control) {
+                    <div class="flex flex-col gap-2">
+                      <label [for]="field.control" class="font-bold">{{ ls.t()[field.label] }}</label>
+                      <input pInputText [id]="field.control" [formControlName]="field.control" inputmode="numeric" [placeholder]="field.placeholder"
+                             [attr.aria-describedby]="field.control + 'Help'" class="w-full md:w-48"
+                             [attr.aria-invalid]="globalSettingsForm.controls[field.control].invalid" />
+                      <small [id]="field.control + 'Help'" class="text-surface-500">{{ ls.t()[field.help] }}</small>
+                    </div>
+                  }
+                </div>
+              </p-card>
+            </p-tabpanel>
+          </p-tabpanels>
+        </p-tabs>
 
-        <!-- Order rules -->
-        <p-card header="Bestellingen" subheader="Regels voor bestellen en verwijderen.">
-          <div class="flex flex-col gap-2">
-            <label for="minimumSaldo" class="font-bold">{{ ls.t().minimum_saldo }}</label>
-            <input pInputText id="minimumSaldo" formControlName="minimumSaldo" inputmode="decimal" placeholder="-10,00"
-                   aria-describedby="minimumSaldoHelp" class="w-full md:w-48"
-                   [attr.aria-invalid]="globalSettingsForm.controls.minimumSaldo.invalid" />
-            <small id="minimumSaldoHelp" class="text-surface-500">{{ ls.t().minimum_saldo_help }}</small>
-          </div>
-          <div class="flex flex-col gap-2 mt-4">
-            <label for="orderSelfDeleteHours" class="font-bold">{{ ls.t().order_self_delete_hours }}</label>
-            <input pInputText id="orderSelfDeleteHours" formControlName="orderSelfDeleteHours" inputmode="numeric" placeholder="24"
-                   aria-describedby="orderSelfDeleteHoursHelp" class="w-full md:w-48"
-                   [attr.aria-invalid]="globalSettingsForm.controls.orderSelfDeleteHours.invalid" />
-            <small id="orderSelfDeleteHoursHelp" class="text-surface-500">{{ ls.t().order_self_delete_hours_help }}</small>
-          </div>
-        </p-card>
-
-        <!-- Data retention -->
-        <p-card [header]="ls.t().retention_settings_title" [subheader]="ls.t().retention_settings_desc">
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div class="flex flex-col gap-2">
-              <label for="retentionNotificationsDays" class="font-bold">{{ ls.t().retention_notifications_days }}</label>
-              <input pInputText id="retentionNotificationsDays" formControlName="retentionNotificationsDays" inputmode="numeric" placeholder="180"
-                     aria-describedby="retentionNotificationsDaysHelp" class="w-full md:w-48"
-                     [attr.aria-invalid]="globalSettingsForm.controls.retentionNotificationsDays.invalid" />
-              <small id="retentionNotificationsDaysHelp" class="text-surface-500">{{ ls.t().retention_notifications_days_help }}</small>
-            </div>
-            <div class="flex flex-col gap-2">
-              <label for="retentionAuditDays" class="font-bold">{{ ls.t().retention_audit_days }}</label>
-              <input pInputText id="retentionAuditDays" formControlName="retentionAuditDays" inputmode="numeric" placeholder="730"
-                     aria-describedby="retentionAuditDaysHelp" class="w-full md:w-48"
-                     [attr.aria-invalid]="globalSettingsForm.controls.retentionAuditDays.invalid" />
-              <small id="retentionAuditDaysHelp" class="text-surface-500">{{ ls.t().retention_audit_days_help }}</small>
-            </div>
-            <div class="flex flex-col gap-2">
-              <label for="retentionPushTokensDays" class="font-bold">{{ ls.t().retention_push_tokens_days }}</label>
-              <input pInputText id="retentionPushTokensDays" formControlName="retentionPushTokensDays" inputmode="numeric" placeholder="180"
-                     aria-describedby="retentionPushTokensDaysHelp" class="w-full md:w-48"
-                     [attr.aria-invalid]="globalSettingsForm.controls.retentionPushTokensDays.invalid" />
-              <small id="retentionPushTokensDaysHelp" class="text-surface-500">{{ ls.t().retention_push_tokens_days_help }}</small>
-            </div>
-            <div class="flex flex-col gap-2">
-              <label for="retentionUnconfirmedAccountDays" class="font-bold">{{ ls.t().retention_unconfirmed_days }}</label>
-              <input pInputText id="retentionUnconfirmedAccountDays" formControlName="retentionUnconfirmedAccountDays" inputmode="numeric" placeholder="7"
-                     aria-describedby="retentionUnconfirmedAccountDaysHelp" class="w-full md:w-48"
-                     [attr.aria-invalid]="globalSettingsForm.controls.retentionUnconfirmedAccountDays.invalid" />
-              <small id="retentionUnconfirmedAccountDaysHelp" class="text-surface-500">{{ ls.t().retention_unconfirmed_days_help }}</small>
-            </div>
-          </div>
-        </p-card>
-
-        <!-- "Ontdek SSSKL": show the page once more to everyone -->
-        <p-card [header]="ls.t().discover_reset_title" [subheader]="ls.t().discover_reset_desc">
-          <p-button type="button" icon="pi pi-refresh" severity="secondary" [label]="ls.t().discover_reset_button"
-                    [loading]="resettingDiscover()" (onClick)="confirmResetDiscover()" />
-        </p-card>
-
-        <!-- The Christmas look (FestiveService): automatic in the season, always or never -->
-        <p-card [header]="ls.t().christmas_theme_title" [subheader]="ls.t().christmas_theme_desc">
-          <div class="flex flex-col gap-2">
-            <span id="christmasThemeLabel" class="font-bold">{{ ls.t().christmas_theme_label }}</span>
-            <p-selectbutton formControlName="christmasTheme" [options]="christmasThemeOptions" optionLabel="label" optionValue="value"
-                            [allowEmpty]="false" ariaLabelledBy="christmasThemeLabel" class="w-fit" />
-            <small class="text-surface-500">{{ ls.t().christmas_theme_help }}</small>
-          </div>
-        </p-card>
-
-                <!-- Quotes Feature Configuration -->
-        <p-card header="Quotes Feature" subheader="Configureer wie de Quotes feature mag gebruiken.">
-          <div class="flex flex-col gap-2">
-            <label for="quotesRoles" class="font-bold">Toegestane Rollen</label>
-            <p-multiselect 
-              id="quotesRoles" 
-              formControlName="quotesAllowedRoles" 
-              [options]="availableRoles()" 
-              optionLabel="name" 
-              optionValue="name" 
-              [placeholder]="'Selecteer rollen'" 
-              display="chip"
-              class="w-full">
-            </p-multiselect>
-            <small class="text-surface-500">Laat leeg om iedereen toegang te geven. De controller heeft zijn eigen check.</small>
-          </div>
-        </p-card>
-
-        <!-- What's New Content -->
-        <p-card [header]="ls.t().whats_new_settings_section_title" [subheader]="ls.t().whats_new_settings_section_desc">
-          <div class="flex flex-col gap-2">
-            <p-editor formControlName="whatsNewContent" [style]="{ height: '400px' }">
-              <ng-template #header>
-                <span class="ql-formats">
-                  <button type="button" class="ql-bold" aria-label="Bold"></button>
-                  <button type="button" class="ql-italic" aria-label="Italic"></button>
-                  <button type="button" class="ql-underline" aria-label="Underline"></button>
-                </span>
-                <span class="ql-formats">
-                  <button type="button" class="ql-list" value="ordered" aria-label="Ordered List"></button>
-                  <button type="button" class="ql-list" value="bullet" aria-label="Bullet List"></button>
-                </span>
-                <span class="ql-formats">
-                  <button type="button" class="ql-link" aria-label="Insert Link"></button>
-                </span>
-              </ng-template>
-            </p-editor>
-          </div>
-        </p-card>
-
-        <div class="flex justify-end sticky bottom-4 z-10">
-          <p-button 
-            [label]="ls.t().save" 
-            icon="pi pi-check" 
-            type="submit" 
-            [loading]="saving()" 
-            [disabled]="globalSettingsForm.invalid || !globalSettingsForm.dirty" />
+        <!-- One save bar for every section, shown once something changed: changes in other tabs are kept until saved. -->
+        @if (dirtyCount() > 0 || globalSettingsForm.invalid) {
+        <div class="save-bar sticky bottom-4 z-10 flex flex-wrap items-center justify-end gap-3 rounded-xl border border-surface-200 dark:border-surface-700 bg-surface-0 dark:bg-surface-900 shadow-md px-4 py-3"
+             role="status">
+          <span class="text-sm mr-auto" [class.text-red-600]="globalSettingsForm.invalid" [class.text-surface-600]="!globalSettingsForm.invalid">
+            @if (globalSettingsForm.invalid) {
+              <i class="pi pi-exclamation-circle mr-1" aria-hidden="true"></i>{{ ls.t().gs_invalid }}
+            } @else if (dirtyCount() > 0) {
+              {{ ls.translate('gs_unsaved_count', { count: dirtyCount() }) }}
+            }
+          </span>
+          @if (dirtyCount() > 0) {
+            <p-button type="button" [label]="ls.t().gs_discard" icon="pi pi-undo" severity="secondary" [text]="true" (onClick)="discard()" />
+          }
+          <p-button [label]="ls.t().save" icon="pi pi-check" type="submit" [loading]="saving()"
+                    [disabled]="globalSettingsForm.invalid || !globalSettingsForm.dirty" />
         </div>
+        }
       </form>
     </div>
   `,
@@ -318,6 +317,49 @@ import { CHRISTMAS_THEME_SETTING, ChristmasThemeMode, FestiveService, parseChris
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export default class AdminGlobalSettingsComponent implements OnInit {
+  /** The page's tabs, each with the form controls it shows (for the unsaved and invalid markers). */
+  readonly sections: readonly SettingsSection[] = [
+    { id: 'general', label: 'gs_tab_general', icon: 'pi pi-sliders-h', controls: ['whatsNewContent', 'quotesAllowedRoles', 'christmasTheme'] },
+    { id: 'orders', label: 'gs_tab_orders', icon: 'pi pi-wallet',
+      controls: ['minimumSaldo', 'orderSelfDeleteHours', 'lowBalanceThreshold', 'saldoReminderThreshold', 'largeTopUpAlertThreshold'] },
+    { id: 'integrations', label: 'gs_tab_integrations', icon: 'pi pi-link',
+      controls: ['googleMapsApiKey', 'googleMapsMapId', 'emailSmtpServer', 'emailSmtpPort', 'emailSmtpUsername', 'emailSmtpPassword', 'emailSenderEmail', 'emailSenderName'] },
+    { id: 'security', label: 'gs_tab_security', icon: 'pi pi-shield',
+      controls: ['turnstileEnabled', 'turnstileSiteKey', 'turnstileSecretKey', 'turnstileAllowedHostnames'] },
+    { id: 'privacy', label: 'gs_tab_privacy', icon: 'pi pi-eye-slash',
+      controls: ['retentionNotificationsDays', 'retentionAuditDays', 'retentionPushTokensDays', 'retentionUnconfirmedAccountDays'] }
+  ];
+
+  readonly retentionFields = [
+    { control: 'retentionNotificationsDays', label: 'retention_notifications_days', help: 'retention_notifications_days_help', placeholder: '180' },
+    { control: 'retentionAuditDays', label: 'retention_audit_days', help: 'retention_audit_days_help', placeholder: '730' },
+    { control: 'retentionPushTokensDays', label: 'retention_push_tokens_days', help: 'retention_push_tokens_days_help', placeholder: '180' },
+    { control: 'retentionUnconfirmedAccountDays', label: 'retention_unconfirmed_days', help: 'retention_unconfirmed_days_help', placeholder: '7' }
+  ] as const;
+
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
+
+  /** The open tab, kept in ?tab= so a reload or a shared link opens the same section. */
+  readonly activeTab = signal<SettingsSectionId>('general');
+
+  /** The form as it was loaded, for "Wijzigingen ongedaan maken". */
+  private loaded: Partial<FormValue> = {};
+
+  /** Bumped on every form change so the OnPush template recomputes the markers. */
+  readonly formVersion = signal(0);
+
+  private readonly host = inject(ElementRef<HTMLElement>);
+
+  constructor() {
+    // A tab opened from ?tab= may sit outside the scrolled tab list on a phone: bring it into view.
+    afterNextRender(() => {
+      const active = (this.host.nativeElement as HTMLElement).querySelector('[role="tab"][aria-selected="true"]');
+      active?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
+    });
+  }
+
   /** Form control → GlobalSettings key. */
   private static readonly settingKeys = {
     whatsNewContent: 'WhatsNewContent',
@@ -412,8 +454,46 @@ export default class AdminGlobalSettingsComponent implements OnInit {
   private readonly roleService = inject(RoleService);
 
   ngOnInit(): void {
+    const tab = this.route.snapshot.queryParamMap.get('tab');
+    if (this.sections.some(section => section.id === tab)) this.activeTab.set(tab as SettingsSectionId);
+    this.globalSettingsForm.events.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.formVersion.update(v => v + 1));
     this.loadContent();
     this.loadRoles();
+  }
+
+  selectTab(value: string | number | undefined): void {
+    const id = this.sections.find(section => section.id === value)?.id;
+    if (!id || id === this.activeTab()) return;
+    this.activeTab.set(id);
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { tab: id }, queryParamsHandling: 'merge', replaceUrl: true });
+  }
+
+  private controlsOf(id: SettingsSectionId) {
+    const names = this.sections.find(section => section.id === id)?.controls ?? [];
+    return names.map(name => this.globalSettingsForm.controls[name]);
+  }
+
+  sectionDirty(id: SettingsSectionId): boolean {
+    this.formVersion();
+    return this.controlsOf(id).some(control => control.dirty);
+  }
+
+  sectionInvalid(id: SettingsSectionId): boolean {
+    this.formVersion();
+    return this.controlsOf(id).some(control => control.invalid);
+  }
+
+  /** Changed fields across every tab. */
+  dirtyCount(): number {
+    this.formVersion();
+    return Object.values(this.globalSettingsForm.controls).filter(control => control.dirty).length;
+  }
+
+  /** Puts every field back to what was loaded (secrets back to empty). */
+  discard(): void {
+    this.globalSettingsForm.reset({ ...this.globalSettingsForm.getRawValue(), ...this.loaded, emailSmtpPassword: '', turnstileSecretKey: '' });
+    this.globalSettingsForm.markAsPristine();
   }
 
   loadRoles(): void {
@@ -484,6 +564,7 @@ export default class AdminGlobalSettingsComponent implements OnInit {
           christmasTheme: parseChristmasThemeMode(results.christmasTheme.value)
         });
         this.globalSettingsForm.markAsPristine();
+        this.loaded = this.globalSettingsForm.getRawValue();
       },
       error: () => {
         this.messageService.add({ severity: 'error', summary: this.ls.t().error, detail: this.ls.t().load_failed });
@@ -509,13 +590,13 @@ export default class AdminGlobalSettingsComponent implements OnInit {
       finalize(() => this.resettingDiscover.set(false))
     ).subscribe({
       next: () => this.messageService.add({ severity: 'success', summary: this.ls.t().success, detail: this.ls.t().discover_reset_done }),
-      error: () => this.messageService.add({ severity: 'error', summary: this.ls.t().error, detail: 'Opslaan mislukt' }),
+      error: () => this.messageService.add({ severity: 'error', summary: this.ls.t().error, detail: this.ls.t().gs_save_failed }),
     });
   }
 
   testEmail(): void {
     if (this.globalSettingsForm.dirty) {
-      this.messageService.add({ severity: 'warn', summary: 'Sla eerst op', detail: 'Sla je wijzigingen op voordat je test.' });
+      this.messageService.add({ severity: 'warn', summary: this.ls.t().gs_save_first, detail: this.ls.t().gs_save_first_detail });
       return;
     }
 
@@ -524,10 +605,10 @@ export default class AdminGlobalSettingsComponent implements OnInit {
       finalize(() => this.sendingTestEmail.set(false))
     ).subscribe({
       next: (res) => {
-        this.messageService.add({ severity: 'success', summary: 'Success', detail: res.message });
+        this.messageService.add({ severity: 'success', summary: this.ls.t().success, detail: res.message });
       },
       error: (err) => {
-        this.messageService.add({ severity: 'error', summary: 'Fout', detail: err.error?.message || 'Kon test email niet versturen' });
+        this.messageService.add({ severity: 'error', summary: this.ls.t().error, detail: err.error?.message || this.ls.t().gs_email_test_failed });
       }
     });
   }
@@ -564,9 +645,10 @@ export default class AdminGlobalSettingsComponent implements OnInit {
           controls.emailSmtpPassword.reset('');
           controls.turnstileSecretKey.reset('');
           this.globalSettingsForm.markAsPristine();
+          this.loaded = this.globalSettingsForm.getRawValue();
         },
         error: () => {
-          this.messageService.add({ severity: 'error', summary: this.ls.t().error, detail: 'Opslaan mislukt' });
+          this.messageService.add({ severity: 'error', summary: this.ls.t().error, detail: this.ls.t().gs_save_failed });
         }
       });
   }

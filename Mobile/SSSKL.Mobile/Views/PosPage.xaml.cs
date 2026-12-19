@@ -11,6 +11,7 @@ namespace SSSKL.Mobile.Views;
 public partial class PosPage : ContentPage
 {
     private readonly PosViewModel _viewModel;
+    private readonly TodayStripViewModel _today;
     private bool _loaded;
     private bool _visible;
     private PosLayoutMode? _layout;
@@ -21,11 +22,12 @@ public partial class PosPage : ContentPage
 
     private readonly FestivePreference _festive;
 
-    public PosPage(PosViewModel viewModel, FestivePreference festive)
+    public PosPage(PosViewModel viewModel, TodayStripViewModel today, FestivePreference festive)
     {
         InitializeComponent();
         _festive = festive;
         BindingContext = _viewModel = viewModel;
+        TodayStrip.BindingContext = _today = today;
         _viewModel.PropertyChanged += OnViewModelChanged;
         _viewModel.ResetForNextPerson += OnResetForNextPerson;
         _viewModel.QueueRequested += OnQueueRequested;
@@ -194,6 +196,8 @@ public partial class PosPage : ContentPage
         UpdateLights();
         UpdateKeepScreenOn();
         _viewModel.Activate();
+        // Every time Kassa shows: an RSVP or poll answer elsewhere, or a new day, changes the strip.
+        _ = _today.LoadAsync();
         if (!_loaded)
         {
             _loaded = true;
