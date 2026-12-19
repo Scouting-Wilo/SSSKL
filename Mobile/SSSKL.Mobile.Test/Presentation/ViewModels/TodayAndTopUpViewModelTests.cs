@@ -34,7 +34,7 @@ public class TodayAndTopUpViewModelTests
     {
         _currentUser = new CurrentUserService(_api);
         _api.GetMeAsync(Arg.Any<CancellationToken>()).Returns(new CurrentUser { Id = "me", FullName = "Ik Zelf", Roles = roles });
-        await _currentUser.RefreshAsync();
+        await _currentUser.RefreshAsync(TestContext.CancellationToken);
     }
 
     private TodayStripViewModel Strip() =>
