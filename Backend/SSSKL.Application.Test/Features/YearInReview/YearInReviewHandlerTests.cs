@@ -78,7 +78,10 @@ public class YearInReviewHandlerTests
     [TestMethod]
     public void LongestStreak_FindsTheLongestRun()
     {
-        var days = new[] { "2026-01-01", "2026-01-02", "2026-01-05", "2026-01-06", "2026-01-07", "2026-02-01" }.Select(DateOnly.Parse).ToList();
+        List<DateOnly> days =
+        [
+            new(2026, 1, 1), new(2026, 1, 2), new(2026, 1, 5), new(2026, 1, 6), new(2026, 1, 7), new(2026, 2, 1),
+        ];
 
         var (length, from, to) = GetYearInReviewHandler.LongestStreak(days);
 

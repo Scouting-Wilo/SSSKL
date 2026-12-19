@@ -30,10 +30,15 @@ describe('YearInReviewService', () => {
   });
 
   it('asks for a year when given one', () => {
-    service.getReview(2026).subscribe();
-    http.expectOne('/api/v1/yearinreview/me?year=2026').flush({});
-    service.getReview().subscribe();
-    http.expectOne('/api/v1/yearinreview/me').flush({});
+    let withYear: unknown;
+    service.getReview(2026).subscribe(review => (withYear = review));
+    http.expectOne('/api/v1/yearinreview/me?year=2026').flush({ year: 2026 });
+    expect(withYear).toEqual({ year: 2026 });
+
+    let current: unknown;
+    service.getReview().subscribe(review => (current = review));
+    http.expectOne('/api/v1/yearinreview/me').flush({ year: 2027 });
+    expect(current).toEqual({ year: 2027 });
   });
 
   it('is there for members and admins only', () => {
