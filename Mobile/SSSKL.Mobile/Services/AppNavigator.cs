@@ -149,7 +149,8 @@ public sealed class AppNavigator(
             var sheet = services.GetRequiredService<AdminTopUpPage>();
             sheet.Prepare(target);
             // On top of whatever is modal already (none usually); pushes from the top page so it shows over it.
-            var host = root.Navigation.ModalStack.LastOrDefault() ?? root;
+            var modals = root.Navigation.ModalStack;
+            var host = modals.Count > 0 ? modals[^1] : root;
             await host.Navigation.PushModalAsync(sheet, animated: true);
             return sheet;
         });

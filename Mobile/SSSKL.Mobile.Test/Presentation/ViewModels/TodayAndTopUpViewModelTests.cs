@@ -18,6 +18,8 @@ namespace SSSKL.Mobile.Test.Presentation.ViewModels;
 public class TodayAndTopUpViewModelTests
 {
     // 18 Dec 2026, 18:00 UTC = 19:00 in Amsterdam
+    public TestContext TestContext { get; set; } = null!;
+
     private static readonly DateTime Now = new(2026, 12, 18, 18, 0, 0, DateTimeKind.Utc);
 
     private readonly ISssklApi _api = Substitute.For<ISssklApi>();
@@ -273,7 +275,7 @@ public class TodayAndTopUpViewModelTests
         await sut.SubmitCommand.ExecuteAsync(null);
 
         await _dialogs.Received(1).AlertAsync(Texts.Error, Texts.TopUpInvalidAmount);
-        await _api.DidNotReceiveWithAnyArgs().CreateTopUpAsync(default!);
+        await _api.DidNotReceiveWithAnyArgs().CreateTopUpAsync(default!, TestContext.CancellationToken);
     }
 
     [TestMethod]
@@ -286,7 +288,7 @@ public class TodayAndTopUpViewModelTests
 
         sut.HasAfter.Should().BeFalse();
         await _dialogs.Received(1).AlertAsync(Texts.Error, "Maximaal € 1.000,00 per keer.");
-        await _api.DidNotReceiveWithAnyArgs().CreateTopUpAsync(default!);
+        await _api.DidNotReceiveWithAnyArgs().CreateTopUpAsync(default!, TestContext.CancellationToken);
     }
 
     [TestMethod]
