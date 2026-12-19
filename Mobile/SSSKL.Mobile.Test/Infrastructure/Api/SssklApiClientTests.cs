@@ -50,6 +50,20 @@ public class SssklApiClientTests
     }
 
     [TestMethod]
+    public async Task GetYearInReviewStatusAsync_ReadsTheStatus()
+    {
+        // Arrange
+        var handler = new StubHttpHandler((_, _) => StubHttpHandler.Json("""{"available":true,"year":2026,"liveOn":"2026-12-20","isPreview":false}"""));
+
+        // Act
+        var status = await CreateSut(handler).GetYearInReviewStatusAsync(TestContext.CancellationToken);
+
+        // Assert
+        status.Should().BeEquivalentTo(new YearInReviewStatus { Available = true, Year = 2026, LiveOn = "2026-12-20" });
+        handler.Requests.Single().Request.RequestUri.Should().Be("https://api.test/api/v1/YearInReview");
+    }
+
+    [TestMethod]
     [DataRow(HttpStatusCode.NoContent)]
     [DataRow(HttpStatusCode.NotFound)]
     public async Task GetGlobalSettingAsync_UnsetSetting_ReturnsNull(HttpStatusCode status)

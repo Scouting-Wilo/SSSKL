@@ -539,6 +539,19 @@ public sealed record TodayOverview
     public IReadOnlyList<EventPollItem> OpenPolls { get; init; } = [];
 }
 
+/// <summary><c>GET yearinreview</c>: whether the Jaaroverzicht (the SPA's <c>/jaaroverzicht</c>) can be opened.</summary>
+public sealed record YearInReviewStatus
+{
+    /// <summary>Members: while it's live; admins: always, as a preview.</summary>
+    public bool Available { get; init; }
+    public int? Year { get; init; }
+    /// <summary>The go-live day admins set (yyyy-MM-dd); null when not scheduled.</summary>
+    public string? LiveOn { get; init; }
+    public string? AvailableUntil { get; init; }
+    /// <summary>Only an admin's preview: members can't open it.</summary>
+    public bool IsPreview { get; init; }
+}
+
 /// <summary><c>POST topup</c> (admins): adds <see cref="Saldo"/> to the member's saldo, with an optional note.</summary>
 public sealed record TopUpCreate(string UserName, decimal Saldo, string? Description);
 

@@ -65,6 +65,28 @@ describe('SidebarComponent', () => {
     expect(links()).not.toContain('/admin/orders');
   });
 
+  it('lists the Jaaroverzicht while members can open it, not for an admin preview or kiosks', () => {
+    let status: unknown = { available: true, year: 2026, isPreview: false };
+    http.get.mockImplementation((url: string) => of(url === '/api/v1/yearinreview' ? status : { items: [] }));
+    currentUser.set({ id: 'u1', roles: ['User'] });
+    create();
+    expect(http.get).toHaveBeenCalledWith('/api/v1/yearinreview');
+    const entry = component.items()[0].items?.find((i) => i.routerLink === '/jaaroverzicht');
+    expect(entry?.label).toBe('Jaaroverzicht 2026');
+
+    TestBed.resetTestingModule();
+    status = { available: true, year: 2026, isPreview: true };
+    currentUser.set({ id: 'u1', roles: ['Admin'] });
+    create();
+    expect(links()).not.toContain('/jaaroverzicht');
+
+    TestBed.resetTestingModule();
+    http.get.mockClear();
+    currentUser.set({ id: 'k', roles: ['Kiosk'] });
+    create();
+    expect(http.get).not.toHaveBeenCalledWith('/api/v1/yearinreview');
+  });
+
   it('hides quotes when the user is not allowed to see them', () => {
     http.get.mockReturnValue(throwError(() => ({ status: 403 })));
     currentUser.set({ id: 'u1', roles: ['User'] });

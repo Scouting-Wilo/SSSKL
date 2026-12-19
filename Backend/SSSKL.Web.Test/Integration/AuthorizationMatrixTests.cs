@@ -84,6 +84,9 @@ public class AuthorizationMatrixTests : IntegrationTestBase
         yield return ["GET", "/api/v1/today", Anonymous, HttpStatusCode.Unauthorized];
         yield return ["GET", "/api/v1/today", Roles.Guest, HttpStatusCode.Forbidden];
         yield return ["GET", "/api/v1/today", Roles.Kiosk, HttpStatusCode.Forbidden];
+        yield return ["GET", "/api/v1/yearinreview", Anonymous, HttpStatusCode.Unauthorized];
+        yield return ["GET", "/api/v1/yearinreview/me", Roles.Guest, HttpStatusCode.Forbidden];
+        yield return ["GET", "/api/v1/yearinreview/me", Roles.Kiosk, HttpStatusCode.Forbidden];
         // Guests wait for approval: member data is closed to them (MembershipFilter).
         yield return ["GET", "/api/v1/applicationuser", Roles.Guest, HttpStatusCode.Forbidden];
         yield return ["GET", $"/api/v1/applicationuser/{id}/profile", Roles.Guest, HttpStatusCode.Forbidden];

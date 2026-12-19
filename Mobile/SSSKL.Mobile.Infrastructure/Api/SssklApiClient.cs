@@ -293,6 +293,9 @@ public sealed class SssklApiClient(HttpClient httpClient) : ISssklApi
     public Task<TodayOverview> GetTodayAsync(CancellationToken cancellationToken = default) =>
         GetAsync("api/v1/Today", ApiJsonContext.Default.TodayOverview, cancellationToken);
 
+    public Task<YearInReviewStatus> GetYearInReviewStatusAsync(CancellationToken cancellationToken = default) =>
+        GetAsync("api/v1/YearInReview", ApiJsonContext.Default.YearInReviewStatus, cancellationToken);
+
     public async Task<TopUpItem> CreateTopUpAsync(TopUpCreate topUp, CancellationToken cancellationToken = default)
     {
         using var response = await httpClient.PostAsJsonAsync("api/v1/TopUp", topUp, ApiJsonContext.Default.TopUpCreate, cancellationToken);

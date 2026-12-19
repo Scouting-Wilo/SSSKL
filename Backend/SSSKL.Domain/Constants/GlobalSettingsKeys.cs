@@ -85,6 +85,13 @@ public static class GlobalSettingsKeys
     public const string LiveDisplayDefaultMemesImportedOn = "LiveDisplayDefaultMemesImportedOn";
 
     /// <summary>
+    /// The day (yyyy-MM-dd, club time) the Jaaroverzicht goes live for members. It covers the calendar year of that
+    /// day (from July on) or the year before (January to June), and stays open for 60 days. Empty: not scheduled
+    /// (admins can still preview it). Public.
+    /// </summary>
+    public const string YearInReviewLiveOn = "YearInReviewLiveOn";
+
+    /// <summary>
     /// The Christmas look of the website and the app: <c>auto</c> (or empty, the default) from 6 December to 6 January,
     /// <c>on</c> always, <c>off</c> never. Read by the clients only. Public.
     /// </summary>

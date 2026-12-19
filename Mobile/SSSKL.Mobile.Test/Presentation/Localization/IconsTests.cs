@@ -33,6 +33,17 @@ public class IconsTests
     }
 
     [TestMethod]
+    public void EveryIconFile_IsWellFormedXml()
+    {
+        // MAUI's resizetizer fails the app build on a broken SVG (an unclosed licence comment, say).
+        foreach (var file in IconFiles())
+        {
+            var load = () => System.Xml.Linq.XDocument.Load(file);
+            load.Should().NotThrow(Path.GetFileName(file));
+        }
+    }
+
+    [TestMethod]
     public void EveryIcon_HasAnSvg()
     {
         var names = typeof(Icons).GetFields(BindingFlags.Public | BindingFlags.Static)

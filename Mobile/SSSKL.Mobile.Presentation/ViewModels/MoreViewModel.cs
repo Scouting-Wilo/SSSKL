@@ -26,6 +26,7 @@ public sealed partial class MoreViewModel(
 
     // Last known values, so the cached menu matches the previous visit until the refresh is done.
     private bool _canAccessQuotes = true;
+    private int? _yearInReviewYear;
 
     public ObservableCollection<MenuSection> Sections { get; } = [];
 
@@ -77,6 +78,7 @@ public sealed partial class MoreViewModel(
 
             var userTask = currentUser.RefreshAsync();
             var quotesTask = TryAsync(() => api.CanAccessQuotesAsync(), fallback: true, "Probing quotes access failed");
+            var yearInReviewTask = LoadYearInReviewYearAsync(currentUser.User);
             CurrentUser user;
             try
             {
@@ -93,6 +95,7 @@ public sealed partial class MoreViewModel(
                 user = currentUser.User;
             }
             _canAccessQuotes = await quotesTask;
+            _yearInReviewYear = await yearInReviewTask;
             Apply(user);
         }
         finally
@@ -129,7 +132,7 @@ public sealed partial class MoreViewModel(
         SecondFactorRequired = user.SecondFactorRequired;
         MembershipPending = user.MembershipPending;
 
-        var sections = MoreMenu.Build(user, _canAccessQuotes);
+        var sections = MoreMenu.Build(user, _canAccessQuotes, _yearInReviewYear);
         Search.SetMenu(sections, user.IsInRole(RoleNames.Admin));
         // Only replace the list when it changed, so the page doesn't flicker on every visit.
         if (!Sections.SequenceEqual(sections, MenuSectionComparer.Instance))
@@ -140,6 +143,21 @@ public sealed partial class MoreViewModel(
                 Sections.Add(section);
             }
         }
+    }
+
+    /// <summary>
+    /// The Jaaroverzicht's year while members can open it (an admin's preview isn't listed, like in the SPA);
+    /// asked for members and admins only, and for an account not known yet (the API then answers or refuses).
+    /// </summary>
+    private async Task<int?> LoadYearInReviewYearAsync(CurrentUser? known)
+    {
+        if (known is not null && (known.MembershipPending || !(known.IsInRole(RoleNames.User) || known.IsInRole(RoleNames.Admin))))
+        {
+            return null;
+        }
+        var status = await TryAsync<YearInReviewStatus?>(async () => await api.GetYearInReviewStatusAsync(), fallback: null,
+            "Loading the Jaaroverzicht status failed");
+        return status is { Available: true, IsPreview: false, Year: { } year } ? year : null;
     }
 
     private async Task<T> TryAsync<T>(Func<Task<T>> call, T fallback, string message)

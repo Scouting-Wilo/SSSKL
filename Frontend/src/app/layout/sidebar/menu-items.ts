@@ -14,6 +14,8 @@ export interface MenuOptions {
   roles: string[] | null;
   /** A self-registered account waiting for approval: the API refuses it everything else. */
   membershipPending?: boolean;
+  /** The year of the Jaaroverzicht while it can be opened; null otherwise. */
+  yearInReviewYear?: number | null;
 }
 
 /** The sidebar menu: groups of pages. The site search matches pages from it too. */
@@ -53,6 +55,9 @@ export function buildMenuItems(t: Texts, options: MenuOptions): MenuItem[] {
     items: [
       // The mobile app has a native POS tab.
       ...(options.embedded ? [] : [{ label: t.order, icon: 'pi pi-shopping-cart', routerLink: '/pos' }]),
+      ...(options.yearInReviewYear
+        ? [{ label: t.yir_menu.replace('{year}', String(options.yearInReviewYear)), icon: 'pi pi-gift', routerLink: '/jaaroverzicht' }]
+        : []),
       { label: t.my_orders, icon: 'pi pi-history', routerLink: '/orders/personal' },
       { label: t.my_saldo, icon: 'pi pi-wallet', routerLink: '/orders/saldo' },
       ...(canTransfer(options.roles) ? [{ label: t.saldo_transfer, icon: 'pi pi-send', routerLink: '/orders/transfer' }] : []),

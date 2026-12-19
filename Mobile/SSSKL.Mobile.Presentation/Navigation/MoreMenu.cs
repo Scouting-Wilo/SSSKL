@@ -35,7 +35,12 @@ public sealed record MenuSection
 /// </summary>
 public static class MoreMenu
 {
-    public static IReadOnlyList<MenuSection> Build(CurrentUser user, bool canAccessQuotes)
+    /// <summary>The SPA's Jaaroverzicht (story cards and a picture to share); opens in the WebView.</summary>
+    public const string YearInReviewPath = "jaaroverzicht";
+
+    /// <summary>Builds the menu sections the user may see.</summary>
+    /// <param name="yearInReviewYear">The Jaaroverzicht's year while members can open it; null hides the entry.</param>
+    public static IReadOnlyList<MenuSection> Build(CurrentUser user, bool canAccessQuotes, int? yearInReviewYear = null)
     {
         // Waiting for approval: the API refuses member data, so only the app-only chooser is left (the SPA's
         // menu then shows just its pending page, settings and about; settings and about are on the Meer page).
@@ -44,11 +49,17 @@ public static class MoreMenu
             return [new(Texts.SectionGeneral, [new(Texts.Chooser, Icons.HandFinger, NativeRoutes.ChooserPath)])];
         }
 
-        var general = new List<MenuEntry>
+        var general = new List<MenuEntry>();
+        // Like the SPA's menu: first while it's live, members and admins only.
+        if (yearInReviewYear is { } year && (user.IsInRole(RoleNames.User) || user.IsInRole(RoleNames.Admin)))
         {
+            general.Add(new(Texts.YearInReview(year), Icons.Gift, YearInReviewPath));
+        }
+        general.AddRange(
+        [
             new(Texts.MyOrders, Icons.History, "orders/personal"),
             new(Texts.MySaldoPage, Icons.Wallet, "orders/saldo"),
-        };
+        ]);
         // Like the SPA: members, admins and review accounts (which only look); not kiosk accounts.
         if (user.IsInRole(RoleNames.User) || user.IsInRole(RoleNames.Admin) || user.IsInRole(RoleNames.Reviewer))
         {

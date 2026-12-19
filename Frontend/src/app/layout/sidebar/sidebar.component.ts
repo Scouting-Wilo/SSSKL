@@ -21,6 +21,7 @@ import { buildMenuItems, probeQuotesAccess } from './menu-items';
 import { ResolveApiUrlPipe } from '../../shared/pipes/resolve-api-url.pipe';
 import { UserProfileDrawerService } from '../../core/services/user-profile-drawer.service';
 import { EmbeddedService } from '../../core/services/embedded.service';
+import { YearInReviewService, hasYearInReview } from '../../features/year-in-review/services/year-in-review.service';
 
 @Component({
   selector: 'app-sidebar',
@@ -216,6 +217,7 @@ export class SidebarComponent {
   private readonly http = inject(HttpClient);
   public router = inject(Router);
   private readonly embedded = inject(EmbeddedService).isEmbedded;
+  private readonly yearInReview = inject(YearInReviewService);
   isOpen = input<boolean>(false);
   closed = output<void>();
 
@@ -229,11 +231,14 @@ export class SidebarComponent {
 
       if (!isAuthenticated || (isInitialized && !currentUser)) {
         this.canAccessQuotes.set(false);
+        this.yearInReview.clearStatus();
         return;
       }
 
       if (isInitialized && currentUser) {
         this.checkQuotesAccess();
+        if (hasYearInReview(currentUser.roles) && !currentUser.membershipPending) this.yearInReview.refreshStatus();
+        else this.yearInReview.clearStatus();
       }
     });
   }
@@ -249,6 +254,12 @@ export class SidebarComponent {
       this.closed.emit();
     }
   }
+  /** Shown in the menu while members can open it (admins only see their preview on the page itself). */
+  private readonly yearInReviewYear = computed(() => {
+    const status = this.yearInReview.status();
+    return status?.available && !status.isPreview ? (status.year ?? null) : null;
+  });
+
   items = computed<MenuItem[]>(() =>
     buildMenuItems(this.ls.t(), {
       authenticated: this.authService.isAuthenticated(),
@@ -256,6 +267,7 @@ export class SidebarComponent {
       canAccessQuotes: this.canAccessQuotes(),
       roles: this.authService.currentUser()?.roles ?? null,
       membershipPending: this.authService.currentUser()?.membershipPending ?? false,
+      yearInReviewYear: this.yearInReviewYear(),
     }),
   );
 }

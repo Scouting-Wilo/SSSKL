@@ -389,6 +389,7 @@ public static class Texts
 
     // "Ontdek SSSKL", like the SPA's discover page
     public static string Discover => "Ontdek SSSKL";
+    public static string YearInReview(int year) => $"Jaaroverzicht {year}";
     public static string DiscoverKicker => "Welkom bij SSSKL";
     public static string DiscoverTitle => "Ontdek wat je met SSSKL kunt";
     public static string DiscoverIntro => "Bestellen, je saldo, evenementen, quotes en meer: hier zie je alles op een rij.";
