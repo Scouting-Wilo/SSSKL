@@ -484,7 +484,7 @@ export default class AdminGlobalSettingsComponent implements OnInit {
     const id = this.sections.find(section => section.id === value)?.id;
     if (!id || id === this.activeTab()) return;
     this.activeTab.set(id);
-    this.router.navigate([], { relativeTo: this.route, queryParams: { tab: id }, queryParamsHandling: 'merge', replaceUrl: true });
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { tab: id }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
   private controlsOf(id: SettingsSectionId) {
