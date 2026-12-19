@@ -34,6 +34,13 @@ public class WebSessionScriptTests
             .Should().Contain($"localStorage.setItem('sssklv2-theme-mode',\"{value}\")");
 
     [TestMethod]
+    public void Build_SharesTheChristmasChoiceWithTheSpa()
+    {
+        WebSessionScript.Build("https://web.test", "1", null).Should().Contain("localStorage.removeItem('sssklv2-festive')");
+        WebSessionScript.Build("https://web.test", "1", null, festive: false).Should().Contain("localStorage.setItem('sssklv2-festive','off')");
+    }
+
+    [TestMethod]
     public void NavigateScript_PassesAnAppRelativeRoute() =>
         WebSessionScript.NavigateScript("orders/personal")
             .Should().Be("(function(){return !!(window.ssskl&&window.ssskl.navigate(\"/orders/personal\"));})()");

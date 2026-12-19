@@ -70,6 +70,18 @@
                             <controls:SegmentItem Text="{x:Static loc:Texts.ThemeDark}" Icon="{x:Static loc:Icons.Moon}" Value="{x:Static core:ThemeMode.Dark}" />
                         </controls:SegmentedControl>
                         <Label Text="{x:Static loc:Texts.ColorModeHint}" Style="{StaticResource Muted}" />
+                        <!-- Only in the Christmas season (FestivePreference.SeasonActive) -->
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="0,6,0,0" IsVisible="{Binding ShowFestive}">
+                            <VerticalStackLayout Spacing="2">
+                                <Label Text="{x:Static loc:Texts.FestiveTitle}" FontSize="{StaticResource FontSizeCallout}"
+                                       TextColor="{AppThemeBinding Light={StaticResource HeadingLight}, Dark={StaticResource HeadingDark}}" />
+                                <Label Text="{x:Static loc:Texts.FestiveHint}" Style="{StaticResource Muted}" />
+                            </VerticalStackLayout>
+                            <Switch Grid.Column="1" VerticalOptions="Center" OnColor="{StaticResource Primary500}"
+                                    IsToggled="{Binding FestiveEnabled}"
+                                    SemanticProperties.Description="{x:Static loc:Texts.FestiveTitle}"
+                                    SemanticProperties.Hint="{x:Static loc:Texts.FestiveHint}" />
+                        </Grid>
                     </VerticalStackLayout>
                 </Border>
 

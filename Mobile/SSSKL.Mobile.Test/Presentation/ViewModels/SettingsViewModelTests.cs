@@ -1,5 +1,6 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using NSubstitute.ExceptionExtensions;
 using NSubstitute;
 using SSSKL.Mobile.Core.Api;
@@ -23,6 +24,9 @@ public class SettingsViewModelTests
     private readonly IThemeApplier _applier = Substitute.For<IThemeApplier>();
     private readonly IPushPlatform _pushPlatform = Substitute.For<IPushPlatform>();
     private readonly InMemorySettingsStore _settings = new();
+    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero));
+
+    public SettingsViewModelTests() => _time.SetLocalTimeZone(TimeZoneInfo.Utc);
 
     private static readonly CurrentUser Jan = new()
     {
@@ -44,6 +48,7 @@ public class SettingsViewModelTests
 
     private SettingsViewModel CreateSut() => new(
         _api, new CurrentUserService(_api), _dialogs, _navigator, new ThemePreference(_store, _applier),
+        new FestivePreference(_api, _settings, _time, NullLogger<FestivePreference>.Instance),
         new PushRegistration(_pushPlatform, _api,
             new AuthSession(new InMemoryTokenStore(), Substitute.For<ITokenRefresher>(), NullLogger<AuthSession>.Instance),
             _settings, NullLogger<PushRegistration>.Instance),
@@ -280,6 +285,29 @@ public class SettingsViewModelTests
         sut.IsLight.Should().BeFalse();
         _store.Received(1).Set(ThemePreference.StoreKey, "dark");
         _applier.Received(1).Apply(ThemeMode.Dark);
+    }
+
+    [TestMethod]
+    public void Festive_ShowsTheSwitchInTheSeasonAndRemembersIt()
+    {
+        // Arrange
+        var sut = CreateSut();
+
+        // Act
+        sut.FestiveEnabled = false;
+
+        // Assert
+        sut.ShowFestive.Should().BeTrue();
+        _settings.Values[FestivePreference.EnabledStoreKey].Should().Be("off");
+        CreateSut().FestiveEnabled.Should().BeFalse();
+    }
+
+    [TestMethod]
+    public void Festive_HidesTheSwitchOutsideTheSeason()
+    {
+        _time.AdjustTime(new DateTimeOffset(2026, 7, 1, 12, 0, 0, TimeSpan.Zero));
+
+        CreateSut().ShowFestive.Should().BeFalse();
     }
 
     [TestMethod]

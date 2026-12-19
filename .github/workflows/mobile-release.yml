@@ -29,6 +29,9 @@ env:
   DOTNET_VERSION: '11.0.x'
   # .NET for iOS 27.2 needs exactly this Xcode (runner image xcode-27).
   XCODE_APP: /Applications/Xcode_27.2.app
+  # The workload set that carries .NET for iOS 27.2 (27.2.11078). Workload set 11.0.101.2 brought iOS 27.3, which
+  # refuses to build without Xcode 27.3; move both together once the runner image has that Xcode.
+  MAUI_WORKLOAD_VERSION: 11.0.101.1
   # Store build number = run number + offset, the same on both platforms. The offset leaves room for the
   # first Play upload, which has to be done by hand. Never lower it: the stores reject a lower number.
   BUILD_NUMBER_OFFSET: 1000
@@ -230,7 +233,7 @@ jobs:
           xcodebuild -version
 
       - name: Install MAUI iOS workload
-        run: dotnet workload install maui-ios
+        run: dotnet workload install maui-ios --version "$MAUI_WORKLOAD_VERSION"
 
       - name: Import distribution certificate
         uses: apple-actions/import-codesign-certs@288b8ec97b82c66b6f2a6baaf7acc8dfbcbe331c # v7.2.0

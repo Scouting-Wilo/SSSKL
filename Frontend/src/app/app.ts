@@ -14,6 +14,7 @@ import { AppUpdateService } from './core/services/app-update.service';
 import { EmbeddedService } from './core/services/embedded.service';
 import { NativeBridgeService } from './core/services/native-bridge.service';
 import { FeatureTourService } from './features/discover/feature-tour.service';
+import { FestiveService } from './core/services/festive.service';
 
 @Component({
   selector: 'app-root',
@@ -42,6 +43,8 @@ export class App {
 
   constructor() {
     this.themeService.init();
+    // The Christmas look (6 December to 6 January, or as the admins set it).
+    inject(FestiveService).start();
     this.configureDutchOptimus();
     this.appUpdateService.start();
     // Mobile app only: lets the app open pages and go back without reloading the WebView.

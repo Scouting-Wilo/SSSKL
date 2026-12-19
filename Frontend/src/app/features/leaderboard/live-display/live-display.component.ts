@@ -73,6 +73,8 @@ export function assignMemes<T extends { type: Slide['type']; meme?: string }>(
 }
 
 import { AutoScrollDirective } from '../../../shared/directives/auto-scroll.directive';
+import { SnowfallComponent } from '../../../shared/components/festive/snowfall.component';
+import { FestiveService } from '../../../core/services/festive.service';
 
 @Component({
   selector: 'app-live-display',
@@ -85,6 +87,7 @@ import { AutoScrollDirective } from '../../../shared/directives/auto-scroll.dire
     TagModule,
     AutoScrollDirective,
     ResolveApiUrlPipe,
+    SnowfallComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [DatePipe],
@@ -107,6 +110,9 @@ import { AutoScrollDirective } from '../../../shared/directives/auto-scroll.dire
       <div
         class="absolute bottom-0 left-0 w-[600px] h-[600px] bg-blue-500/10 rounded-full blur-[120px] mix-blend-screen pointer-events-none"
       ></div>
+      @if (festive.christmas()) {
+        <app-snowfall class="absolute inset-0" [density]="3" />
+      }
 
       <!-- Top Left Branding -->
       <div
@@ -118,7 +124,7 @@ import { AutoScrollDirective } from '../../../shared/directives/auto-scroll.dire
             >Stam stam stam...</span
           >
           <span class="text-xs font-bold text-primary-400 tracking-[0.2em] uppercase opacity-80"
-            >SSSKL Live Dashboard</span
+            >{{ festive.christmas() ? ls.t().festive_greeting : 'SSSKL Live Dashboard' }}</span
           >
         </div>
       </div>
@@ -1029,6 +1035,8 @@ export class LiveDisplayComponent implements OnInit, OnDestroy {
   private router = inject(Router);
   private wakeLock = inject(WakeLockService);
   readonly ls = inject(LanguageService);
+  /** Snow and a seasonal greeting in the Christmas season. */
+  protected readonly festive = inject(FestiveService);
   private releaseWakeLock: (() => void) | null = null;
 
   /** Opened as the screensaver of a kiosk POS (?kiosk=1): a tap anywhere returns to the POS. */
