@@ -180,6 +180,17 @@ public sealed class SssklApiClient(HttpClient httpClient) : ISssklApi
     public Task<Page<TopUpItem>> GetPersonalTopUpsAsync(int skip, int take, CancellationToken cancellationToken = default) =>
         GetAsync($"api/v1/TopUp/personal?skip={skip}&take={take}", ApiJsonContext.Default.PageTopUpItem, cancellationToken);
 
+    public Task<SaldoHistoryPage> GetSaldoHistoryAsync(int skip, int take, SaldoHistoryFilter filter, CancellationToken cancellationToken = default) =>
+        GetAsync($"api/v1/SaldoHistory?skip={skip}&take={take}&filter={FilterName(filter)}", ApiJsonContext.Default.SaldoHistoryPage, cancellationToken);
+
+    private static string FilterName(SaldoHistoryFilter filter) => filter switch
+    {
+        SaldoHistoryFilter.Orders => "orders",
+        SaldoHistoryFilter.TopUps => "topups",
+        SaldoHistoryFilter.Transfers => "transfers",
+        _ => "all"
+    };
+
     public Task<Page<SaldoTransferItem>> GetSaldoTransfersAsync(int skip, int take, CancellationToken cancellationToken = default) =>
         GetAsync($"api/v1/SaldoTransfer?skip={skip}&take={take}", ApiJsonContext.Default.PageSaldoTransferItem, cancellationToken);
 

@@ -1,5 +1,5 @@
 import { Component, ChangeDetectionStrategy, inject, signal, viewChild } from '@angular/core';
-import { CommonModule, CurrencyPipe, DatePipe } from '@angular/common';
+import { CommonModule, CurrencyPipe } from '@angular/common';
 import { TableModule, TableLazyLoadEvent, Table } from '@openng/optimus-ui/table';
 import { ButtonModule } from '@openng/optimus-ui/button';
 import { ConfirmDialogModule } from '@openng/optimus-ui/confirmdialog';
@@ -16,11 +16,12 @@ import { finalize } from 'rxjs';
 
 import { CardModule } from '@openng/optimus-ui/card';
 import { MonthlySpendingComponent } from './monthly-spending/monthly-spending.component';
+import { FriendlyDatePipe } from '../../shared/pipes/friendly-date.pipe';
 
 @Component({
   selector: 'app-personal-orders',
   standalone: true,
-  imports: [CommonModule, TableModule, ButtonModule, DatePipe, CurrencyPipe, ConfirmDialogModule, CardModule, MonthlySpendingComponent,
+  imports: [FriendlyDatePipe, CommonModule, TableModule, ButtonModule, CurrencyPipe, ConfirmDialogModule, CardModule, MonthlySpendingComponent,
     DialogModule, TagModule, TextareaModule, ReactiveFormsModule],
   providers: [ConfirmationService],
   template: `
@@ -40,7 +41,7 @@ import { MonthlySpendingComponent } from './monthly-spending/monthly-spending.co
         [value]="orders()"
         [lazy]="true"
         (onLazyLoad)="loadOrders($event)"
-        [paginator]="true"
+        [paginator]="totalRecords() > 15"
         [rows]="15"
         [totalRecords]="totalRecords()"
         [loading]="loading()"
@@ -60,7 +61,7 @@ import { MonthlySpendingComponent } from './monthly-spending/monthly-spending.co
         </ng-template>
         <ng-template #body let-order>
           <tr>
-            <td [attr.data-label]="ls.t().date">{{ order.createdOn | date: 'dd-MM-yyyy HH:mm' }}</td>
+            <td [attr.data-label]="ls.t().date">{{ order.createdOn | friendlyDate }}</td>
             <td [attr.data-label]="ls.t().product">{{ order.productName }}</td>
             <td [attr.data-label]="ls.t().amount">{{ order.amount }}x</td>
             <td class="font-medium text-primary" [attr.data-label]="ls.t().price">{{ order.paid | currency: 'EUR' }}</td>
@@ -107,7 +108,7 @@ import { MonthlySpendingComponent } from './monthly-spending/monthly-spending.co
       [style]="{ width: '32rem' }" [breakpoints]="{ '640px': '95vw' }" [draggable]="false">
       @if (correctionOrder(); as order) {
         <p class="mt-0 text-surface-600 dark:text-surface-300">{{ ls.t().correction_intro }}</p>
-        <p class="font-medium">{{ ls.translate('correction_order', { amount: order.amount, product: order.productName, date: (order.createdOn | date: 'dd-MM-yyyy HH:mm') ?? '' }) }}</p>
+        <p class="font-medium">{{ ls.translate('correction_order', { amount: order.amount, product: order.productName, date: (order.createdOn | friendlyDate) }) }}</p>
         <label for="correction-reason" class="block mb-2 font-medium">{{ ls.t().correction_reason }}</label>
         <textarea pTextarea id="correction-reason" [formControl]="correctionReason" [rows]="4" [autoResize]="true" maxlength="500"
           class="w-full" [attr.aria-invalid]="correctionReason.invalid && correctionReason.touched"

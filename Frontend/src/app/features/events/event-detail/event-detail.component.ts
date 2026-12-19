@@ -39,11 +39,13 @@ import { UrlService } from '../../../core/services/url.service';
 import { ProcessedContentPipe } from '../../../shared/pipes/processed-content.pipe';
 import { UserProfileDrawerService } from '../../../core/services/user-profile-drawer.service';
 import { ReactionListComponent } from '../../../shared/components/reaction-list/reaction-list.component';
+import { FriendlyDatePipe } from '../../../shared/pipes/friendly-date.pipe';
 
 @Component({
   selector: 'app-event-detail',
   standalone: true,
   imports: [
+    FriendlyDatePipe,
     CommonModule,
     RouterModule,
     ButtonModule,
@@ -177,7 +179,7 @@ import { ReactionListComponent } from '../../../shared/components/reaction-list/
                   @if (event()?.imageUrl) {
                     <img
                       [src]="$safeNavigationMigration(event()?.imageUrl) | resolveApiUrl"
-                      alt="Event Banner"
+                      [alt]="event()?.title ?? ''"
                       class="w-full h-64 object-cover"
                     />
                   }
@@ -502,7 +504,7 @@ import { ReactionListComponent } from '../../../shared/components/reaction-list/
                   <div class="flex justify-between">
                     <span class="text-surface-500">Gemaakt op</span>
                     <span class="font-medium">{{
-                      $safeNavigationMigration(event()?.createdOn) | date: 'dd/MM/yyyy, HH:mm'
+                      $safeNavigationMigration(event()?.createdOn) | friendlyDate
                     }}</span>
                   </div>
                 </div>

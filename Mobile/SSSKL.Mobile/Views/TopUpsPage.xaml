@@ -4,6 +4,7 @@
              xmlns:controls="clr-namespace:SSSKL.Mobile.Controls"
              xmlns:vm="clr-namespace:SSSKL.Mobile.Presentation.ViewModels;assembly=SSSKL.Mobile.Presentation"
              xmlns:loc="clr-namespace:SSSKL.Mobile.Presentation.Localization;assembly=SSSKL.Mobile.Presentation"
+             xmlns:models="clr-namespace:SSSKL.Mobile.Domain.Models;assembly=SSSKL.Mobile.Domain"
              x:Class="SSSKL.Mobile.Views.TopUpsPage"
              x:DataType="vm:TopUpsViewModel"
              Title="{x:Static loc:Texts.MySaldoPage}">
@@ -21,42 +22,57 @@
                 <CollectionView.Header>
                     <VerticalStackLayout Padding="16,8,16,4" Spacing="16">
                         <controls:SaldoCard Saldo="{Binding Saldo}" IsNegative="{Binding IsSaldoNegative}" />
-                        <Label Text="{x:Static loc:Texts.TopUps}" Style="{StaticResource SectionHeader}" Margin="0"
+                        <Label Text="{x:Static loc:Texts.SaldoHistory}" Style="{StaticResource SectionHeader}" Margin="0"
                                SemanticProperties.HeadingLevel="Level2" />
+                        <controls:SegmentedControl SelectedValue="{Binding Filter}" Command="{Binding SetFilterCommand}">
+                            <controls:SegmentItem Text="{x:Static loc:Texts.SaldoFilterAll}" Value="{x:Static models:SaldoHistoryFilter.All}" />
+                            <controls:SegmentItem Text="{x:Static loc:Texts.SaldoFilterOrders}" Value="{x:Static models:SaldoHistoryFilter.Orders}" />
+                            <controls:SegmentItem Text="{x:Static loc:Texts.SaldoFilterTopUps}" Value="{x:Static models:SaldoHistoryFilter.TopUps}" />
+                            <controls:SegmentItem Text="{x:Static loc:Texts.SaldoFilterTransfers}" Value="{x:Static models:SaldoHistoryFilter.Transfers}" />
+                        </controls:SegmentedControl>
                     </VerticalStackLayout>
                 </CollectionView.Header>
                 <CollectionView.ItemTemplate>
-                    <DataTemplate x:DataType="vm:TopUpRow">
+                    <DataTemplate x:DataType="vm:SaldoHistoryRow">
                         <Border controls:ListAnimation.Row="True" Style="{StaticResource Card}" Margin="16,0" Padding="14,12"
                                 SemanticProperties.Description="{Binding Description}">
                             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-                                <Border WidthRequest="36" HeightRequest="36" StrokeThickness="0" StrokeShape="RoundRectangle 18"
-                                        BackgroundColor="{AppThemeBinding Light={StaticResource Primary50}, Dark={StaticResource Primary950}}">
-                                    <controls:IconView Icon="{x:Static loc:Icons.Wallet}" Size="18"
+                                <Border WidthRequest="36" HeightRequest="36" StrokeThickness="0" StrokeShape="RoundRectangle 18" VerticalOptions="Center"
+                                        BackgroundColor="{AppThemeBinding Light={StaticResource SunkenLight}, Dark={StaticResource SunkenDark}}">
+                                    <Border.Triggers>
+                                        <DataTrigger TargetType="Border" Binding="{Binding IsIncoming}" Value="True">
+                                            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource Primary50}, Dark={StaticResource Primary950}}" />
+                                        </DataTrigger>
+                                    </Border.Triggers>
+                                    <controls:IconView Icon="{Binding Icon}" Size="18"
                                                        Color="{AppThemeBinding Light={StaticResource Primary600}, Dark={StaticResource Primary400}}" />
                                 </Border>
-                                <!-- A charge (e.g. "Contributie 2027") shows its description above the date -->
                                 <VerticalStackLayout Grid.Column="1" Spacing="1" VerticalOptions="Center">
-                                    <Label Text="{Binding Note}" IsVisible="{Binding HasNote}" FontAttributes="Bold" LineBreakMode="TailTruncation"
+                                    <Label Text="{Binding Title}" FontAttributes="Bold" LineBreakMode="TailTruncation"
                                            TextColor="{AppThemeBinding Light={StaticResource HeadingLight}, Dark={StaticResource HeadingDark}}" />
-                                    <Label Text="{Binding DateText}"
+                                    <Label Text="{Binding Detail}" LineBreakMode="TailTruncation" FontSize="{StaticResource FontSizeFootnote}"
                                            TextColor="{AppThemeBinding Light={StaticResource TextLight}, Dark={StaticResource TextDark}}" />
                                 </VerticalStackLayout>
-                                <Label Grid.Column="2" Text="{Binding AmountText}" FontAttributes="Bold" VerticalOptions="Center"
-                                       TextColor="{AppThemeBinding Light={StaticResource Primary700}, Dark={StaticResource Primary400}}">
-                                    <Label.Triggers>
-                                        <DataTrigger TargetType="Label" Binding="{Binding IsCharge}" Value="True">
-                                            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Danger}, Dark={StaticResource DangerDark}}" />
-                                        </DataTrigger>
-                                    </Label.Triggers>
-                                </Label>
+                                <VerticalStackLayout Grid.Column="2" Spacing="1" VerticalOptions="Center">
+                                    <Label Text="{Binding AmountText}" FontAttributes="Bold" HorizontalOptions="End"
+                                           TextColor="{AppThemeBinding Light={StaticResource HeadingLight}, Dark={StaticResource HeadingDark}}">
+                                        <Label.Triggers>
+                                            <DataTrigger TargetType="Label" Binding="{Binding IsIncoming}" Value="True">
+                                                <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Primary700}, Dark={StaticResource Primary400}}" />
+                                            </DataTrigger>
+                                        </Label.Triggers>
+                                    </Label>
+                                    <Label Text="{Binding BalanceText}" IsVisible="{Binding HasBalance}" HorizontalOptions="End"
+                                           FontSize="{StaticResource FontSizeFootnote}"
+                                           TextColor="{AppThemeBinding Light={StaticResource TextLight}, Dark={StaticResource TextDark}}" />
+                                </VerticalStackLayout>
                             </Grid>
                         </Border>
                     </DataTemplate>
                 </CollectionView.ItemTemplate>
                 <CollectionView.EmptyView>
                     <controls:EmptyStateView IsVisible="{Binding IsEmpty}" Icon="{x:Static loc:Icons.Wallet}"
-                                             Title="{x:Static loc:Texts.NoTopUps}" Hint="{x:Static loc:Texts.NoTopUpsHint}" />
+                                             Title="{x:Static loc:Texts.SaldoHistoryEmpty}" Hint="{x:Static loc:Texts.SaldoHistoryEmptyHint}" />
                 </CollectionView.EmptyView>
                 <CollectionView.Footer>
                     <Grid Padding="16" MinimumHeightRequest="24">

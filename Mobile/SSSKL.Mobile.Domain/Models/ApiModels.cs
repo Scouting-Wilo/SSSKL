@@ -175,6 +175,41 @@ public sealed record OrderItem
 public sealed record OrderCorrectionRequest(string Reason);
 
 /// <summary>One of your top-ups (TopUpDto). <see cref="CreatedOn"/> is UTC.</summary>
+/// <summary>Which changes GET api/v1/saldohistory lists.</summary>
+public enum SaldoHistoryFilter
+{
+    All,
+    Orders,
+    TopUps,
+    Transfers
+}
+
+/// <summary>One change of your saldo (SaldoHistoryEntryDto). <see cref="CreatedOn"/> is UTC.</summary>
+public sealed record SaldoHistoryEntry
+{
+    public Guid Id { get; init; }
+    /// <summary>order, topUp, charge, transferIn or transferOut; a newer API may add kinds.</summary>
+    public string Kind { get; init; } = "";
+    public DateTime CreatedOn { get; init; }
+    /// <summary>Signed: negative took money off the saldo.</summary>
+    public decimal Amount { get; init; }
+    public string? ProductName { get; init; }
+    public int? Quantity { get; init; }
+    public string? Description { get; init; }
+    public string? OtherUserId { get; init; }
+    public string? OtherUserName { get; init; }
+    /// <summary>The saldo right after this change; null on a filtered list.</summary>
+    public decimal? BalanceAfter { get; init; }
+}
+
+/// <summary>A page of the saldo history and the saldo now.</summary>
+public sealed record SaldoHistoryPage
+{
+    public IReadOnlyList<SaldoHistoryEntry> Items { get; init; } = [];
+    public int TotalCount { get; init; }
+    public decimal CurrentSaldo { get; init; }
+}
+
 public sealed record TopUpItem
 {
     public Guid Id { get; init; }

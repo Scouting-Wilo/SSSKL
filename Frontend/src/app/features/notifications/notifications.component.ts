@@ -1,5 +1,5 @@
 import { Component, ChangeDetectionStrategy, inject, signal, OnInit } from '@angular/core';
-import { CommonModule, DatePipe } from '@angular/common';
+import { CommonModule } from '@angular/common';
 import { NotificationService } from '../../core/services/notification.service';
 import { LanguageService } from '../../core/services/language.service';
 import { NotificationDto } from '../../core/models/notification.model';
@@ -7,12 +7,12 @@ import { ButtonModule } from '@openng/optimus-ui/button';
 import { ProgressSpinnerModule } from '@openng/optimus-ui/progressspinner';
 import { PaginatorModule } from '@openng/optimus-ui/paginator';
 import { Router } from '@angular/router';
+import { FriendlyDatePipe } from '../../shared/pipes/friendly-date.pipe';
 
 @Component({
   selector: 'app-notifications',
   standalone: true,
-  imports: [CommonModule, ButtonModule, ProgressSpinnerModule, PaginatorModule],
-  providers: [DatePipe],
+  imports: [FriendlyDatePipe, CommonModule, ButtonModule, ProgressSpinnerModule, PaginatorModule],
   template: `
     <div class="max-w-4xl mx-auto py-8 px-4">
       <div class="flex justify-between items-center mb-8">
@@ -50,7 +50,7 @@ import { Router } from '@angular/router';
                         <h4 class="m-0 font-bold" [ngClass]="{'text-surface-900 dark:text-surface-0': !notification.isRead, 'text-surface-700 dark:text-surface-300': notification.isRead}">
                           {{ notification.title }}
                         </h4>
-                        <span class="text-sm font-medium text-surface-500 whitespace-nowrap">{{ datePipe.transform(notification.createdOn, 'medium') }}</span>
+                        <span class="text-sm font-medium text-surface-500 whitespace-nowrap">{{ notification.createdOn | friendlyDate }}</span>
                     </div>
                     <p class="m-0 text-surface-600 dark:text-surface-400 leading-relaxed">{{ notification.message }}</p>
                  </div>
@@ -77,7 +77,6 @@ export class NotificationsComponent implements OnInit {
   notificationService = inject(NotificationService);
   ls = inject(LanguageService);
   private router = inject(Router);
-  public datePipe = inject(DatePipe);
 
   notifications = signal<NotificationDto[]>([]);
   loading = signal(false);

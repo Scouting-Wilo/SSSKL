@@ -1,0 +1,78 @@
+using AwesomeAssertions;
+using SSSKL.Contracts.Repositories;
+using SSSKL.Domain.Entities;
+using SSSKL.Infrastructure.Persistence;
+using SSSKL.Infrastructure.Persistence.Repositories;
+using SSSKL.Infrastructure.Test.Util;
+
+namespace SSSKL.Infrastructure.Test.Persistence.Repositories;
+
+[TestClass]
+public class SaldoHistoryRepositoryTests : RepositoryTest
+{
+    private SaldoHistoryRepository _sut = null!;
+    private ApplicationUser _other = null!;
+    private static readonly DateTime Start = new(2026, 12, 1, 20, 0, 0);
+
+    [TestInitialize]
+    public async Task TestInitialize()
+    {
+        InitializeDatabase();
+        _sut = new SaldoHistoryRepository(new MockDbContextFactory(GetOptions()));
+        _other = new ApplicationUser { Id = Guid.NewGuid().ToString(), UserName = "bram", Name = "Bram", Surname = "Jansen", Email = "" };
+        await using var context = new ApplicationDbContext(GetOptions());
+        context.Users.Add(_other);
+        context.Attach(TestUser);
+        context.Attach(TestProduct);
+        context.Order.Add(new Order { User = TestUser, ProductNaam = "Bier", Product = TestProduct, Amount = 2, Paid = 1.20m, CreatedOn = Start });
+        context.Order.Add(new Order { User = TestUser, ProductNaam = "Cola", Amount = 1, Paid = 1m, PlacedById = _other.Id, CreatedOn = Start.AddMinutes(10) });
+        context.Order.Add(new Order { User = _other, ProductNaam = "Bier", Amount = 1, Paid = 0.6m, CreatedOn = Start.AddMinutes(5) });
+        context.TopUp.Add(new TopUp { User = TestUser, Saldo = 20m, CreatedOn = Start.AddMinutes(-60) });
+        context.TopUp.Add(new TopUp { User = TestUser, Saldo = -5m, Description = "Contributie", CreatedOn = Start.AddMinutes(20) });
+        context.SaldoTransfer.Add(new SaldoTransfer { SenderId = TestUser.Id, RecipientId = _other.Id, Amount = 3m, Message = "Pizza", CreatedOn = Start.AddMinutes(30) });
+        context.SaldoTransfer.Add(new SaldoTransfer { SenderId = _other.Id, RecipientId = TestUser.Id, Amount = 1.5m, CreatedOn = Start.AddMinutes(40) });
+        await context.SaveChangesAsync();
+    }
+
+    [TestCleanup]
+    public void TestCleanup() => CleanupDatabase();
+
+    [TestMethod]
+    public async Task GetNewest_ReturnsEachSourceSignedWithNames()
+    {
+        var items = await _sut.GetNewest(TestUser.Id, 10, null);
+
+        items.Should().HaveCount(6);
+        items.Should().ContainSingle(i => i.Source == SaldoHistorySource.Order && i.ProductName == "Bier")
+            .Which.Should().Match<SaldoHistoryItem>(i => i.Amount == -1.20m && i.Quantity == 2 && i.OtherUserId == null);
+        items.Should().ContainSingle(i => i.ProductName == "Cola")
+            .Which.OtherUserName.Should().Be("Bram J");
+        items.Should().ContainSingle(i => i.Source == SaldoHistorySource.TopUp && i.Amount == -5m)
+            .Which.Description.Should().Be("Contributie");
+        items.Should().ContainSingle(i => i.Source == SaldoHistorySource.Transfer && i.Amount == -3m)
+            .Which.Should().Match<SaldoHistoryItem>(i => i.OtherUserId == _other.Id && i.Description == "Pizza");
+        items.Should().ContainSingle(i => i.Source == SaldoHistorySource.Transfer && i.Amount == 1.5m)
+            .Which.OtherUserName.Should().Be("Bram J");
+    }
+
+    [TestMethod]
+    public async Task GetNewest_TakesTheNewestPerSource()
+    {
+        var items = await _sut.GetNewest(TestUser.Id, 1, null);
+
+        items.Should().HaveCount(3);
+        items.Select(i => i.CreatedOn).Should().BeEquivalentTo([Start.AddMinutes(10), Start.AddMinutes(20), Start.AddMinutes(40)]);
+    }
+
+    [TestMethod]
+    public async Task GetNewest_And_Count_FollowTheSources()
+    {
+        var orders = await _sut.GetNewest(TestUser.Id, 10, [SaldoHistorySource.Order]);
+
+        orders.Should().OnlyContain(i => i.Source == SaldoHistorySource.Order).And.HaveCount(2);
+        (await _sut.Count(TestUser.Id, [SaldoHistorySource.Order])).Should().Be(2);
+        (await _sut.Count(TestUser.Id, [SaldoHistorySource.TopUp, SaldoHistorySource.Transfer])).Should().Be(4);
+        (await _sut.Count(TestUser.Id, null)).Should().Be(6);
+        (await _sut.Count(_other.Id, null)).Should().Be(3);
+    }
+}
