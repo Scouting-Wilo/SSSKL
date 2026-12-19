@@ -134,7 +134,7 @@ public class MoreViewModelTests
     {
         // Arrange: the account is known from an earlier load.
         _api.GetMeAsync(Arg.Any<CancellationToken>()).Returns(Jan with { Roles = [RoleNames.Kiosk] });
-        await _currentUser.RefreshAsync();
+        await _currentUser.RefreshAsync(TestContext.CancellationToken);
         _api.ClearReceivedCalls();
         var sut = CreateSut();
 
