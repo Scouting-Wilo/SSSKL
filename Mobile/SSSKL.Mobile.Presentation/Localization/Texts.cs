@@ -571,6 +571,8 @@ public static class Texts
     public static string NoRoles => "Geen rollen";
     public static string ColorMode => "Kleurmodus";
     public static string ColorModeHint => "'Systeem' volgt de instelling van je telefoon.";
+    public static string FestiveTitle => "Kerstsfeer";
+    public static string FestiveHint => "Lichtjes, sneeuw en een feestelijk live dashboard tijdens de feestdagen.";
     public static string ThemeAuto => "Systeem";
     public static string ThemeLight => "Licht";
     public static string ThemeDark => "Donker";

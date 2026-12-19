@@ -16,13 +16,15 @@ public partial class WelcomePage : ContentPage
 
     private readonly IServiceProvider _services;
     private readonly PasskeySignIn _passkeys;
+    private readonly FestivePreference _festive;
     private bool _opening;
 
-    public WelcomePage(IServiceProvider services, PasskeySignIn passkeys)
+    public WelcomePage(IServiceProvider services, PasskeySignIn passkeys, FestivePreference festive)
     {
         InitializeComponent();
         _services = services;
         _passkeys = passkeys;
+        _festive = festive;
         VersionLabel.Text = $"v{AppInfo.Current.VersionString}";
         PasskeyButton.IsVisible = passkeys.IsSupported;
     }
@@ -31,13 +33,20 @@ public partial class WelcomePage : ContentPage
     {
         base.OnAppearing();
         BrandSystemBars.Set(true);
+        _festive.Changed += OnFestiveChanged;
+        Snow.IsVisible = _festive.IsOn;
     }
 
     protected override void OnDisappearing()
     {
         base.OnDisappearing();
         BrandSystemBars.Set(false);
+        _festive.Changed -= OnFestiveChanged;
     }
+
+    /// <summary>The setting can load after the page showed (first start, or the admins changed it).</summary>
+    private void OnFestiveChanged(object? sender, EventArgs e) =>
+        Dispatcher.Dispatch(() => Snow.IsVisible = _festive.IsOn);
 
     private async void OnLoginClicked(object? sender, EventArgs e)
     {

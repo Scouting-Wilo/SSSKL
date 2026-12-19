@@ -84,6 +84,12 @@ public static class GlobalSettingsKeys
     /// </summary>
     public const string LiveDisplayDefaultMemesImportedOn = "LiveDisplayDefaultMemesImportedOn";
 
+    /// <summary>
+    /// The Christmas look of the website and the app: <c>auto</c> (or empty, the default) from 6 December to 6 January,
+    /// <c>on</c> always, <c>off</c> never. Read by the clients only. Public.
+    /// </summary>
+    public const string ChristmasTheme = "ChristmasTheme";
+
     /// <summary>Google Maps JavaScript API key of the site (referrer-restricted). Admins only.</summary>
     public const string GoogleMapsApiKey = "GoogleMapsApiKey";
 

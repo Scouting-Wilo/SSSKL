@@ -183,6 +183,10 @@
             </ScrollView>
         </RefreshView>
 
+        <!-- Christmas lights hanging from the top in the season (FestivePreference); the code-behind shows them and
+             moves the lists down a little. Touches pass through. -->
+        <controls:ChristmasLightsView x:Name="Lights" Grid.ColumnSpan="2" VerticalOptions="Start" IsVisible="False" />
+
         <ActivityIndicator Grid.ColumnSpan="2" IsRunning="{Binding IsLoading}" IsVisible="{Binding IsLoading}" HorizontalOptions="Center" VerticalOptions="Center" />
         <!-- First load: placeholders in the page's shape; a failed first load: error with retry -->
         <controls:SkeletonView Grid.ColumnSpan="2" Kind="Tiles" IsVisible="{Binding ShowSkeleton}" />

@@ -5,73 +5,78 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:loc="clr-namespace:SSSKL.Mobile.Presentation.Localization;assembly=SSSKL.Mobile.Presentation"
+             xmlns:controls="clr-namespace:SSSKL.Mobile.Controls"
              x:Class="SSSKL.Mobile.Views.WelcomePage"
              Title="{x:Static loc:Texts.AppName}"
              BackgroundColor="{StaticResource Brand}"
              Shell.NavBarIsVisible="False">
-    <Grid RowDefinitions="*,Auto" Padding="24,16,24,24">
-        <ScrollView>
-            <VerticalStackLayout Spacing="12" VerticalOptions="Center" MaximumWidthRequest="480">
-                <Image Source="logo.png"
-                       WidthRequest="176"
-                       HeightRequest="176"
-                       HorizontalOptions="Center"
-                       Aspect="AspectFit"
-                       SemanticProperties.Description="{x:Static loc:Texts.Logo}" />
-
-                <HorizontalStackLayout Spacing="8" HorizontalOptions="Center">
-                    <Label Text="{x:Static loc:Texts.AppName}"
-                           Style="{StaticResource Display}"
-                           TextColor="White"
-                           SemanticProperties.HeadingLevel="Level1"
-                           VerticalOptions="Center" />
-                    <Label x:Name="VersionLabel"
-                           FontSize="{StaticResource FontSizeFootnote}"
+    <Grid>
+        <!-- Snow over the whole page in the Christmas season (FestivePreference), behind the logo and buttons. -->
+        <controls:SnowfallView x:Name="Snow" IsVisible="False" />
+        <Grid RowDefinitions="*,Auto" Padding="24,16,24,24">
+            <ScrollView>
+                <VerticalStackLayout Spacing="12" VerticalOptions="Center" MaximumWidthRequest="480">
+                    <Image Source="logo.png"
+                           WidthRequest="176"
+                           HeightRequest="176"
+                           HorizontalOptions="Center"
+                           Aspect="AspectFit"
+                           SemanticProperties.Description="{x:Static loc:Texts.Logo}" />
+    
+                    <HorizontalStackLayout Spacing="8" HorizontalOptions="Center">
+                        <Label Text="{x:Static loc:Texts.AppName}"
+                               Style="{StaticResource Display}"
+                               TextColor="White"
+                               SemanticProperties.HeadingLevel="Level1"
+                               VerticalOptions="Center" />
+                        <Label x:Name="VersionLabel"
+                               FontSize="{StaticResource FontSizeFootnote}"
+                               TextColor="{StaticResource BrandMuted}"
+                               VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                    <Label FontSize="{StaticResource FontSizeBody}"
                            TextColor="{StaticResource BrandMuted}"
-                           VerticalOptions="Center" />
-                </HorizontalStackLayout>
-                <Label FontSize="{StaticResource FontSizeBody}"
-                       TextColor="{StaticResource BrandMuted}"
-                       HorizontalTextAlignment="Center"
-                       SemanticProperties.Hint="{x:Static loc:Texts.OpenAuthorWebsite}">
-                    <Label.GestureRecognizers>
-                        <TapGestureRecognizer Tapped="OnAuthorTapped" />
-                    </Label.GestureRecognizers>
-                    <Label.FormattedText>
-                        <FormattedString>
-                            <Span Text="{x:Static loc:Texts.MadeWithLoveBy}" />
-                            <Span Text=" " />
-                            <Span Text="{x:Static loc:Texts.Author}" FontAttributes="Bold" TextColor="{StaticResource Primary400}" />
-                        </FormattedString>
-                    </Label.FormattedText>
-                </Label>
+                           HorizontalTextAlignment="Center"
+                           SemanticProperties.Hint="{x:Static loc:Texts.OpenAuthorWebsite}">
+                        <Label.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnAuthorTapped" />
+                        </Label.GestureRecognizers>
+                        <Label.FormattedText>
+                            <FormattedString>
+                                <Span Text="{x:Static loc:Texts.MadeWithLoveBy}" />
+                                <Span Text=" " />
+                                <Span Text="{x:Static loc:Texts.Author}" FontAttributes="Bold" TextColor="{StaticResource Primary400}" />
+                            </FormattedString>
+                        </Label.FormattedText>
+                    </Label>
+                </VerticalStackLayout>
+            </ScrollView>
+    
+            <VerticalStackLayout Grid.Row="1" Spacing="12" MaximumWidthRequest="480">
+                <!-- Signs in natively with a passkey through the API (Services/PasskeyAuthenticator); hidden when the
+                     OS has no passkey support. Outlined, so the SPA login below stays the main action. -->
+                <Button x:Name="PasskeyButton"
+                        Text="{x:Static loc:Texts.LoginWithPasskey}"
+                        Style="{StaticResource PrimaryButton}"
+                        BackgroundColor="Transparent"
+                        BorderColor="{StaticResource Primary400}"
+                        BorderWidth="1.5"
+                        TextColor="{StaticResource Primary400}"
+                        Clicked="OnPasskeyClicked" />
+                <ActivityIndicator x:Name="PasskeyBusy"
+                                   IsVisible="False"
+                                   IsRunning="False"
+                                   Color="{StaticResource Primary400}"
+                                   HeightRequest="50" />
+    
+                <!-- The SPA's dark-mode button: emerald-400 with dark text -->
+                <Button x:Name="LoginButton"
+                        Text="{x:Static loc:Texts.Login}"
+                        Style="{StaticResource PrimaryButton}"
+                        BackgroundColor="{StaticResource Primary400}"
+                        TextColor="{StaticResource Brand}"
+                        Clicked="OnLoginClicked" />
             </VerticalStackLayout>
-        </ScrollView>
-
-        <VerticalStackLayout Grid.Row="1" Spacing="12" MaximumWidthRequest="480">
-            <!-- Signs in natively with a passkey through the API (Services/PasskeyAuthenticator); hidden when the
-                 OS has no passkey support. Outlined, so the SPA login below stays the main action. -->
-            <Button x:Name="PasskeyButton"
-                    Text="{x:Static loc:Texts.LoginWithPasskey}"
-                    Style="{StaticResource PrimaryButton}"
-                    BackgroundColor="Transparent"
-                    BorderColor="{StaticResource Primary400}"
-                    BorderWidth="1.5"
-                    TextColor="{StaticResource Primary400}"
-                    Clicked="OnPasskeyClicked" />
-            <ActivityIndicator x:Name="PasskeyBusy"
-                               IsVisible="False"
-                               IsRunning="False"
-                               Color="{StaticResource Primary400}"
-                               HeightRequest="50" />
-
-            <!-- The SPA's dark-mode button: emerald-400 with dark text -->
-            <Button x:Name="LoginButton"
-                    Text="{x:Static loc:Texts.Login}"
-                    Style="{StaticResource PrimaryButton}"
-                    BackgroundColor="{StaticResource Primary400}"
-                    TextColor="{StaticResource Brand}"
-                    Clicked="OnLoginClicked" />
-        </VerticalStackLayout>
+        </Grid>
     </Grid>
 </ContentPage>

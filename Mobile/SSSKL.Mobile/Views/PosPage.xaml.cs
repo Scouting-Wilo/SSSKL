@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using Microsoft.Maui.Controls.Shapes;
 using FlexBasis = Microsoft.Maui.Layouts.FlexBasis;
+using SSSKL.Mobile.Core.Services;
 using SSSKL.Mobile.Presentation.Layout;
 using SSSKL.Mobile.Presentation.Localization;
 using SSSKL.Mobile.Presentation.ViewModels;
@@ -19,9 +20,12 @@ public partial class PosPage : ContentPage
     /// <summary>The queue sheet while it shows: Kassa stays active (and keeps following the queue) behind it.</summary>
     private OrderQueuePage? _queueSheet;
 
-    public PosPage(PosViewModel viewModel, TodayStripViewModel today)
+    private readonly FestivePreference _festive;
+
+    public PosPage(PosViewModel viewModel, TodayStripViewModel today, FestivePreference festive)
     {
         InitializeComponent();
+        _festive = festive;
         BindingContext = _viewModel = viewModel;
         TodayStrip.BindingContext = _today = today;
         _viewModel.PropertyChanged += OnViewModelChanged;
@@ -188,6 +192,8 @@ public partial class PosPage : ContentPage
     {
         base.OnAppearing();
         _visible = true;
+        _festive.Changed += OnFestiveChanged;
+        UpdateLights();
         UpdateKeepScreenOn();
         _viewModel.Activate();
         // Every time Kassa shows: an RSVP or poll answer elsewhere, or a new day, changes the strip.
@@ -199,9 +205,19 @@ public partial class PosPage : ContentPage
         }
     }
 
+    private void OnFestiveChanged(object? sender, EventArgs e) => Dispatcher.Dispatch(UpdateLights);
+
+    /// <summary>The lights in the Christmas season, with the lists moved down so the bulbs don't cover the first heading.</summary>
+    private void UpdateLights()
+    {
+        Lights.IsVisible = _festive.IsOn;
+        ListsGrid.Padding = _festive.IsOn ? new Thickness(16, 26, 16, 16) : new Thickness(16);
+    }
+
     protected override void OnDisappearing()
     {
         base.OnDisappearing();
+        _festive.Changed -= OnFestiveChanged;
         if (_queueSheet is not null)
         {
             return;

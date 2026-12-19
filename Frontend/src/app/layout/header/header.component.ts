@@ -13,10 +13,12 @@ import { NotificationDrawerComponent } from '../../shared/components/notificatio
 import { BrandingComponent } from '../../shared/components/branding/branding.component';
 import { NotificationDrawerService } from '../../core/services/notification-drawer.service';
 import { SiteSearchComponent } from '../site-search/site-search.component';
+import { FestiveLightsComponent } from '../../shared/components/festive/festive-lights.component';
+import { FestiveService } from '../../core/services/festive.service';
 
 @Component({
   selector: 'app-header',
-  imports: [CommonModule, ToolbarModule, AvatarModule, ButtonModule, BadgeModule, RouterLink, NotificationDrawerComponent, BrandingComponent, SiteSearchComponent],
+  imports: [CommonModule, ToolbarModule, AvatarModule, ButtonModule, BadgeModule, RouterLink, NotificationDrawerComponent, BrandingComponent, SiteSearchComponent, FestiveLightsComponent],
   template: `
     <header class="header">
       <p-toolbar class="bg-surface-0 dark:bg-surface-900 border-none border-b border-surface-200 dark:border-surface-700 w-full mb-0 h-16 px-4 relative">
@@ -61,6 +63,9 @@ import { SiteSearchComponent } from '../site-search/site-search.component';
           </div>
         </ng-template>
       </p-toolbar>
+      @if (festive.christmas()) {
+        <app-festive-lights />
+      }
 
       <app-notification-drawer />
     </header>
@@ -68,6 +73,7 @@ import { SiteSearchComponent } from '../site-search/site-search.component';
   styles: `
     .header {
       width: 100%;
+      position: relative;
     }
     ::ng-deep .p-toolbar {
       border-radius: 0 !important;
@@ -86,6 +92,7 @@ export class HeaderComponent implements OnInit {
   ls = inject(LanguageService);
   notificationService = inject(NotificationService);
   notificationDrawerService = inject(NotificationDrawerService);
+  protected readonly festive = inject(FestiveService);
   public router = inject(Router);
 
   isSidebarOpen = input<boolean>(false);
