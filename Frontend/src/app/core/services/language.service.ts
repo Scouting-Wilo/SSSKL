@@ -893,6 +893,8 @@ export class LanguageService {
     'order_undone': 'Bestelling ongedaan gemaakt',
     'undo_failed': 'Ongedaan maken mislukt',
     'frequently_ordered': 'Vaak besteld',
+    'pos_stock_left': 'Nog {count}',
+    'pos_out_of_stock': 'Op',
     // POS offline queue
     'order_queued': 'Geen verbinding: de bestelling staat in de wachtrij en wordt verstuurd zodra er weer verbinding is.',
     'order_queued_short': 'In de wachtrij: {what}',

@@ -47,9 +47,10 @@ public sealed record OrderInitialize
 /// <param name="TrackStock">False: the stock isn't tracked (older APIs leave it out: tracked).</param>
 /// <param name="CategoryId">The Kassa group (one of <see cref="OrderInitialize.Categories"/>); null: no category.</param>
 /// <param name="ImageUrl">The picture (a square JPEG, relative to the API); null: none.</param>
+/// <param name="IsLowStock">The stock is tracked and at or below the low-stock setting (older APIs leave it out: false).</param>
 public sealed record OrderProduct(
     Guid Id, string Name, int Stock, decimal Price, bool TrackStock = true,
-    Guid? CategoryId = null, string? CategoryName = null, string? ImageUrl = null);
+    Guid? CategoryId = null, string? CategoryName = null, string? ImageUrl = null, bool IsLowStock = false);
 
 /// <summary>A group of products in the Kassa (ProductCategoryDto).</summary>
 public sealed record ProductCategory(Guid Id, string Name, int SortOrder);
