@@ -16,13 +16,14 @@ import { CardModule } from '@openng/optimus-ui/card';
 import { AnnouncementService } from '../services/announcement.service';
 import { Announcement, AnnouncementCreateDto, AnnouncementUpdateDto } from '../../../core/models/announcement.model';
 import { LanguageService } from '../../../core/services/language.service';
+import { FriendlyDatePipe } from '../../../shared/pipes/friendly-date.pipe';
 
 @Component({
   selector: 'app-announcements',
   standalone: true,
   imports: [
+    FriendlyDatePipe,
     ReactiveFormsModule,
-    DatePipe,
     TableModule,
     ButtonModule,
     DialogModule,
@@ -67,8 +68,8 @@ import { LanguageService } from '../../../core/services/language.service';
             <td class="text-center" [attr.data-label]="ls.t().is_scheduled">
               <i class="pi" [class.pi-check]="announcement.isScheduled" [class.text-green-500]="announcement.isScheduled" [class.pi-times]="!announcement.isScheduled" [class.text-red-500]="!announcement.isScheduled"></i>
             </td>
-            <td [attr.data-label]="ls.t().planned_from">{{ announcement.plannedFrom ? (announcement.plannedFrom | date:'dd-MM-yyyy HH:mm') : '-' }}</td>
-            <td [attr.data-label]="ls.t().planned_till">{{ announcement.plannedTill ? (announcement.plannedTill | date:'dd-MM-yyyy HH:mm') : '-' }}</td>
+            <td [attr.data-label]="ls.t().planned_from">{{ announcement.plannedFrom ? (announcement.plannedFrom | friendlyDate) : '-' }}</td>
+            <td [attr.data-label]="ls.t().planned_till">{{ announcement.plannedTill ? (announcement.plannedTill | friendlyDate) : '-' }}</td>
             <td [attr.data-label]="ls.t().actions">
               <div class="flex gap-2">
                 <p-button icon="pi pi-pencil" [rounded]="true" [text]="true" severity="info" (onClick)="openEditDialog(announcement)" [ariaLabel]="ls.t().edit"></p-button>
