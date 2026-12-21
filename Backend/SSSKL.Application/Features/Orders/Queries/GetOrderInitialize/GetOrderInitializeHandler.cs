@@ -10,13 +10,15 @@ internal sealed class GetOrderInitializeHandler(
     IProductRepository productRepository,
     IApplicationUserRepository applicationUserRepository,
     IProductUserStatRepository productUserStatRepository,
-    IProductCategoryRepository productCategoryRepository)
+    IProductCategoryRepository productCategoryRepository,
+    IGlobalSettingRepository settingRepository)
     : IRequestHandler<GetOrderInitializeQuery, OrderInitializeDto>
 {
     public async ValueTask<OrderInitializeDto> Handle(GetOrderInitializeQuery request, CancellationToken cancellationToken)
     {
         var products = await productRepository.GetAllAvailable();
         var users = await applicationUserRepository.GetAll();
+        var lowStockThreshold = await LowStock.GetThreshold(settingRepository);
 
         return new OrderInitializeDto
         {
@@ -27,6 +29,7 @@ internal sealed class GetOrderInitializeHandler(
                 Stock = p.Stock,
                 Price = p.Price,
                 TrackStock = p.TrackStock,
+                IsLowStock = p.IsLowStock(lowStockThreshold),
                 CategoryId = p.CategoryId,
                 CategoryName = p.Category?.Name,
                 ImageUrl = ProductMappings.ImageUrl(p)
