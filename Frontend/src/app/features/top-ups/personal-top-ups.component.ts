@@ -60,10 +60,10 @@ interface HistoryDay {
         </div>
       </div>
 
-      <section class="balance-card rounded-2xl p-5 flex items-center justify-between gap-4" aria-labelledby="saldo-now">
+      <section class="balance-card rounded-2xl p-5 flex items-center justify-between gap-4" [class.balance-negative]="currentSaldo() < 0" aria-labelledby="saldo-now">
         <div>
           <h2 id="saldo-now" class="m-0 text-sm font-semibold uppercase tracking-wider opacity-80">{{ ls.t().saldo_current }}</h2>
-          <p class="m-0 mt-1 text-4xl font-bold tabular-nums" [class.negative]="currentSaldo() < 0">
+          <p class="m-0 mt-1 text-4xl font-bold tabular-nums">
             {{ currentSaldo() | currency:'EUR':'symbol':'1.2-2' }}
           </p>
         </div>
@@ -167,7 +167,8 @@ interface HistoryDay {
       background: linear-gradient(135deg, var(--p-primary-700), var(--p-primary-900));
       color: #fff;
     }
-    .balance-card .negative { color: #fecaca; }
+    /* Below zero the card turns red (white text keeps AA contrast on both shades). */
+    .balance-card.balance-negative { background: linear-gradient(135deg, var(--p-red-600), var(--p-red-800)); }
     .history-row + .history-row { border-top: 1px solid var(--p-surface-200); }
     .row-inner { display: flex; align-items: center; gap: .75rem; width: 100%; padding: .75rem 1rem; }
     .row-button { background: none; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
