@@ -97,6 +97,18 @@ public static class GlobalSettingsKeys
     /// </summary>
     public const string ChristmasTheme = "ChristmasTheme";
 
+    // "Zo waardeer je op" on Mijn saldo (GET v1/topup/instructions). Public: members see them.
+    /// <summary>Free text on how to top up, e.g. "Maak het bedrag over met je naam erbij". Plain text, line breaks kept.</summary>
+    public const string TopUpInstructions = "TopUpInstructions";
+    /// <summary>The IBAN members transfer the money to.</summary>
+    public const string TopUpIban = "TopUpIban";
+    /// <summary>The account holder's name for <see cref="TopUpIban"/>.</summary>
+    public const string TopUpAccountName = "TopUpAccountName";
+    /// <summary>A payment link (https only), e.g. a bunq.me or Tikkie link.</summary>
+    public const string TopUpPaymentLink = "TopUpPaymentLink";
+    /// <summary><c>true</c> to show <see cref="TopUpPaymentLink"/> as a QR code on the website, to scan with a phone.</summary>
+    public const string TopUpShowQr = "TopUpShowQr";
+
     /// <summary>Google Maps JavaScript API key of the site (referrer-restricted). Admins only.</summary>
     public const string GoogleMapsApiKey = "GoogleMapsApiKey";
 

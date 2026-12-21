@@ -85,6 +85,12 @@ public interface IShareService
     Task ShareAsync(string title, string text, Uri url);
 }
 
+/// <summary>The system clipboard (MAUI Clipboard in the app).</summary>
+public interface IClipboardService
+{
+    Task SetTextAsync(string text);
+}
+
 /// <summary>Opens a URL outside the app (browser, Google Maps, mail).</summary>
 public interface IExternalLauncher
 {

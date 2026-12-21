@@ -1,10 +1,18 @@
 import { Component, ChangeDetectionStrategy, LOCALE_ID, computed, inject, signal } from '@angular/core';
-import { CurrencyPipe, formatDate } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import { CurrencyPipe, NgTemplateOutlet, formatDate } from '@angular/common';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ButtonModule } from '@openng/optimus-ui/button';
 import { SkeletonModule } from '@openng/optimus-ui/skeleton';
-import { MessageService } from '@openng/optimus-ui/api';
-import { finalize } from 'rxjs';
+import { DialogModule } from '@openng/optimus-ui/dialog';
+import { TagModule } from '@openng/optimus-ui/tag';
+import { TextareaModule } from '@openng/optimus-ui/textarea';
+import { ConfirmDialogModule } from '@openng/optimus-ui/confirmdialog';
+import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
+import { finalize, map } from 'rxjs';
+import { OrderService } from '../orders/services/order.service';
+import { TopUpInstructionsComponent } from './top-up-instructions.component';
 import { SaldoHistoryService } from './services/saldo-history.service';
 import { SaldoHistoryEntryDto, SaldoHistoryFilter } from '../../core/models/saldo-history.model';
 import { LanguageService } from '../../core/services/language.service';
@@ -21,6 +29,8 @@ interface HistoryRow {
   title: string;
   detail: string;
   positive: boolean;
+  /** An order you can still delete or ask a correction for: tapping it opens the actions sheet. */
+  actionable: boolean;
 }
 
 interface HistoryDay {
@@ -34,7 +44,9 @@ interface HistoryDay {
  */
 @Component({
   selector: 'app-personal-top-ups',
-  imports: [RouterLink, ButtonModule, SkeletonModule, CurrencyPipe, FilterChipsComponent],
+  imports: [RouterLink, ReactiveFormsModule, ButtonModule, SkeletonModule, DialogModule, TagModule, TextareaModule, ConfirmDialogModule,
+    CurrencyPipe, NgTemplateOutlet, FilterChipsComponent, TopUpInstructionsComponent],
+  providers: [ConfirmationService],
   template: `
     <div class="max-w-3xl mx-auto flex flex-col gap-5">
       <div class="flex justify-between items-center gap-3 flex-wrap">
@@ -58,6 +70,8 @@ interface HistoryDay {
         <i class="pi pi-wallet text-4xl opacity-60" aria-hidden="true"></i>
       </section>
 
+      <app-top-up-instructions [expanded]="openInstructions() || currentSaldo() < 0" />
+
       <app-filter-chips [options]="filterOptions()" [label]="ls.t().saldo_history_filter" [value]="filter()" (valueChange)="setFilter($event)" />
 
       @if (loading() && entries().length === 0) {
@@ -75,12 +89,18 @@ interface HistoryDay {
             <h2 class="day-label m-0 mb-2 text-sm font-semibold text-surface-600 dark:text-surface-300">{{ day.label }}</h2>
             <ul class="list-none m-0 p-0 rounded-2xl overflow-hidden ring-1 ring-surface-200 dark:ring-surface-700 bg-surface-0 dark:bg-surface-900">
               @for (row of day.rows; track row.entry.id + row.entry.kind) {
-                <li class="history-row flex items-center gap-3 px-4 py-3">
+                <li class="history-row">
+                  <ng-template #rowContent>
                   <span class="icon-bubble" [class.in]="row.positive" aria-hidden="true"><i [class]="'pi ' + row.icon"></i></span>
                   <span class="flex flex-col min-w-0 flex-1">
-                    <span class="font-semibold text-surface-900 dark:text-surface-0 truncate">{{ row.title }}</span>
+                    <span class="font-semibold text-surface-900 dark:text-surface-0 truncate" [class.line-through]="row.entry.refunded">{{ row.title }}</span>
                     <span class="text-sm text-surface-600 dark:text-surface-300 truncate">{{ row.detail }}</span>
                   </span>
+                  @if (row.entry.refunded) {
+                    <p-tag severity="secondary" [value]="ls.t().saldo_refunded" />
+                  } @else if (row.entry.correctionStatus === 'Pending') {
+                    <p-tag severity="info" icon="pi pi-clock" [value]="ls.t().correction_pending" />
+                  }
                   <span class="flex flex-col items-end shrink-0">
                     <span class="font-bold tabular-nums" [class.amount-in]="row.positive">
                       {{ row.positive ? '+' : '−' }}{{ abs(row.entry.amount) | currency:'EUR':'symbol':'1.2-2' }}
@@ -91,6 +111,16 @@ interface HistoryDay {
                       </span>
                     }
                   </span>
+                  </ng-template>
+                  @if (row.actionable) {
+                    <button type="button" class="row-inner row-button" [attr.aria-label]="ls.translate('saldo_row_open', { title: row.title })"
+                      aria-haspopup="dialog" (click)="openActions(row)">
+                      <ng-container [ngTemplateOutlet]="rowContent" />
+                      <i class="pi pi-angle-right text-surface-500" aria-hidden="true"></i>
+                    </button>
+                  } @else {
+                    <div class="row-inner"><ng-container [ngTemplateOutlet]="rowContent" /></div>
+                  }
                 </li>
               }
             </ul>
@@ -106,6 +136,31 @@ interface HistoryDay {
         }
       }
     </div>
+
+    <p-confirm-dialog />
+    <p-dialog [header]="ls.t().saldo_order_actions" [modal]="true" [visible]="!!actionRow()" (visibleChange)="!$event && closeActions()"
+      [style]="{ width: '28rem' }" [breakpoints]="{ '640px': '100vw' }" position="bottom" [draggable]="false" [dismissableMask]="true">
+      @if (actionRow(); as row) {
+        <p class="m-0 font-semibold text-surface-900 dark:text-surface-0">{{ row.title }}</p>
+        <p class="mt-1 mb-4 text-sm text-surface-600 dark:text-surface-300">{{ row.detail }}</p>
+        @if (row.entry.canDelete) {
+          <p class="mt-0 text-sm">{{ ls.t().saldo_order_delete_hint }}</p>
+          <p-button [label]="ls.t().delete" icon="pi pi-trash" severity="danger" [loading]="deleting()" (onClick)="confirmDelete(row)" styleClass="w-full" />
+        } @else if (!row.entry.correctionStatus || row.entry.correctionStatus === 'Rejected') {
+          <p class="mt-0 text-sm">{{ ls.t().saldo_order_correction_hint }}</p>
+          <label for="saldo-correction-reason" class="block mb-2 font-medium">{{ ls.t().correction_reason }}</label>
+          <textarea pTextarea id="saldo-correction-reason" [formControl]="correctionReason" [rows]="3" [autoResize]="true" maxlength="500"
+            class="w-full" [attr.aria-invalid]="correctionReason.invalid && correctionReason.touched"
+            aria-describedby="saldo-correction-reason-error"></textarea>
+          @if (correctionReason.invalid && correctionReason.touched) {
+            <small id="saldo-correction-reason-error" class="text-red-600 dark:text-red-400">{{ ls.t().correction_reason_required }}</small>
+          }
+          <p-button [label]="ls.t().correction_send" icon="pi pi-send" [loading]="sendingCorrection()" (onClick)="sendCorrection(row)" styleClass="w-full mt-3" />
+        } @else {
+          <p class="m-0 text-sm">{{ ls.t().saldo_order_no_actions }}</p>
+        }
+      }
+    </p-dialog>
   `,
   styles: `
     .balance-card {
@@ -114,6 +169,11 @@ interface HistoryDay {
     }
     .balance-card .negative { color: #fecaca; }
     .history-row + .history-row { border-top: 1px solid var(--p-surface-200); }
+    .row-inner { display: flex; align-items: center; gap: .75rem; width: 100%; padding: .75rem 1rem; }
+    .row-button { background: none; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+    .row-button:hover { background: var(--p-surface-50); }
+    :host-context(.dark) .row-button:hover { background: var(--p-surface-800); }
+    .row-button:focus-visible { outline: 2px solid var(--p-primary-500); outline-offset: -2px; }
     :host-context(.dark) .history-row + .history-row { border-top-color: var(--p-surface-800); }
     .icon-bubble {
       display: inline-flex; align-items: center; justify-content: center; flex: none;
@@ -133,6 +193,20 @@ export default class PersonalTopUpsComponent {
   private readonly authService = inject(AuthService);
   readonly ls = inject(LanguageService);
   private readonly locale = inject(LOCALE_ID);
+  private readonly orderService = inject(OrderService);
+  private readonly confirmationService = inject(ConfirmationService);
+
+  /** Opened from a low-saldo push or the POS (?opwaarderen=1): show how to top up right away. */
+  readonly openInstructions = toSignal(inject(ActivatedRoute).queryParamMap.pipe(map(params => params.has('opwaarderen'))), { initialValue: false });
+
+  /** The order line whose actions sheet is open. */
+  readonly actionRow = signal<HistoryRow | null>(null);
+  readonly deleting = signal(false);
+  readonly sendingCorrection = signal(false);
+  readonly correctionReason = new FormControl('', {
+    nonNullable: true,
+    validators: [Validators.required, Validators.maxLength(500), Validators.pattern(/\S/)]
+  });
 
   readonly entries = signal<SaldoHistoryEntryDto[]>([]);
   readonly totalCount = signal(0);
@@ -179,6 +253,65 @@ export default class PersonalTopUpsComponent {
     return Math.abs(value);
   }
 
+  openActions(row: HistoryRow): void {
+    this.correctionReason.reset('');
+    this.actionRow.set(row);
+  }
+
+  closeActions(): void {
+    this.actionRow.set(null);
+  }
+
+  confirmDelete(row: HistoryRow): void {
+    this.confirmationService.confirm({
+      message: this.ls.translate('confirm_delete_order', { product: row.entry.productName ?? '' }),
+      header: this.ls.t().confirm_delete_title,
+      icon: 'pi pi-exclamation-triangle',
+      acceptButtonStyleClass: 'p-button-danger',
+      accept: () => this.deleteOrder(row),
+    });
+  }
+
+  sendCorrection(row: HistoryRow): void {
+    if (this.correctionReason.invalid) {
+      this.correctionReason.markAsTouched();
+      return;
+    }
+    this.sendingCorrection.set(true);
+    this.orderService.requestCorrection(row.entry.id, this.correctionReason.value.trim())
+      .pipe(finalize(() => this.sendingCorrection.set(false)))
+      .subscribe({
+        next: () => {
+          this.messageService.add({ severity: 'success', summary: this.ls.t().success, detail: this.ls.t().correction_sent });
+          this.entries.update(list => list.map(e => e === row.entry ? { ...e, correctionStatus: 'Pending' as const } : e));
+          this.closeActions();
+        },
+        error: (err) => {
+          console.error('Failed to request a correction', err);
+          const detail = err?.status === 409 && typeof err.error?.detail === 'string' ? err.error.detail : this.ls.t().error;
+          this.messageService.add({ severity: 'error', summary: this.ls.t().error, detail });
+        }
+      });
+  }
+
+  private deleteOrder(row: HistoryRow): void {
+    this.deleting.set(true);
+    this.orderService.deleteOrder(row.entry.id)
+      .pipe(finalize(() => this.deleting.set(false)))
+      .subscribe({
+        next: () => {
+          this.messageService.add({ severity: 'success', summary: this.ls.t().success, detail: this.ls.t().order_deleted });
+          this.closeActions();
+          this.authService.refreshCurrentUser();
+          this.load(true);
+        },
+        error: (err) => {
+          console.error('Failed to delete the order', err);
+          this.messageService.add({ severity: 'error', summary: this.ls.t().error, detail: this.ls.t().error });
+        }
+      });
+  }
+
   setFilter(filter: SaldoHistoryFilter): void {
     if (filter !== this.filter()) {
       this.filter.set(filter);
@@ -217,31 +350,36 @@ export default class PersonalTopUpsComponent {
     const time = formatDate(entry.createdOn, 'HH:mm', this.locale);
     const withTime = (...parts: (string | null | undefined)[]) => [time, ...parts.filter(p => !!p)].join(' · ');
     const positive = entry.amount > 0;
+    const product = `${entry.quantity ?? 1}× ${entry.productName ?? ''}`.trim();
+    const actionable = false;
     switch (entry.kind) {
       case 'order':
         return {
-          entry, positive, icon: 'pi-shopping-cart',
-          title: `${entry.quantity ?? 1}× ${entry.productName ?? ''}`.trim(),
+          entry, positive, icon: 'pi-shopping-cart', title: product,
           detail: withTime(entry.otherUserName ? this.ls.translate('saldo_placed_by', { name: entry.otherUserName }) : null),
+          // Older APIs send no canDelete: then the line can't be acted on here.
+          actionable: !entry.refunded && entry.canDelete !== undefined && entry.canDelete !== null,
         };
+      case 'refund':
+        return { entry, positive, actionable, icon: 'pi-replay', title: this.ls.translate('saldo_kind_refund', { product }), detail: withTime(entry.description) };
       case 'topUp':
-        return { entry, positive, icon: 'pi-wallet', title: t.saldo_kind_top_up, detail: withTime(entry.description) };
+        return { entry, positive, actionable, icon: 'pi-wallet', title: t.saldo_kind_top_up, detail: withTime(entry.description) };
       case 'charge':
-        return { entry, positive, icon: 'pi-receipt', title: entry.description || t.saldo_kind_charge, detail: withTime(entry.description ? t.saldo_kind_charge : null) };
+        return { entry, positive, actionable, icon: 'pi-receipt', title: entry.description || t.saldo_kind_charge, detail: withTime(entry.description ? t.saldo_kind_charge : null) };
       case 'transferIn':
         return {
-          entry, positive, icon: 'pi-arrow-down-left',
+          entry, positive, actionable, icon: 'pi-arrow-down-left',
           title: this.ls.translate('saldo_history_from', { name: entry.otherUserName ?? '?' }),
           detail: withTime(entry.description),
         };
       case 'transferOut':
         return {
-          entry, positive, icon: 'pi-send',
+          entry, positive, actionable, icon: 'pi-send',
           title: this.ls.translate('saldo_history_to', { name: entry.otherUserName ?? '?' }),
           detail: withTime(entry.description),
         };
       default:
-        return { entry, positive, icon: 'pi-circle', title: entry.description || t.saldo_kind_other, detail: withTime() };
+        return { entry, positive, actionable, icon: 'pi-circle', title: entry.description || t.saldo_kind_other, detail: withTime() };
     }
   }
 }

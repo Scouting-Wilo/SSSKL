@@ -243,7 +243,38 @@ public class SssklApiClientTests
         var error = (await act.Should().ThrowAsync<ApiException>()).Which;
         error.StatusCode.Should().Be(HttpStatusCode.Conflict);
         error.Message.Should().Be("Onvoldoende saldo: Jan zou onder het minimum komen.");
+        error.Code.Should().BeNull();
         handler.Requests.Single().Request.Headers.Contains("Idempotency-Key").Should().BeFalse();
+    }
+
+    [TestMethod]
+    public async Task ProblemCode_IsKeptForTheCaller()
+    {
+        // Arrange
+        var handler = new StubHttpHandler((_, _) => StubHttpHandler.Json(
+            """{"title":"Conflict","status":409,"detail":"Onvoldoende saldo.","code":"minimum_saldo"}""", HttpStatusCode.Conflict));
+        var order = new OrderSubmit([Guid.NewGuid()], [Guid.NewGuid()], 1, false);
+
+        // Act
+        var act = () => CreateSut(handler).SubmitOrderAsync(order, null, TestContext.CancellationToken);
+
+        // Assert
+        (await act.Should().ThrowAsync<ApiException>()).Which.Code.Should().Be(ApiException.MinimumSaldo);
+    }
+
+    [TestMethod]
+    public async Task GetTopUpInstructions_ReadsThem()
+    {
+        // Arrange
+        var handler = new StubHttpHandler((_, _) => StubHttpHandler.Json(
+            """{"configured":true,"text":"Naam erbij","iban":"NL91 ABNA 0417 1643 00","accountName":"Wilo","paymentLink":"https://bunq.me/wilo","showQr":true}"""));
+
+        // Act
+        var result = await CreateSut(handler).GetTopUpInstructionsAsync(TestContext.CancellationToken);
+
+        // Assert
+        handler.Requests.Single().Request.RequestUri!.AbsolutePath.Should().EndWith("api/v1/TopUp/instructions");
+        result.Should().Match<TopUpInstructions>(i => i.Configured && i.Iban == "NL91 ABNA 0417 1643 00" && i.PaymentLink == "https://bunq.me/wilo");
     }
 
     [TestMethod]

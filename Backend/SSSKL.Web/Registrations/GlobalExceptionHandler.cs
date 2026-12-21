@@ -58,6 +58,10 @@ public sealed partial class GlobalExceptionHandler(
             Detail = exception is ConflictException ? exception.Message : null
         };
         problem.Extensions["traceId"] = Activity.Current?.Id ?? httpContext.TraceIdentifier;
+        if (exception is ConflictException { Code: { } code })
+        {
+            problem.Extensions["code"] = code;
+        }
 
         return await problemDetailsService.TryWriteAsync(new ProblemDetailsContext
         {

@@ -272,6 +272,14 @@ function initialsOf(name: string): string {
               <span class="text-sm font-medium opacity-80">{{ ls.t().pos_select_hint }}</span>
             }
           </button>
+          @if (minimumSaldoError(); as message) {
+            <div role="alert" class="minimum-saldo text-sm rounded-xl p-3 flex flex-col gap-2">
+              <span>{{ message }}</span>
+              <button type="button" class="minimum-saldo-link self-start font-semibold underline" (click)="openTopUpInstructions()">
+                {{ ls.t().pos_minimum_saldo_link }} <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
+              </button>
+            </div>
+          }
 
           @if (lastOrder(); as last) {
             <div class="undo-bar mt-2.5" role="status">
@@ -426,6 +434,8 @@ function initialsOf(name: string): string {
       border-radius: 9999px; font-size: .75rem; font-variant-numeric: tabular-nums;
       background: var(--p-primary-500); color: #fff;
     }
+    .minimum-saldo { border: 1px solid var(--pos-alert); color: var(--pos-alert); }
+    .minimum-saldo-link { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }
     .frequent-badge { position: absolute; right: .75rem; bottom: .625rem; line-height: 1; color: var(--pos-accent-text); }
     .frequent-badge .pi { font-size: .75rem; }
     .undo-bar {
@@ -607,6 +617,13 @@ export default class PosComponent implements OnInit, OnDestroy {
   readonly userQuery = signal('');
 
   private readonly currentUser = computed(() => this.authService.currentUser());
+  /** The last order was refused for the minimum saldo: shown under the order button until the next order. */
+  readonly minimumSaldoError = signal<string | null>(null);
+
+  openTopUpInstructions(): void {
+    void this.router.navigate(['/orders/saldo'], { queryParams: { opwaarderen: 1 } });
+  }
+
   readonly isGuest = computed(() => this.currentUser()?.roles?.includes('Guest') ?? false);
   /** A review account (Reviewer role only): the API refuses its orders. */
   readonly isReadOnly = computed(() => this.currentUser()?.readOnly === true);
@@ -882,6 +899,7 @@ export default class PosComponent implements OnInit, OnDestroy {
     }
 
     this.isSubmitting.set(true);
+    this.minimumSaldoError.set(null);
 
     const order = {
       products: this.selectedProducts(),
@@ -937,7 +955,12 @@ export default class PosComponent implements OnInit, OnDestroy {
         }
         const detail = err instanceof HttpErrorResponse && status === 409 && typeof err.error?.detail === 'string'
           ? err.error.detail : this.ls.t().order_failed;
-        this.messageService.add({ severity: 'error', summary: this.ls.t().error, detail });
+        if (err instanceof HttpErrorResponse && status === 409 && err.error?.code === 'minimum_saldo') {
+          // Stays under the order button, with the way to Mijn saldo's top-up instructions.
+          this.minimumSaldoError.set(detail);
+        } else {
+          this.messageService.add({ severity: 'error', summary: this.ls.t().error, detail });
+        }
         this.isSubmitting.set(false);
         console.error(err);
       }

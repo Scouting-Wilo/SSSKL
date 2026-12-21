@@ -516,6 +516,24 @@ public class PosViewModelTests
     }
 
     [TestMethod]
+    public async Task SubmitAsync_BelowMinimumSaldo_OffersTheWayToTopUp()
+    {
+        // Arrange
+        var sut = await CreateLoadedSutAsync();
+        sut.ToggleProductCommand.Execute(sut.Products[0]);
+        _api.SubmitOrderAsync(default!, default).ReturnsForAnyArgs(Task.FromException<OrderPlaced?>(
+            new ApiException(System.Net.HttpStatusCode.Conflict, "Onvoldoende saldo.", ApiException.MinimumSaldo)));
+        _dialogs.ConfirmAsync(Texts.OrderFailed, "Onvoldoende saldo.", Texts.MinimumSaldoTopUp, Texts.Close).Returns(true);
+
+        // Act
+        await sut.SubmitCommand.ExecuteAsync(null);
+
+        // Assert
+        await _navigator.Received(1).OpenAsync("orders/saldo");
+        await _dialogs.DidNotReceive().AlertAsync(Arg.Any<string>(), Arg.Any<string>());
+    }
+
+    [TestMethod]
     public async Task SubmitAsync_ApiError_ShowsMessageAndKeepsSelection()
     {
         // Arrange

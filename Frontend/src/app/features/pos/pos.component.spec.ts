@@ -464,6 +464,28 @@ describe('PosComponent', () => {
     }));
   });
 
+  it('keeps a minimum-saldo refusal under the order button with the way to top up', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    orderService.submit.mockReturnValue(throwError(() => new HttpErrorResponse({
+      status: 409, error: { detail: 'Onvoldoende saldo.', code: 'minimum_saldo' }
+    })));
+    create();
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    component.toggleProduct('p1');
+    component.submitOrder();
+
+    expect(component.minimumSaldoError()).toBe('Onvoldoende saldo.');
+    expect(messageService.add).not.toHaveBeenCalledWith(expect.objectContaining({ severity: 'error' }));
+    component.openTopUpInstructions();
+    expect(navigate).toHaveBeenCalledWith(['/orders/saldo'], { queryParams: { opwaarderen: 1 } });
+
+    // The selection stays after a refusal: ordering again clears the notice.
+    orderService.submit.mockReturnValue(of(void 0));
+    component.submitOrder();
+    expect(component.minimumSaldoError()).toBeNull();
+  });
+
   it('renders one pay section with the total in the order button', () => {
     const fixture = create({ render: true });
     component.toggleProduct('p1');
