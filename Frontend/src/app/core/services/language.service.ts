@@ -441,6 +441,8 @@ export class LanguageService {
     'gs_feature_yearInReview_help': 'Het jaaroverzicht van leden. "Dit jaar" op de statistiekenpagina blijft.',
     'gs_feature_chooser': 'Vingeren',
     'gs_feature_chooser_help': 'Winnaars of teams kiezen met vingers op het scherm (alleen in de app).',
+    'gs_feature_productWishes': 'Productwensen',
+    'gs_feature_productWishes_help': 'Leden stellen producten voor de bar voor en stemmen erop.',
     'gs_tab_orders': 'Bestellingen en saldo',
     'gs_tab_integrations': 'Koppelingen',
     'gs_tab_security': 'Beveiliging',

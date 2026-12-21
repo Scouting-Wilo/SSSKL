@@ -67,7 +67,7 @@ export function buildMenuItems(t: Texts, options: MenuOptions): MenuItem[] {
       ...(canTransfer(options.roles) && on('saldoTransfers') ? [{ label: t.saldo_transfer, icon: 'pi pi-send', routerLink: '/orders/transfer' }] : []),
       ...(on('events') ? [{ label: t.events, icon: 'pi pi-calendar', routerLink: '/events' }] : []),
       ...(options.canAccessQuotes && on('quotes') ? [{ label: t.quotes, icon: 'pi pi-comment', routerLink: '/quotes' }] : []),
-      ...(canTransfer(options.roles) ? [{ label: t.product_wishes, icon: 'pi pi-lightbulb', routerLink: '/product-wishes' }] : []),
+      ...(canTransfer(options.roles) && on('productWishes') ? [{ label: t.product_wishes, icon: 'pi pi-lightbulb', routerLink: '/product-wishes' }] : []),
       ...(on('achievements') ? [{ label: t.achievements, icon: 'pi pi-verified', routerLink: '/achievements' }] : []),
       { label: t.leaderboard, icon: 'pi pi-chart-bar', routerLink: '/leaderboard' },
       { label: t.user_overview, icon: 'pi pi-users', routerLink: '/users' },

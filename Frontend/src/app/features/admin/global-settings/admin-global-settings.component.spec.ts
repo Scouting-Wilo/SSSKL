@@ -252,8 +252,8 @@ describe('AdminGlobalSettingsComponent', () => {
     expect(features.events).toBe(true);
     const labels = Array.from(fixture.nativeElement.querySelectorAll('.feature-list label') as NodeListOf<HTMLElement>)
       .map(l => l.textContent?.trim());
-    expect(labels).toEqual(['Quotes', 'Evenementen', 'Datumpeilingen', 'Saldo overmaken', 'Achievements', 'Jaaroverzicht', 'Vingeren']);
-    expect(fixture.nativeElement.querySelectorAll('.feature-list p-toggleswitch').length).toBe(7);
+    expect(labels).toEqual(['Quotes', 'Evenementen', 'Datumpeilingen', 'Saldo overmaken', 'Achievements', 'Jaaroverzicht', 'Vingeren', 'Productwensen']);
+    expect(fixture.nativeElement.querySelectorAll('.feature-list p-toggleswitch').length).toBe(8);
   });
 
   it('saves the switched-off features and reloads the own account so the menu follows', () => {

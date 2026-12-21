@@ -29,8 +29,11 @@ public static class AppFeatures
     /// <summary>Vingeren, the app's finger chooser (app only, no API).</summary>
     public const string Chooser = "chooser";
 
+    /// <summary>Product wishes (v1/productwish): members suggest products for the bar and vote on them.</summary>
+    public const string ProductWishes = "productWishes";
+
     public static readonly IReadOnlyList<string> All =
-        [Quotes, Events, EventPolls, SaldoTransfers, Achievements, YearInReview, Chooser];
+        [Quotes, Events, EventPolls, SaldoTransfers, Achievements, YearInReview, Chooser, ProductWishes];
 
     /// <summary>
     /// The known features in a stored <see cref="GlobalSettingsKeys.DisabledFeatures"/> value, spelled as above.

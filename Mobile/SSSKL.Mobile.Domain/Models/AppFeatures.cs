@@ -14,4 +14,5 @@ public static class AppFeatures
     public const string YearInReview = "yearInReview";
     /// <summary>Vingeren: app only, the API has nothing for it.</summary>
     public const string Chooser = "chooser";
+    public const string ProductWishes = "productWishes";
 }
