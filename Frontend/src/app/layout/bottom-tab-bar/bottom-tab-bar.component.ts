@@ -55,7 +55,9 @@ const TAB_BAR_ROLES = ['User', 'Admin', 'Reviewer'];
       justify-content: space-around;
       border-top: 1px solid var(--p-surface-200);
       background: var(--p-surface-0);
-      padding-bottom: env(safe-area-inset-bottom);
+      /* Keep the tabs clear of the phone's own home indicator / gesture bar: at least .5rem below them,
+         more where the browser reports a safe area. Keep in step with --tab-bar-height in styles.css. */
+      padding-bottom: max(.5rem, env(safe-area-inset-bottom));
       flex: none;
     }
     @media (min-width: 768px) { .tab-bar { display: none; } }
@@ -63,15 +65,15 @@ const TAB_BAR_ROLES = ['User', 'Admin', 'Reviewer'];
     .tab {
       flex: 1 1 0;
       min-width: 0;
-      min-height: 3.5rem;
+      min-height: 4rem;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: .2rem;
-      padding: .375rem 0;
+      gap: .25rem;
+      padding: .5rem 0 .375rem;
       font: inherit;
-      font-size: .6875rem;
+      font-size: clamp(.6875rem, 3.2vw, .75rem);
       font-weight: 500;
       letter-spacing: -.01em;
       line-height: 1.1;
@@ -84,7 +86,7 @@ const TAB_BAR_ROLES = ['User', 'Admin', 'Reviewer'];
     }
     :host-context(.dark) .tab { color: var(--p-surface-300); }
     .tab span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .tab .pi { font-size: 1.25rem; }
+    .tab .pi { font-size: 1.5rem; }
     .tab.active { color: var(--p-primary-700); }
     :host-context(.dark) .tab.active { color: var(--p-primary-300); }
     .tab:focus-visible { outline: 2px solid var(--p-primary-500); outline-offset: -3px; border-radius: .5rem; }
