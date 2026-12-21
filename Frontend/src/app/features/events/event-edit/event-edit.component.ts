@@ -16,7 +16,6 @@ import { EditorModule } from '@openng/optimus-ui/editor';
 import { DatePickerModule } from '@openng/optimus-ui/datepicker';
 import { InputNumberModule } from '@openng/optimus-ui/inputnumber';
 import { SelectModule } from '@openng/optimus-ui/select';
-import { toSignal } from '@angular/core/rxjs-interop';
 import { EventRepeat, MAX_REPEAT_MONTHS, repeatStarts, toPlainDate } from './event-repeat';
 import { friendlyDate } from '../../../shared/pipes/friendly-date.pipe';
 import { EventPollService } from '../services/event-poll.service';
