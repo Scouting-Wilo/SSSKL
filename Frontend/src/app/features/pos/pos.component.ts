@@ -443,7 +443,7 @@ function initialsOf(name: string): string {
       border-radius: 9999px; font-size: .75rem; font-variant-numeric: tabular-nums;
       background: var(--p-primary-500); color: #fff;
     }
-    .minimum-saldo { border: 1px solid var(--pos-alert); color: var(--pos-alert); }
+    .minimum-saldo { border: 1px solid; color: var(--pos-alert); }
     .frequent-badge { position: absolute; right: .75rem; bottom: .625rem; line-height: 1; color: var(--pos-accent-text); }
     .frequent-badge .pi { font-size: .75rem; }
     .stock-note { font-size: .8125rem; font-weight: 600; line-height: 1.2; color: var(--pos-alert); }
