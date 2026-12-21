@@ -51,6 +51,8 @@ describe('EventDetailComponent (rendered)', () => {
       getEvent: vi.fn(() => of(event)),
       updateEventImage: vi.fn(() => of(void 0)),
       rsvp: vi.fn(() => of(void 0)),
+      answer: vi.fn(() => of(null)),
+      getBringList: vi.fn(() => of({ items: [], canManage: false })),
       deleteEvent: vi.fn(() => of(void 0)),
       calendarPath: (id: string) => `/api/v1/Events/${id}/calendar`,
     };
@@ -263,13 +265,55 @@ describe('EventDetailComponent (rendered)', () => {
   it('reloads and warns when the RSVP is refused with 409', () => {
     create(evt());
     const messages = TestBed.inject(MessageService) as unknown as { add: ReturnType<typeof vi.fn> };
-    eventService.rsvp.mockReturnValue(throwError(() => ({ status: 409 })));
+    eventService.answer.mockReturnValue(throwError(() => ({ status: 409 })));
     eventService.getEvent.mockClear();
 
-    component.rsvp('Accepted');
+    component.answer('yes');
 
     expect(eventService.getEvent).toHaveBeenCalledWith('e1');
     expect(messages.add).toHaveBeenCalledWith(expect.objectContaining({ severity: 'warn' }));
+  });
+
+  it('answers with the buttons, shows notes and saves a changed note', () => {
+    const future = {
+      startDateTime: '2099-07-01T10:00:00Z',
+      endDateTime: '2099-07-02T10:00:00Z',
+      requiredRoles: [],
+      userResponse: null,
+      userAnswer: 'maybe',
+      userNote: 'Later',
+      acceptedUsers: [{ ...user('a1'), note: 'Neem taart mee' }],
+      maybeUsers: [{ ...user('creator', '/pic/c'), note: 'Later' }, user('m2')],
+      declinedUsers: [{ ...user('d1'), note: 'Ziek' }],
+    };
+    create(evt(future as Partial<EventDto>));
+    const el = fixture.nativeElement as HTMLElement;
+    const button = (label: string) =>
+      [...el.querySelectorAll('.answer-buttons button')].find((b) => b.textContent?.includes(label)) as HTMLButtonElement;
+    eventService.answer.mockReturnValue(of(evt({ ...future, userAnswer: 'yes', userNote: 'Later' } as Partial<EventDto>)));
+
+    expect(text()).toContain('Neem taart mee');
+    expect(text()).toContain('Ziek');
+    expect(text()).toContain('user-m2');
+    expect(el.querySelector('p-button[icon="pi pi-save"]')).toBeNull();
+
+    button('Misschien').click();
+    button('Afwezig').click();
+    button('Aanwezig').click();
+    fixture.detectChanges();
+    expect(eventService.answer.mock.calls.map((c: unknown[]) => c[1])).toEqual(['maybe', 'no', 'yes']);
+
+    const input = el.querySelector('#answer-note') as HTMLInputElement;
+    input.value = 'Iets later';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    (el.querySelector('p-button[icon="pi pi-save"] button') as HTMLButtonElement).click();
+    expect(eventService.answer).toHaveBeenLastCalledWith('e1', 'yes', 'Iets later');
+  });
+
+  it('says nobody is in doubt yet', () => {
+    create(evt({ startDateTime: '2099-07-01T10:00:00Z', endDateTime: '2099-07-02T10:00:00Z', requiredRoles: [] } as Partial<EventDto>));
+    expect(text()).toContain('Nog niemand twijfelt');
   });
 
   it('shows a spinner while loading', () => {

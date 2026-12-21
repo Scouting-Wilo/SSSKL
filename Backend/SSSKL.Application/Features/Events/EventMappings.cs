@@ -26,6 +26,7 @@ public static class EventMappings
             Longitude = e.Longitude,
             AcceptedUsers = MapResponses(e, EventResponseStatus.Accepted),
             DeclinedUsers = MapResponses(e, EventResponseStatus.Declined),
+            MaybeUsers = MapResponses(e, EventResponseStatus.Maybe),
             RequiredRoles = e.RequiredRoles?.Select(r => r.Name ?? string.Empty).ToList() ?? new List<string>(),
             Organisers = MapOrganisers(e),
             ResponseDeadline = e.ResponseDeadline,
@@ -36,7 +37,11 @@ public static class EventMappings
 
         if (userId != null)
         {
-            dto.UserResponse = e.Responses.FirstOrDefault(r => r.UserId == userId)?.Status;
+            var own = e.Responses.FirstOrDefault(r => r.UserId == userId);
+            // v1's enum knows Accepted and Declined only: "Misschien" is UserAnswer alone.
+            dto.UserResponse = own?.Status is EventResponseStatus.Maybe ? null : own?.Status;
+            dto.UserAnswer = own == null ? null : ToAnswer(own.Status);
+            dto.UserNote = own?.Note;
         }
 
         return dto;
@@ -62,6 +67,38 @@ public static class EventMappings
     private static List<EventResponseUserDto> MapResponses(Event e, EventResponseStatus status) =>
         e.Responses
             .Where(r => r.Status == status)
-            .Select(r => ToUserDto(r.UserId, r.User))
+            .Select(r =>
+            {
+                var user = ToUserDto(r.UserId, r.User);
+                user.Note = r.Note;
+                return user;
+            })
             .ToList();
+
+    public const string AnswerYes = "yes";
+    public const string AnswerMaybe = "maybe";
+    public const string AnswerNo = "no";
+
+    public static string ToAnswer(EventResponseStatus status) => status switch
+    {
+        EventResponseStatus.Accepted => AnswerYes,
+        EventResponseStatus.Maybe => AnswerMaybe,
+        _ => AnswerNo,
+    };
+
+    /// <summary>"yes", "maybe" or "no" (any case); null for anything else.</summary>
+    public static EventResponseStatus? FromAnswer(string? answer) => answer?.Trim().ToLowerInvariant() switch
+    {
+        AnswerYes => EventResponseStatus.Accepted,
+        AnswerMaybe => EventResponseStatus.Maybe,
+        AnswerNo => EventResponseStatus.Declined,
+        _ => null,
+    };
+
+    public static EventBringItemDto ToDto(this EventBringItem item) => new()
+    {
+        Id = item.Id,
+        Name = item.Name,
+        ClaimedBy = item.ClaimedById == null ? null : ToUserDto(item.ClaimedById, item.ClaimedBy),
+    };
 }

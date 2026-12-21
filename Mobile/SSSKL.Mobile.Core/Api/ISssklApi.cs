@@ -122,6 +122,13 @@ public interface ISssklApi
     Task<Page<EventItem>> GetEventsAsync(int skip, int take, bool futureOnly, CancellationToken cancellationToken = default);
     Task<EventItem> GetEventAsync(Guid id, CancellationToken cancellationToken = default);
     Task RespondToEventAsync(Guid id, string status, CancellationToken cancellationToken = default);
+    /// <summary>Ja, Misschien or Nee (<see cref="EventAnswer"/>) with a note; returns the event as the user sees it.</summary>
+    Task<EventItem> AnswerEventAsync(Guid id, string answer, string? note, CancellationToken cancellationToken = default);
+    Task<EventBringList> GetBringListAsync(Guid eventId, CancellationToken cancellationToken = default);
+    Task<EventBringItem> AddBringItemAsync(Guid eventId, string name, CancellationToken cancellationToken = default);
+    Task DeleteBringItemAsync(Guid eventId, Guid itemId, CancellationToken cancellationToken = default);
+    /// <summary>Claims ("ik neem het mee") or frees an item; 409 when someone else claimed it first.</summary>
+    Task<EventBringItem> ClaimBringItemAsync(Guid eventId, Guid itemId, bool claim, CancellationToken cancellationToken = default);
     Task UpdateEventImageAsync(Guid id, Base64FileUpload image, CancellationToken cancellationToken = default);
     Task DeleteEventAsync(Guid id, CancellationToken cancellationToken = default);
     /// <summary>Creates an event (members and admins) and returns it.</summary>

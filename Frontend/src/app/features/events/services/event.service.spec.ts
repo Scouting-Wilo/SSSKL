@@ -55,4 +55,25 @@ describe('EventService', () => {
     expect(req.request.method).toBe('GET');
     req.flush(mockResponse);
   });
+
+  it('sends answers and the bring list calls to their endpoints', () => {
+    service.answer('e1', 'maybe', 'Later').subscribe();
+    service.getBringList('e1').subscribe();
+    service.addBringItem('e1', 'Chips').subscribe();
+    service.deleteBringItem('e1', 'i1').subscribe();
+    service.claimBringItem('e1', 'i1', true).subscribe();
+    service.claimBringItem('e1', 'i1', false).subscribe();
+
+    const answer = httpMock.expectOne('/api/v1/Events/e1/answer');
+    expect(answer.request.method).toBe('PUT');
+    expect(answer.request.body).toEqual({ answer: 'maybe', note: 'Later' });
+    answer.flush(null);
+    httpMock.expectOne((r) => r.method === 'GET' && r.url === '/api/v1/Events/e1/bringlist').flush({ items: [], canManage: false });
+    const add = httpMock.expectOne((r) => r.method === 'POST' && r.url === '/api/v1/Events/e1/bringlist');
+    expect(add.request.body).toEqual({ name: 'Chips' });
+    add.flush(null);
+    httpMock.expectOne((r) => r.method === 'DELETE' && r.url === '/api/v1/Events/e1/bringlist/i1').flush(null);
+    httpMock.expectOne((r) => r.method === 'POST' && r.url === '/api/v1/Events/e1/bringlist/i1/claim').flush(null);
+    httpMock.expectOne((r) => r.method === 'DELETE' && r.url === '/api/v1/Events/e1/bringlist/i1/claim').flush(null);
+  });
 });

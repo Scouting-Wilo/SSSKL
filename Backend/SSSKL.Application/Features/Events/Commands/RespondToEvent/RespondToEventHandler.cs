@@ -28,6 +28,12 @@ internal sealed class RespondToEventHandler(IEventRepository eventRepository, IU
             throw new ConflictException("De aanmelddeadline is verstreken.");
         }
 
+        var note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
+        if (note is { Length: > EventResponse.MaxNoteLength })
+        {
+            throw new ArgumentException($"Een opmerking is hooguit {EventResponse.MaxNoteLength} tekens.");
+        }
+
         var response = await eventRepository.GetResponse(request.Id, request.UserId);
         var alreadyAccepted = response?.Status == EventResponseStatus.Accepted;
         if (request.Status == EventResponseStatus.Accepted && !alreadyAccepted && e.IsFull)
@@ -41,12 +47,17 @@ internal sealed class RespondToEventHandler(IEventRepository eventRepository, IU
             {
                 EventId = request.Id,
                 UserId = request.UserId,
-                Status = request.Status
+                Status = request.Status,
+                Note = request.SetNote ? note : null
             });
             return Unit.Value;
         }
 
         response.Status = request.Status;
+        if (request.SetNote)
+        {
+            response.Note = note;
+        }
         await eventRepository.UpdateResponse(response);
 
         return Unit.Value;

@@ -900,4 +900,61 @@ public class SssklApiClientTests
         (await create.Should().ThrowAsync<ApiException>()).Which.StatusCode.Should().Be(HttpStatusCode.Conflict);
         await vote.Should().ThrowAsync<ApiException>().WithMessage("Empty response");
     }
+
+    [TestMethod]
+    public async Task EventAnswersAndBringList_UseTheirEndpoints()
+    {
+        // Arrange
+        var eventId = Guid.Parse("11111111-1111-1111-1111-111111111111");
+        var itemId = Guid.Parse("22222222-2222-2222-2222-222222222222");
+        const string item = """{"id":"22222222-2222-2222-2222-222222222222","name":"Chips","claimedBy":{"userId":"me","userName":"Ik","profilePictureUrl":null}}""";
+        var handler = new StubHttpHandler((request, _) => request.RequestUri!.AbsolutePath switch
+        {
+            var p when p.EndsWith("/answer", StringComparison.Ordinal) => StubHttpHandler.Json("""{"id":"11111111-1111-1111-1111-111111111111","title":"Kamp","userAnswer":"Maybe","userNote":"Later"}"""),
+            var p when p.EndsWith("/bringlist", StringComparison.Ordinal) && request.Method == HttpMethod.Get =>
+                StubHttpHandler.Json($$"""{"items":[{{item}}],"canManage":true}"""),
+            _ when request.Method == HttpMethod.Delete && !request.RequestUri.AbsolutePath.EndsWith("/claim", StringComparison.Ordinal) =>
+                StubHttpHandler.Status(HttpStatusCode.NoContent),
+            _ => StubHttpHandler.Json(item),
+        });
+        var sut = CreateSut(handler);
+        var ct = TestContext.CancellationToken;
+
+        // Act
+        var answered = await sut.AnswerEventAsync(eventId, EventAnswer.Maybe, "Later", ct);
+        var list = await sut.GetBringListAsync(eventId, ct);
+        var added = await sut.AddBringItemAsync(eventId, "Chips", ct);
+        var claimed = await sut.ClaimBringItemAsync(eventId, itemId, claim: true, ct);
+        await sut.ClaimBringItemAsync(eventId, itemId, claim: false, ct);
+        await sut.DeleteBringItemAsync(eventId, itemId, ct);
+
+        // Assert
+        answered.UserNote.Should().Be("Later");
+        list.CanManage.Should().BeTrue();
+        added.Name.Should().Be("Chips");
+        claimed.ClaimedBy!.UserId.Should().Be("me");
+        handler.Requests.Select(r => $"{r.Request.Method} {r.Request.RequestUri!.PathAndQuery}").Should().Equal(
+            $"PUT /api/v1/Events/{eventId}/answer",
+            $"GET /api/v1/Events/{eventId}/bringlist",
+            $"POST /api/v1/Events/{eventId}/bringlist",
+            $"POST /api/v1/Events/{eventId}/bringlist/{itemId}/claim",
+            $"DELETE /api/v1/Events/{eventId}/bringlist/{itemId}/claim",
+            $"DELETE /api/v1/Events/{eventId}/bringlist/{itemId}");
+        handler.Requests[0].Body.Should().Contain("\"answer\":\"maybe\"").And.Contain("\"note\":\"Later\"");
+        handler.Requests[2].Body.Should().Contain("\"name\":\"Chips\"");
+    }
+
+    [TestMethod]
+    public async Task EventAnswersAndBringList_EmptyAnswers_Throw()
+    {
+        // Arrange
+        var handler = new StubHttpHandler((_, _) => StubHttpHandler.Json("null"));
+        var sut = CreateSut(handler);
+        var id = Guid.NewGuid();
+
+        // Act + Assert
+        await ((Func<Task>)(() => sut.AnswerEventAsync(id, EventAnswer.Yes, null, TestContext.CancellationToken))).Should().ThrowAsync<ApiException>();
+        await ((Func<Task>)(() => sut.AddBringItemAsync(id, "Chips", TestContext.CancellationToken))).Should().ThrowAsync<ApiException>();
+        await ((Func<Task>)(() => sut.ClaimBringItemAsync(id, id, true, TestContext.CancellationToken))).Should().ThrowAsync<ApiException>();
+    }
 }

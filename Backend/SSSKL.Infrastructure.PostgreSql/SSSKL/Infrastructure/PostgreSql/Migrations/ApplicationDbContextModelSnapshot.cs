@@ -701,6 +701,40 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Event");
             });
 
+        modelBuilder.Entity("SSSKL.Domain.Entities.EventBringItem", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<string>("ClaimedById")
+                    .HasColumnType("text");
+
+                b.Property<DateTime?>("ClaimedOn")
+                    .HasColumnType("timestamp without time zone");
+
+                b.Property<DateTime>("CreatedOn")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp without time zone")
+                    .HasDefaultValueSql("(now() AT TIME ZONE 'utc')");
+
+                b.Property<Guid>("EventId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ClaimedById");
+
+                b.HasIndex("EventId", "CreatedOn");
+
+                b.ToTable("EventBringItem");
+            });
+
         modelBuilder.Entity("SSSKL.Domain.Entities.EventOrganiser", b =>
             {
                 b.Property<Guid>("EventId")
@@ -828,6 +862,10 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<Guid>("EventId")
                     .HasColumnType("uuid");
+
+                b.Property<string>("Note")
+                    .HasMaxLength(140)
+                    .HasColumnType("character varying(140)");
 
                 b.Property<int>("Status")
                     .HasColumnType("integer");
@@ -1801,6 +1839,24 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Creator");
 
                 b.Navigation("Image");
+            });
+
+        modelBuilder.Entity("SSSKL.Domain.Entities.EventBringItem", b =>
+            {
+                b.HasOne("SSSKL.Domain.Entities.ApplicationUser", "ClaimedBy")
+                    .WithMany()
+                    .HasForeignKey("ClaimedById")
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                b.HasOne("SSSKL.Domain.Entities.Event", "Event")
+                    .WithMany()
+                    .HasForeignKey("EventId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("ClaimedBy");
+
+                b.Navigation("Event");
             });
 
         modelBuilder.Entity("SSSKL.Domain.Entities.EventOrganiser", b =>

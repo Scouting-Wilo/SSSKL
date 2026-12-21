@@ -1,7 +1,15 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { from, Observable, switchMap } from 'rxjs';
-import { CalendarFeedDto, EventDto, EventResponseStatus, PaginationObject } from '../../../core/models/event.model';
+import {
+  CalendarFeedDto,
+  EventAnswer,
+  EventBringItemDto,
+  EventBringListDto,
+  EventDto,
+  EventResponseStatus,
+  PaginationObject,
+} from '../../../core/models/event.model';
 import { fileToBase64 } from '../../../shared/utils/file-to-base64';
 
 /** A place from the event form's location search (the API's PlaceDto). */
@@ -84,5 +92,28 @@ export class EventService {
 
   rsvp(id: string, status: EventResponseStatus): Observable<void> {
     return this.http.post<void>(`${this.apiUrl}/${id}/rsvp`, { status });
+  }
+
+  /** Ja, Misschien or Nee with an optional note; answers with the event as the user sees it. */
+  answer(id: string, answer: EventAnswer, note: string | null): Observable<EventDto> {
+    return this.http.put<EventDto>(`${this.apiUrl}/${id}/answer`, { answer, note });
+  }
+
+  getBringList(id: string): Observable<EventBringListDto> {
+    return this.http.get<EventBringListDto>(`${this.apiUrl}/${id}/bringlist`);
+  }
+
+  addBringItem(id: string, name: string): Observable<EventBringItemDto> {
+    return this.http.post<EventBringItemDto>(`${this.apiUrl}/${id}/bringlist`, { name });
+  }
+
+  deleteBringItem(id: string, itemId: string): Observable<void> {
+    return this.http.delete<void>(`${this.apiUrl}/${id}/bringlist/${itemId}`);
+  }
+
+  /** Claim (true: "ik neem het mee") or free an item. */
+  claimBringItem(id: string, itemId: string, claim: boolean): Observable<EventBringItemDto> {
+    const url = `${this.apiUrl}/${id}/bringlist/${itemId}/claim`;
+    return claim ? this.http.post<EventBringItemDto>(url, {}) : this.http.delete<EventBringItemDto>(url);
   }
 }

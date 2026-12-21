@@ -46,6 +46,8 @@ public sealed partial class EventDetailViewModel(
     public ObservableCollection<MemberRow> Organisers { get; } = [];
     public ObservableCollection<MemberRow> Accepted { get; } = [];
     public ObservableCollection<MemberRow> Declined { get; } = [];
+    public ObservableCollection<MemberRow> Maybe { get; } = [];
+    public ObservableCollection<BringItemRow> BringItems { get; } = [];
 
     [ObservableProperty]
     public partial string Title { get; set; } = "";
@@ -80,10 +82,42 @@ public sealed partial class EventDetailViewModel(
     [NotifyPropertyChangedFor(nameof(HasDescription))]
     public partial string? DescriptionHtml { get; set; }
 
+    /// <summary><see cref="EventAnswer"/>: yes, maybe, no; null without an answer.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsAccepted), nameof(IsDeclined))]
+    [NotifyPropertyChangedFor(nameof(IsAccepted), nameof(IsDeclined), nameof(IsMaybe), nameof(HasAnswer), nameof(NoteChanged))]
     [NotifyCanExecuteChangedFor(nameof(RsvpCommand))]
-    public partial string? UserResponse { get; set; }
+    public partial string? UserAnswer { get; set; }
+
+    /// <summary>The note being typed with the answer.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NoteChanged))]
+    public partial string Note { get; set; } = "";
+
+    private string _savedNote = "";
+
+    [ObservableProperty]
+    public partial string MaybeText { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool HasMaybe { get; set; }
+
+    /// <summary>Organisers and admins add and remove bring-list items.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsBringList), nameof(ShowsBringListHint))]
+    public partial bool CanManageBringList { get; set; }
+
+    [ObservableProperty]
+    public partial string NewBringItem { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsBringList), nameof(ShowsBringListHint))]
+    public partial bool HasBringItems { get; set; }
+
+    public bool ShowsBringList => CanRsvp && (HasBringItems || CanManageBringList);
+    public bool ShowsBringListHint => CanManageBringList && !HasBringItems;
+    public bool IsMaybe => UserAnswer == EventAnswer.Maybe;
+    public bool HasAnswer => UserAnswer is not null;
+    public bool NoteChanged => HasAnswer && Note.Trim() != _savedNote;
 
     /// <summary>The deadline has passed: nobody can respond or change their response.</summary>
     [ObservableProperty]
@@ -106,7 +140,7 @@ public sealed partial class EventDetailViewModel(
     public partial string? DeadlineText { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsRsvpNoRole))]
+    [NotifyPropertyChangedFor(nameof(ShowsRsvpNoRole), nameof(ShowsBringList))]
     public partial bool CanRsvp { get; set; }
 
     [ObservableProperty]
@@ -159,8 +193,8 @@ public sealed partial class EventDetailViewModel(
     public string MapDescription => Texts.MapOf(LocationName);
     public bool HasRequiredRoles => RequiredRolesText is not null;
     public bool HasDescription => DescriptionHtml is not null;
-    public bool IsAccepted => UserResponse == EventResponse.Accepted;
-    public bool IsDeclined => UserResponse == EventResponse.Declined;
+    public bool IsAccepted => UserAnswer == EventAnswer.Yes;
+    public bool IsDeclined => UserAnswer == EventAnswer.No;
     public bool IsFound => HasLoaded && !IsNotFound;
     public bool ShowsRsvpNoRole => IsFound && !CanRsvp;
 
@@ -178,10 +212,14 @@ public sealed partial class EventDetailViewModel(
         {
             var me = currentUser.User ?? await currentUser.RefreshAsync();
             var commentsTask = comments.LoadAsync();
+            var bringTask = FetchBringListAsync();
             var item = await api.GetEventAsync(_id);
             Apply(item, me);
             HasLoaded = true;
             await commentsTask;
+            // After Apply: who may claim follows CanRsvp.
+            var bring = await bringTask;
+            ApplyBringList(bring.Items, bring.CanManage);
         }
         catch (ApiException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
         {
@@ -201,20 +239,42 @@ public sealed partial class EventDetailViewModel(
     }
 
     /// <summary>Like the API: nothing after the deadline, and no new acceptances when full.</summary>
-    private bool CanRespond(string? status) =>
-        !IsResponding && !ResponsesClosed && (status != EventResponse.Accepted || !IsFull || IsAccepted);
+    private bool CanRespond(string? answer) =>
+        !IsResponding && !ResponsesClosed && (ToAnswer(answer) != EventAnswer.Yes || !IsFull || IsAccepted);
 
+    /// <summary>yes, maybe, no; also the v1 values Accepted and Declined.</summary>
+    private static string? ToAnswer(string? value) => value switch
+    {
+        EventResponse.Accepted or EventAnswer.Yes => EventAnswer.Yes,
+        EventResponse.Declined or EventAnswer.No => EventAnswer.No,
+        EventAnswer.Maybe or "Maybe" => EventAnswer.Maybe,
+        _ => null,
+    };
+
+    /// <summary>Ja, Misschien or Nee, sent with the note.</summary>
     [RelayCommand(CanExecute = nameof(CanRespond))]
-    private async Task RsvpAsync(string status)
+    private Task RsvpAsync(string answer) => AnswerAsync(ToAnswer(answer) ?? EventAnswer.No, noteOnly: false);
+
+    /// <summary>Saves a changed note with the current answer.</summary>
+    [RelayCommand]
+    private Task SaveNoteAsync() => UserAnswer is { } answer ? AnswerAsync(answer, noteOnly: true) : Task.CompletedTask;
+
+    private async Task AnswerAsync(string answer, bool noteOnly)
     {
         IsResponding = true;
         try
         {
-            await api.RespondToEventAsync(_id, status);
+            var note = string.IsNullOrWhiteSpace(Note) ? null : Note.Trim();
+            var updated = await api.AnswerEventAsync(_id, answer, note);
             // The home-screen widget shows the next event you said yes to. Logs its own failures.
             _ = homeWidget.RefreshEventsAsync();
-            await dialogs.ToastAsync(status == EventResponse.Accepted ? Texts.RsvpAccepted : Texts.RsvpDeclined);
-            Apply(await api.GetEventAsync(_id), currentUser.User);
+            await dialogs.ToastAsync(noteOnly ? Texts.AnswerNoteSaved : answer switch
+            {
+                EventAnswer.Yes => Texts.RsvpAccepted,
+                EventAnswer.Maybe => Texts.RsvpMaybe,
+                _ => Texts.RsvpDeclined,
+            });
+            Apply(updated, currentUser.User);
         }
         catch (ApiException ex) when (ex.StatusCode == HttpStatusCode.Conflict)
         {
@@ -222,6 +282,10 @@ public sealed partial class EventDetailViewModel(
             logger.LogInformation("Responding to event {Id} was refused: full or closed", _id);
             await dialogs.AlertAsync(Texts.Error, Texts.RsvpNotPossible);
             await ReloadQuietlyAsync();
+        }
+        catch (ApiException ex) when (ex.StatusCode == HttpStatusCode.BadRequest && !string.IsNullOrWhiteSpace(ex.Message))
+        {
+            await dialogs.AlertAsync(Texts.Error, ex.Message);
         }
         catch (Exception ex) when (IsExpected(ex))
         {
@@ -231,6 +295,102 @@ public sealed partial class EventDetailViewModel(
         finally
         {
             IsResponding = false;
+        }
+    }
+
+    private async Task LoadBringListAsync()
+    {
+        var list = await FetchBringListAsync();
+        ApplyBringList(list.Items, list.CanManage);
+    }
+
+    private async Task<EventBringList> FetchBringListAsync()
+    {
+        try
+        {
+            return await api.GetBringListAsync(_id) ?? new EventBringList();
+        }
+        catch (Exception ex) when (IsExpected(ex))
+        {
+            // An older API without the list, or a hiccup: the page works without it.
+            logger.LogInformation(ex, "Loading the bring list of event {Id} failed", _id);
+            return new EventBringList();
+        }
+    }
+
+    private void ApplyBringList(IEnumerable<EventBringItem> items, bool canManage)
+    {
+        var me = currentUser.User?.Id;
+        BringItems.Clear();
+        foreach (var item in items)
+        {
+            BringItems.Add(BringItemRow.From(item, me, canManage, canAct: CanRsvp));
+        }
+        CanManageBringList = canManage;
+        HasBringItems = BringItems.Count > 0;
+    }
+
+    [RelayCommand]
+    private async Task AddBringItemAsync()
+    {
+        var name = NewBringItem.Trim();
+        if (name.Length == 0) return;
+        try
+        {
+            var item = await api.AddBringItemAsync(_id, name);
+            BringItems.Add(BringItemRow.From(item, currentUser.User?.Id, CanManageBringList, CanRsvp));
+            HasBringItems = true;
+            NewBringItem = "";
+        }
+        catch (ApiException ex) when (ex.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Conflict && !string.IsNullOrWhiteSpace(ex.Message))
+        {
+            await dialogs.AlertAsync(Texts.Error, ex.Message);
+        }
+        catch (Exception ex) when (IsExpected(ex))
+        {
+            logger.LogWarning(ex, "Adding to the bring list of event {Id} failed", _id);
+            await dialogs.AlertAsync(Texts.Error, Texts.BringListFailed);
+        }
+    }
+
+    /// <summary>Claims an open item, or frees your own (organisers: anyone's).</summary>
+    [RelayCommand]
+    private async Task ToggleBringItemAsync(BringItemRow row)
+    {
+        try
+        {
+            var updated = await api.ClaimBringItemAsync(_id, row.Id, claim: !row.IsClaimed);
+            var index = BringItems.IndexOf(row);
+            if (index >= 0)
+            {
+                BringItems[index] = BringItemRow.From(updated, currentUser.User?.Id, CanManageBringList, CanRsvp);
+            }
+        }
+        catch (ApiException ex) when (ex.StatusCode == HttpStatusCode.Conflict)
+        {
+            await dialogs.AlertAsync(Texts.Error, Texts.BringListTaken);
+            await LoadBringListAsync();
+        }
+        catch (Exception ex) when (IsExpected(ex))
+        {
+            logger.LogWarning(ex, "Claiming on the bring list of event {Id} failed", _id);
+            await dialogs.AlertAsync(Texts.Error, Texts.BringListFailed);
+        }
+    }
+
+    [RelayCommand]
+    private async Task RemoveBringItemAsync(BringItemRow row)
+    {
+        try
+        {
+            await api.DeleteBringItemAsync(_id, row.Id);
+            BringItems.Remove(row);
+            HasBringItems = BringItems.Count > 0;
+        }
+        catch (Exception ex) when (IsExpected(ex))
+        {
+            logger.LogWarning(ex, "Removing from the bring list of event {Id} failed", _id);
+            await dialogs.AlertAsync(Texts.Error, Texts.BringListFailed);
         }
     }
 
@@ -375,7 +535,11 @@ public sealed partial class EventDetailViewModel(
         Place = maps.CanShowMap ? _place : null;
         RequiredRolesText = item.RequiredRoles.Count == 0 ? null : string.Join(", ", item.RequiredRoles);
         DescriptionHtml = string.IsNullOrWhiteSpace(item.Description) ? null : item.Description;
-        UserResponse = item.UserResponse;
+        // Older APIs have no userAnswer: read it from the v1 response.
+        UserAnswer = item.UserAnswer ?? ToAnswer(item.UserResponse);
+        _savedNote = item.UserNote ?? "";
+        Note = _savedNote;
+        OnPropertyChanged(nameof(NoteChanged));
         ResponsesClosed = item.ResponsesClosed;
         IsFull = item.IsFull;
         CapacityText = item.MaxAttendees is { } max ? Texts.SpotsTaken(item.AcceptedUsers.Count, max) : null;
@@ -395,6 +559,9 @@ public sealed partial class EventDetailViewModel(
         Fill(Organisers, organisers, me?.Id);
         Fill(Accepted, item.AcceptedUsers, me?.Id);
         Fill(Declined, item.DeclinedUsers, me?.Id);
+        Fill(Maybe, item.MaybeUsers, me?.Id);
+        MaybeText = $"{Texts.AnswerMaybe} ({item.MaybeUsers.Count})";
+        HasMaybe = item.MaybeUsers.Count > 0;
         AttendeesText = $"{Texts.Attendees} ({item.AcceptedUsers.Count})";
         DeclinedText = $"{Texts.Declined} ({item.DeclinedUsers.Count})";
         HasNoAttendees = item.AcceptedUsers.Count == 0;
@@ -410,7 +577,8 @@ public sealed partial class EventDetailViewModel(
         rows.Clear();
         foreach (var member in members)
         {
-            rows.Add(new MemberRow(member.UserId, member.UserName, endpoints.ResolveApiUrl(member.ProfilePictureUrl), "", IsSelf: member.UserId == me));
+            rows.Add(new MemberRow(member.UserId, member.UserName, endpoints.ResolveApiUrl(member.ProfilePictureUrl), "",
+                IsSelf: member.UserId == me, Subtitle: string.IsNullOrWhiteSpace(member.Note) ? null : member.Note));
         }
     }
 
@@ -472,4 +640,25 @@ public sealed partial class EventDetailViewModel(
 
     private static bool IsExpected(Exception ex) =>
         ex is ApiException or HttpRequestException or TaskCanceledException or System.Text.Json.JsonException;
+}
+
+/// <summary>A row on the "wie neemt wat mee" list, with what the user can do with it.</summary>
+public sealed record BringItemRow(Guid Id, string Name, string Status, bool IsClaimed, bool IsMine, string? ActionText, bool CanRemove)
+{
+    public bool HasAction => ActionText is not null;
+    public string RemoveText => Texts.BringListRemove(Name);
+
+    public static BringItemRow From(EventBringItem item, string? me, bool canManage, bool canAct)
+    {
+        var mine = item.ClaimedBy is { } by && by.UserId == me;
+        var status = item.ClaimedBy is not { } claimer ? Texts.BringListOpen
+            : mine ? Texts.BringListByMe
+            : Texts.BringListBy(claimer.UserName);
+        var action = !canAct ? null
+            : item.ClaimedBy is null ? Texts.BringListClaim
+            : mine ? Texts.BringListUnclaim
+            : canManage ? Texts.BringListFree
+            : null;
+        return new BringItemRow(item.Id, item.Name, status, item.ClaimedBy is not null, mine, action, canManage);
+    }
 }

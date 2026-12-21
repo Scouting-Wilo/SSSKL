@@ -25,6 +25,7 @@ namespace SSSKL.Infrastructure.Persistence
         public DbSet<EventResponse> EventResponse { get; set; } = default!;
         public DbSet<EventImage> EventImage { get; set; } = default!;
         public DbSet<EventOrganiser> EventOrganiser { get; set; } = default!;
+        public DbSet<EventBringItem> EventBringItem { get; set; } = default!;
         public DbSet<EventPoll> EventPoll { get; set; } = default!;
         public DbSet<EventPollOption> EventPollOption { get; set; } = default!;
         public DbSet<EventPollVote> EventPollVote { get; set; } = default!;
@@ -293,6 +294,32 @@ namespace SSSKL.Infrastructure.Persistence
             builder.Entity<EventResponse>()
                 .Property(e => e.Status)
                 .HasConversion<int>();
+            builder.Entity<EventResponse>()
+                .Property(e => e.Note)
+                .HasMaxLength(Domain.Entities.EventResponse.MaxNoteLength);
+
+            builder.Entity<EventBringItem>()
+                .Property(i => i.CreatedOn)
+                .HasDefaultValueSql(utcNow)
+                .HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+            builder.Entity<EventBringItem>()
+                .Property(i => i.ClaimedOn)
+                .HasConversion(v => v, v => v.HasValue ? DateTime.SpecifyKind(v.Value, DateTimeKind.Utc) : v);
+            builder.Entity<EventBringItem>()
+                .Property(i => i.Name)
+                .HasMaxLength(Domain.Entities.EventBringItem.MaxNameLength);
+            builder.Entity<EventBringItem>()
+                .HasOne(i => i.Event)
+                .WithMany()
+                .HasForeignKey(i => i.EventId)
+                .OnDelete(DeleteBehavior.Cascade);
+            builder.Entity<EventBringItem>()
+                .HasOne(i => i.ClaimedBy)
+                .WithMany()
+                .HasForeignKey(i => i.ClaimedById)
+                .OnDelete(DeleteBehavior.SetNull);
+            builder.Entity<EventBringItem>()
+                .HasIndex(i => new { i.EventId, i.CreatedOn });
 
             ConfigureEventPolls(builder, utcNow);
             ConfigureProductWishes(builder, utcNow);

@@ -259,6 +259,44 @@ public sealed class SssklApiClient(HttpClient httpClient) : ISssklApi
         await EnsureSuccessAsync(response, cancellationToken);
     }
 
+    public async Task<EventItem> AnswerEventAsync(Guid id, string answer, string? note, CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.PutAsJsonAsync($"api/v1/Events/{id}/answer", new EventAnswerSave(answer, note),
+            ApiJsonContext.Default.EventAnswerSave, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync(ApiJsonContext.Default.EventItem, cancellationToken)
+               ?? throw new ApiException(response.StatusCode, "Empty response");
+    }
+
+    public Task<EventBringList> GetBringListAsync(Guid eventId, CancellationToken cancellationToken = default) =>
+        GetAsync($"api/v1/Events/{eventId}/bringlist", ApiJsonContext.Default.EventBringList, cancellationToken);
+
+    public async Task<EventBringItem> AddBringItemAsync(Guid eventId, string name, CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.PostAsJsonAsync($"api/v1/Events/{eventId}/bringlist", new EventBringItemSave(name),
+            ApiJsonContext.Default.EventBringItemSave, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync(ApiJsonContext.Default.EventBringItem, cancellationToken)
+               ?? throw new ApiException(response.StatusCode, "Empty response");
+    }
+
+    public async Task DeleteBringItemAsync(Guid eventId, Guid itemId, CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.DeleteAsync($"api/v1/Events/{eventId}/bringlist/{itemId}", cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+    }
+
+    public async Task<EventBringItem> ClaimBringItemAsync(Guid eventId, Guid itemId, bool claim, CancellationToken cancellationToken = default)
+    {
+        var url = $"api/v1/Events/{eventId}/bringlist/{itemId}/claim";
+        using var response = claim
+            ? await httpClient.PostAsync(url, null, cancellationToken)
+            : await httpClient.DeleteAsync(url, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync(ApiJsonContext.Default.EventBringItem, cancellationToken)
+               ?? throw new ApiException(response.StatusCode, "Empty response");
+    }
+
     public async Task UpdateEventImageAsync(Guid id, Base64FileUpload image, CancellationToken cancellationToken = default)
     {
         using var response = await httpClient.PostAsJsonAsync($"api/v1/Events/{id}/image", image, ApiJsonContext.Default.Base64FileUpload, cancellationToken);
