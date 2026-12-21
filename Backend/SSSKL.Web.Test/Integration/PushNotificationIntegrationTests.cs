@@ -119,7 +119,7 @@ public class PushNotificationIntegrationTests : IntegrationTestBase
 
         Factory.Push.Sent.Where(p => p.UserId == user.Id && p.Title == "Je saldo is laag").Should().ContainSingle();
         Factory.NativePush.Sent.Where(p => p.UserId == user.Id && p.Title == "Je saldo is laag").Should().ContainSingle()
-            .Which.Url.Should().Be("/orders/saldo");
+            .Which.Url.Should().Be("/orders/saldo?opwaarderen=1");
         Factory.NativePush.Sent.Should().NotContain(p => p.UserId == optedOut.Id);
         // The in-app notification is still there.
         (await WithDbAsync(db => db.Notification.CountAsync(n => n.UserId == optedOut.Id && n.Title == "Je saldo is laag", CT))).Should().Be(1);

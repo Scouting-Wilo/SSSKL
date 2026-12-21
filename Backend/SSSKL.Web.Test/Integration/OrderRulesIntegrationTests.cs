@@ -80,7 +80,8 @@ public class OrderRulesIntegrationTests : IntegrationTestBase
         var response = await client.PostAsJsonAsync("/api/v1/order", Order(product.Id, [user.Id]), CT);
 
         response.StatusCode.Should().Be(HttpStatusCode.Conflict);
-        (await response.Content.ReadAsStringAsync(CT)).Should().Contain("Onvoldoende saldo");
+        var body = await response.Content.ReadAsStringAsync(CT);
+        body.Should().Contain("Onvoldoende saldo").And.Contain("\"code\":\"minimum_saldo\"");
         (await GetSaldoAsync(user.Id)).Should().Be(-4m);
         (await GetStockAsync(product.Id)).Should().Be(10);
     }

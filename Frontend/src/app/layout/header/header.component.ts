@@ -54,7 +54,7 @@ import { FestiveService } from '../../core/services/festive.service';
                 routerLink="/orders/saldo"
                 class="flex items-center gap-2 bg-surface-100 dark:bg-surface-800 px-3 py-1.5 rounded-full border border-surface-200 dark:border-surface-700 cursor-pointer hover:bg-surface-200 dark:hover:bg-surface-700 transition-colors duration-200"
               >
-                <i class="pi pi-wallet text-primary-500"></i>
+                <i class="pi pi-wallet" [class]="saldoNegative() ? 'text-red-600 dark:text-red-400' : 'text-primary-500'"></i>
                 <span class="font-semibold text-surface-900 dark:text-surface-0">{{ (authService.currentUser()?.saldo || 0) | currency:'EUR':'symbol' }}</span>
               </div>
             } @else {
@@ -97,6 +97,9 @@ export class HeaderComponent implements OnInit {
 
   isSidebarOpen = input<boolean>(false);
   menuToggled = output<void>();
+
+  /** A negative saldo shows the header's wallet in red. */
+  saldoNegative = computed(() => (this.authService.currentUser()?.saldo ?? 0) < 0);
 
   /** The search API is for members and admins, not kiosk or guest accounts. */
   canSearch = computed(() => {

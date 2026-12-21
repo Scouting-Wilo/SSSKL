@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { TopUpInstructionsDto } from '../../../core/models/saldo-history.model';
 import { PaginatedTopUps, TopUpDto, TopUpCreateDto, MemberChargeDto, MemberChargePreviewDto, MemberChargeResultDto } from '../../../core/models/top-up.model';
 
 @Injectable({
@@ -14,6 +15,11 @@ export class TopUpService {
     return this.http.get<PaginatedTopUps>(`${this.API_URL}/personal`, {
       params: { skip, take }
     });
+  }
+
+  /** How to top up, as admins set it in the global settings. */
+  getInstructions(): Observable<TopUpInstructionsDto> {
+    return this.http.get<TopUpInstructionsDto>(`${this.API_URL}/instructions`);
   }
 
   getTopUps(skip: number = 0, take: number = 15): Observable<PaginatedTopUps> {

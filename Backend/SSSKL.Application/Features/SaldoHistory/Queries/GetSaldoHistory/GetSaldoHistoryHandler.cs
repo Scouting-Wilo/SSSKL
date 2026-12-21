@@ -1,10 +1,17 @@
 using Mediator;
 using SSSKL.Contracts.Dto.Api.v1;
+using SSSKL.Application.Features.Orders;
 using SSSKL.Contracts.Repositories;
+using SSSKL.Domain.Entities;
 
 namespace SSSKL.Application.Features.SaldoHistory.Queries.GetSaldoHistory;
 
-internal sealed class GetSaldoHistoryHandler(ISaldoHistoryRepository repository, IApplicationUserRepository users)
+internal sealed class GetSaldoHistoryHandler(
+    ISaldoHistoryRepository repository,
+    IApplicationUserRepository users,
+    IOrderCorrectionRepository corrections,
+    IGlobalSettingRepository settings,
+    TimeProvider timeProvider)
     : IRequestHandler<GetSaldoHistoryQuery, SaldoHistoryDto>
 {
     public const int MaxTake = 100;
@@ -42,6 +49,8 @@ internal sealed class GetSaldoHistoryHandler(ISaldoHistoryRepository repository,
             balance -= item.Amount;
         }
 
+        await AddOrderActions(entries, merged.Skip(skip).ToList());
+
         return new SaldoHistoryDto
         {
             Items = entries,
@@ -55,7 +64,7 @@ internal sealed class GetSaldoHistoryHandler(ISaldoHistoryRepository repository,
         filter?.Trim().ToLowerInvariant() switch
         {
             null or "" or "all" => null,
-            "orders" => [SaldoHistorySource.Order],
+            "orders" => [SaldoHistorySource.Order, SaldoHistorySource.Refund],
             "topups" => [SaldoHistorySource.TopUp],
             "transfers" => [SaldoHistorySource.Transfer],
             _ => throw new ArgumentException("Onbekend filter. Gebruik all, orders, topups of transfers.")
@@ -68,15 +77,41 @@ internal sealed class GetSaldoHistoryHandler(ISaldoHistoryRepository repository,
         {
             SaldoHistorySource.Order => "order",
             SaldoHistorySource.TopUp => item.Amount < 0 ? "charge" : "topUp",
+            SaldoHistorySource.Refund => "refund",
             _ => item.Amount < 0 ? "transferOut" : "transferIn"
         },
         CreatedOn = item.CreatedOn,
         Amount = item.Amount,
         ProductName = item.ProductName,
-        Quantity = item.Source == SaldoHistorySource.Order ? item.Quantity : null,
+        Quantity = item.Source is SaldoHistorySource.Order or SaldoHistorySource.Refund ? item.Quantity : null,
         Description = item.Description,
         OtherUserId = item.OtherUserId,
         OtherUserName = item.OtherUserName,
-        BalanceAfter = balanceAfter
+        BalanceAfter = balanceAfter,
+        Refunded = item.Source == SaldoHistorySource.Order ? item.Refunded : null
     };
+
+    /// <summary>What the member can still do with each order line: delete it, or ask for a correction.</summary>
+    private async Task AddOrderActions(List<SaldoHistoryEntryDto> entries, IList<SaldoHistoryItem> items)
+    {
+        var orderIds = items.Where(i => i.Source == SaldoHistorySource.Order && !i.Refunded).Select(i => i.Id).ToList();
+        if (orderIds.Count == 0) return;
+
+        var window = await OrderSettings.GetSelfDeleteWindow(settings);
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+        var statuses = await corrections.GetLatestStatusByOrderIds(orderIds);
+        for (var i = 0; i < entries.Count; i++)
+        {
+            var item = items[i];
+            if (item.Source != SaldoHistorySource.Order) continue;
+            if (item.Refunded)
+            {
+                entries[i].CanDelete = false;
+                entries[i].CorrectionStatus = nameof(OrderCorrectionStatus.Approved);
+                continue;
+            }
+            entries[i].CanDelete = OrderUndo.CanDeleteOwn(new Order { CreatedOn = item.CreatedOn }, now, window);
+            entries[i].CorrectionStatus = statuses.TryGetValue(item.Id, out var status) ? status.ToString() : null;
+        }
+    }
 }

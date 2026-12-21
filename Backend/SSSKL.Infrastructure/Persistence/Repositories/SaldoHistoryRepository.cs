@@ -36,6 +36,24 @@ public class SaldoHistoryRepository(IDbContextFactory<ApplicationDbContext> dbCo
                 // Only when someone else placed it: "besteld door ..."
                 OtherUserId: o.PlacedById is not null && o.PlacedById != userId ? o.PlacedById : null,
                 OtherUserName: o.PlacedById is not null && o.PlacedById != userId ? FullName(o.PlacedBy) : null)));
+
+            // Orders an approved correction deleted: still shown, marked as refunded.
+            var refundedOrders = await RefundedCorrections(context, userId)
+                .OrderByDescending(c => c.OrderCreatedOn)
+                .Take(count)
+                .Select(c => new SaldoHistoryItem(c.Id, SaldoHistorySource.Order, c.OrderCreatedOn, -c.Paid, c.ProductName, c.Amount, null, null, null, true))
+                .ToListAsync();
+            items.AddRange(refundedOrders);
+        }
+
+        if (Includes(sources, SaldoHistorySource.Refund))
+        {
+            var refunds = await RefundedCorrections(context, userId)
+                .OrderByDescending(c => c.HandledOn)
+                .Take(count)
+                .Select(c => new SaldoHistoryItem(c.Id, SaldoHistorySource.Refund, c.HandledOn!.Value, c.Paid, c.ProductName, c.Amount, c.AdminNote, null, null, false))
+                .ToListAsync();
+            items.AddRange(refunds);
         }
 
         if (Includes(sources, SaldoHistorySource.TopUp))
@@ -87,6 +105,11 @@ public class SaldoHistoryRepository(IDbContextFactory<ApplicationDbContext> dbCo
         if (Includes(sources, SaldoHistorySource.Order))
         {
             total += await context.Order.CountAsync(o => o.User.Id == userId);
+            total += await RefundedCorrections(context, userId).CountAsync();
+        }
+        if (Includes(sources, SaldoHistorySource.Refund))
+        {
+            total += await RefundedCorrections(context, userId).CountAsync();
         }
         if (Includes(sources, SaldoHistorySource.TopUp))
         {
@@ -98,6 +121,15 @@ public class SaldoHistoryRepository(IDbContextFactory<ApplicationDbContext> dbCo
         }
         return total;
     }
+
+    /// <summary>
+    /// The user's approved corrections whose order is gone: approving deletes the order and refunds it. One that still
+    /// points at its order (an approval whose delete didn't happen) is left out, because the order itself still shows.
+    /// </summary>
+    private static IQueryable<OrderCorrection> RefundedCorrections(ApplicationDbContext context, string userId) =>
+        context.OrderCorrection
+            .AsNoTracking()
+            .Where(c => c.UserId == userId && c.Status == OrderCorrectionStatus.Approved && c.OrderId == null && c.HandledOn != null);
 
     private sealed record NameParts(string? Name, string? Surname, string? UserName);
 

@@ -42,7 +42,7 @@ public class PushWarningsTests
         ]);
 
         await _notifier.Received(1).NotifyAsync("crossed", "Je saldo is laag", Arg.Is<string>(m => m.Contains("2,00")),
-            "/orders/saldo", true, NotificationType.LowBalance);
+            "/orders/saldo?opwaarderen=1", true, NotificationType.LowBalance);
         await _notifier.DidNotReceive().NotifyAsync("already-low", Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<NotificationType>());
         await _notifier.DidNotReceive().NotifyAsync("still-fine", Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<NotificationType>());
         await _notifier.DidNotReceive().NotifyAsync("negative", Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<NotificationType>());
@@ -54,7 +54,7 @@ public class PushWarningsTests
     {
         await _sut.CheckBalancesAsync([new BalanceChange("u", GlobalSettingsKeys.DefaultLowBalanceThreshold, -0.5m)]);
 
-        await _notifier.Received(1).NotifyAsync("u", "Je saldo is negatief", Arg.Any<string>(), "/orders/saldo", true, NotificationType.LowBalance);
+        await _notifier.Received(1).NotifyAsync("u", "Je saldo is negatief", Arg.Any<string>(), "/orders/saldo?opwaarderen=1", true, NotificationType.LowBalance);
     }
 
     [TestMethod]
@@ -76,7 +76,7 @@ public class PushWarningsTests
 
         await _users.Received(1).SetLowBalanceNotifiedOn(Arg.Is<IEnumerable<string>>(ids => ids.Single() == "u1"), now);
         await _notifier.Received(1).NotifyAsync("u1", "Je saldo is negatief", Arg.Is<string>(m => m.Contains("4,25")),
-            "/orders/saldo", true, NotificationType.LowBalance);
+            "/orders/saldo?opwaarderen=1", true, NotificationType.LowBalance);
     }
 
     [TestMethod]

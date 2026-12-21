@@ -552,7 +552,18 @@ public sealed partial class PosViewModel(
             }
             haptics.Error();
             logger.LogWarning(ex, "Submitting order failed");
-            await dialogs.AlertAsync(Texts.OrderFailed, ex is ApiException api ? api.Message : Texts.OrderFailed);
+            if (ex is ApiException { Code: ApiException.MinimumSaldo } minimum)
+            {
+                // Not enough saldo: offer the way to Mijn saldo's "Zo waardeer je op".
+                if (await dialogs.ConfirmAsync(Texts.OrderFailed, minimum.Message, Texts.MinimumSaldoTopUp, Texts.Close))
+                {
+                    await navigator.OpenAsync("orders/saldo");
+                }
+            }
+            else
+            {
+                await dialogs.AlertAsync(Texts.OrderFailed, ex is ApiException api ? api.Message : Texts.OrderFailed);
+            }
         }
         finally
         {

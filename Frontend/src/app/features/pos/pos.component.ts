@@ -281,6 +281,14 @@ function initialsOf(name: string): string {
               <span class="text-sm font-medium opacity-80">{{ ls.t().pos_select_hint }}</span>
             }
           </button>
+          @if (minimumSaldoError(); as message) {
+            <div role="alert" class="minimum-saldo text-sm rounded-xl p-3 flex flex-col gap-2">
+              <span>{{ message }}</span>
+              <button type="button" class="self-start bg-transparent border-0 p-0 cursor-pointer font-semibold underline" (click)="openTopUpInstructions()">
+                {{ ls.t().pos_minimum_saldo_link }} <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
+              </button>
+            </div>
+          }
 
           @if (lastOrder(); as last) {
             <div class="undo-bar mt-2.5" role="status">
@@ -435,6 +443,7 @@ function initialsOf(name: string): string {
       border-radius: 9999px; font-size: .75rem; font-variant-numeric: tabular-nums;
       background: var(--p-primary-500); color: #fff;
     }
+    .minimum-saldo { border: 1px solid var(--pos-alert); color: var(--pos-alert); }
     .frequent-badge { position: absolute; right: .75rem; bottom: .625rem; line-height: 1; color: var(--pos-accent-text); }
     .frequent-badge .pi { font-size: .75rem; }
     .stock-note { font-size: .8125rem; font-weight: 600; line-height: 1.2; color: var(--pos-alert); }
@@ -617,6 +626,13 @@ export default class PosComponent implements OnInit, OnDestroy {
   readonly userQuery = signal('');
 
   private readonly currentUser = computed(() => this.authService.currentUser());
+  /** The last order was refused for the minimum saldo: shown under the order button until the next order. */
+  readonly minimumSaldoError = signal<string | null>(null);
+
+  openTopUpInstructions(): void {
+    void this.router.navigate(['/orders/saldo'], { queryParams: { opwaarderen: 1 } });
+  }
+
   /** "Nog 3" when the stock is tracked and low, "Op" when it ran out (stale or offline data); null otherwise. */
   stockLabel(product: ProductDto): string | null {
     if (product.trackStock === false) {
@@ -903,6 +919,7 @@ export default class PosComponent implements OnInit, OnDestroy {
     }
 
     this.isSubmitting.set(true);
+    this.minimumSaldoError.set(null);
 
     const order = {
       products: this.selectedProducts(),
@@ -958,7 +975,12 @@ export default class PosComponent implements OnInit, OnDestroy {
         }
         const detail = err instanceof HttpErrorResponse && status === 409 && typeof err.error?.detail === 'string'
           ? err.error.detail : this.ls.t().order_failed;
-        this.messageService.add({ severity: 'error', summary: this.ls.t().error, detail });
+        if (err instanceof HttpErrorResponse && status === 409 && err.error?.code === 'minimum_saldo') {
+          // Stays under the order button, with the way to Mijn saldo's top-up instructions.
+          this.minimumSaldoError.set(detail);
+        } else {
+          this.messageService.add({ severity: 'error', summary: this.ls.t().error, detail });
+        }
         this.isSubmitting.set(false);
         console.error(err);
       }
