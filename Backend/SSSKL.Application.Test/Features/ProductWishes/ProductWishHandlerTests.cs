@@ -146,4 +146,110 @@ public class ProductWishHandlerTests
         var act = async () => await handler.Handle(new ToggleProductWishVoteCommand(Guid.NewGuid(), UserId), CancellationToken.None);
         await act.Should().ThrowAsync<NotFoundException>();
     }
+
+    [TestMethod]
+    public async Task GetAll_MapsTheListAndCanManageForAdmins()
+    {
+        _roles.GetRoles("admin").Returns([Roles.Admin]);
+        _wishes.GetAll(null, "admin", GetProductWishesHandler.MaxItems).Returns([Wish(), Wish(ProductWishStatus.Added)]);
+        _wishes.GetAll(ProductWishStatus.Open, UserId, GetProductWishesHandler.MaxItems).Returns([Wish()]);
+        var handler = new GetProductWishesHandler(_wishes, _roles);
+
+        var admin = await handler.Handle(new GetProductWishesQuery("admin", "all"), CancellationToken.None);
+        var member = await handler.Handle(new GetProductWishesQuery(UserId), CancellationToken.None);
+
+        admin.CanManage.Should().BeTrue();
+        admin.Items.Should().HaveCount(2);
+        member.CanManage.Should().BeFalse();
+        member.Items.Should().ContainSingle().Which.Name.Should().Be("Club-Mate");
+    }
+
+    [TestMethod]
+    [DataRow("")]
+    [DataRow("   ")]
+    public async Task Create_EmptyName_Throws(string name)
+    {
+        var handler = new CreateProductWishHandler(_wishes, _roles);
+        var act = async () => await handler.Handle(new CreateProductWishCommand(UserId, name, null), CancellationToken.None);
+        await act.Should().ThrowAsync<ArgumentException>();
+    }
+
+    [TestMethod]
+    public async Task Create_TooLongName_Throws()
+    {
+        var handler = new CreateProductWishHandler(_wishes, _roles);
+        var act = async () => await handler.Handle(
+            new CreateProductWishCommand(UserId, new string('x', ProductWish.MaxNameLength + 1), null), CancellationToken.None);
+        await act.Should().ThrowAsync<ArgumentException>();
+    }
+
+    [TestMethod]
+    public async Task Create_SameNameAsAnOpenWish_Conflicts()
+    {
+        _wishes.FindOpenByName("Club-Mate").Returns(new ProductWish { Name = "club-mate" });
+        var handler = new CreateProductWishHandler(_wishes, _roles);
+        var act = async () => await handler.Handle(new CreateProductWishCommand(UserId, "Club-Mate", null), CancellationToken.None);
+        await act.Should().ThrowAsync<ConflictException>();
+        await _wishes.DidNotReceiveWithAnyArgs().Add(default!);
+    }
+
+    [TestMethod]
+    public async Task Toggle_OpenWish_TogglesAndReturnsTheWish()
+    {
+        var wish = Wish();
+        _wishes.GetById(wish.Wish.Id, UserId).Returns(wish);
+        var handler = new ToggleProductWishVoteHandler(_wishes, _roles);
+
+        var dto = await handler.Handle(new ToggleProductWishVoteCommand(wish.Wish.Id, UserId), CancellationToken.None);
+
+        await _wishes.Received(1).ToggleVote(wish.Wish.Id, UserId);
+        dto.Id.Should().Be(wish.Wish.Id);
+    }
+
+    [TestMethod]
+    public async Task Delete_OwnOpenWish_DeletesWithoutAudit()
+    {
+        var wish = Wish();
+        _wishes.GetById(wish.Wish.Id, UserId).Returns(wish);
+        var handler = new DeleteProductWishHandler(_wishes, _roles, _audit);
+
+        await handler.Handle(new DeleteProductWishCommand(wish.Wish.Id, UserId), CancellationToken.None);
+
+        await _wishes.Received(1).Delete(wish.Wish.Id);
+        await _audit.DidNotReceiveWithAnyArgs().RecordAsync(default!);
+    }
+
+    [TestMethod]
+    public async Task Delete_SomeoneElsesWish_ForbiddenForMembers_AuditedForAdmins()
+    {
+        var wish = Wish(createdBy: "other");
+        _wishes.GetById(wish.Wish.Id, Arg.Any<string>()).Returns(wish);
+        _roles.GetRoles("admin").Returns([Roles.Admin]);
+        var handler = new DeleteProductWishHandler(_wishes, _roles, _audit);
+
+        var member = async () => await handler.Handle(new DeleteProductWishCommand(wish.Wish.Id, UserId), CancellationToken.None);
+        await member.Should().ThrowAsync<UnauthorizedAccessException>();
+        await _wishes.DidNotReceiveWithAnyArgs().Delete(default);
+
+        await handler.Handle(new DeleteProductWishCommand(wish.Wish.Id, "admin"), CancellationToken.None);
+
+        await _wishes.Received(1).Delete(wish.Wish.Id);
+        await _audit.Received(1).RecordAsync(Arg.Is<AuditRecord>(r => r.Action == AuditActions.ProductWishDeleted), Arg.Any<CancellationToken>());
+    }
+
+    [TestMethod]
+    public async Task SetStatus_Added_NotifiesEveryoneInterestedWithPush()
+    {
+        _roles.GetRoles("admin").Returns([Roles.Admin]);
+        var wish = Wish(createdBy: "creator");
+        _wishes.GetById(wish.Wish.Id, "admin").Returns(wish);
+        _wishes.GetInterestedUserIds(wish.Wish.Id).Returns(["creator", "voter"]);
+        var handler = new SetProductWishStatusHandler(_wishes, _roles, _notifier, _audit, TimeProvider.System);
+
+        await handler.Handle(new SetProductWishStatusCommand(wish.Wish.Id, "admin", "added"), CancellationToken.None);
+
+        await _notifier.Received(1).NotifyManyAsync(Arg.Is<IEnumerable<string>>(ids => ids.SequenceEqual(new[] { "creator", "voter" })),
+            Arg.Any<string>(), Arg.Any<string>(), "/product-wishes", true, Arg.Any<NotificationType>());
+        await _audit.Received(1).RecordAsync(Arg.Is<AuditRecord>(r => r.Action == AuditActions.ProductWishStatusChanged), Arg.Any<CancellationToken>());
+    }
 }
