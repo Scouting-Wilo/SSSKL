@@ -132,10 +132,10 @@ describe('EventsComponent', () => {
     });
     const fixture = TestBed.createComponent(EventsComponent);
     fixture.detectChanges();
-    const root = fixture.nativeElement as HTMLElement;
     const items = fixture.componentInstance.actionItems();
 
     expect(items.map((i) => i.label)).toEqual(['Abonneren in agenda']);
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Peilingen');
     expect(fixture.componentInstance.canPoll()).toBe(false);
   });
 });

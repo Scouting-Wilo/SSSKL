@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
-import { ActivatedRouteSnapshot, Router, RouterStateSnapshot, UrlTree, provideRouter } from '@angular/router';
+import { CanActivateFn, Router, UrlTree, provideRouter } from '@angular/router';
 import { firstValueFrom, isObservable, Observable } from 'rxjs';
 import { describe, it, expect } from 'vitest';
 import { AuthService } from '../auth/auth.service';
@@ -13,8 +13,9 @@ function setup(user: { disabledFeatures?: string[] | null } | null, initialized 
 }
 
 function runGuard(feature: Parameters<typeof featureGuard>[0]) {
-  const result = TestBed.runInInjectionContext(() =>
-    featureGuard(feature)({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot));
+  // The guard reads nothing from the route, so it is called without one.
+  const guard = featureGuard(feature) as () => ReturnType<CanActivateFn>;
+  const result = TestBed.runInInjectionContext(() => guard());
   expect(isObservable(result)).toBe(true);
   return result as Observable<boolean | UrlTree>;
 }
