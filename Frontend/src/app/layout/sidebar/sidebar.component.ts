@@ -268,6 +268,7 @@ export class SidebarComponent {
       roles: this.authService.currentUser()?.roles ?? null,
       membershipPending: this.authService.currentUser()?.membershipPending ?? false,
       yearInReviewYear: this.yearInReviewYear(),
+      disabledFeatures: this.authService.currentUser()?.disabledFeatures ?? [],
     }),
   );
 }

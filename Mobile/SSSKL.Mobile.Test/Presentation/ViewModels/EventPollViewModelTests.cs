@@ -280,4 +280,26 @@ public class EventPollViewModelTests
         sut.HasPolls.Should().BeFalse();
         sut.HasLoadError.Should().BeFalse();
     }
+
+    [TestMethod]
+    public async Task Events_PollsSwitchedOff_NoPollsSection()
+    {
+        _api.GetMeAsync(Arg.Any<CancellationToken>()).Returns(new CurrentUser
+        {
+            Id = "me", FullName = "Ik", Roles = [RoleNames.User], DisabledFeatures = [AppFeatures.EventPolls],
+        });
+        var currentUser = new CurrentUserService(_api);
+        await currentUser.RefreshAsync(TestContext.CancellationToken);
+        _api.GetEventsAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(new Page<EventItem> { Items = [], TotalCount = 0 });
+        var sut = new EventsViewModel(_api, currentUser, _navigator, _dialogs, _endpoints, new FakeTimeProvider(Now),
+            Substitute.For<IExternalLauncher>(), Substitute.For<IShareService>(), NullLogger<EventsViewModel>.Instance);
+
+        await sut.LoadCommand.ExecuteAsync(null);
+
+        sut.ShowsPolls.Should().BeFalse();
+        await _api.DidNotReceive().GetEventPollsAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
+        currentUser.ShowsEvents.Should().BeTrue();
+        currentUser.IsFeatureEnabled(AppFeatures.EventPolls).Should().BeFalse();
+    }
 }

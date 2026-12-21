@@ -12,7 +12,7 @@ import { EmbeddedService } from '../../core/services/embedded.service';
 import { OnboardingService } from '../onboarding/onboarding.service';
 import { FeatureTourService } from './feature-tour.service';
 
-type User = { id: string; name?: string | null; roles: string[] };
+type User = { id: string; name?: string | null; roles: string[]; disabledFeatures?: string[] };
 
 describe('DiscoverComponent', () => {
   let currentUser: ReturnType<typeof signal<User | null>>;
@@ -70,6 +70,14 @@ describe('DiscoverComponent', () => {
     expect(links).toEqual([
       '/pos', '/orders/saldo', '/orders/transfer', '/orders/personal', '/events', '/quotes', '/leaderboard',
       '/achievements', '/stats', '/users', '/notifications', '/settings?tab=security',
+    ]);
+  });
+
+  it('leaves out the tiles of switched-off features', () => {
+    currentUser.set({ id: 'me', roles: ['User'], disabledFeatures: ['saldoTransfers', 'events', 'quotes', 'achievements'] });
+
+    expect(tileLinks(render())).toEqual([
+      '/pos', '/orders/saldo', '/orders/personal', '/leaderboard', '/stats', '/users', '/notifications', '/settings?tab=security',
     ]);
   });
 

@@ -7,6 +7,7 @@ using SSSKL.Application.Shared;
 using SSSKL.Contracts.Repositories;
 using SSSKL.Domain.Constants;
 using SSSKL.Domain.Entities;
+using SSSKL.Application.Test.Util;
 
 namespace SSSKL.Application.Test.Features.Search;
 
@@ -21,6 +22,7 @@ public class SearchHandlerTests
     private IProductRepository _products = null!;
     private IUserRoleProvider _roleProvider = null!;
     private IGlobalSettingRepository _settings = null!;
+    private readonly TestFeatureSwitches _features = new();
     private SearchHandler _sut = null!;
 
     [TestInitialize]
@@ -39,7 +41,7 @@ public class SearchHandlerTests
         _quotes.Search(default!, default, default, default).ReturnsForAnyArgs(new List<Quote>());
         _products.Search(default!, default, default).ReturnsForAnyArgs(new List<Product>());
 
-        _sut = new SearchHandler(_users, _events, _quotes, _products, _roleProvider, new QuoteAccess(_settings, _roleProvider));
+        _sut = new SearchHandler(_users, _events, _quotes, _products, _roleProvider, new QuoteAccess(_settings, _roleProvider), _features);
     }
 
     [TestMethod]
@@ -178,5 +180,19 @@ public class SearchHandlerTests
         var snippet = SearchMappings.Snippet(text, "begin", 50);
 
         snippet.Should().StartWith("Begin").And.EndWith("…");
+    }
+
+    [TestMethod]
+    public async Task SwitchedOffEventsAndQuotes_FindNothing()
+    {
+        _features.Disabled.UnionWith([AppFeatures.Events, AppFeatures.Quotes]);
+
+        var result = await _sut.Handle(new SearchQuery("feest", 5, UserId), CancellationToken.None);
+
+        result.Events.Should().BeEmpty();
+        result.Quotes.Should().BeEmpty();
+        await _events.DidNotReceiveWithAnyArgs().Search(default!, default, default, default);
+        await _quotes.DidNotReceiveWithAnyArgs().Search(default!, default, default, default);
+        await _users.Received(1).Search("feest", 5);
     }
 }

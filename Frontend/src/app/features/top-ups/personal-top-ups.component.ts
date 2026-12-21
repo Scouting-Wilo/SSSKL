@@ -227,7 +227,8 @@ export default class PersonalTopUpsComponent {
 
   /** Kiosk accounts are shared devices and don't send saldo. */
   readonly canTransfer = computed(() =>
-    (this.authService.currentUser()?.roles ?? []).some(r => r === 'User' || r === 'Admin' || r === 'Reviewer'));
+    (this.authService.currentUser()?.roles ?? []).some(r => r === 'User' || r === 'Admin' || r === 'Reviewer')
+    && !(this.authService.currentUser()?.disabledFeatures ?? []).includes('saldoTransfers'));
 
   readonly hasMore = computed(() => this.entries().length < this.totalCount());
 

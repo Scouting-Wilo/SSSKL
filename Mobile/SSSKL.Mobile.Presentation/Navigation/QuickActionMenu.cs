@@ -1,4 +1,5 @@
 using SSSKL.Mobile.Core.Navigation;
+using SSSKL.Mobile.Domain.Models;
 using SSSKL.Mobile.Presentation.Localization;
 
 namespace SSSKL.Mobile.Presentation.Navigation;
@@ -16,4 +17,15 @@ public static class QuickActionMenu
         new("events", Texts.Events, Icons.Calendar, "events"),
         new("chooser", Texts.Chooser, Icons.HandFinger, NativeRoutes.ChooserPath),
     ];
+
+    /// <summary>The quick actions without those of features admins switched off (Evenementen, Vingeren).</summary>
+    public static IReadOnlyList<QuickAction> For(CurrentUser? user) =>
+        user is null
+            ? Items
+            : Items.Where(a => a.Id switch
+            {
+                "events" => user.IsFeatureEnabled(AppFeatures.Events),
+                "chooser" => user.IsFeatureEnabled(AppFeatures.Chooser),
+                _ => true,
+            }).ToList();
 }

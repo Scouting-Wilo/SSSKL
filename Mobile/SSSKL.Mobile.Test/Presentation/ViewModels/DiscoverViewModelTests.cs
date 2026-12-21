@@ -143,4 +143,21 @@ public class DiscoverViewModelTests
         FeatureTour.ShouldOpen(new CurrentUser { Roles = roles, FeatureTourPending = pending }).Should().Be(expected);
         FeatureTour.ShouldOpen(null).Should().BeFalse();
     }
+
+    [TestMethod]
+    public void BuildFeatures_LeavesOutSwitchedOffFeatures()
+    {
+        var user = new CurrentUser
+        {
+            Id = "me",
+            DisabledFeatures = [AppFeatures.SaldoTransfers, AppFeatures.Events, AppFeatures.Quotes, AppFeatures.Achievements, AppFeatures.Chooser],
+        };
+
+        var paths = DiscoverViewModel.BuildFeatures(isMember: true, canAccessQuotes: true, user).Select(f => f.Path).ToList();
+
+        paths.Should().NotContain([NativeRoutes.SaldoTransferPath, "events", "quotes", "achievements", NativeRoutes.ChooserPath]);
+        paths.Should().Contain(["pos", "leaderboard", "stats"]);
+        DiscoverViewModel.BuildFeatures(isMember: true, canAccessQuotes: true, new CurrentUser { Id = "me" })
+            .Should().HaveCount(DiscoverViewModel.BuildFeatures(isMember: true, canAccessQuotes: true).Count);
+    }
 }

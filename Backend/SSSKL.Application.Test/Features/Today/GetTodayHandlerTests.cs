@@ -7,6 +7,7 @@ using SSSKL.Application.Shared;
 using SSSKL.Contracts.Repositories;
 using SSSKL.Domain.Constants;
 using SSSKL.Domain.Entities;
+using SSSKL.Application.Test.Util;
 
 namespace SSSKL.Application.Test.Features.Today;
 
@@ -33,7 +34,9 @@ public class GetTodayHandlerTests
         _polls.GetAll(default, default, default, default).ReturnsForAnyArgs(new List<EventPoll>());
     }
 
-    private GetTodayHandler Handler() => new(_events, _polls, _roles, _time);
+    private readonly TestFeatureSwitches _features = new();
+
+    private GetTodayHandler Handler() => new(_events, _polls, _roles, _time, _features);
 
     private static EventPoll Poll(string title, DateTime? deadline, string? answeredBy = null, bool closed = false)
     {
@@ -113,5 +116,18 @@ public class GetTodayHandlerTests
 
         await _events.Received(1).GetRunningBetween(Arg.Any<DateTime>(), Arg.Any<DateTime>(), Arg.Any<IList<string>?>(), true);
         await _polls.Received(1).GetAll(Arg.Is(0), Arg.Any<int>(), Arg.Any<IList<string>?>(), true);
+    }
+
+    [TestMethod]
+    public async Task Handle_SwitchedOffEventsAndPolls_StayOutOfTheStrip()
+    {
+        _features.Disabled.UnionWith([AppFeatures.Events, AppFeatures.EventPolls]);
+
+        var result = await Handler().Handle(new GetTodayQuery("me"), CancellationToken.None);
+
+        result.Events.Should().BeEmpty();
+        result.OpenPolls.Should().BeEmpty();
+        await _events.DidNotReceiveWithAnyArgs().GetRunningBetween(default, default, default, default);
+        await _polls.DidNotReceiveWithAnyArgs().GetAll(default, default, default, default);
     }
 }

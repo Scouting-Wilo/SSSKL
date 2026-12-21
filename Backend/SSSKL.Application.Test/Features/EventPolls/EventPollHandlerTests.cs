@@ -21,6 +21,7 @@ using SSSKL.Contracts.Services;
 using SSSKL.Domain.Constants;
 using SSSKL.Domain.Entities;
 using SSSKL.Domain.Exceptions;
+using SSSKL.Application.Test.Util;
 
 namespace SSSKL.Application.Test.Features.EventPolls;
 
@@ -364,7 +365,7 @@ public class EventPollHandlerTests
         _polls.GetDueForReminder(Now, Now.AddHours(24)).Returns([poll]);
         _users.GetConsumerIds().Returns(["answered", "quiet"]);
         var sut = new SendScheduledNotificationsHandler(Substitute.For<IEventRepository>(), _users, _roles, _notifier,
-            Substitute.For<IPushWarnings>(), _polls, NullLogger<SendScheduledNotificationsHandler>.Instance);
+            Substitute.For<IPushWarnings>(), _polls, new TestFeatureSwitches(), NullLogger<SendScheduledNotificationsHandler>.Instance);
 
         await sut.Handle(new SendScheduledNotificationsCommand(Now), CancellationToken.None);
 

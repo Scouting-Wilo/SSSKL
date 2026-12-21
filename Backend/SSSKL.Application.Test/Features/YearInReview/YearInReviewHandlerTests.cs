@@ -1,3 +1,4 @@
+using SSSKL.Application.Test.Util;
 using AwesomeAssertions;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
@@ -20,6 +21,7 @@ public class YearInReviewHandlerTests
     private IGlobalSettingRepository _settings = null!;
     private IUserRoleProvider _roles = null!;
     private FakeTimeProvider _time = null!;
+    private TestFeatureSwitches _features = null!;
 
     [TestInitialize]
     public void Init()
@@ -28,6 +30,7 @@ public class YearInReviewHandlerTests
         _users = Substitute.For<IApplicationUserRepository>();
         _settings = Substitute.For<IGlobalSettingRepository>();
         _roles = Substitute.For<IUserRoleProvider>();
+        _features = new TestFeatureSwitches();
         _time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 21, 12, 0, 0, TimeSpan.Zero));
         _roles.GetRoles(Arg.Any<string>()).Returns([Roles.User]);
         _roles.GetRoles("admin").Returns([Roles.Admin]);
@@ -41,8 +44,8 @@ public class YearInReviewHandlerTests
         _settings.GetByKey(GlobalSettingsKeys.YearInReviewLiveOn)
             .Returns(day is null ? null : new GlobalSetting { Key = GlobalSettingsKeys.YearInReviewLiveOn, Value = day });
 
-    private GetYearInReviewHandler Handler() => new(_repository, _users, _settings, _roles, _time);
-    private GetYearInReviewStatusHandler StatusHandler() => new(_settings, _roles, _time);
+    private GetYearInReviewHandler Handler() => new(_repository, _users, _settings, _roles, _time, _features);
+    private GetYearInReviewStatusHandler StatusHandler() => new(_settings, _roles, _time, _features);
 
     // UTC times; December is UTC+1 in Amsterdam.
     private static YearOrder Order(int month, int day, int hourUtc, string product, int amount, decimal paid, Guid? productId = null) =>
@@ -115,6 +118,25 @@ public class YearInReviewHandlerTests
         admin.Available.Should().BeTrue();
         admin.IsPreview.Should().BeTrue();
         admin.Year.Should().Be(2026);
+    }
+
+    [TestMethod]
+    public async Task SwitchedOff_NobodyOpensTheReview_ButThisYearStaysOpenForTheStats()
+    {
+        _time.SetUtcNow(new DateTimeOffset(2027, 1, 10, 12, 0, 0, TimeSpan.Zero));
+        LiveOn("2027-01-05");
+        _features.Disabled.Add(AppFeatures.YearInReview);
+
+        var member = await StatusHandler().Handle(new GetYearInReviewStatusQuery("me"), CancellationToken.None);
+        var admin = await StatusHandler().Handle(new GetYearInReviewStatusQuery("admin"), CancellationToken.None);
+        var review = () => Handler().Handle(new GetYearInReviewQuery("admin", 2026), CancellationToken.None).AsTask();
+        var thisYear = await Handler().Handle(new GetYearInReviewQuery("me", 2027), CancellationToken.None);
+
+        member.Available.Should().BeFalse();
+        admin.Available.Should().BeFalse();
+        admin.IsPreview.Should().BeFalse();
+        await review.Should().ThrowAsync<NotFoundException>();
+        thisYear.Year.Should().Be(2027);
     }
 
     [TestMethod]

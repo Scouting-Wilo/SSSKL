@@ -160,4 +160,22 @@ public class StatsViewModelTests
         sut.CanRecalculate.Should().BeFalse("just recalculated");
         await _dialogs.Received(1).ToastAsync(Texts.StatsRecalculated);
     }
+
+    [TestMethod]
+    public async Task Load_AchievementsSwitchedOff_LeavesThemOut()
+    {
+        _api.GetStatsAsync("me", Arg.Any<CancellationToken>()).Returns(Stats());
+        var sut = CreateSut();
+        _api.GetMeAsync(Arg.Any<CancellationToken>()).Returns(new CurrentUser
+        {
+            Id = "me", FullName = "Ik", Roles = [RoleNames.User], DisabledFeatures = [AppFeatures.Achievements],
+        });
+
+        await sut.LoadCommand.ExecuteAsync(null);
+
+        sut.ShowsAchievements.Should().BeFalse();
+        sut.ShowsAchievementsSection.Should().BeFalse();
+        sut.Highlights.Select(h => h.Label).Should().NotContain(Texts.Achievements);
+        await _api.DidNotReceive().GetAchievementEntriesAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
 }

@@ -11,6 +11,7 @@ using SSSKL.Contracts.Dto;
 using SSSKL.Contracts.Repositories;
 using SSSKL.Domain.Constants;
 using SSSKL.Domain.Entities;
+using SSSKL.Application.Test.Util;
 
 namespace SSSKL.Application.Test.Features.Notifications;
 
@@ -84,11 +85,29 @@ public class NotificationPushHandlerTests
         events.GetDueForReminder(Arg.Any<DateTime>(), Arg.Any<DateTime>()).ThrowsAsync(new InvalidOperationException("db"));
         var warnings = Substitute.For<IPushWarnings>();
         var sut = new SendScheduledNotificationsHandler(events, Substitute.For<IApplicationUserRepository>(), Substitute.For<IRoleRepository>(),
-            Substitute.For<IUserNotifier>(), warnings, Substitute.For<IEventPollRepository>(), NullLogger<SendScheduledNotificationsHandler>.Instance);
+            Substitute.For<IUserNotifier>(), warnings, Substitute.For<IEventPollRepository>(), new TestFeatureSwitches(), NullLogger<SendScheduledNotificationsHandler>.Instance);
         var now = DateTime.UtcNow;
 
         await sut.Handle(new SendScheduledNotificationsCommand(now), CancellationToken.None);
 
+        await warnings.Received(1).RemindNegativeBalancesAsync(now);
+    }
+
+    [TestMethod]
+    public async Task Scheduled_SwitchedOffEventsAndPolls_SendNoReminders()
+    {
+        var events = Substitute.For<IEventRepository>();
+        var polls = Substitute.For<IEventPollRepository>();
+        var warnings = Substitute.For<IPushWarnings>();
+        var sut = new SendScheduledNotificationsHandler(events, Substitute.For<IApplicationUserRepository>(), Substitute.For<IRoleRepository>(),
+            Substitute.For<IUserNotifier>(), warnings, polls, new TestFeatureSwitches(AppFeatures.Events, AppFeatures.EventPolls),
+            NullLogger<SendScheduledNotificationsHandler>.Instance);
+        var now = DateTime.UtcNow;
+
+        await sut.Handle(new SendScheduledNotificationsCommand(now), CancellationToken.None);
+
+        await events.DidNotReceiveWithAnyArgs().GetDueForReminder(default, default);
+        await polls.DidNotReceiveWithAnyArgs().GetDueForReminder(default, default);
         await warnings.Received(1).RemindNegativeBalancesAsync(now);
     }
 
@@ -105,7 +124,7 @@ public class NotificationPushHandlerTests
         users.GetConsumerIds().Returns(["yes", "no", "maybe"]);
         var notifier = Substitute.For<IUserNotifier>();
         var sut = new SendScheduledNotificationsHandler(events, users, Substitute.For<IRoleRepository>(), notifier,
-            Substitute.For<IPushWarnings>(), Substitute.For<IEventPollRepository>(), NullLogger<SendScheduledNotificationsHandler>.Instance);
+            Substitute.For<IPushWarnings>(), Substitute.For<IEventPollRepository>(), new TestFeatureSwitches(), NullLogger<SendScheduledNotificationsHandler>.Instance);
 
         await sut.Handle(new SendScheduledNotificationsCommand(now), CancellationToken.None);
 

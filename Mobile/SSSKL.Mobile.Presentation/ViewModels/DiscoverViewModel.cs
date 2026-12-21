@@ -66,7 +66,7 @@ public sealed partial class DiscoverViewModel(
 
         var canAccessQuotes = await TryCanAccessQuotesAsync();
         Features.Clear();
-        foreach (var feature in BuildFeatures(IsMember, canAccessQuotes))
+        foreach (var feature in BuildFeatures(IsMember, canAccessQuotes, user))
         {
             Features.Add(feature);
         }
@@ -75,7 +75,25 @@ public sealed partial class DiscoverViewModel(
     }
 
     /// <summary>The tiles, in the SPA's order; members-only features are left out for guests.</summary>
-    public static IReadOnlyList<DiscoverFeature> BuildFeatures(bool isMember, bool canAccessQuotes)
+    /// <param name="user">Leaves out the features admins switched off; null: all.</param>
+    public static IReadOnlyList<DiscoverFeature> BuildFeatures(bool isMember, bool canAccessQuotes, CurrentUser? user = null)
+    {
+        var features = BuildAllFeatures(isMember, canAccessQuotes);
+        return user is null ? features : features.Where(f => FeatureOf(f.Path) is not { } name || user.IsFeatureEnabled(name)).ToList();
+    }
+
+    /// <summary>The switchable feature a tile stands for (<see cref="AppFeatures"/>); null: always there.</summary>
+    private static string? FeatureOf(string path) => path switch
+    {
+        NativeRoutes.SaldoTransferPath => AppFeatures.SaldoTransfers,
+        "events" => AppFeatures.Events,
+        "quotes" => AppFeatures.Quotes,
+        "achievements" => AppFeatures.Achievements,
+        NativeRoutes.ChooserPath => AppFeatures.Chooser,
+        _ => null,
+    };
+
+    private static List<DiscoverFeature> BuildAllFeatures(bool isMember, bool canAccessQuotes)
     {
         var features = new List<DiscoverFeature>();
         if (isMember)

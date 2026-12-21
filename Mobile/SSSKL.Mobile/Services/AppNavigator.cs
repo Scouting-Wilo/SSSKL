@@ -423,7 +423,7 @@ public sealed class AppNavigator(
         _showingLogin = false;
         _shell = services.GetRequiredService<AppShell>();
         SetRoot(_shell);
-        SetQuickActions(QuickActionMenu.Items);
+        SetQuickActions(QuickActionMenu.For(currentUser.User));
         // After SetRoot (queued on the main thread), so the link (or quick action) is pushed on the new shell.
         MainThread.BeginInvokeOnMainThread(() => _ = OpenPendingLinkAsync());
         _ = RunStartupChecksAsync();
@@ -461,6 +461,8 @@ public sealed class AppNavigator(
         }
         if (currentUser.User is { } user)
         {
+            // Now that the switched-off features are known.
+            SetQuickActions(QuickActionMenu.For(user));
             // Sends the orders that waited (e.g. from before the app was closed). Logs its own failures.
             _ = orderQueue.UseUserAsync(user.Id);
         }

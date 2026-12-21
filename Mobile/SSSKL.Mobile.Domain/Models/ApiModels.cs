@@ -28,9 +28,18 @@ public sealed record CurrentUser
     /// out: false, so it never opens by itself).
     /// </summary>
     public bool FeatureTourPending { get; init; }
+    /// <summary>
+    /// The features admins switched off (<see cref="AppFeatures"/>): their pages and entries disappear. Older APIs
+    /// leave it out: everything on.
+    /// </summary>
+    public IReadOnlyList<string>? DisabledFeatures { get; init; }
 
     public string DisplayName => string.IsNullOrWhiteSpace(FullName) ? UserName : FullName;
     public bool IsInRole(string role) => Roles.Contains(role, StringComparer.Ordinal);
+
+    /// <summary>False when admins switched <paramref name="feature"/> (an <see cref="AppFeatures"/> name) off.</summary>
+    public bool IsFeatureEnabled(string feature) =>
+        DisabledFeatures?.Contains(feature, StringComparer.OrdinalIgnoreCase) != true;
 }
 
 public sealed record OrderInitialize

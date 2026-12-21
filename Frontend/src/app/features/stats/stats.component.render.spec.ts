@@ -17,6 +17,7 @@ describe('StatsComponent (rendered)', () => {
   let entries: any[];
   let query: BehaviorSubject<any>;
   let roles: string[];
+  let disabledFeatures: string[];
   let yearInReview: { status: ReturnType<typeof signal<any>>; getReview: ReturnType<typeof vi.fn> };
 
   const stats = {
@@ -45,7 +46,7 @@ describe('StatsComponent (rendered)', () => {
       imports: [StatsComponent],
       providers: [
         provideRouter([]),
-        { provide: AuthService, useValue: { currentUser: signal<any>({ id: 'me', roles }) } },
+        { provide: AuthService, useValue: { currentUser: signal<any>({ id: 'me', roles, disabledFeatures }) } },
         { provide: ApplicationUserService, useValue: userService },
         { provide: AchievementService, useValue: { getAchievementEntries: vi.fn(() => of(entries)) } },
         { provide: MessageService, useValue: { add: vi.fn() } },
@@ -72,6 +73,7 @@ describe('StatsComponent (rendered)', () => {
     ];
     query = new BehaviorSubject(convertToParamMap({}));
     roles = ['User'];
+    disabledFeatures = [];
     yearInReview = {
       status: signal<any>(null),
       getReview: vi.fn(() => of({
@@ -134,6 +136,14 @@ describe('StatsComponent (rendered)', () => {
     expect(text()).toContain('Met plaatje');
     expect(text()).toContain('Zonder plaatje');
     expect((fixture.nativeElement as HTMLElement).querySelector('img')?.getAttribute('src')).toBe('https://api/img/a1');
+  });
+
+  it('leaves the achievements out while they are switched off', () => {
+    disabledFeatures = ['achievements'];
+    create();
+
+    expect(text()).not.toContain('Met plaatje');
+    expect((fixture.nativeElement as HTMLElement).querySelector('a[href="/achievements"]')).toBeNull();
   });
 
   it('renders the stats of another user without achievements', () => {

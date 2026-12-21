@@ -147,28 +147,30 @@ export type StatsScope = 'all' | 'year';
             </dl>
           </div>
 
-          <div class="p-5 rounded-xl border border-surface-200 dark:border-surface-700 bg-surface-0 dark:bg-surface-900">
-            <div class="flex items-center justify-between gap-3 mb-5">
-              <h2 class="text-xl font-semibold m-0 flex items-center gap-2"><i class="pi pi-trophy text-primary" aria-hidden="true"></i>{{ ls.t().stats_achievements }}</h2>
-              <a routerLink="/achievements" class="text-primary text-sm font-medium">{{ ls.t().stats_see_all }}</a>
-            </div>
-            @if (achievements().length) {
-              <div class="flex flex-wrap gap-3">
-                @for (achievement of achievements(); track achievement.id) {
-                  <a [routerLink]="['/achievements', achievement.achievementId]" class="achievement flex items-center gap-2 p-2 rounded-lg border border-surface-200 dark:border-surface-700 hover:border-primary transition-colors">
-                    @if (achievement.imageUrl) {
-                      <img [src]="achievement.imageUrl | resolveApiUrl" alt="" class="w-10 h-10 object-contain" />
-                    } @else {
-                      <i class="pi pi-verified text-2xl text-primary" aria-hidden="true"></i>
-                    }
-                    <span class="text-sm font-medium">{{ achievement.achievementName }}</span>
-                  </a>
-                }
+          @if (achievementsOn()) {
+            <div class="p-5 rounded-xl border border-surface-200 dark:border-surface-700 bg-surface-0 dark:bg-surface-900">
+              <div class="flex items-center justify-between gap-3 mb-5">
+                <h2 class="text-xl font-semibold m-0 flex items-center gap-2"><i class="pi pi-trophy text-primary" aria-hidden="true"></i>{{ ls.t().stats_achievements }}</h2>
+                <a routerLink="/achievements" class="text-primary text-sm font-medium">{{ ls.t().stats_see_all }}</a>
               </div>
-            } @else {
-              <p class="text-surface-500 m-0">{{ ls.t().stats_no_achievements }}</p>
-            }
-          </div>
+              @if (achievements().length) {
+                <div class="flex flex-wrap gap-3">
+                  @for (achievement of achievements(); track achievement.id) {
+                    <a [routerLink]="['/achievements', achievement.achievementId]" class="achievement flex items-center gap-2 p-2 rounded-lg border border-surface-200 dark:border-surface-700 hover:border-primary transition-colors">
+                      @if (achievement.imageUrl) {
+                        <img [src]="achievement.imageUrl | resolveApiUrl" alt="" class="w-10 h-10 object-contain" />
+                      } @else {
+                        <i class="pi pi-verified text-2xl text-primary" aria-hidden="true"></i>
+                      }
+                      <span class="text-sm font-medium">{{ achievement.achievementName }}</span>
+                    </a>
+                  }
+                </div>
+              } @else {
+                <p class="text-surface-500 m-0">{{ ls.t().stats_no_achievements }}</p>
+              }
+            </div>
+          }
         </section>
       } @else {
         <p class="text-surface-500">{{ ls.t().stats_load_failed }}</p>
@@ -200,6 +202,8 @@ export class StatsComponent {
   private readonly locale = inject(LOCALE_ID);
   readonly stats = signal<UserStat | null>(null);
   readonly achievements = signal<AchievementEntry[]>([]);
+  /** Achievements can be switched off (Globale instellingen → Functies). */
+  readonly achievementsOn = computed(() => !(this.authService.currentUser()?.disabledFeatures ?? []).includes('achievements'));
   readonly loading = signal(true);
   readonly recalculating = signal(false);
   readonly viewingOwnStats = signal(true);
@@ -268,7 +272,7 @@ export class StatsComponent {
     this.loading.set(true);
     this.displayedUserName.set(null);
     this.userService.getUserStats(userId).subscribe({ next: stats => { this.stats.set(stats); this.loading.set(false); }, error: () => this.loading.set(false) });
-    this.achievementService.getAchievementEntries(userId).subscribe({ next: entries => this.achievements.set(entries), error: () => this.achievements.set([]) });
+    if (this.achievementsOn()) this.achievementService.getAchievementEntries(userId).subscribe({ next: entries => this.achievements.set(entries), error: () => this.achievements.set([]) });
     if (loadUserName) {
       this.userService.getUser(userId).subscribe({ next: user => this.displayedUserName.set(user.fullName) });
     }

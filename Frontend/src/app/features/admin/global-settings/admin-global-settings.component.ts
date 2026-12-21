@@ -19,17 +19,19 @@ import { SelectButtonModule } from '@openng/optimus-ui/selectbutton';
 import { RoleService } from '../../admin/services/role.service';
 import { Role } from '../../../core/models/role.model';
 import { finalize, forkJoin, of, catchError, map } from 'rxjs';
+import { APP_FEATURES, AppFeature, DISABLED_FEATURES_SETTING, parseDisabledFeatures } from '../../../core/services/feature-switches';
+import { AuthService } from '../../../core/auth/auth.service';
 import { CHRISTMAS_THEME_SETTING, ChristmasThemeMode, FestiveService, parseChristmasThemeMode } from '../../../core/services/festive.service';
 
 type SettingsForm = AdminGlobalSettingsComponent['globalSettingsForm'];
 type FormControlName = keyof SettingsForm['controls'];
 type FormValue = ReturnType<SettingsForm['getRawValue']>;
 
-type SettingsSectionId = 'general' | 'orders' | 'integrations' | 'security' | 'privacy';
+type SettingsSectionId = 'general' | 'features' | 'orders' | 'integrations' | 'security' | 'privacy';
 
 interface SettingsSection {
   id: SettingsSectionId;
-  label: 'gs_tab_general' | 'gs_tab_orders' | 'gs_tab_integrations' | 'gs_tab_security' | 'gs_tab_privacy';
+  label: 'gs_tab_general' | 'gs_tab_features' | 'gs_tab_orders' | 'gs_tab_integrations' | 'gs_tab_security' | 'gs_tab_privacy';
   icon: string;
   controls: readonly FormControlName[];
 }
@@ -319,6 +321,27 @@ interface SettingsSection {
               </p-card>
             </p-tabpanel>
 
+            <!-- Functies: switch main features off for everyone (DisabledFeatures) -->
+            <p-tabpanel value="features">
+              <p-card [header]="ls.t().gs_features_title" [subheader]="ls.t().gs_features_desc">
+                <ul class="feature-list list-none m-0 p-0" formGroupName="enabledFeatures">
+                  @for (feature of featureFields; track feature.id) {
+                    <li class="flex items-start justify-between gap-4 py-3">
+                      <div class="flex items-start gap-3 min-w-0">
+                        <i [class]="'pi ' + feature.icon + ' text-primary mt-1'" aria-hidden="true"></i>
+                        <div class="flex flex-col gap-1 min-w-0">
+                          <label [for]="'feature-' + feature.id" class="font-bold">{{ ls.t()[feature.label] }}</label>
+                          <small [id]="'feature-' + feature.id + '-help'" class="text-surface-500">{{ ls.t()[feature.help] }}</small>
+                        </div>
+                      </div>
+                      <p-toggleswitch [inputId]="'feature-' + feature.id" [formControlName]="feature.id" class="shrink-0" />
+                    </li>
+                  }
+                </ul>
+                <p class="text-sm text-surface-500 mt-3 mb-0"><i class="pi pi-info-circle mr-1" aria-hidden="true"></i>{{ ls.t().gs_features_note }}</p>
+              </p-card>
+            </p-tabpanel>
+
             <!-- Privacy -->
             <p-tabpanel value="privacy">
               <p-card [header]="ls.t().retention_settings_title" [subheader]="ls.t().retention_settings_desc">
@@ -366,6 +389,7 @@ export default class AdminGlobalSettingsComponent implements OnInit {
   /** The page's tabs, each with the form controls it shows (for the unsaved and invalid markers). */
   readonly sections: readonly SettingsSection[] = [
     { id: 'general', label: 'gs_tab_general', icon: 'pi pi-sliders-h', controls: ['whatsNewContent', 'quotesAllowedRoles', 'yearInReviewLiveOn', 'christmasTheme'] },
+    { id: 'features', label: 'gs_tab_features', icon: 'pi pi-th-large', controls: ['enabledFeatures'] },
     { id: 'orders', label: 'gs_tab_orders', icon: 'pi pi-wallet',
       controls: ['minimumSaldo', 'orderSelfDeleteHours', 'lowBalanceThreshold', 'saldoReminderThreshold', 'largeTopUpAlertThreshold',
         'topUpInstructions', 'topUpIban', 'topUpAccountName', 'topUpPaymentLink', 'topUpShowQr'] },
@@ -376,6 +400,15 @@ export default class AdminGlobalSettingsComponent implements OnInit {
     { id: 'privacy', label: 'gs_tab_privacy', icon: 'pi pi-eye-slash',
       controls: ['retentionNotificationsDays', 'retentionAuditDays', 'retentionPushTokensDays', 'retentionUnconfirmedAccountDays'] }
   ];
+
+  /** The switches on the Functies tab, in the API's order (`AppFeatures`). */
+  readonly featureFields: readonly { id: AppFeature; icon: string; label: `gs_feature_${AppFeature}`; help: `gs_feature_${AppFeature}_help` }[] =
+    APP_FEATURES.map(id => ({ id, icon: AdminGlobalSettingsComponent.featureIcons[id], label: `gs_feature_${id}` as const, help: `gs_feature_${id}_help` as const }));
+
+  private static readonly featureIcons: Record<AppFeature, string> = {
+    quotes: 'pi-comment', events: 'pi-calendar', eventPolls: 'pi-check-square', saldoTransfers: 'pi-send',
+    achievements: 'pi-verified', yearInReview: 'pi-star', chooser: 'pi-bullseye'
+  };
 
   readonly retentionFields = [
     { control: 'retentionNotificationsDays', label: 'retention_notifications_days', help: 'retention_notifications_days_help', placeholder: '180' },
@@ -438,7 +471,8 @@ export default class AdminGlobalSettingsComponent implements OnInit {
     retentionAuditDays: 'RetentionAuditDays',
     retentionPushTokensDays: 'RetentionPushTokensDays',
     retentionUnconfirmedAccountDays: 'RetentionUnconfirmedAccountDays',
-    christmasTheme: CHRISTMAS_THEME_SETTING
+    christmasTheme: CHRISTMAS_THEME_SETTING,
+    enabledFeatures: DISABLED_FEATURES_SETTING
   } as const;
 
   /** Euro amounts such as "5", "-20" or "2,50". */
@@ -470,12 +504,21 @@ export default class AdminGlobalSettingsComponent implements OnInit {
 
   private static readonly writeOnly = new Set<string>(['emailSmtpPassword', 'turnstileSecretKey']);
 
-  private static serialize(value: string | boolean | string[]): string {
+  private static serialize(value: string | boolean | string[] | Partial<Record<AppFeature, boolean>>): string {
     if (Array.isArray(value)) return value.join(',');
+    // The Functies switches: store the features that are off.
+    if (typeof value === 'object') return APP_FEATURES.filter(feature => value[feature] === false).join(',');
     return String(value);
   }
 
+  /** The Functies switches for a stored DisabledFeatures value. */
+  private static enabledFeatures(value: string): Record<AppFeature, boolean> {
+    const disabled = parseDisabledFeatures(value);
+    return Object.fromEntries(APP_FEATURES.map(feature => [feature, !disabled.includes(feature)])) as Record<AppFeature, boolean>;
+  }
+
   private readonly settingsService = inject(GlobalSettingsService);
+  private readonly auth = inject(AuthService);
   private readonly fb = inject(FormBuilder);
   private readonly messageService = inject(MessageService);
   private readonly confirmationService = inject(ConfirmationService);
@@ -518,7 +561,10 @@ export default class AdminGlobalSettingsComponent implements OnInit {
     retentionAuditDays: ['', Validators.pattern(AdminGlobalSettingsComponent.daysPattern)],
     retentionPushTokensDays: ['', Validators.pattern(AdminGlobalSettingsComponent.daysPattern)],
     retentionUnconfirmedAccountDays: ['', Validators.pattern(AdminGlobalSettingsComponent.daysPattern)],
-    christmasTheme: ['auto' as ChristmasThemeMode]
+    christmasTheme: ['auto' as ChristmasThemeMode],
+    // On (true) unless listed in DisabledFeatures.
+    enabledFeatures: this.fb.nonNullable.group(
+      Object.fromEntries(APP_FEATURES.map(feature => [feature, true])) as Record<AppFeature, boolean>)
   });
 
   readonly christmasThemeOptions: { label: string; value: ChristmasThemeMode }[] = [
@@ -616,7 +662,8 @@ export default class AdminGlobalSettingsComponent implements OnInit {
       retentionAuditDays: get('RetentionAuditDays'),
       retentionPushTokensDays: get('RetentionPushTokensDays'),
       retentionUnconfirmedAccountDays: get('RetentionUnconfirmedAccountDays'),
-      christmasTheme: get(CHRISTMAS_THEME_SETTING)
+      christmasTheme: get(CHRISTMAS_THEME_SETTING),
+      disabledFeatures: get(DISABLED_FEATURES_SETTING)
     }).subscribe({
       next: (results) => {
         this.passwordIsSet.set(results.emailPassExists);
@@ -650,7 +697,8 @@ export default class AdminGlobalSettingsComponent implements OnInit {
           retentionAuditDays: results.retentionAuditDays.value,
           retentionPushTokensDays: results.retentionPushTokensDays.value,
           retentionUnconfirmedAccountDays: results.retentionUnconfirmedAccountDays.value,
-          christmasTheme: parseChristmasThemeMode(results.christmasTheme.value)
+          christmasTheme: parseChristmasThemeMode(results.christmasTheme.value),
+          enabledFeatures: AdminGlobalSettingsComponent.enabledFeatures(results.disabledFeatures.value)
         });
         this.globalSettingsForm.markAsPristine();
         this.loaded = this.globalSettingsForm.getRawValue();
@@ -729,6 +777,8 @@ export default class AdminGlobalSettingsComponent implements OnInit {
           this.messageService.add({ severity: 'success', summary: this.ls.t().success, detail: this.ls.t().global_settings_updated });
           // Shows the new choice at once, not only after the next page load.
           this.festive.mode.set(formValue.christmasTheme);
+          // The admin's own menu follows switched features at once.
+          if (controls.enabledFeatures.dirty) this.auth.reloadCurrentUser().subscribe({ error: () => undefined });
           if (formValue.emailSmtpPassword.trim()) this.passwordIsSet.set(true);
           if (formValue.turnstileSecretKey.trim()) this.turnstileSecretIsSet.set(true);
           controls.emailSmtpPassword.reset('');

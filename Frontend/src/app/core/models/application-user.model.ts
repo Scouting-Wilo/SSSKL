@@ -38,6 +38,8 @@ export interface ApplicationUserDetailedDto {
   archivedOn?: string | null;
   /** Only on /me: "Ontdek SSSKL" hasn't been seen since it was last reset. */
   featureTourPending?: boolean | null;
+  /** Only on /me: the features admins switched off (see core/services/feature-switches.ts). */
+  disabledFeatures?: string[] | null;
 }
 
 export interface ApplicationUserUpdateDto {

@@ -87,6 +87,18 @@ describe('SidebarComponent', () => {
     expect(http.get).not.toHaveBeenCalledWith('/api/v1/yearinreview');
   });
 
+  it('leaves out the pages of switched-off features', () => {
+    http.get.mockImplementation((url: string) =>
+      of(url === '/api/v1/yearinreview' ? { available: true, year: 2026, isPreview: false } : { items: [] }));
+    currentUser.set({ id: 'u1', roles: ['Admin'], disabledFeatures: ['quotes', 'events', 'achievements', 'saldoTransfers', 'yearInReview'] });
+    create();
+    for (const link of ['/quotes', '/events', '/achievements', '/admin/achievements', '/orders/transfer', '/jaaroverzicht']) {
+      expect(links()).not.toContain(link);
+    }
+    expect(links()).toContain('/leaderboard');
+    expect(links()).toContain('/admin/global-settings');
+  });
+
   it('hides quotes when the user is not allowed to see them', () => {
     http.get.mockReturnValue(throwError(() => ({ status: 403 })));
     currentUser.set({ id: 'u1', roles: ['User'] });

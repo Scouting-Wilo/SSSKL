@@ -85,7 +85,14 @@ public sealed partial class StatsViewModel(
     [ObservableProperty]
     public partial bool HasNoAchievements { get; set; }
 
+    /// <summary>The achievements section shows: false while admins switched achievements off.</summary>
+    [ObservableProperty]
+    public partial bool ShowsAchievements { get; set; } = true;
+
     public bool HasStats => Sections.Count > 0;
+
+    /// <summary>The achievements card: once the statistics are there, unless achievements are switched off.</summary>
+    public bool ShowsAchievementsSection => HasStats && ShowsAchievements;
 
     /// <summary>Sets whose statistics <see cref="LoadAsync"/> shows.</summary>
     /// <param name="userId">Another member's id (admins only); null for your own.</param>
@@ -105,7 +112,10 @@ public sealed partial class StatsViewModel(
             var isOwn = _userId == me.Id;
 
             var statsTask = api.GetStatsAsync(_userId);
-            var achievementsTask = TryAsync<IReadOnlyList<AchievementEntry>>(() => api.GetAchievementEntriesAsync(_userId), []);
+            ShowsAchievements = me.IsFeatureEnabled(AppFeatures.Achievements);
+            var achievementsTask = ShowsAchievements
+                ? TryAsync<IReadOnlyList<AchievementEntry>>(() => api.GetAchievementEntriesAsync(_userId), [])
+                : Task.FromResult<IReadOnlyList<AchievementEntry>>([]);
             var nameTask = isOwn ? Task.FromResult<string?>(null) : TryAsync<string?>(async () => (await api.GetUserProfileAsync(_userId)).DisplayName, null);
             var stats = await statsTask;
             var achievements = await achievementsTask;
@@ -184,7 +194,10 @@ public sealed partial class StatsViewModel(
         Highlights.Add(new StatTile(Texts.TotalOrders, Display.Number(stats.TotalOrders), Icons.List));
         Highlights.Add(new StatTile(Texts.Spent, Display.Money(stats.TotalSpent), Icons.Wallet));
         Highlights.Add(new StatTile(Texts.Streak, Texts.Days(stats.CurrentStreak), Icons.Flame));
-        Highlights.Add(new StatTile(Texts.Achievements, Display.Number(Achievements.Count), Icons.Trophy));
+        if (ShowsAchievements)
+        {
+            Highlights.Add(new StatTile(Texts.Achievements, Display.Number(Achievements.Count), Icons.Trophy));
+        }
 
         Sections.Clear();
         Sections.Add(new StatSection(Texts.SectionOrdersAndSaldo, Icons.Wallet,
@@ -214,6 +227,7 @@ public sealed partial class StatsViewModel(
             new(Texts.StatLastTopUp, WhenText(stats.LastTopUpDate)),
         ]));
         OnPropertyChanged(nameof(HasStats));
+        OnPropertyChanged(nameof(ShowsAchievementsSection));
     }
 
     private static string MinutesText(int minutes) => minutes == UserStats.NoMinutes ? Texts.NoData : Texts.Minutes(minutes);

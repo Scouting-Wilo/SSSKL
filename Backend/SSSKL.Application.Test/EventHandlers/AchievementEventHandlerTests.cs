@@ -3,6 +3,8 @@ using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using SSSKL.Application.EventHandlers;
 using SSSKL.Application.Shared;
+using SSSKL.Application.Test.Util;
+using SSSKL.Domain.Constants;
 using SSSKL.Contracts.Repositories;
 using SSSKL.Domain.Entities;
 using SSSKL.Domain.Events;
@@ -17,6 +19,7 @@ public class AchievementEventHandlerTests
     private IProductUserStatRepository _productStats = null!;
     private IOrderRepository _orders = null!;
     private IAchievementAwarder _achievementAwarder = null!;
+    private readonly TestFeatureSwitches _features = new();
     private AchievementEventHandler _sut = null!;
 
     [TestInitialize]
@@ -35,6 +38,7 @@ public class AchievementEventHandlerTests
             _productStats,
             _orders,
             _achievementAwarder,
+            _features,
             NullLogger<AchievementEventHandler>.Instance);
     }
 
@@ -72,6 +76,29 @@ public class AchievementEventHandlerTests
         productStats.TotalSpent.Should().Be(15);
         await _productStats.Received(1).Update(productStats);
         await _achievementAwarder.Received(1).AwardToUser(user.Id, achievement.Id);
+    }
+
+    [TestMethod]
+    public async Task HandleOrder_AchievementsSwitchedOff_CountsStatsButAwardsNothing()
+    {
+        var user = new ApplicationUser { Id = "buyer2", UserName = "buyer2" };
+        var product = new Product { Id = Guid.NewGuid(), Name = "Product" };
+        var stats = new UserStat { UserId = user.Id };
+        var achievement = new Achievement
+        {
+            Id = Guid.NewGuid(), Name = "Buy one", AutoAchieve = true,
+            Action = Achievement.ActionOption.UserOrderAmountBought,
+            ComparisonOperator = Achievement.ComparisonOperatorOption.GreaterThanOrEqual, ComparisonValue = 1
+        };
+        _userStats.GetOrCreateByUserId(user.Id).Returns(stats);
+        _productStats.GetOrCreate(user.Id, product.Id).Returns(new ProductUserStat { UserId = user.Id, ProductId = product.Id });
+        _achievements.GetUncompletedAchievementsForUser(user.Id).Returns(new List<Achievement> { achievement });
+        _features.Disabled.Add(AppFeatures.Achievements);
+
+        await _sut.Handle(new OrderPlacedEvent(new Order { User = user, Product = product, Amount = 1, Paid = 2, CreatedOn = DateTime.UtcNow }), CancellationToken.None);
+
+        stats.TotalItemsBought.Should().Be(1);
+        await _achievementAwarder.DidNotReceiveWithAnyArgs().AwardToUser(default!, default);
     }
 
     [TestMethod]

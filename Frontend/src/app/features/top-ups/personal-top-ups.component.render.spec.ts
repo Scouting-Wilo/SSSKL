@@ -15,6 +15,7 @@ describe('PersonalTopUpsComponent (Mijn saldo, rendered)', () => {
   let history: { get: ReturnType<typeof vi.fn> };
   let messages: { add: ReturnType<typeof vi.fn> };
   let roles: string[];
+  let disabledFeatures: string[];
   let topUps: { getInstructions: ReturnType<typeof vi.fn> };
   let orders: { deleteOrder: ReturnType<typeof vi.fn>; requestCorrection: ReturnType<typeof vi.fn> };
 
@@ -37,7 +38,7 @@ describe('PersonalTopUpsComponent (Mijn saldo, rendered)', () => {
         provideRouter([]),
         { provide: MessageService, useValue: messages },
         { provide: SaldoHistoryService, useValue: history },
-        { provide: AuthService, useValue: { currentUser: signal({ id: 'me', roles }), refreshCurrentUser: vi.fn() } },
+        { provide: AuthService, useValue: { currentUser: signal({ id: 'me', roles, disabledFeatures }), refreshCurrentUser: vi.fn() } },
         { provide: TopUpService, useValue: topUps },
         { provide: OrderService, useValue: orders },
       ],
@@ -53,6 +54,7 @@ describe('PersonalTopUpsComponent (Mijn saldo, rendered)', () => {
     history = { get: vi.fn(() => of(page(entries))) };
     messages = { add: vi.fn() };
     roles = ['User'];
+    disabledFeatures = [];
     topUps = { getInstructions: vi.fn(() => of({ configured: false, showQr: false })) };
     orders = { deleteOrder: vi.fn(() => of(void 0)), requestCorrection: vi.fn(() => of({})) };
   });
@@ -180,6 +182,13 @@ describe('PersonalTopUpsComponent (Mijn saldo, rendered)', () => {
     expect(history.get).toHaveBeenLastCalledWith(2, SALDO_PAGE_SIZE, 'all');
     expect(fixture.nativeElement.querySelectorAll('.history-row')).toHaveLength(3);
     expect(Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button')).some(b => b.textContent?.includes('Meer laden'))).toBe(false);
+  });
+
+  it('hides the transfer button while transfers are switched off', async () => {
+    disabledFeatures = ['saldoTransfers'];
+    const fixture = await create();
+
+    expect(fixture.nativeElement.querySelector('p-button[icon="pi pi-send"]')).toBeNull();
   });
 
   it('shows an empty state, hides the transfer button for kiosks, and toasts a failed load', async () => {

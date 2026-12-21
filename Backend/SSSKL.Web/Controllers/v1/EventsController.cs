@@ -23,12 +23,16 @@ using SSSKL.Contracts.Dto.Api;
 using SSSKL.Contracts.Dto.Api.v1;
 using SSSKL.Domain.Entities;
 using SSSKL.Web.Logging;
+using SSSKL.Domain.Constants;
+using SSSKL.Web.Registrations;
 
 using SSSKL.Web.Services;
+
 
 namespace SSSKL.Web.Controllers.v1;
 
 [Authorize]
+[FeatureGate(AppFeatures.Events)]
 [Route("v1/[controller]")]
 [ApiController]
 public class EventsController(ISender sender, ILogger<EventsController> logger, IConfiguration configuration) : ControllerBase

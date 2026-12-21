@@ -14,7 +14,7 @@ import { UserProfileDrawerService } from '../../core/services/user-profile-drawe
 describe('OnboardingCardComponent', () => {
   const nothingDone: OnboardingDto = { hasPasskey: false, hasPush: false, hasProfilePicture: false, hasCalendarFeed: false, dismissed: false };
   let service: { get: ReturnType<typeof vi.fn>; dismiss: ReturnType<typeof vi.fn> };
-  let currentUser: ReturnType<typeof signal<{ id: string; roles: string[] } | null>>;
+  let currentUser: ReturnType<typeof signal<{ id: string; roles: string[]; disabledFeatures?: string[] } | null>>;
   let drawer: UserProfileDrawerService;
 
   function render(options: { embedded?: boolean; inPage?: boolean } = {}) {
@@ -38,7 +38,7 @@ describe('OnboardingCardComponent', () => {
 
   beforeEach(() => {
     service = { get: vi.fn(() => of(nothingDone)), dismiss: vi.fn(() => of(void 0)) };
-    currentUser = signal<{ id: string; roles: string[] } | null>({ id: 'me', roles: ['User'] });
+    currentUser = signal<{ id: string; roles: string[]; disabledFeatures?: string[] } | null>({ id: 'me', roles: ['User'] });
   });
 
   it('lists the four steps for a new member, linking to the right places', () => {
@@ -50,6 +50,15 @@ describe('OnboardingCardComponent', () => {
     const hrefs = Array.from(el.querySelectorAll('a')).map(a => a.getAttribute('href'));
     expect(hrefs).toEqual(['/settings?tab=security', '/settings', '/events?calendar=1']);
     expect(el.querySelector('button.w-full')?.textContent).toContain('Kies een profielfoto');
+  });
+
+  it('drops the calendar step while events are switched off', () => {
+    currentUser.set({ id: 'me', roles: ['User'], disabledFeatures: ['events'] });
+    const fixture = render();
+
+    expect(text(fixture)).toContain('0 van 3 gedaan');
+    const hrefs = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a')).map(a => a.getAttribute('href'));
+    expect(hrefs).toEqual(['/settings?tab=security', '/settings']);
   });
 
   it('ticks the steps that are done', () => {

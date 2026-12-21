@@ -80,8 +80,8 @@ public sealed partial class EventsViewModel(
 
     public bool HasPolls => Polls.Count > 0;
 
-    /// <summary>The polls section: members only (guests can't see polls).</summary>
-    public bool ShowsPolls => CanCreate;
+    /// <summary>The polls section: members only (guests can't see polls), unless admins switched polls off.</summary>
+    public bool ShowsPolls => CanCreate && currentUser.IsFeatureEnabled(AppFeatures.EventPolls);
 
     /// <summary>Like the SPA's events/new route: User and Admin.</summary>
     public bool CanCreate => currentUser.User is { } user && (user.IsInRole(RoleNames.Admin) || user.IsInRole(RoleNames.User));
@@ -105,7 +105,7 @@ public sealed partial class EventsViewModel(
     /// <summary>Quietly: the events still show when the polls can't be loaded.</summary>
     private async Task LoadPollsAsync()
     {
-        if (!CanCreate)
+        if (!ShowsPolls)
         {
             Polls.Clear();
             OnPropertyChanged(nameof(HasPolls));

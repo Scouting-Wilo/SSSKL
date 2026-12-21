@@ -3,12 +3,16 @@ import { AchievementPopupService } from './achievement-popup.service';
 import { AchievementService } from './achievement.service';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
+import { signal } from '@angular/core';
+import { AuthService } from '../../../core/auth/auth.service';
 
 describe('AchievementPopupService', () => {
   let service: AchievementPopupService;
   let achievementServiceMock: any;
+  const currentUser = signal<{ disabledFeatures?: string[] } | null>(null);
 
   beforeEach(() => {
+    currentUser.set(null);
     achievementServiceMock = {
       getUnseenAchievementEntries: vi.fn().mockReturnValue(of([]))
     };
@@ -16,7 +20,8 @@ describe('AchievementPopupService', () => {
     TestBed.configureTestingModule({
       providers: [
         AchievementPopupService,
-        { provide: AchievementService, useValue: achievementServiceMock }
+        { provide: AchievementService, useValue: achievementServiceMock },
+        { provide: AuthService, useValue: { currentUser } }
       ]
     });
     service = TestBed.inject(AchievementPopupService);
@@ -36,6 +41,14 @@ describe('AchievementPopupService', () => {
     
     service.checkUnseenAchievements();
     expect(service.unseenEntries()).toEqual(mockEntries);
+  });
+
+  it('does not ask for new achievements while they are switched off', () => {
+    currentUser.set({ disabledFeatures: ['achievements'] });
+
+    service.checkUnseenAchievements();
+
+    expect(achievementServiceMock.getUnseenAchievementEntries).not.toHaveBeenCalled();
   });
 
   it('should clear unseenEntries', () => {

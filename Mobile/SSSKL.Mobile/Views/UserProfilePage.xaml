@@ -69,8 +69,8 @@
                         </VerticalStackLayout>
                     </Border>
 
-                    <!-- Latest achievements -->
-                    <VerticalStackLayout Spacing="8">
+                    <!-- Latest achievements (hidden while admins switched them off) -->
+                    <VerticalStackLayout Spacing="8" IsVisible="{Binding ShowsAchievements}">
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                             <Label Text="{x:Static loc:Texts.RecentAchievements}" Style="{StaticResource SectionHeader}" Margin="0"
                                    VerticalOptions="Center" SemanticProperties.HeadingLevel="Level2" />

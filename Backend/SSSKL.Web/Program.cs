@@ -54,10 +54,13 @@ builder.Services.AddScoped<AdminSecondFactorFilter>();
 // Accounts waiting for approval only reach [GuestAccess] endpoints; review accounts are read-only (Registrations/MembershipFilter).
 builder.Services.AddScoped<IMembershipRoles, IdentityMembershipRoles>();
 builder.Services.AddScoped<MembershipFilter>();
+// Features admins switched off answer 404 feature_disabled (Registrations/FeatureGate).
+builder.Services.AddScoped<FeatureGateFilter>();
 builder.Services.AddControllers(options =>
 {
     options.Filters.AddService<MembershipFilter>();
     options.Filters.AddService<AdminSecondFactorFilter>();
+    options.Filters.AddService<FeatureGateFilter>();
 });
 
 // Uniform RFC 7807 error responses; unhandled exceptions are mapped in GlobalExceptionHandler.

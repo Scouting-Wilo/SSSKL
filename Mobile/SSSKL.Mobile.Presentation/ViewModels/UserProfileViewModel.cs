@@ -66,6 +66,10 @@ public sealed partial class UserProfileViewModel(
     [ObservableProperty]
     public partial bool HasNoAchievements { get; set; }
 
+    /// <summary>The achievements section shows: false while admins switched achievements off.</summary>
+    [ObservableProperty]
+    public partial bool ShowsAchievements { get; set; } = true;
+
     [ObservableProperty]
     public partial bool IsLoading { get; set; }
 
@@ -90,7 +94,10 @@ public sealed partial class UserProfileViewModel(
             IsAdmin = me.IsInRole(RoleNames.Admin);
 
             var profileTask = api.GetUserProfileAsync(_userId);
-            var achievementsTask = TryAsync<IReadOnlyList<AchievementEntry>>(() => api.GetAchievementEntriesAsync(_userId), []);
+            ShowsAchievements = me.IsFeatureEnabled(AppFeatures.Achievements);
+            var achievementsTask = ShowsAchievements
+                ? TryAsync<IReadOnlyList<AchievementEntry>>(() => api.GetAchievementEntriesAsync(_userId), [])
+                : Task.FromResult<IReadOnlyList<AchievementEntry>>([]);
             var statsTask = IsAdmin ? TryAsync<UserStats?>(async () => await api.GetStatsAsync(_userId), null) : Task.FromResult<UserStats?>(null);
             var profile = await profileTask;
             var achievements = await achievementsTask;

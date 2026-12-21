@@ -42,6 +42,8 @@ export interface ApplicationUserDetailedDto {
     readOnly?: boolean;
     /** Not seen "Ontdek SSSKL" since it was last reset: the SPA opens it once by itself (members only). */
     featureTourPending?: boolean | null;
+    /** Only on /me: the features admins switched off (see core/services/feature-switches.ts). */
+    disabledFeatures?: string[] | null;
 }
 
 export interface ApplicationUserSelfUpdateDto {

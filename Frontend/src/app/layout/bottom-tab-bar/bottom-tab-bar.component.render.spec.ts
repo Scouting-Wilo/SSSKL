@@ -6,7 +6,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { NotificationDrawerService } from '../../core/services/notification-drawer.service';
 
-interface TestUser { roles: string[]; membershipPending?: boolean }
+interface TestUser { roles: string[]; membershipPending?: boolean; disabledFeatures?: string[] }
 
 function render(user: TestUser | null, unread = 0) {
   const drawer = new NotificationDrawerService();
@@ -33,6 +33,13 @@ describe('BottomTabBarComponent (render)', () => {
     const labels = [...root.querySelectorAll('.tab')].map(tab => tab.textContent?.trim());
     expect(labels).toEqual(['Bestellen', 'Saldo', 'Evenementen', 'Meldingen', 'Meer']);
     expect(root.querySelector('a[href="/orders/saldo"]')).not.toBeNull();
+  });
+
+  it('leaves Evenementen out while events are switched off', () => {
+    const { root } = render({ roles: ['User'], disabledFeatures: ['events'] });
+
+    const labels = [...root.querySelectorAll('.tab')].map(tab => tab.textContent?.trim());
+    expect(labels).toEqual(['Bestellen', 'Saldo', 'Meldingen', 'Meer']);
   });
 
   it.each([

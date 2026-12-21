@@ -1202,7 +1202,8 @@ export class LiveDisplayComponent implements OnInit, OnDestroy {
 
     forkJoin({
       products: this.productService.getProducts(0, 100, true),
-      events: this.eventService.getPublicEvents(0, 5, true, role),
+      // Events can be switched off (404): the agenda then stays empty.
+      events: this.eventService.getPublicEvents(0, 5, true, role).pipe(catchError(() => of({ items: [], totalCount: 0 }))),
       domain: this.publicService.getDomain(),
       memes: this.memeUrls(),
     })

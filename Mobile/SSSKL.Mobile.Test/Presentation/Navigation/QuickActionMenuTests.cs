@@ -36,4 +36,18 @@ public class QuickActionMenuTests
 
         QuickActionMenu.Items.Should().OnlyContain(a => launch.Offer(a.Path));
     }
+
+    [TestMethod]
+    public void For_LeavesOutSwitchedOffEventsAndChooser()
+    {
+        var user = new SSSKL.Mobile.Domain.Models.CurrentUser
+        {
+            Id = "me",
+            DisabledFeatures = [SSSKL.Mobile.Domain.Models.AppFeatures.Events, SSSKL.Mobile.Domain.Models.AppFeatures.Chooser],
+        };
+
+        QuickActionMenu.For(user).Select(a => a.Id).Should().Equal("pos", "saldo");
+        QuickActionMenu.For(null).Should().BeSameAs(QuickActionMenu.Items);
+        QuickActionMenu.For(new SSSKL.Mobile.Domain.Models.CurrentUser { Id = "me" }).Should().Equal(QuickActionMenu.Items);
+    }
 }

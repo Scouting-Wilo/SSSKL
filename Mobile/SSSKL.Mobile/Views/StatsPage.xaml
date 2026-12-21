@@ -81,8 +81,8 @@
                         </BindableLayout.ItemTemplate>
                     </VerticalStackLayout>
 
-                    <!-- Achievements -->
-                    <VerticalStackLayout Spacing="8" IsVisible="{Binding HasStats}">
+                    <!-- Achievements (hidden while admins switched them off) -->
+                    <VerticalStackLayout Spacing="8" IsVisible="{Binding ShowsAchievementsSection}">
                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                             <controls:IconView Icon="{x:Static loc:Icons.Trophy}" Size="18"
                                                Color="{AppThemeBinding Light={StaticResource Primary600}, Dark={StaticResource Primary400}}" />
