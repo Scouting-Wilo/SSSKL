@@ -51,8 +51,8 @@ public static class EventRecurrence
         {
             var wall = repeat!.ToLowerInvariant() switch
             {
-                Weekly => wallStart.AddDays(7 * i),
-                Biweekly => wallStart.AddDays(14 * i),
+                Weekly => wallStart.AddDays(7.0 * i),
+                Biweekly => wallStart.AddDays(14.0 * i),
                 // From the first date each time, so the 31st stays the 31st (or the month's last day).
                 _ => wallStart.AddMonths(i),
             };

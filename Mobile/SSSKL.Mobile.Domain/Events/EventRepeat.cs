@@ -34,8 +34,8 @@ public static class EventRepeat
         {
             var next = repeat switch
             {
-                Weekly => start.AddDays(7 * i),
-                Biweekly => start.AddDays(14 * i),
+                Weekly => start.AddDays(7.0 * i),
+                Biweekly => start.AddDays(14.0 * i),
                 _ => start.AddMonths(i),
             };
             if (DateOnly.FromDateTime(next) > until)
