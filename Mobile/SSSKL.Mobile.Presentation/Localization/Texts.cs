@@ -315,8 +315,6 @@ public static class Texts
     public static string FrequentlyOrdered => "vaak besteld";
     /// <summary>On a Kassa tile when the stock is low.</summary>
     public static string StockLeft(int count) => $"Nog {count}";
-    /// <summary>On a Kassa tile when the stock ran out.</summary>
-    public static string OutOfStock => "Op";
     public static string PosCategoryAll => "Alles";
     public static string PosCategoryOther => "Overig";
     /// <summary>For screen readers: how many products of a Kassa category chip are selected.</summary>

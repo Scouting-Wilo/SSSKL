@@ -4,7 +4,7 @@ import { of, throwError } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { vi } from 'vitest';
-import { Router } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import PosComponent, { ALL_PRODUCTS, UNCATEGORIZED, frequentFirst, orderByCategory, KIOSK_RESET_MS, KIOSK_SCREENSAVER_MS } from './pos.component';
 import { WakeLockService } from '../../core/services/wake-lock.service';
 import { EmbeddedService } from '../../core/services/embedded.service';
@@ -15,6 +15,7 @@ import { LanguageService } from '../../core/services/language.service';
 import { AchievementPopupService } from '../achievements/services/achievement-popup.service';
 import { OnboardingService } from '../onboarding/onboarding.service';
 import { TodayService } from './services/today.service';
+import { YearInReviewService } from '../year-in-review/services/year-in-review.service';
 
 describe('PosComponent', () => {
   let component: PosComponent;
@@ -37,6 +38,8 @@ describe('PosComponent', () => {
     TestBed.configureTestingModule({
       imports: [PosComponent],
       providers: [
+        provideRouter([]),
+        { provide: YearInReviewService, useValue: { status: signal(null), refreshStatus: vi.fn() } },
         { provide: OrderService, useValue: orderService },
         { provide: MessageService, useValue: messageService },
         { provide: AuthService, useValue: { currentUser, isAuthenticated: () => true, refreshCurrentUser: vi.fn() } },
