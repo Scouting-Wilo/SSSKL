@@ -558,4 +558,139 @@ public class EventViewModelTests
         sut.NewBringItem.Should().BeEmpty();
         sut.ShowsBringListHint.Should().BeFalse();
     }
+
+    private async Task<EventDetailViewModel> LoadedWithBringListAsync(EventBringList list)
+    {
+        SignIn();
+        await _currentUser.RefreshAsync(TestContext.CancellationToken);
+        _api.GetEventAsync(EventId, Arg.Any<CancellationToken>()).Returns(Event());
+        var sut = Detail();
+        _api.GetBringListAsync(EventId, Arg.Any<CancellationToken>()).Returns(list);
+        await sut.LoadCommand.ExecuteAsync(null);
+        return sut;
+    }
+
+    [TestMethod]
+    public async Task Detail_SaveNote_SendsTheCurrentAnswerWithTheNote()
+    {
+        SignIn();
+        await _currentUser.RefreshAsync(TestContext.CancellationToken);
+        _api.GetEventAsync(EventId, Arg.Any<CancellationToken>()).Returns(Event() with { UserAnswer = EventAnswer.No });
+        _api.AnswerEventAsync(EventId, EventAnswer.No, "Ziek", Arg.Any<CancellationToken>())
+            .Returns(Event() with { UserAnswer = EventAnswer.No, UserNote = "Ziek" });
+        var sut = Detail();
+        await sut.LoadCommand.ExecuteAsync(null);
+        sut.Note = "Ziek";
+
+        await sut.SaveNoteCommand.ExecuteAsync(null);
+
+        await _dialogs.Received(1).ToastAsync(Texts.AnswerNoteSaved);
+    }
+
+    [TestMethod]
+    public async Task Detail_SaveNote_WithoutAnAnswer_SendsNothing()
+    {
+        SignIn();
+        _api.GetEventAsync(EventId, Arg.Any<CancellationToken>()).Returns(Event() with { UserResponse = null, DeclinedUsers = [] });
+        var sut = Detail();
+        await sut.LoadCommand.ExecuteAsync(null);
+
+        await sut.SaveNoteCommand.ExecuteAsync(null);
+
+        await _api.DidNotReceiveWithAnyArgs().AnswerEventAsync(default, default!, default);
+    }
+
+    [TestMethod]
+    public async Task Detail_Rsvp_BadRequestShowsTheMessage_OtherFailuresAGenericOne()
+    {
+        SignIn();
+        _api.GetEventAsync(EventId, Arg.Any<CancellationToken>()).Returns(Event());
+        _api.AnswerEventAsync(EventId, Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns<EventItem>(_ => throw new ApiException(HttpStatusCode.BadRequest, "Notitie te lang"), _ => throw new HttpRequestException("offline"));
+        var sut = Detail();
+        await sut.LoadCommand.ExecuteAsync(null);
+
+        await sut.RsvpCommand.ExecuteAsync(EventAnswer.Yes);
+        await sut.RsvpCommand.ExecuteAsync(EventAnswer.Yes);
+
+        await _dialogs.Received(1).AlertAsync(Texts.Error, "Notitie te lang");
+        await _dialogs.Received(1).AlertAsync(Texts.Error, Texts.RsvpFailed);
+        sut.IsResponding.Should().BeFalse();
+    }
+
+    [TestMethod]
+    public async Task Detail_BringList_FailsToLoad_PageStillWorks()
+    {
+        SignIn();
+        _api.GetEventAsync(EventId, Arg.Any<CancellationToken>()).Returns(Event());
+        var sut = Detail();
+        _api.GetBringListAsync(EventId, Arg.Any<CancellationToken>()).ThrowsAsync(new ApiException(HttpStatusCode.NotFound, "Not Found"));
+
+        await sut.LoadCommand.ExecuteAsync(null);
+
+        sut.Title.Should().Be("Kamp");
+        sut.BringItems.Should().BeEmpty();
+        sut.CanManageBringList.Should().BeFalse();
+    }
+
+    [TestMethod]
+    public async Task Detail_BringList_AddFailures_ShowTheReason()
+    {
+        var sut = await LoadedWithBringListAsync(new EventBringList { CanManage = true });
+        _api.AddBringItemAsync(EventId, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns<EventBringItem>(_ => throw new ApiException(HttpStatusCode.Conflict, "Staat er al op"), _ => throw new HttpRequestException("offline"));
+
+        sut.NewBringItem = "  ";
+        await sut.AddBringItemCommand.ExecuteAsync(null);
+        sut.NewBringItem = "Chips";
+        await sut.AddBringItemCommand.ExecuteAsync(null);
+        await sut.AddBringItemCommand.ExecuteAsync(null);
+
+        await _api.Received(2).AddBringItemAsync(EventId, "Chips", Arg.Any<CancellationToken>());
+        await _dialogs.Received(1).AlertAsync(Texts.Error, "Staat er al op");
+        await _dialogs.Received(1).AlertAsync(Texts.Error, Texts.BringListFailed);
+        sut.NewBringItem.Should().Be("Chips");
+    }
+
+    [TestMethod]
+    public async Task Detail_BringList_TakenMeanwhile_Reloads()
+    {
+        var itemId = Guid.NewGuid();
+        var sut = await LoadedWithBringListAsync(new EventBringList { Items = [new EventBringItem { Id = itemId, Name = "Chips" }] });
+        _api.ClaimBringItemAsync(EventId, itemId, true, Arg.Any<CancellationToken>())
+            .Returns<EventBringItem>(_ => throw new ApiException(HttpStatusCode.Conflict, "Taken"), _ => throw new HttpRequestException("offline"));
+        _api.GetBringListAsync(EventId, Arg.Any<CancellationToken>()).Returns(new EventBringList
+        {
+            Items = [new EventBringItem { Id = itemId, Name = "Chips", ClaimedBy = new EventMember("anna", "Anna", null) }],
+        });
+
+        await sut.ToggleBringItemCommand.ExecuteAsync(sut.BringItems[0]);
+
+        await _dialogs.Received(1).AlertAsync(Texts.Error, Texts.BringListTaken);
+        sut.BringItems[0].IsClaimed.Should().BeTrue();
+
+        await sut.ToggleBringItemCommand.ExecuteAsync(new BringItemRow(itemId, "Chips", "", false, false, Texts.BringListClaim, false));
+        await _dialogs.Received(1).AlertAsync(Texts.Error, Texts.BringListFailed);
+    }
+
+    [TestMethod]
+    public async Task Detail_BringList_OrganisersRemoveItems()
+    {
+        var keep = Guid.NewGuid();
+        var drop = Guid.NewGuid();
+        var sut = await LoadedWithBringListAsync(new EventBringList
+        {
+            CanManage = true,
+            Items = [new EventBringItem { Id = drop, Name = "Stokken" }, new EventBringItem { Id = keep, Name = "Chips" }],
+        });
+        _api.DeleteBringItemAsync(EventId, keep, Arg.Any<CancellationToken>()).ThrowsAsync(new HttpRequestException("offline"));
+        sut.BringItems[0].RemoveText.Should().Contain("Stokken");
+
+        await sut.RemoveBringItemCommand.ExecuteAsync(sut.BringItems[0]);
+        await sut.RemoveBringItemCommand.ExecuteAsync(sut.BringItems[0]);
+
+        sut.BringItems.Should().ContainSingle(i => i.Id == keep);
+        sut.HasBringItems.Should().BeTrue();
+        await _dialogs.Received(1).AlertAsync(Texts.Error, Texts.BringListFailed);
+    }
 }
