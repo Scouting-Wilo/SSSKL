@@ -97,6 +97,10 @@
                                                            TextColor="{AppThemeBinding Light={StaticResource HeadingLight}, Dark={StaticResource HeadingDark}}" />
                                                     <Label Text="{Binding PriceText}" FontSize="{StaticResource FontSizeCallout}" FontAttributes="Bold"
                                                            TextColor="{AppThemeBinding Light={StaticResource Primary700}, Dark={StaticResource Primary400}}" />
+                                                    <!-- "Nog 3" when the stock is low, like the SPA's Kassa -->
+                                                    <Label Text="{Binding StockText}" IsVisible="{Binding HasStockText}"
+                                                           FontSize="{StaticResource FontSizeFootnote}" FontAttributes="Bold"
+                                                           TextColor="{AppThemeBinding Light={StaticResource Danger}, Dark={StaticResource DangerDark}}" />
                                                 </VerticalStackLayout>
                                             </Grid>
                                         </Border>
