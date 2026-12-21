@@ -182,4 +182,112 @@ public class ProductWishesViewModelTests
         var sut = await LoadedAsync();
         sut.HasLoadError.Should().BeTrue();
     }
+
+    [TestMethod]
+    public async Task Row_ShowsTheNoteAndADescriptionForScreenReaders()
+    {
+        var row = new ProductWishRow(_tonic with { Note = "Voor bij de gin" }, 4, "meta", true, true, true);
+        row.HasNote.Should().BeTrue();
+        row.Note.Should().Be("Voor bij de gin");
+        row.IsTop.Should().BeFalse();
+        row.VoteIcon.Should().Be(Icons.ThumbUp);
+        row.Description.Should().Contain("Tonic").And.Contain("2");
+        new ProductWishRow(_mate with { Note = " " }, 1, "meta", true, true, false).HasNote.Should().BeFalse();
+        (await LoadedAsync()).ShowSkeleton.Should().BeFalse();
+    }
+
+    [TestMethod]
+    public async Task Add_TooLongName_IsRefusedAndALongNoteIsCut()
+    {
+        _api.CreateProductWishAsync(Arg.Any<ProductWishCreate>(), Arg.Any<CancellationToken>())
+            .Returns(ci => Wish(ci.Arg<ProductWishCreate>().Name, 1, 3));
+        var sut = await LoadedAsync();
+        sut.NewName = new string('x', ProductWishesViewModel.MaxNameLength + 1);
+
+        await sut.AddCommand.ExecuteAsync(null);
+
+        await _api.DidNotReceiveWithAnyArgs().CreateProductWishAsync(default!);
+        sut.NewName = "Ginger beer";
+        sut.NewNote = new string('n', ProductWishesViewModel.MaxNoteLength + 20);
+        await sut.AddCommand.ExecuteAsync(null);
+        await _api.Received(1).CreateProductWishAsync(
+            Arg.Is<ProductWishCreate>(c => c.Note!.Length == ProductWishesViewModel.MaxNoteLength), Arg.Any<CancellationToken>());
+    }
+
+    [TestMethod]
+    public async Task Add_FromAnotherFilter_GoesBackToTheOpenList()
+    {
+        _api.GetProductWishesAsync(ProductWishStatus.Added, Arg.Any<CancellationToken>()).Returns(new ProductWishList());
+        _api.CreateProductWishAsync(Arg.Any<ProductWishCreate>(), Arg.Any<CancellationToken>()).Returns(Wish("Cola", 1, 3));
+        var sut = await LoadedAsync();
+        await sut.SetStatusFilterCommand.ExecuteAsync(ProductWishStatus.Added);
+        sut.EmptyTitle.Should().Be(Texts.ProductWishesEmptyAdded);
+        sut.NewName = "Cola";
+
+        await sut.AddCommand.ExecuteAsync(null);
+
+        sut.Status.Should().Be(ProductWishStatus.Open);
+        sut.EmptyTitle.Should().Be(Texts.ProductWishesEmpty);
+        await _api.Received(2).GetProductWishesAsync(ProductWishStatus.Open, Arg.Any<CancellationToken>());
+    }
+
+    [TestMethod]
+    public async Task ToggleVote_Fails_ShowsAToast()
+    {
+        _api.ToggleProductWishVoteAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).ThrowsAsync(new HttpRequestException("offline"));
+        var sut = await LoadedAsync();
+
+        await sut.ToggleVoteCommand.ExecuteAsync(sut.Wishes[0]);
+
+        await _dialogs.Received(1).ToastAsync(Texts.ProductWishActionFailed);
+        _haptics.Received(1).Error();
+    }
+
+    [TestMethod]
+    public async Task Actions_NotForOthersWishes_AndFailuresShowAToast()
+    {
+        _api.GetProductWishesAsync(ProductWishStatus.Open, Arg.Any<CancellationToken>())
+            .Returns(new ProductWishList { Items = [_tonic], CanManage = true });
+        _api.SetProductWishStatusAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new ApiException(HttpStatusCode.Conflict, "Al aangepast"));
+        _api.DeleteProductWishAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).ThrowsAsync(new HttpRequestException("offline"));
+        _dialogs.ActionSheetAsync(Arg.Any<string?>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<string[]>())
+            .Returns(Texts.ProductWishMarkDeclined, Texts.Delete);
+        var sut = await LoadedAsync();
+
+        await sut.ShowActionsCommand.ExecuteAsync(sut.Wishes[0]);
+        await sut.ShowActionsCommand.ExecuteAsync(sut.Wishes[0]);
+        await sut.ShowActionsCommand.ExecuteAsync(new ProductWishRow(_mate, 1, "", true, true, HasActions: false));
+
+        await _dialogs.Received(1).ToastAsync("Al aangepast");
+        await _dialogs.Received(1).ToastAsync(Texts.ProductWishActionFailed);
+        sut.Wishes.Should().ContainSingle();
+        await _dialogs.Received(2).ActionSheetAsync(Arg.Any<string?>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<string[]>());
+    }
+
+    [TestMethod]
+    public async Task Actions_AdminReopensADeclinedWish_AndDeleteCanBeCancelled()
+    {
+        var declined = Wish("Absint", 1, 1, canDelete: true, status: ProductWishStatus.Declined) with { StatusChangedOn = new DateTime(2026, 12, 3, 12, 0, 0, DateTimeKind.Utc) };
+        _api.GetProductWishesAsync(ProductWishStatus.Declined, Arg.Any<CancellationToken>())
+            .Returns(new ProductWishList { Items = [declined], CanManage = true });
+        _api.GetProductWishesAsync(ProductWishStatus.Added, Arg.Any<CancellationToken>())
+            .Returns(new ProductWishList { Items = [Wish("Cola", 3, 1, status: ProductWishStatus.Added) with { StatusChangedOn = new DateTime(2026, 12, 4, 12, 0, 0, DateTimeKind.Utc) }] });
+        _dialogs.ActionSheetAsync(Arg.Any<string?>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<string[]>())
+            .Returns(Texts.Delete, Texts.ProductWishReopen);
+        _dialogs.ConfirmAsync(default!, default!, default!, default!).ReturnsForAnyArgs(false);
+        var sut = await LoadedAsync();
+        await sut.SetStatusFilterCommand.ExecuteAsync(ProductWishStatus.Declined);
+        sut.Wishes[0].Meta.Should().Contain(Texts.ProductWishDeclinedOn);
+
+        await sut.ShowActionsCommand.ExecuteAsync(sut.Wishes[0]);
+        await sut.ShowActionsCommand.ExecuteAsync(sut.Wishes[0]);
+
+        await _api.DidNotReceiveWithAnyArgs().DeleteProductWishAsync(default);
+        await _api.Received(1).SetProductWishStatusAsync(declined.Id, ProductWishStatus.Open, Arg.Any<CancellationToken>());
+        await _dialogs.Received(2).ActionSheetAsync("Absint", Texts.Cancel, Texts.Delete, Texts.ProductWishMarkAdded, Texts.ProductWishReopen);
+
+        await sut.SetStatusFilterCommand.ExecuteAsync(ProductWishStatus.Added);
+        sut.Wishes[0].Meta.Should().Contain(Texts.ProductWishAddedOn);
+    }
 }
