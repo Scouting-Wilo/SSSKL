@@ -7,6 +7,7 @@ import { HeaderComponent } from '../header/header.component';
 import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { Toast } from '@openng/optimus-ui/toast';
 import { ConfirmDialog } from '@openng/optimus-ui/confirmdialog';
+import { BottomTabBarComponent } from '../bottom-tab-bar/bottom-tab-bar.component';
 import { EmbeddedService } from '../../core/services/embedded.service';
 import { SecondFactorBannerComponent } from '../../shared/components/second-factor-banner/second-factor-banner.component';
 import { AuthService } from '../../core/auth/auth.service';
@@ -16,7 +17,7 @@ import { LanguageService } from '../../core/services/language.service';
 
 @Component({
   selector: 'app-main-layout',
-  imports: [RouterOutlet, SidebarComponent, HeaderComponent, Toast, ConfirmDialog, SecondFactorBannerComponent],
+  imports: [RouterOutlet, SidebarComponent, HeaderComponent, Toast, ConfirmDialog, SecondFactorBannerComponent, BottomTabBarComponent],
   template: `
     <div class="layout-container bg-surface-50 dark:bg-surface-950" [class.embedded]="embedded">
       <p-toast [position]="embedded ? 'bottom-center' : 'bottom-left'" />
@@ -33,6 +34,9 @@ import { LanguageService } from '../../core/services/language.service';
           <app-second-factor-banner />
           <router-outlet />
         </main>
+        @if (!embedded) {
+          <app-bottom-tab-bar (moreClicked)="toggleSidebar()" />
+        }
       </div>
     </div>
   `,
@@ -40,6 +44,7 @@ import { LanguageService } from '../../core/services/language.service';
     .layout-container {
       display: flex;
       height: 100vh;
+      height: 100dvh; /* phones: keep the bottom tab bar above the browser's toolbar */
       overflow: hidden;
       position: relative;
     }
@@ -66,6 +71,12 @@ import { LanguageService } from '../../core/services/language.service';
     @media (max-width: 768px) {
       .content-area {
         padding: 1rem;
+      }
+    }
+    /* Phones: keep toasts above the bottom tab bar. */
+    @media (max-width: 767px) {
+      .layout-container:not(.embedded) ::ng-deep .p-toast-bottom-left {
+        bottom: calc(4.5rem + env(safe-area-inset-bottom)) !important;
       }
     }
     /* Mobile app: no browser chrome, so behave like a native scroll view. */

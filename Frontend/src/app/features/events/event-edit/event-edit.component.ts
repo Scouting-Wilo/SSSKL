@@ -15,6 +15,9 @@ import { InputTextModule } from '@openng/optimus-ui/inputtext';
 import { EditorModule } from '@openng/optimus-ui/editor';
 import { DatePickerModule } from '@openng/optimus-ui/datepicker';
 import { InputNumberModule } from '@openng/optimus-ui/inputnumber';
+import { SelectModule } from '@openng/optimus-ui/select';
+import { EventRepeat, MAX_REPEAT_MONTHS, repeatStarts, toPlainDate } from './event-repeat';
+import { friendlyDate } from '../../../shared/pipes/friendly-date.pipe';
 import { EventPollService } from '../services/event-poll.service';
 import { EventService } from '../services/event.service';
 import { AuthService } from '../../../core/auth/auth.service';
@@ -49,6 +52,7 @@ import {
     EditorModule,
     DatePickerModule,
     InputNumberModule,
+    SelectModule,
     ProgressSpinnerModule,
     FileUploadModule,
     MultiSelect,
@@ -139,6 +143,47 @@ import {
               <small class="text-surface-500">{{ ls.t().max_attendees_hint }}</small>
             </div>
           </div>
+
+          @if (!isEdit) {
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div class="flex flex-col gap-2">
+                <label for="repeat" class="font-bold">{{ ls.t().event_repeat }}</label>
+                <p-select
+                  inputId="repeat"
+                  formControlName="repeat"
+                  [options]="repeatOptions()"
+                  optionLabel="label"
+                  optionValue="value"
+                  appendTo="body"
+                  class="w-full"
+                ></p-select>
+              </div>
+              @if (repeatValue() !== 'none') {
+                <div class="flex flex-col gap-2">
+                  <label for="repeatUntil" class="font-bold">{{ ls.t().event_repeat_until }}</label>
+                  <p-datepicker
+                    inputId="repeatUntil"
+                    formControlName="repeatUntil"
+                    [minDate]="repeatMinDate()"
+                    [maxDate]="repeatMaxDate()"
+                    [showIcon]="true"
+                    dateFormat="dd-mm-yy"
+                    appendTo="body"
+                    class="w-full"
+                  ></p-datepicker>
+                  @if (eventForm.get('repeatUntil')?.touched && !eventForm.get('repeatUntil')?.value) {
+                    <small class="text-red-500">{{ ls.t().event_repeat_until_required }}</small>
+                  }
+                </div>
+              }
+            </div>
+            @if (repeatPreview(); as preview) {
+              <p class="m-0 -mt-3 text-sm text-surface-600 dark:text-surface-300" aria-live="polite">
+                <i class="pi pi-replay mr-1" aria-hidden="true"></i>{{ preview }}
+                <span class="block text-surface-500">{{ ls.t().event_repeat_hint }}</span>
+              </p>
+            }
+          }
 
           <div class="flex flex-col gap-2">
             <label for="requiredRoles" class="font-bold">Toegestane Rollen</label>
@@ -285,6 +330,37 @@ export default class EventEditComponent implements OnInit {
   /** A new event planned from this closed date poll (events/new?pollId=): filled in from it, and linked to it. */
   pollId: string | null = null;
 
+  readonly repeatOptions = computed(() => [
+    { value: 'none', label: this.ls.t().event_repeat_none },
+    { value: 'weekly', label: this.ls.t().event_repeat_weekly },
+    { value: 'biweekly', label: this.ls.t().event_repeat_biweekly },
+    { value: 'monthly', label: this.ls.t().event_repeat_monthly },
+  ]);
+  private readonly formValue = signal<Record<string, unknown>>({});
+  readonly repeatValue = computed(() => (this.formValue()['repeat'] as EventRepeat | undefined) ?? 'none');
+  private readonly startValue = computed(() => toDate(this.formValue()['startDateTime']));
+  /** The day after the first event: a repeat ends on a later day. */
+  readonly repeatMinDate = computed(() => {
+    const start = this.startValue();
+    return start ? new Date(start.getFullYear(), start.getMonth(), start.getDate() + 1) : null;
+  });
+  readonly repeatMaxDate = computed(() => {
+    const start = this.startValue();
+    return start ? new Date(start.getFullYear(), start.getMonth() + MAX_REPEAT_MONTHS, start.getDate()) : null;
+  });
+  /** "Maakt 8 losse evenementen, de laatste op …", or null while there is nothing to repeat. */
+  readonly repeatPreview = computed(() => {
+    const start = this.startValue();
+    const until = toDate(this.formValue()['repeatUntil']);
+    if (!start || !until || this.repeatValue() === 'none') return null;
+    const starts = repeatStarts(start, this.repeatValue(), until);
+    if (starts.length < 2) return null;
+    return this.ls.translate('event_repeat_preview', {
+      count: starts.length,
+      last: friendlyDate(starts[starts.length - 1], 'day'),
+    });
+  });
+
   constructor() {
     this.eventForm = this.fb.group({
       title: ['', Validators.required],
@@ -298,6 +374,14 @@ export default class EventEditComponent implements OnInit {
       longitude: [null],
       requiredRoles: [[]],
       organiserIds: [[]],
+      repeat: ['none' as EventRepeat],
+      repeatUntil: [null as Date | null],
+    });
+    this.eventForm.valueChanges.subscribe((value) => this.formValue.set(value));
+    this.eventForm.get('repeat')?.valueChanges.subscribe((repeat: EventRepeat) => {
+      const until = this.eventForm.get('repeatUntil');
+      until?.setValidators(repeat === 'none' ? null : Validators.required);
+      until?.updateValueAndValidity();
     });
 
     this.eventForm.get('startDateTime')?.valueChanges.subscribe((startDateVal) => {
@@ -486,6 +570,10 @@ export default class EventEditComponent implements OnInit {
     organiserIds.forEach((userId, index) => formData.append(`OrganiserIds[${index}]`, userId));
 
     if (!this.isEdit && this.pollId) formData.append('PollId', this.pollId);
+    if (!this.isEdit && formValue.repeat && formValue.repeat !== 'none' && formValue.repeatUntil) {
+      formData.append('Repeat', formValue.repeat);
+      formData.append('RepeatUntil', toPlainDate(toDate(formValue.repeatUntil)!));
+    }
 
     const request: Observable<any> =
       this.isEdit && this.eventId
@@ -493,12 +581,13 @@ export default class EventEditComponent implements OnInit {
         : this.eventService.createEvent(formData);
 
     request.subscribe({
-      next: (saved?: { id?: string } | null) => {
+      next: (saved?: { id?: string; createdCount?: number | null } | null) => {
         this.submitting.set(false);
+        const count = saved?.createdCount ?? 1;
         this.messageService.add({
           severity: 'success',
           summary: 'Succes',
-          detail: 'Evenement opgeslagen',
+          detail: count > 1 ? this.ls.translate('event_repeat_saved', { count }) : 'Evenement opgeslagen',
         });
         setTimeout(() => this.router.navigate(this.afterSaveRoute(saved?.id)), 1000);
       },
@@ -517,6 +606,12 @@ export default class EventEditComponent implements OnInit {
     const id = this.isEdit ? this.eventId : createdId;
     return this.embedded.isEmbedded && id ? ['/events', id] : ['/events'];
   }
+}
+
+function toDate(value: unknown): Date | null {
+  if (!value) return null;
+  const date = value instanceof Date ? value : new Date(value as string);
+  return Number.isNaN(date.getTime()) ? null : date;
 }
 
 /** The poll's plain-text description as editor HTML: escaped, a paragraph per line. */

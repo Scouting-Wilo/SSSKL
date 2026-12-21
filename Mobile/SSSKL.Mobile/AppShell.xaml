@@ -14,8 +14,9 @@
              BadgeColor="{StaticResource Danger}" BadgeTextColor="White">
             <ShellContent x:Name="NotificationsContent" />
         </Tab>
-        <Tab x:Name="ProfileTab" Title="{x:Static loc:Texts.TabProfile}" Route="profile" Icon="tab_profile.png">
-            <ShellContent x:Name="ProfileContent" />
+        <!-- Hidden from code while the account waits for approval (the API refuses it events) -->
+        <Tab x:Name="EventsTab" Title="{x:Static loc:Texts.TabEvents}" Route="events" Icon="tab_events.png">
+            <ShellContent x:Name="EventsContent" />
         </Tab>
         <Tab x:Name="MoreTab" Title="{x:Static loc:Texts.TabMore}" Route="more" Icon="tab_more.png">
             <ShellContent x:Name="MoreContent" />

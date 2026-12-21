@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, output, signal } from '@angular/core';
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { CurrencyPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ButtonModule } from '@openng/optimus-ui/button';
@@ -10,11 +10,12 @@ import { finalize } from 'rxjs';
 import { OrderService } from '../../orders/services/order.service';
 import { OrderCorrectionDto } from '../../../core/models/order.model';
 import { LanguageService } from '../../../core/services/language.service';
+import { FriendlyDatePipe } from '../../../shared/pipes/friendly-date.pipe';
 
 /** Admins: open requests from members to take back an order, with approve (refund) and reject. */
 @Component({
   selector: 'app-order-corrections',
-  imports: [CurrencyPipe, DatePipe, FormsModule, ButtonModule, CardModule, InputTextModule],
+  imports: [FriendlyDatePipe, CurrencyPipe, FormsModule, ButtonModule, CardModule, InputTextModule],
   template: `
     <p-card>
       <h2 class="text-lg font-semibold mt-0 mb-3 flex items-center gap-2">
@@ -34,13 +35,13 @@ import { LanguageService } from '../../../core/services/language.service';
               <div class="flex flex-wrap justify-between gap-2">
                 <div>
                   <div class="font-semibold">{{ c.userFullName }}</div>
-                  <div>{{ c.amount }}× {{ c.productName }} · {{ c.paid | currency: 'EUR' }} · {{ c.orderCreatedOn | date: 'dd-MM-yyyy HH:mm' }}</div>
+                  <div>{{ c.amount }}× {{ c.productName }} · {{ c.paid | currency: 'EUR' }} · {{ c.orderCreatedOn | friendlyDate }}</div>
                   @if (!c.orderId) {
                     <div class="text-sm text-surface-500 dark:text-surface-400">{{ ls.t().correction_order_gone }}</div>
                   }
                 </div>
                 <div class="text-sm text-surface-500 dark:text-surface-400">
-                  {{ ls.translate('correction_requested_on', { date: (c.createdOn | date: 'dd-MM-yyyy HH:mm') ?? '' }) }}
+                  {{ ls.translate('correction_requested_on', { date: (c.createdOn | friendlyDate) }) }}
                 </div>
               </div>
               <blockquote class="my-3 mx-0 pl-3 border-l-4 border-surface-300 dark:border-surface-600 whitespace-pre-line">{{ c.reason }}</blockquote>

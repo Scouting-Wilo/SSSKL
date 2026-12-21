@@ -73,6 +73,27 @@
                                 </Border>
                             </Grid>
                         </VerticalStackLayout>
+                        <!-- "Herhalen": new events only; each date becomes a separate event. -->
+                        <VerticalStackLayout Spacing="6" IsVisible="{Binding IsNew}">
+                            <Label Text="{x:Static loc:Texts.EventRepeat}" Style="{StaticResource FieldLabel}" />
+                            <controls:SegmentedControl SelectedValue="{Binding Repeat}" Command="{Binding SetRepeatCommand}">
+                                <controls:SegmentItem Text="{x:Static loc:Texts.EventRepeatNone}" Value="none" />
+                                <controls:SegmentItem Text="{x:Static loc:Texts.EventRepeatWeekly}" Value="weekly" />
+                                <controls:SegmentItem Text="{x:Static loc:Texts.EventRepeatBiweekly}" Value="biweekly" />
+                                <controls:SegmentItem Text="{x:Static loc:Texts.EventRepeatMonthly}" Value="monthly" />
+                            </controls:SegmentedControl>
+                            <VerticalStackLayout Spacing="6" IsVisible="{Binding Repeats}">
+                                <Label Text="{x:Static loc:Texts.EventRepeatUntil}" Style="{StaticResource FieldLabel}" />
+                                <Border Style="{StaticResource FieldBox}">
+                                    <DatePicker Date="{Binding RepeatUntil}" Format="ddd d MMM yyyy"
+                                                MinimumDate="{Binding RepeatMinimumDate}" MaximumDate="{Binding RepeatMaximumDate}"
+                                                SemanticProperties.Description="{x:Static loc:Texts.EventRepeatUntil}" />
+                                </Border>
+                                <Label Text="{Binding RepeatPreview}" FontSize="{StaticResource FontSizeCallout}"
+                                       TextColor="{AppThemeBinding Light={StaticResource HeadingLight}, Dark={StaticResource HeadingDark}}" />
+                                <Label Text="{x:Static loc:Texts.EventRepeatHint}" Style="{StaticResource Muted}" />
+                            </VerticalStackLayout>
+                        </VerticalStackLayout>
                         <VerticalStackLayout Spacing="6">
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                                 <VerticalStackLayout Spacing="2" VerticalOptions="Center">

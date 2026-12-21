@@ -22,6 +22,46 @@
                 <CollectionView.Header>
                     <VerticalStackLayout Padding="16,8,16,4" Spacing="16">
                         <controls:SaldoCard Saldo="{Binding Saldo}" IsNegative="{Binding IsSaldoNegative}" />
+                        <!-- "Zo waardeer je op": set by admins; open while the saldo is negative -->
+                        <Border Style="{StaticResource Card}" Padding="0" IsVisible="{Binding HasInstructions}">
+                            <VerticalStackLayout>
+                                <controls:Pressable Command="{Binding ToggleInstructionsCommand}" Padding="14,12"
+                                                    SemanticProperties.Description="{x:Static loc:Texts.TopUpHow}">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                                        <controls:IconView Icon="{x:Static loc:Icons.InfoCircle}" Size="20" VerticalOptions="Center"
+                                                           Color="{AppThemeBinding Light={StaticResource Primary600}, Dark={StaticResource Primary400}}" />
+                                        <Label Grid.Column="1" Text="{x:Static loc:Texts.TopUpHow}" FontAttributes="Bold" VerticalOptions="Center"
+                                               SemanticProperties.HeadingLevel="Level2"
+                                               TextColor="{AppThemeBinding Light={StaticResource HeadingLight}, Dark={StaticResource HeadingDark}}" />
+                                        <controls:IconView Grid.Column="2" Icon="{x:Static loc:Icons.ChevronRight}" Size="18" VerticalOptions="Center"
+                                                           Color="{AppThemeBinding Light={StaticResource TextLight}, Dark={StaticResource TextDark}}">
+                                            <controls:IconView.Triggers>
+                                                <DataTrigger TargetType="controls:IconView" Binding="{Binding IsInstructionsOpen}" Value="True">
+                                                    <Setter Property="Rotation" Value="90" />
+                                                </DataTrigger>
+                                            </controls:IconView.Triggers>
+                                        </controls:IconView>
+                                    </Grid>
+                                </controls:Pressable>
+                                <VerticalStackLayout Padding="14,0,14,14" Spacing="10" IsVisible="{Binding IsInstructionsOpen}">
+                                    <Label Text="{Binding InstructionsText}" IsVisible="{Binding HasInstructionsText}"
+                                           TextColor="{AppThemeBinding Light={StaticResource TextLight}, Dark={StaticResource TextDark}}" />
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding HasIban}">
+                                        <VerticalStackLayout Spacing="1" VerticalOptions="Center">
+                                            <Label Text="{x:Static loc:Texts.TopUpIban}" FontSize="{StaticResource FontSizeFootnote}"
+                                                   TextColor="{AppThemeBinding Light={StaticResource TextLight}, Dark={StaticResource TextDark}}" />
+                                            <Label Text="{Binding Iban}" FontAttributes="Bold" FontFamily="monospace"
+                                                   TextColor="{AppThemeBinding Light={StaticResource HeadingLight}, Dark={StaticResource HeadingDark}}" />
+                                            <Label Text="{Binding AccountNameText}" IsVisible="{Binding HasAccountName}" FontSize="{StaticResource FontSizeFootnote}"
+                                                   TextColor="{AppThemeBinding Light={StaticResource TextLight}, Dark={StaticResource TextDark}}" />
+                                        </VerticalStackLayout>
+                                        <Button Grid.Column="1" Text="{x:Static loc:Texts.TopUpCopyIban}" Command="{Binding CopyIbanCommand}"
+                                                Style="{StaticResource SecondaryButton}" VerticalOptions="Center" />
+                                    </Grid>
+                                    <Button Text="{x:Static loc:Texts.TopUpPay}" Command="{Binding OpenPaymentLinkCommand}" IsVisible="{Binding HasPaymentLink}" />
+                                </VerticalStackLayout>
+                            </VerticalStackLayout>
+                        </Border>
                         <Label Text="{x:Static loc:Texts.SaldoHistory}" Style="{StaticResource SectionHeader}" Margin="0"
                                SemanticProperties.HeadingLevel="Level2" />
                         <controls:SegmentedControl SelectedValue="{Binding Filter}" Command="{Binding SetFilterCommand}">
@@ -34,8 +74,10 @@
                 </CollectionView.Header>
                 <CollectionView.ItemTemplate>
                     <DataTemplate x:DataType="vm:SaldoHistoryRow">
-                        <Border controls:ListAnimation.Row="True" Style="{StaticResource Card}" Margin="16,0" Padding="14,12"
-                                SemanticProperties.Description="{Binding Description}">
+                        <controls:Pressable controls:ListAnimation.Row="True" Margin="16,0" SemanticProperties.Description="{Binding Description}"
+                                            Command="{Binding OpenRowCommand, Source={RelativeSource AncestorType={x:Type vm:TopUpsViewModel}}, x:DataType=vm:TopUpsViewModel}"
+                                            CommandParameter="{Binding .}">
+                        <Border Style="{StaticResource Card}" Padding="14,12">
                             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
                                 <Border WidthRequest="36" HeightRequest="36" StrokeThickness="0" StrokeShape="RoundRectangle 18" VerticalOptions="Center"
                                         BackgroundColor="{AppThemeBinding Light={StaticResource SunkenLight}, Dark={StaticResource SunkenDark}}">
@@ -68,6 +110,7 @@
                                 </VerticalStackLayout>
                             </Grid>
                         </Border>
+                        </controls:Pressable>
                     </DataTemplate>
                 </CollectionView.ItemTemplate>
                 <CollectionView.EmptyView>

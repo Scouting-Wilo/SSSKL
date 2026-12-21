@@ -1,3 +1,5 @@
+import { registerLocaleData } from '@angular/common';
+import localeNl from '@angular/common/locales/nl';
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -11,6 +13,8 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { RoleService } from '../../admin/services/role.service';
 import { EmbeddedService } from '../../../core/services/embedded.service';
 import { ApplicationUserService } from '../../users/services/application-user.service';
+
+registerLocaleData(localeNl, 'nl-NL');
 
 describe('EventEditComponent', () => {
   let component: EventEditComponent;
@@ -251,6 +255,44 @@ describe('EventEditComponent', () => {
 
     vi.advanceTimersByTime(1000);
     expect(router.navigate).toHaveBeenCalledWith(['/events']);
+  });
+
+  it('sends a weekly repeat with its last day, previews it and reports how many were made', () => {
+    eventService.createEvent = vi.fn(() => of({ id: 'e9', createdCount: 4 }));
+    create();
+    component.eventForm.patchValue({
+      title: 'Opkomst',
+      description: 'Elke dinsdag',
+      startDateTime: new Date(2027, 0, 5, 20, 0),
+      endDateTime: new Date(2027, 0, 5, 22, 0),
+      repeat: 'weekly',
+    });
+    expect(component.eventForm.valid).toBe(false);
+
+    component.eventForm.patchValue({ repeatUntil: new Date(2027, 0, 26) });
+    expect(component.repeatPreview()).toBe('Maakt 4 losse evenementen, de laatste op di 26 jan 2027.');
+    component.onSubmit();
+
+    const formData: FormData = eventService.createEvent.mock.calls[0][0];
+    expect(formData.get('Repeat')).toBe('weekly');
+    expect(formData.get('RepeatUntil')).toBe('2027-01-26');
+    expect(messageService.add).toHaveBeenCalledWith(expect.objectContaining({ detail: '4 evenementen aangemaakt' }));
+  });
+
+  it('sends no repeat by default', () => {
+    create();
+    component.eventForm.patchValue({
+      title: 'Kamp',
+      description: 'Leuk',
+      startDateTime: new Date(2027, 0, 5, 20, 0),
+      endDateTime: new Date(2027, 0, 5, 22, 0),
+    });
+    expect(component.repeatPreview()).toBeNull();
+    component.onSubmit();
+
+    const formData: FormData = eventService.createEvent.mock.calls[0][0];
+    expect(formData.get('Repeat')).toBeNull();
+    expect(formData.get('RepeatUntil')).toBeNull();
   });
 
   it('updates an existing event and reports failures', () => {

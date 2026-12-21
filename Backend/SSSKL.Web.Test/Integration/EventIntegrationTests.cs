@@ -66,6 +66,39 @@ public class EventIntegrationTests : IntegrationTestBase
         WithDbAsync(db => db.Event.AsNoTracking().SingleAsync(e => e.Id == id, CT));
 
     [TestMethod]
+    public async Task Create_Weekly_MakesSeparateEventsUntilTheDate()
+    {
+        var (organiser, _) = await CreateAuthenticatedClientAsync(Roles.User);
+        var title = $"Wekelijks {Guid.NewGuid():N}";
+        var form = EventForm(title);
+        var until = DateTime.UtcNow.Date.AddDays(7 + 21);
+        form.Add(new StringContent("weekly"), "Repeat");
+        form.Add(new StringContent(until.ToString("yyyy-MM-dd")), "RepeatUntil");
+
+        var response = await organiser.PostAsync("/api/v1/events", form, CT);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Created, await Describe(response));
+        (await ReadJsonAsync<JsonElement>(response)).GetProperty("createdCount").GetInt32().Should().Be(4);
+        var starts = await WithDbAsync(db => db.Event.AsNoTracking().Where(e => e.Title == title)
+            .OrderBy(e => e.StartDateTime).Select(e => e.StartDateTime).ToListAsync(CT));
+        starts.Should().HaveCount(4);
+        starts.Zip(starts.Skip(1), (a, b) => (b - a).TotalDays).Should().AllSatisfy(d => d.Should().BeInRange(6.9, 7.1));
+    }
+
+    [TestMethod]
+    public async Task Create_UnknownRepeat_Returns400()
+    {
+        var (organiser, _) = await CreateAuthenticatedClientAsync(Roles.User);
+        var form = EventForm();
+        form.Add(new StringContent("daily"), "Repeat");
+        form.Add(new StringContent(DateTime.UtcNow.Date.AddDays(30).ToString("yyyy-MM-dd")), "RepeatUntil");
+
+        var response = await organiser.PostAsync("/api/v1/events", form, CT);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [TestMethod]
     public async Task Rsvp_WhenFull_Returns409_ButDecliningStillWorks()
     {
         var (organiser, _) = await CreateAuthenticatedClientAsync(Roles.User);

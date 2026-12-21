@@ -23,7 +23,7 @@ public class MoreMenuTests
         // Assert
         sections.Select(s => s.Title).Should().Equal(Texts.SectionGeneral, Texts.SectionApp);
         Paths(sections).Should().Equal(
-            "orders/personal", "orders/saldo", "orders/transfer", "events", "quotes", "achievements",
+            "orders/personal", "orders/saldo", "orders/transfer", "quotes", "achievements",
             "leaderboard", "stats", "users", "chooser", "discover", "settings", "about");
     }
 
@@ -97,4 +97,11 @@ public class MoreMenuTests
     [DataRow(10, "9+")]
     public void BadgeText_LikeTheSpaHeader(int count, string? expected) =>
         MoreMenu.BadgeText(count).Should().Be(expected);
+
+    [TestMethod]
+    public void SearchOnly_FindsTheTabsTheMenuLeavesOut()
+    {
+        Paths([MoreMenu.SearchOnly(User(RoleNames.User))]).Should().Equal("events", "profile");
+        Paths([MoreMenu.SearchOnly(User(RoleNames.Guest) with { MembershipPending = true })]).Should().Equal("profile");
+    }
 }

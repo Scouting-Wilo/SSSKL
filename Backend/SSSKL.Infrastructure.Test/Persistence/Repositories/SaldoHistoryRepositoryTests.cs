@@ -75,4 +75,35 @@ public class SaldoHistoryRepositoryTests : RepositoryTest
         (await _sut.Count(TestUser.Id, null)).Should().Be(6);
         (await _sut.Count(_other.Id, null)).Should().Be(3);
     }
+
+    [TestMethod]
+    public async Task RefundedOrders_ShowAsTheOrderAndTheRefund()
+    {
+        await using (var context = new ApplicationDbContext(GetOptions()))
+        {
+            context.OrderCorrection.Add(new OrderCorrection
+            {
+                UserId = TestUser.Id, ProductName = "Bier", Amount = 3, Paid = 1.80m, OrderCreatedOn = Start.AddMinutes(-30),
+                Reason = "Dubbel", Status = OrderCorrectionStatus.Approved, HandledOn = Start.AddMinutes(50), AdminNote = "Klopt"
+            });
+            // Still pending or rejected: the order is still there, so no extra lines.
+            context.OrderCorrection.Add(new OrderCorrection
+            {
+                UserId = TestUser.Id, ProductName = "Cola", Amount = 1, Paid = 1m, OrderCreatedOn = Start, Reason = "?",
+                Status = OrderCorrectionStatus.Rejected, HandledOn = Start.AddMinutes(55)
+            });
+            await context.SaveChangesAsync();
+        }
+
+        var items = await _sut.GetNewest(TestUser.Id, 10, null);
+
+        items.Should().HaveCount(8);
+        items.Should().ContainSingle(i => i.Refunded)
+            .Which.Should().Match<SaldoHistoryItem>(i => i.Source == SaldoHistorySource.Order && i.Amount == -1.80m && i.CreatedOn == Start.AddMinutes(-30));
+        items.Should().ContainSingle(i => i.Source == SaldoHistorySource.Refund)
+            .Which.Should().Match<SaldoHistoryItem>(i => i.Amount == 1.80m && i.Quantity == 3 && i.Description == "Klopt");
+        (await _sut.Count(TestUser.Id, null)).Should().Be(8);
+        (await _sut.Count(TestUser.Id, [SaldoHistorySource.Order])).Should().Be(3);
+        (await _sut.Count(TestUser.Id, [SaldoHistorySource.Refund])).Should().Be(1);
+    }
 }

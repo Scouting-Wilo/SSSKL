@@ -166,6 +166,70 @@ public class EventHandlerTests
     }
 
     [TestMethod]
+    public async Task CreateEvent_Weekly_CreatesAnEventPerWeekWithShiftedTimes()
+    {
+        var added = new List<Event>();
+        _eventRepository.When(r => r.Add(Arg.Any<Event>())).Do(ci =>
+        {
+            var e = ci.Arg<Event>();
+            e.Id = Guid.NewGuid();
+            added.Add(e);
+        });
+        _eventRepository.GetById(Arg.Any<Guid>()).Returns(ci => added.FirstOrDefault(e => e.Id == ci.Arg<Guid>()));
+        var start = new DateTime(2027, 1, 5, 19, 0, 0, DateTimeKind.Utc);
+        var dto = new EventCreateDto
+        {
+            Title = "Opkomst", Description = "x", StartDateTime = start, EndDateTime = start.AddHours(2),
+            ResponseDeadline = start.AddDays(-1), Repeat = "weekly", RepeatUntil = new DateTime(2027, 1, 26),
+        };
+
+        var result = await new CreateEventHandler(_eventRepository, _roleRepository, _userRepository, _blobStorageAgent,
+            _eventNotifier, Substitute.For<IEventPollRepository>(), _roleProvider).Handle(new CreateEventCommand(dto, "creator-id"), CancellationToken.None);
+
+        added.Select(e => e.StartDateTime).Should().Equal(start, start.AddDays(7), start.AddDays(14), start.AddDays(21));
+        added.Should().AllSatisfy(e => (e.EndDateTime - e.StartDateTime).Should().Be(TimeSpan.FromHours(2)));
+        added[3].ResponseDeadline.Should().Be(start.AddDays(20));
+        result.Id.Should().Be(added[0].Id);
+        result.CreatedCount.Should().Be(4);
+        await _eventNotifier.Received(1).NotifyEventChangedAsync();
+    }
+
+    [TestMethod]
+    public async Task CreateEvent_RepeatingWithImage_UploadsACopyPerEvent()
+    {
+        var added = new List<Event>();
+        _eventRepository.When(r => r.Add(Arg.Any<Event>())).Do(ci =>
+        {
+            var e = ci.Arg<Event>();
+            e.Id = Guid.NewGuid();
+            added.Add(e);
+        });
+        _eventRepository.GetById(Arg.Any<Guid>()).Returns(ci => added.FirstOrDefault(e => e.Id == ci.Arg<Guid>()));
+        var uploaded = new List<long>();
+        _blobStorageAgent.UploadFileToBlobAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Stream>())
+            .Returns(ci =>
+            {
+                uploaded.Add(ci.Arg<Stream>().Length - ci.Arg<Stream>().Position);
+                return new BlobStorageItem { FileName = ci.ArgAt<string>(0), Uri = "https://blob/" + ci.ArgAt<string>(0), ContentType = "image/jpeg" };
+            });
+        var start = new DateTime(2027, 1, 5, 19, 0, 0, DateTimeKind.Utc);
+        using var png = SSSKL.Application.Test.Util.TestImages.PngStream(40, 30);
+        var dto = new EventCreateDto
+        {
+            Title = "Opkomst", Description = "x", StartDateTime = start, EndDateTime = start.AddHours(2),
+            Repeat = "biweekly", RepeatUntil = new DateTime(2027, 1, 19),
+            ImageContent = png, ImageContentType = new System.Net.Mime.ContentType("image/png"),
+        };
+
+        await new CreateEventHandler(_eventRepository, _roleRepository, _userRepository, _blobStorageAgent,
+            _eventNotifier, Substitute.For<IEventPollRepository>(), _roleProvider).Handle(new CreateEventCommand(dto, "creator-id"), CancellationToken.None);
+
+        added.Should().HaveCount(2);
+        uploaded.Should().HaveCount(2).And.AllSatisfy(length => length.Should().BeGreaterThan(0));
+        added.Select(e => e.Image!.Id).Should().OnlyHaveUniqueItems();
+    }
+
+    [TestMethod]
     public async Task CreateEvent_WithLocation_ShouldSetLocationFields()
     {
         // Arrange

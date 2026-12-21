@@ -28,21 +28,39 @@ internal sealed class CreateEventHandler(
             await EnsureCanPlanFromPoll(pollId, request.CreatorId);
         }
 
-        var e = new Event { CreatorId = request.CreatorId };
-        EventAccess.ApplyDetails(e, dto);
-        await EventAccess.ApplyRequiredRoles(roleRepository, e, dto.RequiredRoles);
-        await EventAccess.ApplyOrganisers(userRepository, e, dto.OrganiserIds);
-        await ApplyImage(e, dto);
+        // "Herhalen": the same event on every date of the series, each a separate event (offset zero is this one).
+        var offsets = dto.RepeatUntil is { } until && dto.StartDateTime is { } start
+            ? EventRecurrence.Offsets(start, dto.Repeat, EventRecurrence.UntilDay(until))
+            : [TimeSpan.Zero];
 
-        await eventRepository.Add(e);
+        await using var image = await ReencodeImage(dto);
+        Guid? firstId = null;
+        foreach (var offset in offsets)
+        {
+            var e = new Event { CreatorId = request.CreatorId };
+            EventAccess.ApplyDetails(e, dto);
+            e.StartDateTime += offset;
+            e.EndDateTime += offset;
+            e.ResponseDeadline += offset;
+            await EventAccess.ApplyRequiredRoles(roleRepository, e, dto.RequiredRoles);
+            await EventAccess.ApplyOrganisers(userRepository, e, dto.OrganiserIds);
+            // A copy of the picture per event: replacing one event's picture deletes its file.
+            await ApplyImage(e, dto.Title, image);
+
+            await eventRepository.Add(e);
+            firstId ??= e.Id;
+        }
+
         if (dto.PollId is { } plannedPollId)
         {
-            await pollRepository.LinkEvent(plannedPollId, e.Id);
+            await pollRepository.LinkEvent(plannedPollId, firstId!.Value);
         }
         await eventNotifier.NotifyEventChangedAsync();
 
-        var created = await eventRepository.GetExisting(e.Id);
-        return created.ToDto(request.CreatorId);
+        var created = await eventRepository.GetExisting(firstId!.Value);
+        var result = created.ToDto(request.CreatorId);
+        result.CreatedCount = offsets.Count;
+        return result;
     }
 
     /// <summary>Only the poll's creator or an admin plans its event, once, after closing it.</summary>
@@ -56,10 +74,10 @@ internal sealed class CreateEventHandler(
             throw new ConflictException("Voor deze peiling is al een evenement aangemaakt.");
     }
 
-    private async Task ApplyImage(Event e, EventCreateDto dto)
+    private static async Task<MemoryStream?> ReencodeImage(EventCreateDto dto)
     {
         if (dto.ImageContent == null || dto.ImageContentType == null)
-            return;
+            return null;
 
         var contentType = ContentTypeToExtensionMapper.NormalizeContentType(dto.ImageContentType.MediaType)
             ?? throw new ArgumentException(WebImage.UnreadableMessage);
@@ -67,9 +85,16 @@ internal sealed class CreateEventHandler(
             throw new ArgumentException(WebImage.HeicMessage);
 
         // Re-encoded: metadata (GPS) stripped, orientation applied, at most 2048 px, JPEG.
-        await using var jpeg = await WebImage.ReencodeAsync(dto.ImageContent);
-        var name = $"{dto.Title}-{Guid.NewGuid()}.{WebImage.Extension}";
+        return await WebImage.ReencodeAsync(dto.ImageContent);
+    }
 
+    private async Task ApplyImage(Event e, string title, MemoryStream? jpeg)
+    {
+        if (jpeg == null)
+            return;
+
+        jpeg.Position = 0;
+        var name = $"{title}-{Guid.NewGuid()}.{WebImage.Extension}";
         var blobItem = await blobStorageAgent.UploadFileToBlobAsync(name, WebImage.ContentType, jpeg);
         e.Image = EventImage.ToEventImage(blobItem);
     }

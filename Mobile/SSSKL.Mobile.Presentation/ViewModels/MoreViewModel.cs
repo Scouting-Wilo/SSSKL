@@ -133,7 +133,7 @@ public sealed partial class MoreViewModel(
         MembershipPending = user.MembershipPending;
 
         var sections = MoreMenu.Build(user, _canAccessQuotes, _yearInReviewYear);
-        Search.SetMenu(sections, user.IsInRole(RoleNames.Admin));
+        Search.SetMenu([.. sections, MoreMenu.SearchOnly(user)], user.IsInRole(RoleNames.Admin));
         // Only replace the list when it changed, so the page doesn't flicker on every visit.
         if (!Sections.SequenceEqual(sections, MenuSectionComparer.Instance))
         {
