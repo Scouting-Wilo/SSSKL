@@ -92,12 +92,17 @@ function initialsOf(name: string): string {
   imports: [CurrencyPipe, DatePipe, SkeletonModule, DialogModule, ConfirmDialogModule, ResolveApiUrlPipe, OnboardingCardComponent, TodayStripComponent, YearInReviewBannerComponent],
   template: `
   <div class="pos-page text-surface-900 dark:text-surface-0">
-    <!-- New members: passkey, push, picture, calendar (hides itself when done, dismissed or not a member) -->
-    <div class="w-full max-w-7xl mx-auto"><app-onboarding-card /></div>
-    <!-- Today's events with your RSVP and polls you haven't answered (hides itself when empty or dismissed) -->
-    <!-- While the Jaaroverzicht is live (hides itself otherwise or once closed) -->
-    <div class="w-full max-w-7xl mx-auto"><app-year-in-review-banner /></div>
-    <div class="w-full max-w-7xl mx-auto"><app-today-strip /></div>
+    <!--
+      At most one banner above the products, so Wat stays in view on a phone. Each hides itself when it has
+      nothing to show or was closed; the next one only shows while the ones before it are hidden. The others
+      stay in the page ([hidden]) so they keep their state.
+    -->
+    <!-- 1. Today's events with your RSVP and polls you haven't answered -->
+    <div class="w-full max-w-7xl mx-auto"><app-today-strip #todayStrip /></div>
+    <!-- 2. While the Jaaroverzicht is live -->
+    <div class="w-full max-w-7xl mx-auto" [hidden]="!!todayStrip.visible()"><app-year-in-review-banner #yearBanner /></div>
+    <!-- 3. New members: passkey, push, picture, calendar -->
+    <div class="w-full max-w-7xl mx-auto" [hidden]="!!todayStrip.visible() || !!yearBanner.year()"><app-onboarding-card /></div>
     @if (isLoading()) {
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-8" [attr.aria-label]="ls.t().loading" aria-busy="true">
         <div class="lg:col-span-4 grid grid-cols-2 gap-2.5">
@@ -148,6 +153,9 @@ function initialsOf(name: string): string {
                 <span class="flex flex-col min-w-0">
                   <span class="font-bold leading-snug line-clamp-2 break-words hyphens-auto" lang="nl">{{ product.name }}</span>
                   <span class="text-[1.0625rem] font-bold tabular-nums text-(--pos-accent-text)">{{ product.price | currency:'EUR':'symbol':'1.2-2' }}</span>
+                  @if (stockLabel(product); as stock) {
+                    <span class="stock-note">{{ stock }}</span>
+                  }
                 </span>
                 @if (frequentIds().has(product.id)) {
                   <span class="frequent-badge" [attr.title]="ls.t().frequently_ordered">
@@ -428,6 +436,7 @@ function initialsOf(name: string): string {
     }
     .frequent-badge { position: absolute; right: .75rem; bottom: .625rem; line-height: 1; color: var(--pos-accent-text); }
     .frequent-badge .pi { font-size: .75rem; }
+    .stock-note { font-size: .8125rem; font-weight: 600; line-height: 1.2; color: var(--pos-alert); }
     .undo-bar {
       display: flex; align-items: center; justify-content: space-between; gap: .75rem;
       padding: .5rem .5rem .5rem .875rem; border-radius: .875rem;
@@ -607,6 +616,17 @@ export default class PosComponent implements OnInit, OnDestroy {
   readonly userQuery = signal('');
 
   private readonly currentUser = computed(() => this.authService.currentUser());
+  /** "Nog 3" when the stock is tracked and low, "Op" when it ran out (stale or offline data); null otherwise. */
+  stockLabel(product: ProductDto): string | null {
+    if (product.trackStock === false) {
+      return null;
+    }
+    if (product.stock <= 0) {
+      return this.ls.t().pos_out_of_stock;
+    }
+    return product.isLowStock ? this.ls.translate('pos_stock_left', { count: product.stock }) : null;
+  }
+
   readonly isGuest = computed(() => this.currentUser()?.roles?.includes('Guest') ?? false);
   /** A review account (Reviewer role only): the API refuses its orders. */
   readonly isReadOnly = computed(() => this.currentUser()?.readOnly === true);

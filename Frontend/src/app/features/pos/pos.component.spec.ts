@@ -33,7 +33,7 @@ describe('PosComponent', () => {
     { id: 'me', userName: 'ricardo', fullName: 'Ricardo' },
   ];
 
-  function create(options: { render?: boolean } = {}) {
+  function create(options: { render?: boolean; today?: object; onboarding?: object } = {}) {
     TestBed.configureTestingModule({
       imports: [PosComponent],
       providers: [
@@ -43,8 +43,8 @@ describe('PosComponent', () => {
         ConfirmationService,
         { provide: EmbeddedService, useValue: { isEmbedded: embedded, notifyNative: vi.fn() } },
         { provide: AchievementPopupService, useValue: { checkUnseenAchievements: vi.fn() } },
-        { provide: TodayService, useValue: { get: vi.fn(() => of({ date: '2026-12-18', events: [], openPolls: [] })) } },
-        { provide: OnboardingService, useValue: { get: vi.fn(() => of({ hasPasskey: true, hasPush: true, hasProfilePicture: true, hasCalendarFeed: true, dismissed: false })), dismiss: vi.fn(() => of(void 0)) } },
+        { provide: TodayService, useValue: { get: vi.fn(() => of(options.today ?? { date: '2026-12-18', events: [], openPolls: [] })) } },
+        { provide: OnboardingService, useValue: { get: vi.fn(() => of(options.onboarding ?? { hasPasskey: true, hasPush: true, hasProfilePicture: true, hasCalendarFeed: true, dismissed: false })), dismiss: vi.fn(() => of(void 0)) } },
       ],
     });
     if (!options.render) {
@@ -182,6 +182,35 @@ describe('PosComponent', () => {
     expect(component.selectedProducts()).toEqual(['p1']);
     expect(component.isSubmitting()).toBe(false);
     expect(messageService.add).toHaveBeenCalledWith(expect.objectContaining({ severity: 'error' }));
+  });
+
+  it('labels low and sold-out stock, but not plenty or untracked products', () => {
+    create();
+    const product = (extra: object) => ({ id: 'x', name: 'X', price: 1, stock: 10, ...extra }) as any;
+    expect(component.stockLabel(product({ stock: 3, isLowStock: true }))).toBe('Nog 3');
+    expect(component.stockLabel(product({ stock: 0 }))).toBe('Op');
+    expect(component.stockLabel(product({ stock: 10, isLowStock: false }))).toBeNull();
+    expect(component.stockLabel(product({ stock: 0, trackStock: false }))).toBeNull();
+  });
+
+  describe('banners above the products', () => {
+    const unfinished = { hasPasskey: false, hasPush: false, hasProfilePicture: false, hasCalendarFeed: false, dismissed: false };
+    const poll = { id: 'poll1', title: 'Kamp 2027', deadline: null };
+    const wrapperOf = (fixture: any, selector: string) => fixture.nativeElement.querySelector(selector)!.parentElement as HTMLElement;
+
+    it('shows the onboarding card when nothing else is shown', () => {
+      const fixture = create({ render: true, onboarding: unfinished });
+      fixture.detectChanges();
+      expect(wrapperOf(fixture, 'app-onboarding-card').hidden).toBe(false);
+    });
+
+    it('hides the onboarding card while the Vandaag strip shows', () => {
+      const fixture = create({ render: true, onboarding: unfinished, today: { date: '2026-12-18', events: [], openPolls: [poll] } });
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('.today-strip')).not.toBeNull();
+      expect(wrapperOf(fixture, 'app-onboarding-card').hidden).toBe(true);
+      expect(wrapperOf(fixture, 'app-year-in-review-banner').hidden).toBe(true);
+    });
   });
 
   describe('idempotency key', () => {
