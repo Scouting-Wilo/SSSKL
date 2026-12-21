@@ -287,6 +287,8 @@ public sealed record EventItem
     public int? MaxAttendees { get; init; }
     public bool ResponsesClosed { get; init; }
     public bool IsFull { get; init; }
+    /// <summary>Only in the answer to a create: how many events it made (more than 1 for a repeating event).</summary>
+    public int? CreatedCount { get; init; }
 }
 
 public sealed record EventMember(string UserId, string UserName, string? ProfilePictureUrl);
@@ -309,6 +311,10 @@ public sealed record EventSave
     public IReadOnlyList<string> OrganiserIds { get; init; } = [];
     /// <summary>The closed date poll the event is planned from (create only); the API links the poll to the event.</summary>
     public Guid? PollId { get; init; }
+    /// <summary>Create only: "weekly", "biweekly" or "monthly" makes the event again on every date until <see cref="RepeatUntil"/>.</summary>
+    public string? Repeat { get; init; }
+    /// <summary>The last day a repeat may fall on (a plain date, read in club time).</summary>
+    public DateOnly? RepeatUntil { get; init; }
 }
 
 /// <summary>A place from the event form's location search (PlaceDto).</summary>

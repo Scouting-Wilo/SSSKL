@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using SSSKL.Mobile.Core.Api;
 using SSSKL.Mobile.Core.Configuration;
 using SSSKL.Mobile.Core.Services;
+using SSSKL.Mobile.Domain.Events;
 using SSSKL.Mobile.Domain.Models;
 using SSSKL.Mobile.Presentation.Localization;
 
@@ -86,6 +87,7 @@ public sealed partial class EventEditViewModel(
     public partial string Description { get; set; } = "";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RepeatMinimumDate), nameof(RepeatMaximumDate), nameof(RepeatPreview))]
     public partial DateTime StartDate { get; set; }
 
     [ObservableProperty]
@@ -105,6 +107,43 @@ public sealed partial class EventEditViewModel(
 
     [ObservableProperty]
     public partial TimeSpan DeadlineTime { get; set; }
+
+    /// <summary>"Herhalen" (new events only): <see cref="EventRepeat.None"/>, weekly, biweekly or monthly.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Repeats), nameof(RepeatPreview))]
+    public partial string Repeat { get; set; } = EventRepeat.None;
+
+    /// <summary>The last day a repeat may fall on.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RepeatPreview))]
+    public partial DateTime RepeatUntil { get; set; }
+
+    public bool Repeats => Repeat != EventRepeat.None;
+    public DateTime RepeatMinimumDate => StartDate.Date.AddDays(1);
+    public DateTime RepeatMaximumDate => StartDate.Date.AddMonths(EventRepeat.MaxMonths);
+
+    /// <summary>"Maakt 8 losse evenementen, de laatste op …", or null without a repeat.</summary>
+    public string? RepeatPreview
+    {
+        get
+        {
+            if (!Repeats) return null;
+            var starts = EventRepeat.Starts(StartDate.Date + StartTime, Repeat, DateOnly.FromDateTime(RepeatUntil));
+            if (starts.Count < 2) return null;
+            var last = ToUtc(starts[^1].Date, starts[^1].TimeOfDay);
+            return Texts.EventRepeatPreview(starts.Count, Display.FriendlyDay(last, time.GetUtcNow().UtcDateTime));
+        }
+    }
+
+    [RelayCommand]
+    private void SetRepeat(string repeat)
+    {
+        Repeat = repeat;
+        if (Repeats && (RepeatUntil.Date < RepeatMinimumDate || RepeatUntil.Date > RepeatMaximumDate))
+        {
+            RepeatUntil = StartDate.Date.AddMonths(2);
+        }
+    }
 
     /// <summary>Empty: no limit.</summary>
     [ObservableProperty]
@@ -491,7 +530,9 @@ public sealed partial class EventEditViewModel(
             RequiredRoles = Roles.Where(r => r.IsSelected).Select(r => r.Name).ToList(),
             // The creator too, so removing every co-organiser still reaches the API (like the SPA).
             OrganiserIds = new[] { _creatorId }.Concat(Organisers.Select(o => o.UserId)).OfType<string>().Distinct().ToList(),
-            PollId = _pollId
+            PollId = _pollId,
+            Repeat = IsNew && Repeats ? Repeat : null,
+            RepeatUntil = IsNew && Repeats ? DateOnly.FromDateTime(RepeatUntil) : null,
         };
 
         IsSaving = true;
@@ -506,7 +547,7 @@ public sealed partial class EventEditViewModel(
             else
             {
                 var created = await api.CreateEventAsync(save, CancellationToken.None);
-                await dialogs.ToastAsync(Texts.EventSaved);
+                await dialogs.ToastAsync(created.CreatedCount is > 1 and var count ? Texts.EventsCreated(count) : Texts.EventSaved);
                 await navigator.CloseAsync();
                 await navigator.OpenAsync($"events/{created.Id}");
             }
@@ -555,6 +596,10 @@ public sealed partial class EventEditViewModel(
         if (MaxAttendees.Trim().Length > 0 && ParseMaxAttendees() is null)
         {
             return Texts.EventMaxAttendeesInvalid;
+        }
+        if (IsNew && Repeats && (RepeatUntil.Date < RepeatMinimumDate || RepeatUntil.Date > RepeatMaximumDate))
+        {
+            return Texts.EventRepeatUntilInvalid;
         }
         return null;
     }

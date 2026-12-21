@@ -571,4 +571,47 @@ public class EventEditViewModelTests
         sut.Roles.Single(r => r.Name == "Bevers").IsSelected.Should().BeTrue();
         await _api.Received(1).CreateEventAsync(Arg.Is<EventSave>(s => s.PollId == pollId && s.Title == "Kerstdiner"), Arg.Any<CancellationToken>());
     }
+    [TestMethod]
+    public async Task SaveNew_Weekly_SendsTheRepeatAndSaysHowManyWereMade()
+    {
+        _api.CreateEventAsync(Arg.Any<EventSave>(), Arg.Any<CancellationToken>()).Returns(new EventItem { Id = Guid.NewGuid(), CreatedCount = 4 });
+        var sut = await LoadedNewAsync();
+        sut.StartDate = new DateTime(2026, 11, 12);
+
+        sut.SetRepeatCommand.Execute("weekly");
+        sut.RepeatUntil = new DateTime(2026, 12, 3);
+
+        sut.Repeats.Should().BeTrue();
+        sut.RepeatPreview.Should().Be("Maakt 4 losse evenementen, de laatste op do 3 dec.");
+        await sut.SaveCommand.ExecuteAsync(null);
+
+        await _api.Received(1).CreateEventAsync(Arg.Is<EventSave>(s =>
+            s.Repeat == "weekly" && s.RepeatUntil == new DateOnly(2026, 12, 3)), Arg.Any<CancellationToken>());
+        await _dialogs.Received(1).ToastAsync("4 evenementen aangemaakt");
+    }
+
+    [TestMethod]
+    public async Task SetRepeat_PicksALastDayAndNoneSendsNothing()
+    {
+        _api.CreateEventAsync(Arg.Any<EventSave>(), Arg.Any<CancellationToken>()).Returns(new EventItem { Id = Guid.NewGuid() });
+        var sut = await LoadedNewAsync();
+
+        sut.SetRepeatCommand.Execute("monthly");
+        sut.RepeatUntil.Should().Be(sut.StartDate.Date.AddMonths(2));
+        sut.SetRepeatCommand.Execute("none");
+        sut.RepeatPreview.Should().BeNull();
+        await sut.SaveCommand.ExecuteAsync(null);
+
+        await _api.Received(1).CreateEventAsync(Arg.Is<EventSave>(s => s.Repeat == null && s.RepeatUntil == null), Arg.Any<CancellationToken>());
+    }
+
+    [TestMethod]
+    public async Task Validate_RefusesARepeatEndingOnTheFirstDay()
+    {
+        var sut = await LoadedNewAsync();
+        sut.SetRepeatCommand.Execute("weekly");
+        sut.RepeatUntil = sut.StartDate.Date;
+
+        sut.Validate().Should().Be(Texts.EventRepeatUntilInvalid);
+    }
 }
