@@ -17,7 +17,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261221125231_EventAnswersAndBringList";
+    public override string LastMigrationId => "20261221130709_ProductWishes";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1255,6 +1255,73 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("ProductUserStats");
             });
 
+        modelBuilder.Entity("SSSKL.Domain.Entities.ProductWish", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("CreatedById")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(450)");
+
+                b.Property<DateTime>("CreatedOn")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("datetime2")
+                    .HasDefaultValueSql("GETUTCDATE()");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<string>("Note")
+                    .HasMaxLength(300)
+                    .HasColumnType("nvarchar(300)");
+
+                b.Property<int>("Status")
+                    .HasColumnType("int");
+
+                b.Property<DateTime?>("StatusChangedOn")
+                    .HasColumnType("datetime2");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CreatedById");
+
+                b.HasIndex("Status", "CreatedOn");
+
+                b.ToTable("ProductWish");
+            });
+
+        modelBuilder.Entity("SSSKL.Domain.Entities.ProductWishVote", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTime>("CreatedOn")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("datetime2")
+                    .HasDefaultValueSql("GETUTCDATE()");
+
+                b.Property<Guid>("ProductWishId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("UserId")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(450)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserId");
+
+                b.HasIndex("ProductWishId", "UserId")
+                    .IsUnique();
+
+                b.ToTable("ProductWishVote");
+            });
+
         modelBuilder.Entity("SSSKL.Domain.Entities.PushSubscription", b =>
             {
                 b.Property<Guid>("Id")
@@ -1981,6 +2048,36 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
 
                 b.Navigation("Product");
+
+                b.Navigation("User");
+            });
+
+        modelBuilder.Entity("SSSKL.Domain.Entities.ProductWish", b =>
+            {
+                b.HasOne("SSSKL.Domain.Entities.ApplicationUser", "CreatedBy")
+                    .WithMany()
+                    .HasForeignKey("CreatedById")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("CreatedBy");
+            });
+
+        modelBuilder.Entity("SSSKL.Domain.Entities.ProductWishVote", b =>
+            {
+                b.HasOne("SSSKL.Domain.Entities.ProductWish", "ProductWish")
+                    .WithMany()
+                    .HasForeignKey("ProductWishId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("SSSKL.Domain.Entities.ApplicationUser", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("ProductWish");
 
                 b.Navigation("User");
             });

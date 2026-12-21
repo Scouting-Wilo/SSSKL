@@ -847,6 +847,60 @@ public class SssklApiClientTests
         roles.Should().Equal(new RoleItem("1", "Leiding"));
     }
 
+    private const string WishJson = """{"id":"6f1c1c39-2d0c-4a43-9c55-0d1b1b0e7c11","name":"Club-Mate","note":null,"createdOn":"2026-12-21T12:00:00","createdById":"u1","createdByName":"Anna","status":"open","statusChangedOn":null,"voteCount":3,"hasVoted":true,"canDelete":true}""";
+
+    [TestMethod]
+    public async Task ProductWishes_UseTheirEndpoints()
+    {
+        // Arrange
+        var id = Guid.Parse("6f1c1c39-2d0c-4a43-9c55-0d1b1b0e7c11");
+        var handler = new StubHttpHandler((request, _) => request.Method == HttpMethod.Get
+            ? StubHttpHandler.Json($$"""{"items":[{{WishJson}}],"canManage":true}""")
+            : request.Method == HttpMethod.Delete ? StubHttpHandler.Status(HttpStatusCode.NoContent) : StubHttpHandler.Json(WishJson));
+        var sut = CreateSut(handler);
+        var ct = TestContext.CancellationToken;
+
+        // Act
+        var list = await sut.GetProductWishesAsync("all", ct);
+        var created = await sut.CreateProductWishAsync(new ProductWishCreate { Name = "Club-Mate", Note = "Koud" }, ct);
+        var voted = await sut.ToggleProductWishVoteAsync(id, ct);
+        var changed = await sut.SetProductWishStatusAsync(id, ProductWishStatus.Added, ct);
+        await sut.DeleteProductWishAsync(id, ct);
+
+        // Assert
+        list.CanManage.Should().BeTrue();
+        list.Items.Should().ContainSingle().Which.VoteCount.Should().Be(3);
+        created.Name.Should().Be("Club-Mate");
+        voted.HasVoted.Should().BeTrue();
+        changed.Id.Should().Be(id);
+        handler.Requests.Select(r => $"{r.Request.Method} {r.Request.RequestUri!.PathAndQuery}").Should().Equal(
+            "GET /api/v1/ProductWish?status=all",
+            "POST /api/v1/ProductWish",
+            $"POST /api/v1/ProductWish/{id}/vote",
+            $"PUT /api/v1/ProductWish/{id}/status",
+            $"DELETE /api/v1/ProductWish/{id}");
+        handler.Requests[1].Body.Should().Contain("\"name\":\"Club-Mate\"").And.Contain("\"note\":\"Koud\"");
+        handler.Requests[3].Body.Should().Contain("\"status\":\"added\"");
+    }
+
+    [TestMethod]
+    public async Task ProductWishes_ConflictAndEmptyAnswers_Throw()
+    {
+        // Arrange
+        var handler = new StubHttpHandler((request, _) => request.RequestUri!.AbsolutePath.EndsWith("/vote", StringComparison.Ordinal)
+            ? StubHttpHandler.Json("null")
+            : StubHttpHandler.Json("""{"detail":"Deze wens staat er al: stem erop."}""", HttpStatusCode.Conflict));
+        var sut = CreateSut(handler);
+
+        // Act
+        var create = () => sut.CreateProductWishAsync(new ProductWishCreate { Name = "Club-Mate" }, TestContext.CancellationToken);
+        var vote = () => sut.ToggleProductWishVoteAsync(Guid.NewGuid(), TestContext.CancellationToken);
+
+        // Assert
+        (await create.Should().ThrowAsync<ApiException>()).Which.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        await vote.Should().ThrowAsync<ApiException>().WithMessage("Empty response");
+    }
+
     [TestMethod]
     public async Task EventAnswersAndBringList_UseTheirEndpoints()
     {

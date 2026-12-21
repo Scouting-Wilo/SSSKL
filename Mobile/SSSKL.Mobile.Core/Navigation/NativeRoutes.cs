@@ -32,7 +32,9 @@ public enum NativePage
     /// <summary>"Ontdek SSSKL": what the app can do, with the onboarding checklist.</summary>
     Discover,
     /// <summary>"Saldo overmaken": send saldo to another member (<c>?to=</c> picks them), and what you sent and received.</summary>
-    SaldoTransfer
+    SaldoTransfer,
+    /// <summary>"Productwensen": suggest products and upvote them; admins handle them.</summary>
+    ProductWishes
 }
 
 /// <summary>An SPA route the app shows as a native page.</summary>
@@ -68,6 +70,7 @@ public static class NativeRoutes
             ["orders", "personal"] or ["personal"] => new NativeRoute(NativePage.Orders),
             ["orders", "saldo"] => new NativeRoute(NativePage.TopUps),
             ["orders", "transfer"] => new NativeRoute(NativePage.SaldoTransfer, UserId: QueryValue(query, "to")),
+            ["product-wishes"] => new NativeRoute(NativePage.ProductWishes),
             ["users"] => new NativeRoute(NativePage.SaldoList),
             // Not an SPA route (the SPA shows profiles in a drawer); the app's own link to a member's profile.
             ["users", var id] => new NativeRoute(NativePage.UserProfile, id),
@@ -94,6 +97,9 @@ public static class NativeRoutes
 
     /// <summary>The SPA route of "Saldo overmaken" (see <see cref="NativePage.SaldoTransfer"/>).</summary>
     public const string SaldoTransferPath = "orders/transfer";
+
+    /// <summary>The SPA route of "Productwensen" (see <see cref="NativePage.ProductWishes"/>).</summary>
+    public const string ProductWishesPath = "product-wishes";
 
     /// <summary>The SPA route of "Ontdek SSSKL" (see <see cref="NativePage.Discover"/>).</summary>
     public const string DiscoverPath = "discover";

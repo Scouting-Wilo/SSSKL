@@ -239,6 +239,13 @@ export const routes: Routes = [
         ]
       },
       {
+        path: 'product-wishes',
+        loadComponent: () => import('./features/product-wishes/product-wishes.component'),
+        canActivate: [authGuard, roleGuard, nativePageGuard],
+        data: { roles: ['Admin', 'User', 'Reviewer'] },
+        title: 'Productwensen - SSSKL'
+      },
+      {
         path: 'quotes',
         canActivateChild: [featureGuard('quotes')],
         children: [

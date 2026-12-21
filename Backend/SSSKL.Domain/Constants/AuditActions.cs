@@ -30,6 +30,9 @@ public static class AuditActions
     public const string ProductCategoryUpdated = "Product.CategoryUpdated";
     public const string ProductCategoriesReordered = "Product.CategoriesReordered";
     public const string ProductCategoryDeleted = "Product.CategoryDeleted";
+    /// <summary>An admin marked a product wish as added, declined or open again.</summary>
+    public const string ProductWishStatusChanged = "Product.WishStatusChanged";
+    public const string ProductWishDeleted = "Product.WishDeleted";
 
     public const string LiveDisplayMemeAdded = "LiveDisplay.MemeAdded";
     public const string LiveDisplayMemeDeleted = "LiveDisplay.MemeDeleted";

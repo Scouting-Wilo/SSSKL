@@ -44,6 +44,11 @@ public class AuthorizationMatrixTests : IntegrationTestBase
         yield return ["GET", "/api/v1/topup/personal", Anonymous, HttpStatusCode.Unauthorized];
         yield return ["POST", "/api/v1/quote", Anonymous, HttpStatusCode.Unauthorized];
         yield return ["GET", "/api/v1/search?q=test", Anonymous, HttpStatusCode.Unauthorized];
+        yield return ["GET", "/api/v1/productwish", Anonymous, HttpStatusCode.Unauthorized];
+        // Product wishes: members and admins; only admins change the status.
+        yield return ["GET", "/api/v1/productwish", Roles.Kiosk, HttpStatusCode.Forbidden];
+        yield return ["POST", "/api/v1/productwish", Roles.Kiosk, HttpStatusCode.Forbidden];
+        yield return ["PUT", $"/api/v1/productwish/{id}/status", Roles.User, HttpStatusCode.Forbidden];
         // Admin-only endpoints reject regular users.
         yield return ["GET", "/api/v1/order", Roles.User, HttpStatusCode.Forbidden];
         yield return ["POST", "/api/v1/order/export/csv", Roles.User, HttpStatusCode.Forbidden];

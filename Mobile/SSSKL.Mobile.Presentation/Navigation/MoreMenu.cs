@@ -81,6 +81,11 @@ public static class MoreMenu
         {
             general.Add(new(Texts.Quotes, Icons.Message, "quotes"));
         }
+        // Like the SPA: members, admins and review accounts (which only look); not kiosk accounts.
+        if (user.IsInRole(RoleNames.User) || user.IsInRole(RoleNames.Admin) || user.IsInRole(RoleNames.Reviewer))
+        {
+            general.Add(new(Texts.ProductWishes, Icons.Bulb, NativeRoutes.ProductWishesPath));
+        }
         if (user.IsFeatureEnabled(AppFeatures.Achievements))
         {
             general.Add(new(Texts.Achievements, Icons.Rosette, "achievements"));
