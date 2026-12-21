@@ -142,7 +142,7 @@ interface HistoryDay {
       [style]="{ width: '28rem' }" [breakpoints]="{ '640px': '100vw' }" position="bottom" [draggable]="false" [dismissableMask]="true">
       @if (actionRow(); as row) {
         <p class="m-0 font-semibold text-surface-900 dark:text-surface-0">{{ row.title }}</p>
-        <p class="mt-1 mb-4 text-sm text-surface-600 dark:text-surface-300">{{ row.detail }}</p>
+        <p class="mt-1 mb-4 text-sm text-surface-600 dark:text-surface-300">{{ sheetWhen(row) }}</p>
         @if (row.entry.canDelete) {
           <p class="mt-0 text-sm">{{ ls.t().saldo_order_delete_hint }}</p>
           <p-button [label]="ls.t().delete" icon="pi pi-trash" severity="danger" [loading]="deleting()" (onClick)="confirmDelete(row)" styleClass="w-full" />
@@ -251,6 +251,11 @@ export default class PersonalTopUpsComponent {
 
   abs(value: number): number {
     return Math.abs(value);
+  }
+
+  /** The sheet stands apart from its day heading: give the day too ("Gisteren, 21:15"). */
+  sheetWhen(row: HistoryRow): string {
+    return friendlyDate(row.entry.createdOn, 'dateTime', this.locale);
   }
 
   openActions(row: HistoryRow): void {
