@@ -24,6 +24,7 @@ import {
 import { OnboardingCardComponent } from '../onboarding/onboarding-card.component';
 import { TodayStripComponent } from './today-strip.component';
 import { YearInReviewBannerComponent } from '../year-in-review/year-in-review-banner.component';
+import { FriendlyDatePipe } from '../../shared/pipes/friendly-date.pipe';
 
 /** Show the people search field once the list no longer fits comfortably on a phone screen. */
 const USER_SEARCH_THRESHOLD = 6;
@@ -89,7 +90,7 @@ function initialsOf(name: string): string {
 
 @Component({
   selector: 'app-pos',
-  imports: [CurrencyPipe, DatePipe, SkeletonModule, DialogModule, ConfirmDialogModule, ResolveApiUrlPipe, OnboardingCardComponent, TodayStripComponent, YearInReviewBannerComponent],
+  imports: [FriendlyDatePipe, CurrencyPipe, DatePipe, SkeletonModule, DialogModule, ConfirmDialogModule, ResolveApiUrlPipe, OnboardingCardComponent, TodayStripComponent, YearInReviewBannerComponent],
   template: `
   <div class="pos-page text-surface-900 dark:text-surface-0">
     <!--
@@ -332,7 +333,7 @@ function initialsOf(name: string): string {
           <li class="queue-row px-3.5 py-3 rounded-[.875rem] ring-1 ring-(--pos-line)">
             <div class="font-semibold">{{ item.order.description }} · {{ item.order.total | currency:'EUR':'symbol':'1.2-2' }}</div>
             <div class="text-sm text-surface-600 dark:text-surface-300">
-              {{ ls.translate('pos_queue_for', { people: item.order.people.join(', '), time: (item.order.createdAt | date:'d MMM HH:mm') ?? '' }) }}
+              {{ ls.translate('pos_queue_for', { people: item.order.people.join(', '), time: (item.order.createdAt | friendlyDate) }) }}
             </div>
             @if (item.status) {
               <div class="queue-status text-sm font-semibold text-(--pos-alert)">{{ item.status }}</div>

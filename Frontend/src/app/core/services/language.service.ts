@@ -219,7 +219,7 @@ export class LanguageService {
     'correction_rejected': 'Correctie afgewezen',
     'corrections': 'Correctieverzoeken',
     'corrections_none': 'Geen openstaande correctieverzoeken.',
-    'correction_requested_on': 'Aangevraagd op {date}',
+    'correction_requested_on': 'Aangevraagd: {date}',
     'correction_approve': 'Goedkeuren en terugbetalen',
     'correction_reject': 'Afwijzen',
     'correction_note': 'Toelichting voor het lid (optioneel)',

@@ -1,5 +1,5 @@
 import { Component, ChangeDetectionStrategy, inject, signal, OnInit, computed, effect } from '@angular/core';
-import { CommonModule, DatePipe } from '@angular/common';
+import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { SelectModule } from '@openng/optimus-ui/select';
@@ -16,11 +16,13 @@ import { AchievementListing } from '../../core/models/achievement.model';
 import { ApplicationUserDto } from '../../core/models/application-user.model';
 import { ResolveApiUrlPipe } from '../../shared/pipes/resolve-api-url.pipe';
 import { TierBadgeComponent } from '../../shared/components/tier-badge/tier-badge.component';
+import { FriendlyDatePipe } from '../../shared/pipes/friendly-date.pipe';
 
 @Component({
   selector: 'app-achievements',
   standalone: true,
   imports: [
+    FriendlyDatePipe,
     CommonModule,
     RouterModule,
     FormsModule,
@@ -30,7 +32,6 @@ import { TierBadgeComponent } from '../../shared/components/tier-badge/tier-badg
     TagModule,
     ImageModule,
     ProgressSpinnerModule,
-    DatePipe,
     ResolveApiUrlPipe,
     TierBadgeComponent
   ],
@@ -126,7 +127,7 @@ import { TierBadgeComponent } from '../../shared/components/tier-badge/tier-badg
                       @if (entry.completed) {
                         <div class="mt-auto pt-4 border-t border-surface-200 dark:border-surface-700 flex flex-col gap-1">
                           <span class="text-xs text-surface-500 uppercase">{{ ls.t()['achieved_on'] }}</span>
-                          <span class="text-sm font-medium">{{ entry.dateAdded | date:'mediumDate' }}</span>
+                          <span class="text-sm font-medium">{{ entry.dateAdded | friendlyDate:'day' }}</span>
                         </div>
                       } @else {
                          <div class="mt-auto pt-4 border-t border-surface-200 dark:border-surface-700 flex flex-col gap-1">
