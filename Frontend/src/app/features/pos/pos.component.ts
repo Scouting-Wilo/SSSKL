@@ -511,8 +511,9 @@ function initialsOf(name: string): string {
     /* Phones and tablets: the pay section is a frosted bottom sheet */
     @media (max-width: 1023.98px) {
       .pos-pay {
-        position: fixed; inset-inline: 0; bottom: 0; z-index: 100;
-        padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom));
+        /* Above the website's bottom tab bar on phones (--tab-bar-height is 0 without it) */
+        position: fixed; inset-inline: 0; bottom: var(--tab-bar-height, 0px); z-index: 100;
+        padding: 1rem 1rem calc(1rem + var(--tab-bar-safe-bottom, env(safe-area-inset-bottom)));
         border-radius: 1.5rem 1.5rem 0 0; background: var(--pos-sheet-bg);
         -webkit-backdrop-filter: saturate(1.6) blur(18px); backdrop-filter: saturate(1.6) blur(18px);
         box-shadow: 0 -1px 0 var(--pos-line), 0 -12px 32px -12px rgba(0, 0, 0, .25);

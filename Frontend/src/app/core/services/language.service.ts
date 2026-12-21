@@ -55,6 +55,11 @@ export class LanguageService {
     'general': 'Algemeen',
     'my_orders': 'Mijn Bestellingen',
     'my_saldo': 'Mijn Saldo',
+    'tabbar_label': 'Hoofdmenu',
+    'tabbar_saldo': 'Saldo',
+    'tabbar_notifications': 'Meldingen',
+    'tabbar_notifications_unread': 'Meldingen, {count} ongelezen',
+    'tabbar_more': 'Meer',
     // Stats page
     'stats_own_kicker': 'Mijn profiel',
     'stats_other_kicker': 'Gebruikersprofiel',
