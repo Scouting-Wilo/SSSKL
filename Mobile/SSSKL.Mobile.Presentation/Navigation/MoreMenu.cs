@@ -31,12 +31,21 @@ public sealed record MenuSection
 /// <summary>
 /// The "Meer" tab: every SPA feature without a tab of its own, grouped like the SPA's side menu
 /// (Frontend layout/sidebar/sidebar.component.ts) and filtered on the same roles. Keep the two in step.
-/// Notificaties has its own tab; "Vingeren" is the only app-only entry.
+/// Notificaties and Evenementen have their own tabs, your profile is the card at the top of the page; "Vingeren"
+/// is the only app-only entry.
 /// </summary>
 public static class MoreMenu
 {
     /// <summary>The SPA's Jaaroverzicht (story cards and a picture to share); opens in the WebView.</summary>
     public const string YearInReviewPath = "jaaroverzicht";
+
+    /// <summary>
+    /// What the search bar finds besides the menu: the pages with a tab or a card of their own (Evenementen, your
+    /// profile), which the menu leaves out.
+    /// </summary>
+    public static MenuSection SearchOnly(CurrentUser user) => new(Texts.SectionGeneral, user.MembershipPending
+        ? [new(Texts.TabProfile, Icons.Users, "profile")]
+        : [new(Texts.Events, Icons.Calendar, "events"), new(Texts.TabProfile, Icons.Users, "profile")]);
 
     /// <summary>Builds the menu sections the user may see.</summary>
     /// <param name="yearInReviewYear">The Jaaroverzicht's year while members can open it; null hides the entry.</param>
@@ -65,7 +74,6 @@ public static class MoreMenu
         {
             general.Add(new(Texts.SaldoTransferPage, Icons.Send, NativeRoutes.SaldoTransferPath));
         }
-        general.Add(new(Texts.Events, Icons.Calendar, "events"));
         if (canAccessQuotes)
         {
             general.Add(new(Texts.Quotes, Icons.Message, "quotes"));

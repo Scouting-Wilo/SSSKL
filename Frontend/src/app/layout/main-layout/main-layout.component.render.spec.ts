@@ -31,6 +31,7 @@ describe('MainLayoutComponent (render, mobile app)', () => {
 
     expect(root.querySelector('app-header')).toBeNull();
     expect(root.querySelector('app-sidebar')).toBeNull();
+    expect(root.querySelector('app-bottom-tab-bar')).toBeNull();
     expect(root.querySelector('.layout-container')?.classList).toContain('embedded');
     expect(root.querySelector('main.content-area')).not.toBeNull();
   });

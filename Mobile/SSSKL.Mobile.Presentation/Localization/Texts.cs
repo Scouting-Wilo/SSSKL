@@ -11,6 +11,7 @@ public static class Texts
     public static string AppName => "SSSKL";
     public static string TabPos => "Kassa";
     public static string TabProfile => "Profiel";
+    public static string TabEvents => "Evenementen";
     public static string TabMore => "Meer";
     public static string TabNotifications => "Notificaties";
 

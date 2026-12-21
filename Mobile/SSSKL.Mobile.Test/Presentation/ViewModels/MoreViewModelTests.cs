@@ -126,7 +126,7 @@ public class MoreViewModelTests
 
         // Assert
         sut.Sections.SelectMany(s => s.Entries).Should().NotContain(e => e.Path == MoreMenu.YearInReviewPath);
-        sut.Sections.SelectMany(s => s.Entries).Should().Contain(e => e.Path == "events");
+        sut.Sections.SelectMany(s => s.Entries).Should().Contain(e => e.Path == "quotes");
     }
 
     [TestMethod]

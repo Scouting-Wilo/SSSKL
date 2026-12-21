@@ -112,3 +112,12 @@ body {
 .app-dark .p-menu .menu-item-danger .p-menu-item-icon {
   color: var(--p-red-400);
 }
+
+/* Bottom tab bar on phones (layout/bottom-tab-bar): fixed bottom sheets (the POS pay panel) sit on top of it and
+   leave the safe area to it. */
+@media (max-width: 767.98px) {
+  html.has-tab-bar {
+    --tab-bar-height: calc(3.5rem + 1px + env(safe-area-inset-bottom));
+    --tab-bar-safe-bottom: 0px;
+  }
+}
