@@ -24,6 +24,7 @@ import { EventService } from '../services/event.service';
 import { LanguageService } from '../../../core/services/language.service';
 import { AuthService } from '../../../core/auth/auth.service';
 import {
+  EventAnswer,
   EventDto,
   EventResponseStatus,
   eventOrganisers,
@@ -40,6 +41,8 @@ import { ProcessedContentPipe } from '../../../shared/pipes/processed-content.pi
 import { UserProfileDrawerService } from '../../../core/services/user-profile-drawer.service';
 import { ReactionListComponent } from '../../../shared/components/reaction-list/reaction-list.component';
 import { FriendlyDatePipe } from '../../../shared/pipes/friendly-date.pipe';
+import { InputTextModule } from '@openng/optimus-ui/inputtext';
+import { EventBringListComponent } from './event-bring-list.component';
 
 @Component({
   selector: 'app-event-detail',
@@ -59,6 +62,8 @@ import { FriendlyDatePipe } from '../../../shared/pipes/friendly-date.pipe';
     ReactionListComponent,
     DialogModule,
     MenuModule,
+    InputTextModule,
+    EventBringListComponent,
   ],
   template: `
     <div class="max-w-4xl mx-auto">
@@ -292,9 +297,9 @@ import { FriendlyDatePipe } from '../../../shared/pipes/friendly-date.pipe';
               <p-card
                 class="bg-primary-50/50 dark:bg-primary-900/10 border-primary-100 dark:border-primary-900/20"
               >
-                <div class="flex flex-col md:flex-row justify-between items-center gap-6 p-2">
-                  <div class="flex flex-col gap-2 text-center md:text-left">
-                    <h3 class="text-xl font-bold m-0 text-surface-900 dark:text-surface-0">
+                <div class="flex flex-col gap-5 p-2">
+                  <div class="flex flex-col gap-2">
+                    <h3 id="rsvp-title" class="text-xl font-bold m-0 text-surface-900 dark:text-surface-0">
                       Ben je erbij?
                     </h3>
                     <p class="text-surface-600 dark:text-surface-400 m-0">
@@ -321,29 +326,60 @@ import { FriendlyDatePipe } from '../../../shared/pipes/friendly-date.pipe';
                     }
                   </div>
 
-                  <div class="flex gap-3">
+                  <div class="flex flex-col gap-3 items-stretch">
                     @if (authService.isAuthenticated()) {
                       @if (canRsvp()) {
-                        <p-button
-                          [label]="ls.t().accept"
-                          icon="pi pi-check"
-                          [severity]="
-                            event()?.userResponse === 'Accepted' ? 'success' : 'secondary'
-                          "
-                          [outlined]="event()?.userResponse !== 'Accepted'"
-                          (onClick)="rsvp('Accepted')"
-                          [loading]="rsvpLoading()"
-                          [disabled]="!canAccept()"
-                        />
-                        <p-button
-                          [label]="ls.t().decline"
-                          icon="pi pi-times"
-                          [severity]="event()?.userResponse === 'Declined' ? 'danger' : 'secondary'"
-                          [outlined]="event()?.userResponse !== 'Declined'"
-                          (onClick)="rsvp('Declined')"
-                          [loading]="rsvpLoading()"
-                          [disabled]="event()?.responsesClosed === true"
-                        />
+                        <div class="answer-buttons grid grid-cols-3 gap-2 sm:flex sm:flex-wrap" role="group" aria-labelledby="rsvp-title">
+                          <p-button
+                            [label]="ls.t().accept"
+                            icon="pi pi-check"
+                            [severity]="myAnswer() === 'yes' ? 'success' : 'secondary'"
+                            [outlined]="myAnswer() !== 'yes'"
+                            [ariaPressed]="myAnswer() === 'yes'"
+                            (onClick)="answer('yes')"
+                            [fluid]="true"
+                            class="min-w-0"
+                            [loading]="rsvpLoading()"
+                            [disabled]="!canAccept()"
+                          />
+                          <p-button
+                            [label]="ls.t().answer_maybe"
+                            icon="pi pi-question"
+                            [severity]="myAnswer() === 'maybe' ? 'warn' : 'secondary'"
+                            [outlined]="myAnswer() !== 'maybe'"
+                            [ariaPressed]="myAnswer() === 'maybe'"
+                            (onClick)="answer('maybe')"
+                            [fluid]="true"
+                            class="min-w-0"
+                            [loading]="rsvpLoading()"
+                            [disabled]="event()?.responsesClosed === true"
+                          />
+                          <p-button
+                            [label]="ls.t().decline"
+                            icon="pi pi-times"
+                            [severity]="myAnswer() === 'no' ? 'danger' : 'secondary'"
+                            [outlined]="myAnswer() !== 'no'"
+                            [ariaPressed]="myAnswer() === 'no'"
+                            (onClick)="answer('no')"
+                            [fluid]="true"
+                            class="min-w-0"
+                            [loading]="rsvpLoading()"
+                            [disabled]="event()?.responsesClosed === true"
+                          />
+                        </div>
+                        <div class="flex flex-col gap-1 w-full md:max-w-md">
+                          <label for="answer-note" class="text-sm font-medium text-surface-700 dark:text-surface-200">{{ ls.t().answer_note_label }}</label>
+                          <div class="flex gap-2">
+                            <input pInputText id="answer-note" class="flex-1 min-w-0" maxlength="140"
+                              [placeholder]="ls.t().answer_note_placeholder" [value]="note()"
+                              [disabled]="event()?.responsesClosed === true"
+                              (input)="note.set($any($event.target).value)" />
+                            @if (myAnswer() && noteChanged()) {
+                              <p-button icon="pi pi-save" [ariaLabel]="ls.t().answer_note_save" [outlined]="true"
+                                [loading]="rsvpLoading()" (onClick)="answer(myAnswer()!, true)" />
+                            }
+                          </div>
+                        </div>
                       } @else {
                         <div
                           class="flex items-center gap-2 text-surface-500 bg-surface-100 dark:bg-surface-800 p-2 rounded-lg"
@@ -365,6 +401,10 @@ import { FriendlyDatePipe } from '../../../shared/pipes/friendly-date.pipe';
                   </div>
                 </div>
               </p-card>
+
+              @if (authService.isAuthenticated() && canRsvp()) {
+                <app-event-bring-list [eventId]="event()!.id" [canAct]="isMember()" />
+              }
 
               <p-card header="Reacties">
                 <app-reaction-list
@@ -423,14 +463,48 @@ import { FriendlyDatePipe } from '../../../shared/pipes/friendly-date.pipe';
                           class="cursor-pointer"
                           (click)="$event.stopPropagation(); drawerService.open(user.userId)"
                         ></p-avatar>
-                        <span
-                          class="text-sm font-medium cursor-pointer hover:underline"
-                          (click)="drawerService.open(user.userId)"
-                          >{{ user.userName }}</span
-                        >
+                        <span class="flex flex-col min-w-0">
+                          <span
+                            class="text-sm font-medium cursor-pointer hover:underline"
+                            (click)="drawerService.open(user.userId)"
+                            >{{ user.userName }}</span
+                          >
+                          @if (user.note) {
+                            <span class="text-xs text-surface-500 break-words">{{ user.note }}</span>
+                          }
+                        </span>
                       </div>
                     } @empty {
                       <span class="text-xs text-surface-400 italic">Nog geen aanmeldingen</span>
+                    }
+                  </div>
+
+                  <p-divider></p-divider>
+
+                  <div class="flex justify-between items-center">
+                    <span class="text-surface-600">{{ ls.t().answer_maybe }}</span>
+                    <p-tag severity="warn" [value]="(event()?.maybeUsers?.length ?? 0).toString()"></p-tag>
+                  </div>
+                  <div class="flex flex-col gap-2 max-h-48 overflow-y-auto pr-2 custom-scrollbar">
+                    @for (user of event()?.maybeUsers ?? []; track user.userId) {
+                      <div class="flex items-center gap-2 p-2 bg-surface-50 dark:bg-surface-800 rounded-lg">
+                        <p-avatar
+                          [image]="(user.profilePictureUrl | resolveApiUrl) || undefined"
+                          [label]="!user.profilePictureUrl ? user.userName.substring(0, 1) : undefined"
+                          shape="circle"
+                          size="normal"
+                          class="cursor-pointer"
+                          (click)="$event.stopPropagation(); drawerService.open(user.userId)"
+                        ></p-avatar>
+                        <span class="flex flex-col min-w-0">
+                          <span class="text-sm cursor-pointer hover:underline" (click)="drawerService.open(user.userId)">{{ user.userName }}</span>
+                          @if (user.note) {
+                            <span class="text-xs text-surface-500 break-words">{{ user.note }}</span>
+                          }
+                        </span>
+                      </div>
+                    } @empty {
+                      <span class="text-xs text-surface-400 italic">{{ ls.t().answers_maybe_empty }}</span>
                     }
                   </div>
 
@@ -458,11 +532,16 @@ import { FriendlyDatePipe } from '../../../shared/pipes/friendly-date.pipe';
                           class="cursor-pointer"
                           (click)="$event.stopPropagation(); drawerService.open(user.userId)"
                         ></p-avatar>
-                        <span
-                          class="text-sm cursor-pointer hover:underline"
-                          (click)="drawerService.open(user.userId)"
-                          >{{ user.userName }}</span
-                        >
+                        <span class="flex flex-col min-w-0">
+                          <span
+                            class="text-sm cursor-pointer hover:underline"
+                            (click)="drawerService.open(user.userId)"
+                            >{{ user.userName }}</span
+                          >
+                          @if (user.note) {
+                            <span class="text-xs text-surface-500 break-words">{{ user.note }}</span>
+                          }
+                        </span>
                       </div>
                     } @empty {
                       <span class="text-xs text-surface-400 italic">Nog geen afmeldingen</span>
@@ -520,6 +599,14 @@ import { FriendlyDatePipe } from '../../../shared/pipes/friendly-date.pipe';
       .custom-scrollbar {
         scrollbar-width: thin;
         scrollbar-color: var(--p-surface-300) transparent;
+      }
+      @media (max-width: 639.98px) {
+        :host ::ng-deep .answer-buttons .p-button {
+          padding-inline: 0.5rem;
+        }
+        :host ::ng-deep .answer-buttons .p-button-icon {
+          display: none;
+        }
       }
       :host ::ng-deep .rich-text-content * {
         word-break: normal !important;
@@ -655,11 +742,31 @@ export default class EventDetailComponent implements OnInit {
     return evt.requiredRoles.some((role) => user.roles.includes(role));
   });
 
+  /** The user's answer: from userAnswer, or for an older API from the v1 response. */
+  myAnswer = computed<EventAnswer | null>(() => {
+    const evt = this.event();
+    if (!evt) return null;
+    if (evt.userAnswer) return evt.userAnswer;
+    if (evt.userResponse === EventResponseStatus.Accepted) return 'yes';
+    if (evt.userResponse === EventResponseStatus.Declined) return 'no';
+    return null;
+  });
+
+  /** The note being typed; filled from the event when it loads. */
+  note = signal('');
+  noteChanged = computed(() => this.note().trim() !== (this.event()?.userNote ?? ''));
+
+  /** Members and admins claim bring-list items (kiosk and review accounts only read). */
+  isMember = computed(() => {
+    const roles = this.authService.currentUser()?.roles ?? [];
+    return roles.includes('User') || roles.includes('Admin');
+  });
+
   /** Accepting is closed after the deadline and when full, unless you already accepted. */
   canAccept = computed(() => {
     const evt = this.event();
     if (!evt || evt.responsesClosed) return false;
-    return !evt.isFull || evt.userResponse === EventResponseStatus.Accepted;
+    return !evt.isFull || this.myAnswer() === 'yes';
   });
 
   ngOnInit(): void {
@@ -681,6 +788,7 @@ export default class EventDetailComponent implements OnInit {
     this.eventService.getEvent(id).subscribe({
       next: (event) => {
         this.event.set(event);
+        this.note.set(event?.userNote ?? '');
         this.loading.set(false);
         this.updateMetaTags(event);
       },
@@ -883,19 +991,31 @@ export default class EventDetailComponent implements OnInit {
     }
   }
 
-  rsvp(status: 'Accepted' | 'Declined'): void {
+  /** Ja, Misschien or Nee, sent with the note; <paramref name="noteOnly"/>: only the note changed. */
+  answer(answer: EventAnswer, noteOnly = false): void {
     const currentEvent = this.event();
     if (!currentEvent) return;
 
     this.rsvpLoading.set(true);
-    this.eventService.rsvp(currentEvent.id, status as EventResponseStatus).subscribe({
-      next: () => {
+    const note = this.note().trim() || null;
+    this.eventService.answer(currentEvent.id, answer, note).subscribe({
+      next: (updated) => {
         this.rsvpLoading.set(false);
-        this.loadEvent(currentEvent.id);
+        if (updated) {
+          this.event.set(updated);
+          this.note.set(updated.userNote ?? '');
+        } else {
+          this.loadEvent(currentEvent.id);
+        }
+        const done = {
+          yes: this.ls.t().answer_saved_yes,
+          maybe: this.ls.t().answer_saved_maybe,
+          no: this.ls.t().answer_saved_no,
+        }[answer];
         this.messageService.add({
           severity: 'success',
           summary: 'Gedaan!',
-          detail: status === 'Accepted' ? 'Je bent aangemeld!' : 'Je bent afgemeld.',
+          detail: noteOnly ? this.ls.t().answer_note_saved : done,
         });
       },
       error: (err: { status?: number }) => {
