@@ -85,6 +85,9 @@ public interface ISssklApi
     /// <summary>Everything that changed your saldo (orders, top-ups and charges, transfers), newest first.</summary>
     Task<SaldoHistoryPage> GetSaldoHistoryAsync(int skip, int take, SaldoHistoryFilter filter, CancellationToken cancellationToken = default);
 
+    /// <summary>GET api/v1/TopUp/instructions: how to top up ("Zo waardeer je op").</summary>
+    Task<TopUpInstructions> GetTopUpInstructionsAsync(CancellationToken cancellationToken = default);
+
     /// <summary>The saldo transfers you sent or received, newest first.</summary>
     Task<Page<SaldoTransferItem>> GetSaldoTransfersAsync(int skip, int take, CancellationToken cancellationToken = default);
 

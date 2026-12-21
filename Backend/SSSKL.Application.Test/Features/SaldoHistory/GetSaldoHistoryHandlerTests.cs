@@ -11,6 +11,9 @@ public class GetSaldoHistoryHandlerTests
 {
     private ISaldoHistoryRepository _history = null!;
     private IApplicationUserRepository _users = null!;
+    private IOrderCorrectionRepository _corrections = null!;
+    private IGlobalSettingRepository _settings = null!;
+    private Microsoft.Extensions.Time.Testing.FakeTimeProvider _time = null!;
     private static readonly DateTime T = new(2026, 12, 1, 20, 0, 0);
 
     // Newest first after the merge: transfer in +2, charge -5, order -1.20, top-up +20
@@ -31,9 +34,14 @@ public class GetSaldoHistoryHandlerTests
         _history.GetNewest("me", Arg.Any<int>(), Arg.Any<IReadOnlyCollection<SaldoHistorySource>?>())
             .Returns(ci => _items.Where(i => ci.ArgAt<IReadOnlyCollection<SaldoHistorySource>?>(2)?.Contains(i.Source) ?? true).ToList());
         _history.Count("me", Arg.Any<IReadOnlyCollection<SaldoHistorySource>?>()).Returns(4);
+        _corrections = Substitute.For<IOrderCorrectionRepository>();
+        _corrections.GetLatestStatusByOrderIds(Arg.Any<IEnumerable<Guid>>()).Returns(new Dictionary<Guid, OrderCorrectionStatus>());
+        _settings = Substitute.For<IGlobalSettingRepository>();
+        // Two hours after the newest line: within the default 24 hours to delete an order yourself.
+        _time = new Microsoft.Extensions.Time.Testing.FakeTimeProvider(new DateTimeOffset(T.AddHours(2), TimeSpan.Zero));
     }
 
-    private GetSaldoHistoryHandler Handler() => new(_history, _users);
+    private GetSaldoHistoryHandler Handler() => new(_history, _users, _corrections, _settings, _time);
 
     [TestMethod]
     public async Task Handle_MergesNewestFirst_WithTheBalanceAfterEachChange()
@@ -79,6 +87,60 @@ public class GetSaldoHistoryHandlerTests
 
         result.Items.Single().Kind.Should().Be("transferOut");
     }
+
+    [TestMethod]
+    public async Task Handle_Orders_SayWhatTheMemberCanStillDo()
+    {
+        var order = _items.Single(i => i.Source == SaldoHistorySource.Order);
+        _corrections.GetLatestStatusByOrderIds(Arg.Any<IEnumerable<Guid>>())
+            .Returns(new Dictionary<Guid, OrderCorrectionStatus> { [order.Id] = OrderCorrectionStatus.Pending });
+
+        var result = await Handler().Handle(new GetSaldoHistoryQuery("me", 0, 10), CancellationToken.None);
+
+        var line = result.Items.Single(i => i.Kind == "order");
+        line.CanDelete.Should().BeTrue();
+        line.CorrectionStatus.Should().Be("Pending");
+        line.Refunded.Should().BeFalse();
+        result.Items.Where(i => i.Kind != "order").Should().OnlyContain(i => i.CanDelete == null && i.Refunded == null);
+    }
+
+    [TestMethod]
+    public async Task Handle_OldOrder_CannotBeDeleted()
+    {
+        _time.Advance(TimeSpan.FromDays(2));
+
+        var result = await Handler().Handle(new GetSaldoHistoryQuery("me", 0, 10), CancellationToken.None);
+
+        result.Items.Single(i => i.Kind == "order").CanDelete.Should().BeFalse();
+    }
+
+    [TestMethod]
+    public async Task Handle_RefundedOrder_ShowsTheOrderAndTheRefund()
+    {
+        var correctionId = Guid.NewGuid();
+        _items.Add(new(correctionId, SaldoHistorySource.Order, T.AddMinutes(-10), -3m, "Bier", 2, Refunded: true));
+        _items.Add(new(correctionId, SaldoHistorySource.Refund, T.AddMinutes(5), 3m, "Bier", 2, "Was dubbel"));
+
+        var result = await Handler().Handle(new GetSaldoHistoryQuery("me", 0, 10), CancellationToken.None);
+
+        var refund = result.Items.First();
+        refund.Kind.Should().Be("refund");
+        refund.Amount.Should().Be(3m);
+        refund.Quantity.Should().Be(2);
+        refund.Description.Should().Be("Was dubbel");
+        refund.BalanceAfter.Should().Be(15.80m);
+        var refunded = result.Items.Last();
+        refunded.Refunded.Should().BeTrue();
+        refunded.CanDelete.Should().BeFalse();
+        refunded.CorrectionStatus.Should().Be("Approved");
+        // The oldest line: the refund made up for it, so it took the saldo to -3 before the first top-up.
+        refunded.BalanceAfter.Should().Be(-3m);
+        result.Items.Single(i => i.Kind == "topUp").BalanceAfter.Should().Be(17m);
+    }
+
+    [TestMethod]
+    public void ParseFilter_Orders_IncludesRefunds() =>
+        GetSaldoHistoryHandler.ParseFilter("orders").Should().Equal(SaldoHistorySource.Order, SaldoHistorySource.Refund);
 
     [TestMethod]
     [DataRow(null)]

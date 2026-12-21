@@ -7,12 +7,16 @@ import { vi } from 'vitest';
 import PersonalTopUpsComponent, { SALDO_PAGE_SIZE } from './personal-top-ups.component';
 import { SaldoHistoryService } from './services/saldo-history.service';
 import { AuthService } from '../../core/auth/auth.service';
+import { TopUpService } from './services/top-up.service';
+import { OrderService } from '../orders/services/order.service';
 import { SaldoHistoryDto, SaldoHistoryEntryDto } from '../../core/models/saldo-history.model';
 
 describe('PersonalTopUpsComponent (Mijn saldo, rendered)', () => {
   let history: { get: ReturnType<typeof vi.fn> };
   let messages: { add: ReturnType<typeof vi.fn> };
   let roles: string[];
+  let topUps: { getInstructions: ReturnType<typeof vi.fn> };
+  let orders: { deleteOrder: ReturnType<typeof vi.fn>; requestCorrection: ReturnType<typeof vi.fn> };
 
   const today = new Date();
   const at = (hours: number) => new Date(today.getFullYear(), today.getMonth(), today.getDate(), hours, 15).toISOString();
@@ -33,7 +37,9 @@ describe('PersonalTopUpsComponent (Mijn saldo, rendered)', () => {
         provideRouter([]),
         { provide: MessageService, useValue: messages },
         { provide: SaldoHistoryService, useValue: history },
-        { provide: AuthService, useValue: { currentUser: signal({ id: 'me', roles }) } },
+        { provide: AuthService, useValue: { currentUser: signal({ id: 'me', roles }), refreshCurrentUser: vi.fn() } },
+        { provide: TopUpService, useValue: topUps },
+        { provide: OrderService, useValue: orders },
       ],
     }).compileComponents();
     const fixture = TestBed.createComponent(PersonalTopUpsComponent);
@@ -47,6 +53,79 @@ describe('PersonalTopUpsComponent (Mijn saldo, rendered)', () => {
     history = { get: vi.fn(() => of(page(entries))) };
     messages = { add: vi.fn() };
     roles = ['User'];
+    topUps = { getInstructions: vi.fn(() => of({ configured: false, showQr: false })) };
+    orders = { deleteOrder: vi.fn(() => of(void 0)), requestCorrection: vi.fn(() => of({})) };
+  });
+
+  it('shows a refunded order struck through and the refund as its own line', async () => {
+    history.get.mockReturnValue(of(page([
+      { id: 'r1', kind: 'refund', createdOn: at(12), amount: 3, productName: 'Bier', quantity: 2, description: 'Was dubbel' },
+      { id: 'r1', kind: 'order', createdOn: at(9), amount: -3, productName: 'Bier', quantity: 2, refunded: true, canDelete: false, correctionStatus: 'Approved' },
+    ])));
+    const fixture = await create();
+    const rows = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.history-row'));
+
+    expect(rows[0].textContent).toContain('Teruggestort: 2× Bier');
+    expect(rows[0].textContent).toContain('Was dubbel');
+    expect(rows[1].textContent).toContain('Teruggestort');
+    expect(rows[1].querySelector('.line-through')).not.toBeNull();
+    // Nothing left to do with a refunded order.
+    expect(rows[1].querySelector('button.row-button')).toBeNull();
+  });
+
+  it('opens the actions sheet from an order line and deletes it', async () => {
+    history.get.mockReturnValue(of(page([
+      { id: 'o9', kind: 'order', createdOn: at(9), amount: -1.5, productName: 'Cola', quantity: 1, canDelete: true },
+    ])));
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button.row-button')!.click();
+    fixture.detectChanges();
+
+    expect(component.actionRow()?.entry.id).toBe('o9');
+    component.confirmDelete(component.actionRow()!);
+    // Accept the confirmation the sheet asks for.
+    const confirmation = (component as any).confirmationService;
+    expect(confirmation).toBeTruthy();
+    (component as any).deleteOrder(component.actionRow()!);
+    expect(orders.deleteOrder).toHaveBeenCalledWith('o9');
+    expect(component.actionRow()).toBeNull();
+  });
+
+  it('asks for a correction of an order that can no longer be deleted', async () => {
+    history.get.mockReturnValue(of(page([
+      { id: 'o8', kind: 'order', createdOn: '2025-03-01T09:00:00', amount: -1.5, productName: 'Cola', quantity: 1, canDelete: false },
+    ])));
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    component.openActions((component as any).toRow(component.entries()[0]));
+    fixture.detectChanges();
+
+    component.sendCorrection(component.actionRow()!);
+    expect(orders.requestCorrection).not.toHaveBeenCalled();
+    component.correctionReason.setValue('Niet besteld');
+    component.sendCorrection(component.actionRow()!);
+
+    expect(orders.requestCorrection).toHaveBeenCalledWith('o8', 'Niet besteld');
+    expect(component.entries()[0].correctionStatus).toBe('Pending');
+  });
+
+  it('shows how to top up, folded, when an admin set it', async () => {
+    topUps.getInstructions.mockReturnValue(of({
+      configured: true, text: 'Zet je naam erbij', iban: 'NL91 ABNA 0417 1643 00', accountName: 'Scouting Wilo',
+      paymentLink: 'https://bunq.me/wilo', showQr: false,
+    }));
+    const fixture = await create();
+    const el: HTMLElement = fixture.nativeElement;
+    const toggle = el.querySelector<HTMLButtonElement>('app-top-up-instructions button[aria-expanded]')!;
+
+    expect(toggle.textContent).toContain('Zo waardeer je op');
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    toggle.click();
+    fixture.detectChanges();
+    expect(el.textContent).toContain('NL91 ABNA 0417 1643 00');
+    expect(el.textContent).toContain('Zet je naam erbij');
+    expect(el.querySelector<HTMLAnchorElement>('a[href="https://bunq.me/wilo"]')).not.toBeNull();
   });
 
   it('shows the saldo and every change grouped by day, with the balance after each', async () => {

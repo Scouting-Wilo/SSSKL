@@ -38,6 +38,11 @@ public class EventDto
 
     /// <summary>As many people accepted as <see cref="MaxAttendees"/> allows; only declining is still possible.</summary>
     public bool IsFull { get; set; }
+
+    /// <summary>
+    /// Only in the answer to a create: how many events it made (more than 1 for a repeating event; this is the first).
+    /// </summary>
+    public int? CreatedCount { get; set; }
 }
 
 public class EventCreateDto
@@ -71,6 +76,15 @@ public class EventCreateDto
     /// only the poll's creator or an admin may do so.
     /// </summary>
     public Guid? PollId { get; set; }
+
+    /// <summary>
+    /// Create only: "weekly", "biweekly" or "monthly" makes the same event again on every date until
+    /// <see cref="RepeatUntil"/>, as separate events. Null or "none": just this one.
+    /// </summary>
+    public string? Repeat { get; set; }
+
+    /// <summary>The last day (club time; a plain date like 2027-03-01) a repeat may fall on, at most a year on.</summary>
+    public DateTime? RepeatUntil { get; set; }
 }
 
 public class EventResponseDto

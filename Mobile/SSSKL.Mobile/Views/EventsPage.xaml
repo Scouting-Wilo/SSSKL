@@ -4,7 +4,9 @@
              xmlns:controls="clr-namespace:SSSKL.Mobile.Controls"
              xmlns:vm="clr-namespace:SSSKL.Mobile.Presentation.ViewModels;assembly=SSSKL.Mobile.Presentation"
              xmlns:loc="clr-namespace:SSSKL.Mobile.Presentation.Localization;assembly=SSSKL.Mobile.Presentation"
+             xmlns:ios="clr-namespace:Microsoft.Maui.Controls.PlatformConfiguration.iOSSpecific;assembly=Microsoft.Maui.Controls"
              x:Class="SSSKL.Mobile.Views.EventsPage"
+             ios:Page.LargeTitleDisplay="Always"
              x:DataType="vm:EventsViewModel"
              Title="{x:Static loc:Texts.Events}">
     <Grid>

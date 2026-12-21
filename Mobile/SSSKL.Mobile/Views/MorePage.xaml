@@ -50,7 +50,7 @@
                 <Label Text="{Binding Search.Message}" IsVisible="{Binding Search.HasMessage}" Style="{StaticResource Muted}"
                        HorizontalTextAlignment="Center" Margin="0,8" />
 
-                <!-- Who is signed in; opens the profile tab. Pressable, not a TouchBehavior in XAML: toolkit
+                <!-- Who is signed in; opens your profile (pushed on this tab). Pressable, not a TouchBehavior in XAML: toolkit
                      behaviors don't get the page's BindingContext (so a bound Command stays null), and on the
                      themed Border it would pin the light background after switching to dark mode. -->
                 <controls:Pressable Command="{Binding OpenProfileCommand}" IsVisible="{Binding Search.IsInactive}"

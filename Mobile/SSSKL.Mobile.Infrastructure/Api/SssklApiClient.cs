@@ -183,6 +183,9 @@ public sealed class SssklApiClient(HttpClient httpClient) : ISssklApi
     public Task<SaldoHistoryPage> GetSaldoHistoryAsync(int skip, int take, SaldoHistoryFilter filter, CancellationToken cancellationToken = default) =>
         GetAsync($"api/v1/SaldoHistory?skip={skip}&take={take}&filter={FilterName(filter)}", ApiJsonContext.Default.SaldoHistoryPage, cancellationToken);
 
+    public Task<TopUpInstructions> GetTopUpInstructionsAsync(CancellationToken cancellationToken = default) =>
+        GetAsync("api/v1/TopUp/instructions", ApiJsonContext.Default.TopUpInstructions, cancellationToken);
+
     private static string FilterName(SaldoHistoryFilter filter) => filter switch
     {
         SaldoHistoryFilter.Orders => "orders",
@@ -428,6 +431,7 @@ public sealed class SssklApiClient(HttpClient httpClient) : ISssklApi
         }
 
         var message = response.ReasonPhrase ?? response.StatusCode.ToString();
+        string? code = null;
         try
         {
             var body = await response.Content.ReadAsStringAsync(cancellationToken);
@@ -448,6 +452,13 @@ public sealed class SssklApiClient(HttpClient httpClient) : ISssklApi
                 {
                     message = title.GetString() ?? message;
                 }
+                // What the client can act on, e.g. minimum_saldo.
+                if (doc.RootElement.ValueKind == JsonValueKind.Object &&
+                    doc.RootElement.TryGetProperty("code", out var codeElement) &&
+                    codeElement.ValueKind == JsonValueKind.String)
+                {
+                    code = codeElement.GetString();
+                }
             }
         }
         catch (JsonException)
@@ -455,6 +466,6 @@ public sealed class SssklApiClient(HttpClient httpClient) : ISssklApi
             // Not ProblemDetails; keep the reason phrase.
         }
 
-        throw new ApiException(response.StatusCode, message);
+        throw new ApiException(response.StatusCode, message, code);
     }
 }

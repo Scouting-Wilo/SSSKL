@@ -214,7 +214,7 @@ public sealed class AppNavigator(
         { Page: NativePage.Achievements } route => PushAsync<AchievementsPage>(route),
         { Page: NativePage.AchievementDetail } route => PushAsync<AchievementDetailPage>(route),
         { Page: NativePage.About } route => PushAsync<AboutPage>(route),
-        { Page: NativePage.Events } route => PushAsync<EventsPage>(route),
+        { Page: NativePage.Events } => SwitchTabAsync("events"),
         { Page: NativePage.EventDetail } route => PushAsync<EventDetailPage>(route),
         { Page: NativePage.EventEdit } route => PushAsync<EventEditPage>(route),
         { Page: NativePage.Quotes } route => PushAsync<QuotesPage>(route),
@@ -272,7 +272,19 @@ public sealed class AppNavigator(
         await shell.Navigation.PushAsync(services.GetRequiredService<SettingsPage>());
     });
 
-    public Task OpenProfileAsync() => SwitchTabAsync("profile");
+    /// <summary>Your profile: no tab of its own since Evenementen took its place, so it opens from Meer.</summary>
+    public Task OpenProfileAsync() => GuardedAsync(async shell =>
+    {
+        if (TopPage(shell) is ProfilePage)
+        {
+            return;
+        }
+        if (shell.CurrentItem?.CurrentItem?.Route != MoreRoute)
+        {
+            await shell.GoToAsync("//" + MoreRoute);
+        }
+        await shell.Navigation.PushAsync(services.GetRequiredService<ProfilePage>());
+    });
 
     /// <summary>Switches to a tab (a route in AppShell.xaml).</summary>
     private Task SwitchTabAsync(string route) => GuardedAsync(shell => shell.GoToAsync("//" + route));

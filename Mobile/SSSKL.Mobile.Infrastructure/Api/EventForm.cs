@@ -47,6 +47,11 @@ internal static class EventForm
         {
             Add("PollId", pollId.ToString());
         }
+        if (!string.IsNullOrEmpty(save.Repeat) && save.RepeatUntil is { } until)
+        {
+            Add("Repeat", save.Repeat);
+            Add("RepeatUntil", until.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+        }
         return form;
     }
 

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { CurrencyPipe } from '@angular/common';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MessageService } from '@openng/optimus-ui/api';
 import { ButtonModule } from '@openng/optimus-ui/button';
@@ -13,6 +13,7 @@ import { ApplicationUserDto } from '../../../core/models/application-user.model'
 import { LanguageService } from '../../../core/services/language.service';
 import { ApplicationUserService } from '../../users/services/application-user.service';
 import { AuditService } from '../services/audit.service';
+import { FriendlyDatePipe } from '../../../shared/pipes/friendly-date.pipe';
 
 export interface AuditChange {
   key: string;
@@ -54,7 +55,7 @@ export function auditChanges(entry: Pick<AuditEntryDto, 'before' | 'after'>): Au
 
 @Component({
   selector: 'app-audit-log',
-  imports: [ReactiveFormsModule, CurrencyPipe, DatePipe, TableModule, ButtonModule, CardModule, SelectModule, DatePickerModule],
+  imports: [FriendlyDatePipe, ReactiveFormsModule, CurrencyPipe, TableModule, ButtonModule, CardModule, SelectModule, DatePickerModule],
   template: `
     <div class="flex flex-wrap justify-between items-center gap-2 mb-2">
       <h1 class="text-2xl font-bold m-0 text-surface-900 dark:text-surface-0">{{ ls.t().audit_log }}</h1>
@@ -99,7 +100,7 @@ export function auditChanges(entry: Pick<AuditEntryDto, 'before' | 'after'>): Au
         </ng-template>
         <ng-template #body let-entry>
           <tr>
-            <td [attr.data-label]="ls.t().audit_when" class="whitespace-nowrap">{{ entry.createdOn | date:'dd-MM-yyyy HH:mm' }}</td>
+            <td [attr.data-label]="ls.t().audit_when" class="whitespace-nowrap">{{ entry.createdOn | friendlyDate }}</td>
             <td [attr.data-label]="ls.t().audit_actor">{{ entry.actorName || ls.t().audit_system }}</td>
             <td [attr.data-label]="ls.t().audit_action">{{ actionLabel(entry.action) }}</td>
             <td [attr.data-label]="ls.t().audit_target">

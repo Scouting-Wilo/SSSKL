@@ -1,3 +1,5 @@
+import { registerLocaleData } from '@angular/common';
+import localeNl from '@angular/common/locales/nl';
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { ActivatedRoute, provideRouter } from '@angular/router';
@@ -15,6 +17,8 @@ import { ApplicationUserService } from '../../users/services/application-user.se
 import { GoogleMapsService } from '../../../core/services/google-maps.service';
 import { ThemeService } from '../../../core/services/theme.service';
 import { UrlService } from '../../../core/services/url.service';
+
+registerLocaleData(localeNl, 'nl-NL');
 
 /** Renders the real template (the logic spec replaces it with an empty one). */
 describe('EventEditComponent (render)', () => {
@@ -35,6 +39,10 @@ describe('EventEditComponent (render)', () => {
   };
 
   function create(id: string | null) {
+    return createFixture(id).nativeElement as HTMLElement;
+  }
+
+  function createFixture(id: string | null) {
     TestBed.configureTestingModule({
       imports: [EventEditComponent, NoopAnimationsModule],
       providers: [
@@ -67,7 +75,7 @@ describe('EventEditComponent (render)', () => {
     });
     const fixture = TestBed.createComponent(EventEditComponent);
     fixture.detectChanges();
-    return fixture.nativeElement as HTMLElement;
+    return fixture;
   }
 
   it('renders the edit form with the organisers field and hint', () => {
@@ -86,5 +94,25 @@ describe('EventEditComponent (render)', () => {
 
     expect(el.querySelector('h1')?.textContent).toContain('Evenement Toevoegen');
     expect(el.querySelector('img')).toBeNull();
+  });
+
+  it('shows the repeat end date with its limits, the required message and the preview', () => {
+    const fixture = createFixture(null);
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('#repeatUntil')).toBeNull();
+
+    const form = fixture.componentInstance.eventForm;
+    form.patchValue({ startDateTime: new Date(2027, 0, 5, 19, 0), repeat: 'weekly' });
+    form.get('repeatUntil')!.markAsTouched();
+    fixture.detectChanges();
+
+    expect(el.querySelector('#repeatUntil')).not.toBeNull();
+    expect(fixture.componentInstance.repeatMinDate()).toEqual(new Date(2027, 0, 6));
+    expect(fixture.componentInstance.repeatMaxDate()).toEqual(new Date(2028, 0, 5));
+    expect(el.textContent).toContain('Kies tot wanneer');
+
+    form.patchValue({ repeatUntil: new Date(2027, 0, 26) });
+    fixture.detectChanges();
+    expect(el.textContent).toContain('4');
   });
 });
