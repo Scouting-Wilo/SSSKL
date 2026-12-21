@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { MenuItem } from '@openng/optimus-ui/api';
 import { Observable, catchError, map, of } from 'rxjs';
 import { LanguageService } from '../../core/services/language.service';
+import { AppFeature } from '../../core/services/feature-switches';
 
 type Texts = ReturnType<LanguageService['t']>;
 
@@ -16,6 +17,8 @@ export interface MenuOptions {
   membershipPending?: boolean;
   /** The year of the Jaaroverzicht while it can be opened; null otherwise. */
   yearInReviewYear?: number | null;
+  /** The features admins switched off (`disabledFeatures` on GET /me): their pages are left out. */
+  disabledFeatures?: readonly string[];
 }
 
 /** The sidebar menu: groups of pages. The site search matches pages from it too. */
@@ -50,20 +53,21 @@ export function buildMenuItems(t: Texts, options: MenuOptions): MenuItem[] {
     return baseItems;
   }
 
+  const on = (feature: AppFeature) => !options.disabledFeatures?.includes(feature);
   baseItems.push({
     label: t.general,
     items: [
       // The mobile app has a native POS tab.
       ...(options.embedded ? [] : [{ label: t.order, icon: 'pi pi-shopping-cart', routerLink: '/pos' }]),
-      ...(options.yearInReviewYear
+      ...(options.yearInReviewYear && on('yearInReview')
         ? [{ label: t.yir_menu.replace('{year}', String(options.yearInReviewYear)), icon: 'pi pi-gift', routerLink: '/jaaroverzicht' }]
         : []),
       { label: t.my_orders, icon: 'pi pi-history', routerLink: '/orders/personal' },
       { label: t.my_saldo, icon: 'pi pi-wallet', routerLink: '/orders/saldo' },
-      ...(canTransfer(options.roles) ? [{ label: t.saldo_transfer, icon: 'pi pi-send', routerLink: '/orders/transfer' }] : []),
-      { label: t.events, icon: 'pi pi-calendar', routerLink: '/events' },
-      ...(options.canAccessQuotes ? [{ label: t.quotes, icon: 'pi pi-comment', routerLink: '/quotes' }] : []),
-      { label: t.achievements, icon: 'pi pi-verified', routerLink: '/achievements' },
+      ...(canTransfer(options.roles) && on('saldoTransfers') ? [{ label: t.saldo_transfer, icon: 'pi pi-send', routerLink: '/orders/transfer' }] : []),
+      ...(on('events') ? [{ label: t.events, icon: 'pi pi-calendar', routerLink: '/events' }] : []),
+      ...(options.canAccessQuotes && on('quotes') ? [{ label: t.quotes, icon: 'pi pi-comment', routerLink: '/quotes' }] : []),
+      ...(on('achievements') ? [{ label: t.achievements, icon: 'pi pi-verified', routerLink: '/achievements' }] : []),
       { label: t.leaderboard, icon: 'pi pi-chart-bar', routerLink: '/leaderboard' },
       { label: t.user_overview, icon: 'pi pi-users', routerLink: '/users' },
       { label: t.discover_menu, icon: 'pi pi-sparkles', routerLink: '/discover' },
@@ -89,7 +93,7 @@ export function buildMenuItems(t: Texts, options: MenuOptions): MenuItem[] {
         { label: t.charge_members, icon: 'pi pi-receipt', routerLink: '/admin/charges' },
         { label: t.users, icon: 'pi pi-users', routerLink: '/admin/users' },
         { label: t.roles, icon: 'pi pi-id-card', routerLink: '/admin/roles' },
-        { label: t.achievements, icon: 'pi pi-verified', routerLink: '/admin/achievements' },
+        ...(on('achievements') ? [{ label: t.achievements, icon: 'pi pi-verified', routerLink: '/admin/achievements' }] : []),
         { label: t.announcements, icon: 'pi pi-megaphone', routerLink: '/admin/announcements' },
         { label: t.live_display_memes, icon: 'pi pi-images', routerLink: '/admin/live-display-memes' },
         { label: t.send_notification, icon: 'pi pi-bell', routerLink: '/admin/notifications' },

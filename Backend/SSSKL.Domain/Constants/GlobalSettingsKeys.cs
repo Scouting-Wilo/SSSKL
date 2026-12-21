@@ -109,6 +109,12 @@ public static class GlobalSettingsKeys
     /// <summary><c>true</c> to show <see cref="TopUpPaymentLink"/> as a QR code on the website, to scan with a phone.</summary>
     public const string TopUpShowQr = "TopUpShowQr";
 
+    /// <summary>
+    /// The features admins switched off, comma-separated names from <see cref="AppFeatures"/> (e.g. <c>quotes,chooser</c>).
+    /// Empty: everything on. Public: the clients hide what is off.
+    /// </summary>
+    public const string DisabledFeatures = "DisabledFeatures";
+
     /// <summary>Google Maps JavaScript API key of the site (referrer-restricted). Admins only.</summary>
     public const string GoogleMapsApiKey = "GoogleMapsApiKey";
 

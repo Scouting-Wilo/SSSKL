@@ -8,11 +8,12 @@ namespace SSSKL.Application.Features.YearInReview.Queries.GetYearInReviewStatus;
 internal sealed class GetYearInReviewStatusHandler(
     IGlobalSettingRepository settings,
     IUserRoleProvider roles,
-    TimeProvider timeProvider) : IRequestHandler<GetYearInReviewStatusQuery, YearInReviewStatusDto>
+    TimeProvider timeProvider,
+    IFeatureSwitches features) : IRequestHandler<GetYearInReviewStatusQuery, YearInReviewStatusDto>
 {
     public async ValueTask<YearInReviewStatusDto> Handle(GetYearInReviewStatusQuery request, CancellationToken cancellationToken)
     {
-        var window = await YearInReviewWindow.GetAsync(settings, roles, request.UserId, timeProvider.GetUtcNow().UtcDateTime);
+        var window = await YearInReviewWindow.GetAsync(settings, roles, features, request.UserId, timeProvider.GetUtcNow().UtcDateTime);
         return new YearInReviewStatusDto
         {
             Available = window.Available,

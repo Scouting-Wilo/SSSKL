@@ -59,14 +59,17 @@ public partial class AppShell : Shell
 
     private void OnCurrentUserChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(CurrentUserService.IsMembershipPending))
+        if (e.PropertyName == nameof(CurrentUserService.ShowsEvents))
         {
             MainThread.BeginInvokeOnMainThread(UpdateEventsTab);
         }
     }
 
-    /// <summary>An account waiting for approval gets no events from the API: no Evenementen tab then.</summary>
-    private void UpdateEventsTab() => EventsTab.IsVisible = !_currentUser.IsMembershipPending;
+    /// <summary>
+    /// An account waiting for approval gets no events from the API, and admins can switch events off: no
+    /// Evenementen tab then.
+    /// </summary>
+    private void UpdateEventsTab() => EventsTab.IsVisible = _currentUser.ShowsEvents;
 
     // NotificationInbox may change on any thread; the tab bar must be touched on the main thread.
     private void OnNotificationsChanged(object? sender, PropertyChangedEventArgs e)

@@ -9,7 +9,7 @@
              x:DataType="vm:TopUpsViewModel"
              Title="{x:Static loc:Texts.MySaldoPage}">
     <ContentPage.ToolbarItems>
-        <ToolbarItem Text="{x:Static loc:Texts.SaldoTransferPage}" IconImageSource="ti_send.png" Clicked="OnTransferClicked"
+        <ToolbarItem x:Name="TransferItem" Text="{x:Static loc:Texts.SaldoTransferPage}" IconImageSource="ti_send.png" Clicked="OnTransferClicked"
                      SemanticProperties.Description="{x:Static loc:Texts.SaldoTransferPage}" />
     </ContentPage.ToolbarItems>
     <Grid>

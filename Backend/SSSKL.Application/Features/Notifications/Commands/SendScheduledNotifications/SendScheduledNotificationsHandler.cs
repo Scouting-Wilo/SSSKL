@@ -3,6 +3,7 @@ using Mediator;
 using SSSKL.Application.Features.EventPolls;
 using SSSKL.Application.Shared;
 using SSSKL.Contracts.Repositories;
+using SSSKL.Domain.Constants;
 using SSSKL.Domain.Entities;
 
 namespace SSSKL.Application.Features.Notifications.Commands.SendScheduledNotifications;
@@ -14,16 +15,21 @@ internal sealed class SendScheduledNotificationsHandler(
     IUserNotifier userNotifier,
     IPushWarnings pushWarnings,
     IEventPollRepository pollRepository,
+    IFeatureSwitches features,
     ILogger<SendScheduledNotificationsHandler> logger) : IRequestHandler<SendScheduledNotificationsCommand>
 {
     internal static readonly TimeSpan ReminderLeadTime = TimeSpan.FromHours(24);
 
     public async ValueTask<Unit> Handle(SendScheduledNotificationsCommand request, CancellationToken cancellationToken)
     {
+        // Switched-off features send no reminders (they are sent once switched back on, when still due).
+        var disabled = await features.GetDisabledAsync(cancellationToken);
+
         // Independent: a failure in one must not skip the others. Shutting down (cancellation) still stops them all.
         try
         {
-            await SendEventReminders(request.Now);
+            if (!disabled.Contains(AppFeatures.Events))
+                await SendEventReminders(request.Now);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -32,7 +38,8 @@ internal sealed class SendScheduledNotificationsHandler(
 
         try
         {
-            await SendPollReminders(request.Now);
+            if (!disabled.Contains(AppFeatures.EventPolls))
+                await SendPollReminders(request.Now);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

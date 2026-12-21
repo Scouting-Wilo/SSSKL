@@ -2,6 +2,7 @@ import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, output } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
+import { FeatureSwitchService } from '../../core/services/feature-switches';
 import { LanguageService } from '../../core/services/language.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { NotificationDrawerService } from '../../core/services/notification-drawer.service';
@@ -26,9 +27,11 @@ const TAB_BAR_ROLES = ['User', 'Admin', 'Reviewer'];
         <a class="tab" routerLink="/orders/saldo" routerLinkActive="active" ariaCurrentWhenActive="page">
           <i class="pi pi-wallet" aria-hidden="true"></i><span>{{ ls.t().tabbar_saldo }}</span>
         </a>
-        <a class="tab" routerLink="/events" routerLinkActive="active" ariaCurrentWhenActive="page">
-          <i class="pi pi-calendar" aria-hidden="true"></i><span>{{ ls.t().events }}</span>
-        </a>
+        @if (features.isEnabled('events')) {
+          <a class="tab" routerLink="/events" routerLinkActive="active" ariaCurrentWhenActive="page">
+            <i class="pi pi-calendar" aria-hidden="true"></i><span>{{ ls.t().events }}</span>
+          </a>
+        }
         <button type="button" class="tab" [class.active]="drawer.drawerVisible()" aria-haspopup="dialog"
           [attr.aria-label]="notificationsLabel()" (click)="drawer.open()">
           <span class="icon-wrap">
@@ -99,6 +102,7 @@ export class BottomTabBarComponent {
   private readonly notifications = inject(NotificationService);
   protected readonly drawer = inject(NotificationDrawerService);
   readonly ls = inject(LanguageService);
+  protected readonly features = inject(FeatureSwitchService);
 
   /** Meer: open the side menu. */
   readonly moreClicked = output<void>();

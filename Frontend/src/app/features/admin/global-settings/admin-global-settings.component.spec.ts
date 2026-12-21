@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
+import { AuthService } from '../../../core/auth/auth.service';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import AdminGlobalSettingsComponent from './admin-global-settings.component';
@@ -9,6 +10,7 @@ import { RoleService } from '../services/role.service';
 
 describe('AdminGlobalSettingsComponent', () => {
   let settings: Record<string, string>;
+  let auth: { reloadCurrentUser: ReturnType<typeof vi.fn> };
   let settingsService: {
     getSetting: ReturnType<typeof vi.fn>;
     settingExists: ReturnType<typeof vi.fn>;
@@ -25,6 +27,7 @@ describe('AdminGlobalSettingsComponent', () => {
       unobserve() { /* not needed in jsdom */ }
       disconnect() { /* not needed in jsdom */ }
     } as unknown as typeof ResizeObserver;
+    auth = { reloadCurrentUser: vi.fn(() => of({})) };
     confirmation = { confirm: vi.fn((options: { accept: () => void }) => options.accept()) };
     settings = {
       WhatsNewContent: '<p>Nieuw</p>',
@@ -46,6 +49,7 @@ describe('AdminGlobalSettingsComponent', () => {
         { provide: RoleService, useValue: { getAllRoles: vi.fn(() => of([])) } },
         { provide: MessageService, useValue: { add: vi.fn() } },
         { provide: ConfirmationService, useValue: confirmation },
+        { provide: AuthService, useValue: auth },
         provideRouter([])
       ]
     });
@@ -232,8 +236,51 @@ describe('AdminGlobalSettingsComponent', () => {
     fixture.detectChanges();
 
     const tabs = Array.from(fixture.nativeElement.querySelectorAll('p-tab') as NodeListOf<HTMLElement>).map(t => t.textContent?.trim());
-    expect(tabs).toEqual(['Algemeen', 'Bestellingen en saldo', 'Koppelingen', 'Beveiliging', 'Privacy']);
+    expect(tabs).toEqual(['Algemeen', 'Functies', 'Bestellingen en saldo', 'Koppelingen', 'Beveiliging', 'Privacy']);
     expect(fixture.componentInstance.activeTab()).toBe('privacy');
+  });
+
+  it('shows a switch per feature, on unless listed in DisabledFeatures', async () => {
+    settings['DisabledFeatures'] = 'quotes, CHOOSER';
+    await TestBed.inject(Router).navigateByUrl('/?tab=features');
+    const fixture = TestBed.createComponent(AdminGlobalSettingsComponent);
+    fixture.detectChanges();
+
+    const features = fixture.componentInstance.globalSettingsForm.controls.enabledFeatures.getRawValue();
+    expect(features.quotes).toBe(false);
+    expect(features.chooser).toBe(false);
+    expect(features.events).toBe(true);
+    const labels = Array.from(fixture.nativeElement.querySelectorAll('.feature-list label') as NodeListOf<HTMLElement>)
+      .map(l => l.textContent?.trim());
+    expect(labels).toEqual(['Quotes', 'Evenementen', 'Datumpeilingen', 'Saldo overmaken', 'Achievements', 'Jaaroverzicht', 'Vingeren']);
+    expect(fixture.nativeElement.querySelectorAll('.feature-list p-toggleswitch').length).toBe(7);
+  });
+
+  it('saves the switched-off features and reloads the own account so the menu follows', () => {
+    const component = create();
+    const features = component.globalSettingsForm.controls.enabledFeatures;
+    features.controls.events.setValue(false);
+    features.controls.saldoTransfers.setValue(false);
+    features.markAsDirty();
+
+    component.save();
+
+    expect(settingsService.updateSetting).toHaveBeenCalledWith('DisabledFeatures', { value: 'events,saldoTransfers' });
+    expect(auth.reloadCurrentUser).toHaveBeenCalled();
+    expect(component.sectionDirty('features')).toBe(false);
+  });
+
+  it('saves everything switched on again as an empty list', () => {
+    settings['DisabledFeatures'] = 'achievements';
+    const component = create();
+    const features = component.globalSettingsForm.controls.enabledFeatures;
+    features.controls.achievements.setValue(true);
+    features.markAsDirty();
+    expect(component.sectionDirty('features')).toBe(true);
+
+    component.save();
+
+    expect(settingsService.updateSetting).toHaveBeenCalledWith('DisabledFeatures', { value: '' });
   });
 
   it('ignores an unknown ?tab= and keeps the general tab', async () => {

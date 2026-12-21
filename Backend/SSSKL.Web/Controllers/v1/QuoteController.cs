@@ -9,10 +9,14 @@ using SSSKL.Application.Features.Quotes.Commands.UpdateQuote;
 using SSSKL.Application.Features.Quotes.Queries.GetQuoteById;
 using SSSKL.Application.Features.Quotes.Queries.GetQuotes;
 using SSSKL.Contracts.Dto.Api.v1;
+using SSSKL.Domain.Constants;
+using SSSKL.Web.Registrations;
+
 
 namespace SSSKL.Web.Controllers.v1;
 
 [Authorize]
+[FeatureGate(AppFeatures.Quotes)]
 [Route("v1/[controller]")]
 [ApiController]
 public class QuoteController(ISender sender) : ControllerBase

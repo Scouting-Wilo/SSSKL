@@ -11,11 +11,14 @@ using SSSKL.Application.Features.EventPolls.Queries.GetEventPollById;
 using SSSKL.Application.Features.EventPolls.Queries.GetEventPolls;
 using SSSKL.Contracts.Dto.Api;
 using SSSKL.Contracts.Dto.Api.v1;
+using SSSKL.Domain.Constants;
+using SSSKL.Web.Registrations;
 
-namespace SSSKL.Web.Controllers.v1;
+
 
 /// <summary>Date polls for planning events: members (User/Admin) only.</summary>
 [Authorize(Roles = "User,Admin")]
+[FeatureGate(AppFeatures.EventPolls)]
 [Route("v1/[controller]")]
 [ApiController]
 public class EventPollsController(ISender sender) : ControllerBase

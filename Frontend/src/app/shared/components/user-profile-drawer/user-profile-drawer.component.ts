@@ -16,6 +16,7 @@ import { ProcessedContentPipe } from '../../pipes/processed-content.pipe';
 import { ConfirmDialogModule } from '@openng/optimus-ui/confirmdialog';
 import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { Router, RouterModule } from '@angular/router';
+import { FeatureSwitchService } from '../../../core/services/feature-switches';
 import { AchievementService } from '../../../features/achievements/services/achievement.service';
 import { AchievementEntry } from '../../../core/models/achievement.model';
 import { TooltipModule } from '@openng/optimus-ui/tooltip';
@@ -211,56 +212,58 @@ import { FriendlyDatePipe } from '../../pipes/friendly-date.pipe';
             </section>
 
             <!-- Achievements Section -->
-            <section class="border-t border-surface-200 dark:border-surface-700 pt-6">
-              <div class="flex justify-between items-center mb-4">
-                <h4 
-                  (click)="navigateToAchievements()" 
-                  class="text-xl font-semibold m-0 flex items-center gap-2 cursor-pointer hover:text-primary transition-colors group"
-                >
-                  <i class="pi pi-trophy text-primary"></i> 
-                  {{ ls.t().achievements }}
-                  <i class="pi pi-chevron-right text-sm opacity-0 group-hover:opacity-100 transition-opacity"></i>
-                </h4>
-              </div>
+            @if (features.isEnabled('achievements')) {
+              <section class="border-t border-surface-200 dark:border-surface-700 pt-6">
+                <div class="flex justify-between items-center mb-4">
+                  <h4 
+                    (click)="navigateToAchievements()" 
+                    class="text-xl font-semibold m-0 flex items-center gap-2 cursor-pointer hover:text-primary transition-colors group"
+                  >
+                    <i class="pi pi-trophy text-primary"></i> 
+                    {{ ls.t().achievements }}
+                    <i class="pi pi-chevron-right text-sm opacity-0 group-hover:opacity-100 transition-opacity"></i>
+                  </h4>
+                </div>
 
-              @if (achievements().length > 0) {
-                <div class="flex flex-wrap gap-4">
-                  @for (ach of achievements(); track ach.id) {
-                    <div 
-                      (click)="navigateToAchievementDetail(ach.achievementId)"
-                      [pTooltip]="ach.achievementName"
-                      tooltipPosition="top"
-                      class="flex flex-col items-center gap-1 cursor-pointer hover:scale-105 transition-transform"
-                    >
-                      <div class="w-14 h-14 rounded-xl bg-surface-100 dark:bg-surface-800 flex items-center justify-center overflow-hidden border border-surface-200 dark:border-surface-700 shadow-sm relative group-hover:border-primary transition-colors">
-                        @if (ach.imageUrl) {
-                          <img [src]="ach.imageUrl | resolveApiUrl" class="w-full h-full object-contain p-1" [alt]="ach.achievementName" />
-                        } @else {
-                          <i class="pi pi-verified text-2xl text-primary"></i>
-                        }
+                @if (achievements().length > 0) {
+                  <div class="flex flex-wrap gap-4">
+                    @for (ach of achievements(); track ach.id) {
+                      <div 
+                        (click)="navigateToAchievementDetail(ach.achievementId)"
+                        [pTooltip]="ach.achievementName"
+                        tooltipPosition="top"
+                        class="flex flex-col items-center gap-1 cursor-pointer hover:scale-105 transition-transform"
+                      >
+                        <div class="w-14 h-14 rounded-xl bg-surface-100 dark:bg-surface-800 flex items-center justify-center overflow-hidden border border-surface-200 dark:border-surface-700 shadow-sm relative group-hover:border-primary transition-colors">
+                          @if (ach.imageUrl) {
+                            <img [src]="ach.imageUrl | resolveApiUrl" class="w-full h-full object-contain p-1" [alt]="ach.achievementName" />
+                          } @else {
+                            <i class="pi pi-verified text-2xl text-primary"></i>
+                          }
                         
-                        <div class="absolute -top-1 -right-1 w-5 h-5 rounded-full border-2 border-surface-0 dark:border-surface-900 flex items-center justify-center shadow-sm" [ngClass]="{
-                          'bg-amber-500': ach.tier === 'Bronze',
-                          'bg-slate-400': ach.tier === 'Silver',
-                          'bg-yellow-500': ach.tier === 'Gold',
-                          'bg-purple-500': ach.tier === 'Platinum'
-                        }">
-                          <span class="text-[8px] font-bold text-white">{{ ach.tier.substring(0,1) }}</span>
+                          <div class="absolute -top-1 -right-1 w-5 h-5 rounded-full border-2 border-surface-0 dark:border-surface-900 flex items-center justify-center shadow-sm" [ngClass]="{
+                            'bg-amber-500': ach.tier === 'Bronze',
+                            'bg-slate-400': ach.tier === 'Silver',
+                            'bg-yellow-500': ach.tier === 'Gold',
+                            'bg-purple-500': ach.tier === 'Platinum'
+                          }">
+                            <span class="text-[8px] font-bold text-white">{{ ach.tier.substring(0,1) }}</span>
+                          </div>
                         </div>
+                        <span class="text-[10px] font-medium text-surface-500 dark:text-surface-400 max-w-[56px] truncate text-center">{{ ach.achievementName }}</span>
                       </div>
-                      <span class="text-[10px] font-medium text-surface-500 dark:text-surface-400 max-w-[56px] truncate text-center">{{ ach.achievementName }}</span>
-                    </div>
-                  }
-                </div>
-              } @else {
-                <div class="p-6 text-center bg-surface-50 dark:bg-surface-800/50 rounded-xl border border-dashed border-surface-200 dark:border-surface-700">
-                  <p class="text-surface-500 m-0 italic text-sm">{{ ls.t().no_achievements }}</p>
-                </div>
-              }
-            </section>
+                    }
+                  </div>
+                } @else {
+                  <div class="p-6 text-center bg-surface-50 dark:bg-surface-800/50 rounded-xl border border-dashed border-surface-200 dark:border-surface-700">
+                    <p class="text-surface-500 m-0 italic text-sm">{{ ls.t().no_achievements }}</p>
+                  </div>
+                }
+              </section>
+            }
 
             <!-- Quotes Section -->
-            @if (hasQuoteAccess()) {
+            @if (hasQuoteAccess() && features.isEnabled('quotes')) {
               <section class="border-t border-surface-200 dark:border-surface-700 pt-6">
                 <div class="flex justify-between items-center mb-4">
                   <h4 
@@ -335,6 +338,7 @@ export class UserProfileDrawerComponent {
   private confirmationService = inject(ConfirmationService);
   private router = inject(Router);
   private achievementService = inject(AchievementService);
+  protected readonly features = inject(FeatureSwitchService);
   private quoteService = inject(QuoteService);
   private appUserService = inject(ApplicationUserService);
 
@@ -447,8 +451,8 @@ export class UserProfileDrawerComponent {
       error: () => this.stats.set(null)
     });
 
-    // Fetch achievements
-    this.achievementService.getAchievementEntries(id).subscribe({
+    // Fetch achievements (not while switched off: the API answers 404)
+    if (this.features.isEnabled('achievements')) this.achievementService.getAchievementEntries(id).subscribe({
       next: (data) => {
         // Sort by dateAdded descending and take top 4
         const sorted = [...data].sort((a, b) => new Date(b.dateAdded).getTime() - new Date(a.dateAdded).getTime());
@@ -458,7 +462,7 @@ export class UserProfileDrawerComponent {
     });
 
     // Fetch quotes
-    this.quoteService.getQuotes(0, 3, id).subscribe({
+    if (this.features.isEnabled('quotes')) this.quoteService.getQuotes(0, 3, id).subscribe({
       next: (data) => {
         this.quotes.set(data.items);
         this.hasQuoteAccess.set(true);

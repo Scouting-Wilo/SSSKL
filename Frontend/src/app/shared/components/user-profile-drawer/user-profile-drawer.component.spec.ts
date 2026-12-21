@@ -134,6 +134,16 @@ describe('UserProfileDrawerComponent', () => {
     expect(component.editDescription).toBe(mockUser.description);
   });
 
+  it('skips achievements and quotes while they are switched off', () => {
+    mockAuthService.currentUser.set({ id: 'me', userName: 'me', disabledFeatures: ['achievements', 'quotes'] });
+    mockDrawerService.selectedUserId.set('user-123');
+    fixture.detectChanges();
+
+    expect(mockHttp.get).toHaveBeenCalledWith(expect.stringContaining('/api/v1/ApplicationUser/user-123/profile'));
+    expect(mockAchievementService.getAchievementEntries).not.toHaveBeenCalled();
+    expect(mockQuoteService.getQuotes).not.toHaveBeenCalled();
+  });
+
   it('should correctly identify current user', () => {
     // Set current user same as mockUser.userName
     mockAuthService.currentUser.set({ id: 'user-123', userName: 'testuser' });

@@ -88,7 +88,7 @@ type EventPeriod = 'upcoming' | 'all';
       </div>
 
       <!-- Date polls are for members only (the API refuses guests). -->
-      @if (canCreate()) {
+      @if (canPoll()) {
         <app-event-polls-section />
       }
 
@@ -299,6 +299,10 @@ export default class EventsComponent {
     return user.roles.includes('Admin') || user.roles.includes('User');
   });
 
+  /** Date polls: members, unless polls are switched off (Globale instellingen → Functies). */
+  readonly canPoll = computed(() =>
+    this.canCreate() && !(this.authService.currentUser()?.disabledFeatures ?? []).includes('eventPolls'));
+
   private readonly calendarFeed = viewChild<CalendarFeedComponent>('calendarFeed');
 
   /** The actions under the "..." button: the calendar feed and, for members, a new date poll. */
@@ -307,7 +311,7 @@ export default class EventsComponent {
     const items: MenuItem[] = [
       { label: t.calendar_subscribe, icon: 'pi pi-calendar-plus', command: () => this.calendarFeed()?.open() },
     ];
-    if (this.canCreate()) {
+    if (this.canPoll()) {
       items.push({ label: t.poll_new, icon: 'pi pi-check-square', routerLink: '/events/polls/new' });
     }
     return items;

@@ -164,10 +164,11 @@
                     </VerticalStackLayout>
                 </Border>
 
-                <!-- Achievements -->
-                <Label Text="{x:Static loc:Texts.Achievements}" Style="{StaticResource SectionHeader}" SemanticProperties.HeadingLevel="Level2" />
+                <!-- Achievements (hidden while admins switched them off) -->
+                <Label Text="{x:Static loc:Texts.Achievements}" Style="{StaticResource SectionHeader}" SemanticProperties.HeadingLevel="Level2"
+                       IsVisible="{Binding ShowsAchievements}" />
                 <Label Text="{x:Static loc:Texts.NoAchievements}" IsVisible="{Binding HasNoAchievements}" Style="{StaticResource Muted}" />
-                <FlexLayout Wrap="Wrap" BindableLayout.ItemsSource="{Binding Achievements}">
+                <FlexLayout Wrap="Wrap" BindableLayout.ItemsSource="{Binding Achievements}" IsVisible="{Binding ShowsAchievements}">
                     <BindableLayout.ItemTemplate>
                         <DataTemplate x:DataType="vm:AchievementItem">
                             <controls:Pressable FlexLayout.Basis="33.3%" SemanticProperties.Description="{Binding Name}"
@@ -196,8 +197,8 @@
                 <Border Style="{StaticResource Group}">
                     <VerticalStackLayout>
                         <controls:MenuRow IsFirst="True" Icon="{x:Static loc:Icons.Rosette}" Title="{x:Static loc:Texts.Achievements}"
-                                          Command="{Binding OpenCommand}" CommandParameter="achievements" />
-                        <controls:MenuRow Icon="{x:Static loc:Icons.History}" Title="{x:Static loc:Texts.MyOrders}"
+                                          Command="{Binding OpenCommand}" CommandParameter="achievements" IsVisible="{Binding ShowsAchievements}" />
+                        <controls:MenuRow IsFirst="{Binding ShowsAchievements, Converter={StaticResource Not}}" Icon="{x:Static loc:Icons.History}" Title="{x:Static loc:Texts.MyOrders}"
                                           Command="{Binding OpenCommand}" CommandParameter="orders/personal" />
                         <controls:MenuRow Icon="{x:Static loc:Icons.ChartLine}" Title="{x:Static loc:Texts.Stats}"
                                           Command="{Binding OpenCommand}" CommandParameter="stats" />

@@ -21,6 +21,12 @@ public sealed partial class CurrentUserService(ISssklApi api) : ObservableObject
     /// <summary>A self-registered account an admin hasn't approved yet: the API refuses it member data.</summary>
     public bool IsMembershipPending => User?.MembershipPending ?? false;
 
+    /// <summary>Whether admins left the feature (an <see cref="AppFeatures"/> name) on; signed out: on.</summary>
+    public bool IsFeatureEnabled(string feature) => User?.IsFeatureEnabled(feature) ?? true;
+
+    /// <summary>The Evenementen tab shows: not for accounts waiting for approval, nor while events are switched off.</summary>
+    public bool ShowsEvents => !IsMembershipPending && IsFeatureEnabled(AppFeatures.Events);
+
     public async Task<CurrentUser> RefreshAsync(CancellationToken cancellationToken = default)
     {
         var user = await api.GetMeAsync(cancellationToken);
@@ -36,5 +42,6 @@ public sealed partial class CurrentUserService(ISssklApi api) : ObservableObject
         OnPropertyChanged(nameof(IsGuest));
         OnPropertyChanged(nameof(IsReadOnly));
         OnPropertyChanged(nameof(IsMembershipPending));
+        OnPropertyChanged(nameof(ShowsEvents));
     }
 }

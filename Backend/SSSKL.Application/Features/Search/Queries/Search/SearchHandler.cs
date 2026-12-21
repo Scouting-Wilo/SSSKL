@@ -4,6 +4,7 @@ using SSSKL.Application.Features.Quotes;
 using SSSKL.Application.Shared;
 using SSSKL.Contracts.Dto.Api.v1;
 using SSSKL.Contracts.Repositories;
+using SSSKL.Domain.Constants;
 
 namespace SSSKL.Application.Features.Search.Queries.Search;
 
@@ -13,7 +14,8 @@ internal sealed class SearchHandler(
     IQuoteRepository quoteRepository,
     IProductRepository productRepository,
     IUserRoleProvider roleProvider,
-    QuoteAccess quoteAccess) : IRequestHandler<SearchQuery, SearchResultsDto>
+    QuoteAccess quoteAccess,
+    IFeatureSwitches features) : IRequestHandler<SearchQuery, SearchResultsDto>
 {
     /// <summary>Shorter queries match nearly everything.</summary>
     public const int MinQueryLength = 2;
@@ -41,8 +43,10 @@ internal sealed class SearchHandler(
 
         // One after the other: the quote repository shares the request's DbContext.
         var members = await userRepository.Search(term, take);
-        var events = await eventRepository.Search(term, take, userRoles, isAdmin);
-        var quotes = await quoteAccess.UserHasAccess(request.UserId)
+        // Switched-off features find nothing.
+        var disabled = await features.GetDisabledAsync(cancellationToken);
+        var events = disabled.Contains(AppFeatures.Events) ? [] : await eventRepository.Search(term, take, userRoles, isAdmin);
+        var quotes = !disabled.Contains(AppFeatures.Quotes) && await quoteAccess.UserHasAccess(request.UserId)
             ? await quoteRepository.Search(term, take, userRoles, isAdmin)
             : [];
         var products = await productRepository.Search(term, take, availableOnly: !isAdmin);

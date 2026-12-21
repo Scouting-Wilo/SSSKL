@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, OnInit, computed, injec
 import { HttpClient } from '@angular/common/http';
 import { NgOptimizedImage } from '@angular/common';
 import { RouterLink } from '@angular/router';
+import { AppFeature, FeatureSwitchService } from '../../core/services/feature-switches';
 import { ButtonModule } from '@openng/optimus-ui/button';
 import { catchError, map, of } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
@@ -146,6 +147,7 @@ const ACCENTS: Record<Accent, string> = {
 })
 export default class DiscoverComponent implements OnInit {
   readonly ls = inject(LanguageService);
+  private readonly switches = inject(FeatureSwitchService);
   private readonly auth = inject(AuthService);
   private readonly http = inject(HttpClient);
   private readonly tour = inject(FeatureTourService);
@@ -169,15 +171,15 @@ export default class DiscoverComponent implements OnInit {
   readonly features = computed<DiscoverFeature[]>(() => {
     const t = this.ls.t();
     const member = this.isMember();
-    const all: (DiscoverFeature & { membersOnly?: boolean; quotes?: boolean })[] = [
+    const all: (DiscoverFeature & { membersOnly?: boolean; quotes?: boolean; feature?: AppFeature })[] = [
       { id: 'pos', icon: 'pi-shopping-cart', title: t.discover_pos, description: t.discover_pos_desc, path: '/pos', accent: 'amber', membersOnly: true },
       { id: 'saldo', icon: 'pi-wallet', title: t.discover_saldo, description: t.discover_saldo_desc, path: '/orders/saldo', accent: 'emerald', membersOnly: true },
-      { id: 'transfer', icon: 'pi-send', title: t.discover_transfer, description: t.discover_transfer_desc, path: '/orders/transfer', accent: 'teal', membersOnly: true },
+      { id: 'transfer', icon: 'pi-send', title: t.discover_transfer, description: t.discover_transfer_desc, path: '/orders/transfer', accent: 'teal', membersOnly: true, feature: 'saldoTransfers' },
       { id: 'orders', icon: 'pi-history', title: t.discover_orders, description: t.discover_orders_desc, path: '/orders/personal', accent: 'orange', membersOnly: true },
-      { id: 'events', icon: 'pi-calendar', title: t.discover_events, description: t.discover_events_desc, path: '/events', accent: 'sky' },
-      { id: 'quotes', icon: 'pi-comment', title: t.discover_quotes, description: t.discover_quotes_desc, path: '/quotes', accent: 'violet', quotes: true },
+      { id: 'events', icon: 'pi-calendar', title: t.discover_events, description: t.discover_events_desc, path: '/events', accent: 'sky', feature: 'events' },
+      { id: 'quotes', icon: 'pi-comment', title: t.discover_quotes, description: t.discover_quotes_desc, path: '/quotes', accent: 'violet', quotes: true, feature: 'quotes' },
       { id: 'leaderboard', icon: 'pi-chart-bar', title: t.discover_leaderboard, description: t.discover_leaderboard_desc, path: '/leaderboard', accent: 'rose' },
-      { id: 'achievements', icon: 'pi-verified', title: t.discover_achievements, description: t.discover_achievements_desc, path: '/achievements', accent: 'indigo' },
+      { id: 'achievements', icon: 'pi-verified', title: t.discover_achievements, description: t.discover_achievements_desc, path: '/achievements', accent: 'indigo', feature: 'achievements' },
       { id: 'stats', icon: 'pi-chart-line', title: t.discover_stats, description: t.discover_stats_desc, path: '/stats', accent: 'teal', membersOnly: true },
       { id: 'users', icon: 'pi-users', title: t.discover_users, description: t.discover_users_desc, path: '/users', accent: 'sky' },
       { id: 'notifications', icon: 'pi-bell', title: t.discover_notifications, description: t.discover_notifications_desc, path: '/notifications', accent: 'amber' },
@@ -185,7 +187,8 @@ export default class DiscoverComponent implements OnInit {
     ];
     return all
       .filter(f => (!f.membersOnly || member) && (!f.quotes || this.canAccessQuotes()))
-      .map(({ membersOnly: _m, quotes: _q, ...feature }) => feature);
+      .filter(f => !f.feature || this.switches.isEnabled(f.feature))
+      .map(({ membersOnly: _m, quotes: _q, feature: _f, ...feature }) => feature);
   });
 
   ngOnInit(): void {

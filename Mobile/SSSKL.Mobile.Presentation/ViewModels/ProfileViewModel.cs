@@ -117,6 +117,10 @@ public sealed partial class ProfileViewModel(
     [ObservableProperty]
     public partial bool HasNoAchievements { get; set; }
 
+    /// <summary>The achievements section shows: false while admins switched achievements off.</summary>
+    [ObservableProperty]
+    public partial bool ShowsAchievements { get; set; } = true;
+
     public bool HasPicture => PictureUrl is not null;
 
     [RelayCommand]
@@ -131,7 +135,10 @@ public sealed partial class ProfileViewModel(
             _isMember = OnboardingChecklist.IsFor(user);
 
             var statsTask = api.GetStatsAsync(user.Id);
-            var achievementsTask = api.GetAchievementEntriesAsync(user.Id);
+            ShowsAchievements = user.IsFeatureEnabled(AppFeatures.Achievements);
+            var achievementsTask = ShowsAchievements
+                ? api.GetAchievementEntriesAsync(user.Id)
+                : Task.FromResult<IReadOnlyList<AchievementEntry>>([]);
             var onboardingTask = LoadOnboardingAsync();
             await Task.WhenAll(statsTask, achievementsTask, onboardingTask);
 

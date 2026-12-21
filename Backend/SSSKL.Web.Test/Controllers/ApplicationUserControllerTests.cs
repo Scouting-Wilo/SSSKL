@@ -24,6 +24,7 @@ using SSSKL.Contracts.Dto.Api.v1;
 using SSSKL.Domain.Exceptions;
 using SSSKL.Web.Controllers.v1;
 using SSSKL.Web.Registrations;
+using SSSKL.Application.Features.Settings.Queries.GetDisabledFeatures;
 
 namespace SSSKL.Web.Test.Controllers;
 
@@ -133,11 +134,13 @@ public class ApplicationUserControllerTests
         SetUser(username: "me");
         var dto = Detailed("me-id", "me");
         _sender.Send(new GetUserDetailsQuery(UserReference.ByUsername("me")), Arg.Any<CancellationToken>()).Returns(dto);
+        _sender.Send(new GetDisabledFeaturesQuery(), Arg.Any<CancellationToken>()).Returns(new List<string> { "quotes" });
 
         var result = await _sut.GetCurrent(SecondFactorOff());
 
         result.Result.Should().BeOfType<OkObjectResult>().Which.Value.Should().BeSameAs(dto);
         dto.SecondFactorRequired.Should().BeFalse();
+        dto.DisabledFeatures.Should().Equal("quotes");
     }
 
     [TestMethod]

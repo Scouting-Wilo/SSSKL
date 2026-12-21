@@ -6,6 +6,7 @@ using SSSKL.Application.Shared;
 using SSSKL.Application.Util;
 using SSSKL.Contracts.Dto.Api.v1;
 using SSSKL.Contracts.Repositories;
+using SSSKL.Domain.Constants;
 
 namespace SSSKL.Application.Features.Today.Queries.GetToday;
 
@@ -13,7 +14,8 @@ internal sealed class GetTodayHandler(
     IEventRepository eventRepository,
     IEventPollRepository pollRepository,
     IUserRoleProvider roleProvider,
-    TimeProvider timeProvider) : IRequestHandler<GetTodayQuery, TodayDto>
+    TimeProvider timeProvider,
+    IFeatureSwitches features) : IRequestHandler<GetTodayQuery, TodayDto>
 {
     /// <summary>The most open polls shown; the strip links to the events page for the rest.</summary>
     internal const int MaxPolls = 3;
@@ -29,9 +31,15 @@ internal sealed class GetTodayHandler(
         var midnightUtc = TimeZoneInfo.ConvertTimeToUtc(midnightLocal, DutchTime.Zone);
 
         var (roles, isAdmin) = await EventAccess.GetUserAccess(roleProvider, request.UserId);
-        var events = await eventRepository.GetRunningBetween(nowUtc, midnightUtc, roles, isAdmin);
+        // Switched-off features stay out of the strip.
+        var disabled = await features.GetDisabledAsync(cancellationToken);
+        var events = disabled.Contains(AppFeatures.Events)
+            ? []
+            : await eventRepository.GetRunningBetween(nowUtc, midnightUtc, roles, isAdmin);
 
-        var polls = await pollRepository.GetAll(0, PollWindow, roles, isAdmin);
+        var polls = disabled.Contains(AppFeatures.EventPolls)
+            ? []
+            : await pollRepository.GetAll(0, PollWindow, roles, isAdmin);
         var openPolls = polls
             .Select(p => p.ToDto(request.UserId, isAdmin, nowUtc))
             .Where(p => !p.VotingClosed && !p.HasAnswered)

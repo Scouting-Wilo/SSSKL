@@ -43,7 +43,7 @@ public static class MoreMenu
     /// What the search bar finds besides the menu: the pages with a tab or a card of their own (Evenementen, your
     /// profile), which the menu leaves out.
     /// </summary>
-    public static MenuSection SearchOnly(CurrentUser user) => new(Texts.SectionGeneral, user.MembershipPending
+    public static MenuSection SearchOnly(CurrentUser user) => new(Texts.SectionGeneral, user.MembershipPending || !user.IsFeatureEnabled(AppFeatures.Events)
         ? [new(Texts.TabProfile, Icons.Users, "profile")]
         : [new(Texts.Events, Icons.Calendar, "events"), new(Texts.TabProfile, Icons.Users, "profile")]);
 
@@ -53,14 +53,16 @@ public static class MoreMenu
     {
         // Waiting for approval: the API refuses member data, so only the app-only chooser is left (the SPA's
         // menu then shows just its pending page, settings and about; settings and about are on the Meer page).
+        var chooser = user.IsFeatureEnabled(AppFeatures.Chooser);
         if (user.MembershipPending)
         {
-            return [new(Texts.SectionGeneral, [new(Texts.Chooser, Icons.HandFinger, NativeRoutes.ChooserPath)])];
+            return chooser ? [new(Texts.SectionGeneral, [new(Texts.Chooser, Icons.HandFinger, NativeRoutes.ChooserPath)])] : [];
         }
 
         var general = new List<MenuEntry>();
         // Like the SPA's menu: first while it's live, members and admins only.
-        if (yearInReviewYear is { } year && (user.IsInRole(RoleNames.User) || user.IsInRole(RoleNames.Admin)))
+        if (yearInReviewYear is { } year && (user.IsInRole(RoleNames.User) || user.IsInRole(RoleNames.Admin))
+            && user.IsFeatureEnabled(AppFeatures.YearInReview))
         {
             general.Add(new(Texts.YearInReview(year), Icons.Gift, YearInReviewPath));
         }
@@ -70,23 +72,30 @@ public static class MoreMenu
             new(Texts.MySaldoPage, Icons.Wallet, "orders/saldo"),
         ]);
         // Like the SPA: members, admins and review accounts (which only look); not kiosk accounts.
-        if (user.IsInRole(RoleNames.User) || user.IsInRole(RoleNames.Admin) || user.IsInRole(RoleNames.Reviewer))
+        if ((user.IsInRole(RoleNames.User) || user.IsInRole(RoleNames.Admin) || user.IsInRole(RoleNames.Reviewer))
+            && user.IsFeatureEnabled(AppFeatures.SaldoTransfers))
         {
             general.Add(new(Texts.SaldoTransferPage, Icons.Send, NativeRoutes.SaldoTransferPath));
         }
-        if (canAccessQuotes)
+        if (canAccessQuotes && user.IsFeatureEnabled(AppFeatures.Quotes))
         {
             general.Add(new(Texts.Quotes, Icons.Message, "quotes"));
         }
+        if (user.IsFeatureEnabled(AppFeatures.Achievements))
+        {
+            general.Add(new(Texts.Achievements, Icons.Rosette, "achievements"));
+        }
         general.AddRange(
         [
-            new(Texts.Achievements, Icons.Rosette, "achievements"),
             new(Texts.Leaderboard, Icons.ChartBar, "leaderboard"),
             new(Texts.Stats, Icons.ChartLine, "stats"),
             new(Texts.SaldoList, Icons.Users, "users"),
-            // App only: the SPA has no finger chooser.
-            new(Texts.Chooser, Icons.HandFinger, NativeRoutes.ChooserPath),
         ]);
+        if (chooser)
+        {
+            // App only: the SPA has no finger chooser.
+            general.Add(new(Texts.Chooser, Icons.HandFinger, NativeRoutes.ChooserPath));
+        }
 
         var sections = new List<MenuSection> { new(Texts.SectionGeneral, general) };
 
@@ -104,7 +113,13 @@ public static class MoreMenu
                 new(Texts.AdminTopUps, Icons.Wallet, "admin/topups"),
                 new(Texts.AdminUsers, Icons.Users, "admin/users"),
                 new(Texts.AdminRoles, Icons.Id, "admin/roles"),
-                new(Texts.AdminAchievements, Icons.Rosette, "admin/achievements"),
+            ]);
+            if (user.IsFeatureEnabled(AppFeatures.Achievements))
+            {
+                admin.Add(new(Texts.AdminAchievements, Icons.Rosette, "admin/achievements"));
+            }
+            admin.AddRange(
+            [
                 new(Texts.AdminAnnouncements, Icons.Speakerphone, "admin/announcements"),
                 new(Texts.AdminLiveDisplayMemes, Icons.Photo, "admin/live-display-memes"),
                 new(Texts.AdminSendNotification, Icons.Bell, "admin/notifications"),

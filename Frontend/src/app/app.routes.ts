@@ -1,3 +1,4 @@
+import { featureGuard } from './core/services/feature-switches';
 import { isDevMode } from '@angular/core';
 import { nativePageGuard, nativeRouteGuard } from './core/auth/native-route.guard';
 import { Routes } from '@angular/router';
@@ -125,7 +126,7 @@ export const routes: Routes = [
       {
         path: 'jaaroverzicht',
         loadComponent: () => import('./features/year-in-review/year-in-review.component'),
-        canActivate: [authGuard],
+        canActivate: [authGuard, featureGuard('yearInReview')],
         title: 'Jaaroverzicht - SSSKL'
       },
       {
@@ -153,7 +154,7 @@ export const routes: Routes = [
           {
             path: 'transfer',
             loadComponent: () => import('./features/saldo-transfer/saldo-transfer.component'),
-            canActivate: [roleGuard, nativePageGuard],
+            canActivate: [roleGuard, featureGuard('saldoTransfers'), nativePageGuard],
             data: { roles: ['Admin', 'User', 'Reviewer'] },
             title: 'Saldo overmaken - SSSKL'
           }
@@ -168,7 +169,7 @@ export const routes: Routes = [
       {
         path: 'achievements',
         loadComponent: () => import('./features/achievements/achievements.component'),
-        canActivate: [authGuard, nativePageGuard],
+        canActivate: [authGuard, featureGuard('achievements'), nativePageGuard],
         title: 'Achievements - SSSKL'
       },
       {
@@ -180,11 +181,12 @@ export const routes: Routes = [
       {
         path: 'achievements/:id',
         loadComponent: () => import('./features/achievements/achievement-detail/achievement-detail.component'),
-        canActivate: [authGuard, nativePageGuard],
+        canActivate: [authGuard, featureGuard('achievements'), nativePageGuard],
         title: 'Achievement - SSSKL'
       },
       {
         path: 'events',
+        canActivateChild: [featureGuard('events')],
         children: [
           {
             path: '',
@@ -203,21 +205,21 @@ export const routes: Routes = [
             // The poll form stays in the SPA (the app shows it in its WebView), so no nativePageGuard.
             path: 'polls/new',
             loadComponent: () => import('./features/events/polls/event-poll-edit.component'),
-            canActivate: [authGuard, roleGuard],
+            canActivate: [authGuard, roleGuard, featureGuard('eventPolls')],
             data: { roles: ['Admin', 'User'] },
             title: 'Nieuwe peiling - SSSKL'
           },
           {
             path: 'polls/:id',
             loadComponent: () => import('./features/events/polls/event-poll-detail.component'),
-            canActivate: [authGuard, roleGuard, nativePageGuard],
+            canActivate: [authGuard, roleGuard, featureGuard('eventPolls'), nativePageGuard],
             data: { roles: ['Admin', 'User'] },
             title: 'Datumpeiling - SSSKL'
           },
           {
             path: 'polls/:id/edit',
             loadComponent: () => import('./features/events/polls/event-poll-edit.component'),
-            canActivate: [authGuard, roleGuard],
+            canActivate: [authGuard, roleGuard, featureGuard('eventPolls')],
             data: { roles: ['Admin', 'User'] },
             title: 'Peiling bewerken - SSSKL'
           },
@@ -238,6 +240,7 @@ export const routes: Routes = [
       },
       {
         path: 'quotes',
+        canActivateChild: [featureGuard('quotes')],
         children: [
           {
             path: '',

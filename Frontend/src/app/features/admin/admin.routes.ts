@@ -1,3 +1,4 @@
+import { featureGuard } from '../../core/services/feature-switches';
 import { Routes } from '@angular/router';
 import { roleGuard } from '../../core/auth/role.guard';
 
@@ -57,7 +58,7 @@ export const routes: Routes = [
       {
         path: 'achievements',
         loadComponent: () => import('./achievements/achievements.component'),
-        canActivate: [roleGuard],
+        canActivate: [roleGuard, featureGuard('achievements')],
         data: { roles: ['Admin'] },
         title: 'Achievements Beheren - SSSKL'
       },

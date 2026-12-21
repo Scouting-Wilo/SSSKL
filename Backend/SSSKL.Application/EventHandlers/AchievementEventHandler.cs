@@ -2,6 +2,7 @@ using Mediator;
 using SSSKL.Application.Shared;
 using SSSKL.Application.Util;
 using SSSKL.Contracts.Repositories;
+using SSSKL.Domain.Constants;
 using SSSKL.Domain.Entities;
 using SSSKL.Domain.Events;
 
@@ -14,6 +15,7 @@ public partial class AchievementEventHandler(
     IProductUserStatRepository productUserStatRepository,
     IOrderRepository orderRepository,
     IAchievementAwarder achievementAwarder,
+    IFeatureSwitches features,
     ILogger<AchievementEventHandler> logger) : 
     INotificationHandler<OrderPlacedEvent>,
     INotificationHandler<TopUpEvent>,
@@ -162,6 +164,10 @@ public partial class AchievementEventHandler(
 
     private async Task CheckAndAwardAchievements(string userId, UserStat stats)
     {
+        // Stats keep counting while admins have switched achievements off; nothing is awarded until it is back on.
+        if (!await features.IsEnabledAsync(AppFeatures.Achievements))
+            return;
+
         var uncompletedAchievements = await achievementRepository.GetUncompletedAchievementsForUser(stats.UserId);
         
         var earned = uncompletedAchievements

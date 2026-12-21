@@ -52,4 +52,11 @@ public class ApplicationUserDetailedDto
     /// was last reset. The SPA and the app open it once by themselves (members only). Null elsewhere.
     /// </summary>
     public bool? FeatureTourPending { get; set; }
+
+    /// <summary>
+    /// Only on <c>GET v1/applicationuser/me</c>: the features admins switched off (names from
+    /// <c>AppFeatures</c>: quotes, events, eventPolls, saldoTransfers, achievements, yearInReview, chooser). The
+    /// clients hide them; their endpoints answer 404 <c>feature_disabled</c>. Null elsewhere.
+    /// </summary>
+    public IList<string>? DisabledFeatures { get; set; }
 }

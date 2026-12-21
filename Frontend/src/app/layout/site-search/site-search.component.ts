@@ -238,6 +238,7 @@ export class SiteSearchComponent {
         canAccessQuotes: this.canAccessQuotes() ?? false,
         roles: this.auth.currentUser()?.roles ?? null,
         yearInReviewYear: this.yearInReviewYear(),
+        disabledFeatures: this.auth.currentUser()?.disabledFeatures ?? [],
       }),
     ),
   );

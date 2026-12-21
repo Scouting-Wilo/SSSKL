@@ -11,6 +11,7 @@ using SSSKL.Application.Features.Users.Commands.MarkFeatureTourSeen;
 using SSSKL.Application.Features.Users.Commands.UpdateProfilePicture;
 using SSSKL.Application.Features.Users.Commands.SignOutEverywhere;
 using SSSKL.Application.Features.Users.Commands.UpdateUser;
+using SSSKL.Application.Features.Settings.Queries.GetDisabledFeatures;
 using SSSKL.Application.Features.Users.Queries.GetFeatureTourPending;
 using SSSKL.Application.Features.Users.Queries.GetOnboarding;
 using SSSKL.Application.Features.Users.Queries.GetPersonalData;
@@ -77,6 +78,7 @@ public class ApplicationUserController(ISender sender, ILogger<ApplicationUserCo
         var user = await sender.Send(new GetUserDetailsQuery(UserReference.ByUsername(username)));
         user.SecondFactorRequired = await secondFactor.IsMissingAsync(User);
         user.FeatureTourPending = await sender.Send(new GetFeatureTourPendingQuery(user.Id));
+        user.DisabledFeatures = (await sender.Send(new GetDisabledFeaturesQuery())).ToList();
         return Ok(user);
     }
 

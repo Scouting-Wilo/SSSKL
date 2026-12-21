@@ -11,7 +11,8 @@ internal sealed class GetYearInReviewHandler(
     IApplicationUserRepository users,
     IGlobalSettingRepository settings,
     IUserRoleProvider roles,
-    TimeProvider timeProvider) : IRequestHandler<GetYearInReviewQuery, YearInReviewDto>
+    TimeProvider timeProvider,
+    IFeatureSwitches features) : IRequestHandler<GetYearInReviewQuery, YearInReviewDto>
 {
     internal const string NotAvailableMessage = "Het jaaroverzicht is nog niet beschikbaar.";
     internal const int TopProductCount = 3;
@@ -19,7 +20,7 @@ internal sealed class GetYearInReviewHandler(
     public async ValueTask<YearInReviewDto> Handle(GetYearInReviewQuery request, CancellationToken cancellationToken)
     {
         var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
-        var window = await YearInReviewWindow.GetAsync(settings, roles, request.UserId, nowUtc);
+        var window = await YearInReviewWindow.GetAsync(settings, roles, features, request.UserId, nowUtc);
         var year = request.Year ?? (window.Available ? window.ReviewYear : throw new NotFoundException(NotAvailableMessage));
         var allowed = year == window.Today.Year || (year == window.ReviewYear && window.Available);
         if (!allowed)

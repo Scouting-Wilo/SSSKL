@@ -11,7 +11,8 @@ namespace SSSKL.Web.Controllers.v1;
 /// <summary>
 /// The Jaaroverzicht: a member's year in numbers, open from the go-live day admins set (global setting
 /// <c>YearInReviewLiveOn</c>) for 60 days; admins can always preview it. <c>me?year=</c> with the current year also
-/// feeds the "Dit jaar" statistics. Members and admins; kiosks are shared accounts.
+/// feeds the "Dit jaar" statistics, so it isn't behind a feature gate: switched off, the status says unavailable
+/// and only the current year opens. Members and admins; kiosks are shared accounts.
 /// </summary>
 [Authorize(Roles = "User,Admin")]
 [Route("v1/[controller]")]

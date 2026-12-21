@@ -16,10 +16,13 @@ using SSSKL.Application.Features.Achievements.Queries.GetAchievements;
 using SSSKL.Application.Util;
 using SSSKL.Contracts.Dto;
 using SSSKL.Contracts.Dto.Api.v1;
+using SSSKL.Domain.Constants;
+using SSSKL.Web.Registrations;
 
 namespace SSSKL.Web.Controllers.v1;
 
 [Authorize]
+[FeatureGate(AppFeatures.Achievements)]
 [Route("v1/achievement")]
 [ApiController]
 public class AchievementController(ISender sender) : ControllerBase

@@ -233,4 +233,23 @@ public class ProfileViewModelTests
         sut.DescriptionDraft.Should().Be("Nieuw");
         sut.IsSavingDescription.Should().BeFalse();
     }
+
+    [TestMethod]
+    public async Task Load_AchievementsSwitchedOff_SkipsThem()
+    {
+        _api.GetMeAsync(Arg.Any<CancellationToken>()).Returns(new CurrentUser
+        {
+            Id = "1", FullName = "Ik Zelf", Roles = [RoleNames.User], DisabledFeatures = [AppFeatures.Achievements],
+        });
+        _api.GetStatsAsync("1", Arg.Any<CancellationToken>()).Returns(new UserStats { UserId = "1", TotalOrders = 3 });
+        _api.GetOnboardingAsync(Arg.Any<CancellationToken>()).Returns(new OnboardingState(true, true, true, true, true));
+        var sut = CreateSut();
+
+        await sut.LoadAsync();
+
+        sut.ShowsAchievements.Should().BeFalse();
+        sut.HasLoaded.Should().BeTrue();
+        sut.TotalOrders.Should().Be(3);
+        await _api.DidNotReceive().GetAchievementEntriesAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
 }

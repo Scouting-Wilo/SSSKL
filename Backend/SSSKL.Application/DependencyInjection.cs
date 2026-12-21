@@ -31,6 +31,7 @@ public static class ApplicationServiceCollectionExtensions
             .AddSingleton<OrderCsvExportJob>()
             .AddTransient<IUserNotifier, UserNotifier>()
             .AddTransient<IAchievementAwarder, AchievementAwarder>()
+            .AddTransient<IFeatureSwitches, FeatureSwitches>()
             .AddTransient<IPushWarnings, PushWarnings>()
             .AddTransient<IUserRoleProvider, UserRoleProvider>()
             .AddTransient<IAuditLog, AuditLog>()

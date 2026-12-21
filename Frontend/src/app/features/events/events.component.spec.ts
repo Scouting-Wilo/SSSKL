@@ -116,4 +116,26 @@ describe('EventsComponent', () => {
     items[0].command?.({});
     expect(getCalendarFeed).toHaveBeenCalled();
   });
+
+  it('offers no new poll while date polls are switched off', () => {
+    const getCalendarFeed = vi.fn(() => of({ path: '/api/v1/Events/feed/x.ics' }));
+    TestBed.configureTestingModule({
+      imports: [EventsComponent, NoopAnimationsModule],
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: { isAuthenticated: () => true, currentUser: signal({ id: 'u', roles: ['User'], disabledFeatures: ['eventPolls'] }) } },
+        { provide: EventService, useValue: { getEvents: () => of({ items: [], totalCount: 0 }), getCalendarFeed } },
+        { provide: EventPollService, useValue: { getPolls: () => of({ items: [], totalCount: 0 }) } },
+        { provide: MessageService, useValue: { add: vi.fn() } },
+        { provide: UserProfileDrawerService, useValue: { open: () => undefined } },
+      ],
+    });
+    const fixture = TestBed.createComponent(EventsComponent);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const items = fixture.componentInstance.actionItems();
+
+    expect(items.map((i) => i.label)).toEqual(['Abonneren in agenda']);
+    expect(fixture.componentInstance.canPoll()).toBe(false);
+  });
 });

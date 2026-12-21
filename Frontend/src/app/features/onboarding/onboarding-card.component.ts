@@ -118,7 +118,8 @@ export class OnboardingCardComponent {
       { id: 'calendar', title: t.onboarding_calendar, description: t.onboarding_calendar_desc, icon: 'pi-calendar-plus', done: s.hasCalendarFeed,
         link: { path: '/events', queryParams: { calendar: '1' } } },
     ];
-    return steps;
+    // The calendar feed is part of events: without them there is nothing to subscribe to.
+    return (this.auth.currentUser()?.disabledFeatures ?? []).includes('events') ? steps.filter(step => step.id !== 'calendar') : steps;
   });
 
   readonly doneCount = computed(() => this.steps().filter(s => s.done).length);

@@ -6,8 +6,10 @@ using SSSKL.Application.Features.SaldoTransfers.Queries.GetPersonalSaldoTransfer
 using SSSKL.Application.Features.SaldoTransfers.Queries.GetSaldoTransferRecipients;
 using SSSKL.Contracts.Dto.Api.v1;
 using System.Security.Claims;
+using SSSKL.Domain.Constants;
+using SSSKL.Web.Registrations;
 
-namespace SSSKL.Web.Controllers.v1;
+
 
 /// <summary>
 /// Members send part of their saldo to each other. Unlike orders a transfer never takes the sender below zero.
@@ -15,6 +17,7 @@ namespace SSSKL.Web.Controllers.v1;
 /// (review accounts may look at the page).
 /// </summary>
 [Authorize]
+[FeatureGate(AppFeatures.SaldoTransfers)]
 [Route("v1/[controller]")]
 [ApiController]
 public class SaldoTransferController(ISender sender) : ControllerBase
