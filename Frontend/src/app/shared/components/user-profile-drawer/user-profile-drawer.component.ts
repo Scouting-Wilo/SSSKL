@@ -24,11 +24,13 @@ import { QuoteDto } from '../../../core/models/quote.model';
 import { UserStat } from '../../../core/models/user-stat.model';
 import { ApplicationUserService } from '../../../features/users/services/application-user.service';
 import { ProgressBarModule } from '@openng/optimus-ui/progressbar';
+import { FriendlyDatePipe } from '../../pipes/friendly-date.pipe';
 
 @Component({
   selector: 'app-user-profile-drawer',
   standalone: true,
   imports: [
+    FriendlyDatePipe,
     CommonModule,
     DrawerModule,
     ButtonModule,
@@ -281,7 +283,7 @@ import { ProgressBarModule } from '@openng/optimus-ui/progressbar';
                         <p class="m-0 italic text-surface-900 dark:text-surface-0 line-clamp-2">"{{ quote.text }}"</p>
                         <div class="flex justify-between items-center mt-2">
                           <span class="text-xs text-surface-500">
-                            {{ quote.dateSaid | date:'dd MMM yyyy' }}
+                            {{ quote.dateSaid | friendlyDate:'day' }}
                           </span>
                           <div class="flex items-center gap-3">
                             <div class="flex items-center gap-1 text-xs text-surface-500">

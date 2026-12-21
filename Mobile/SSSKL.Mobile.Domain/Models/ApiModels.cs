@@ -189,7 +189,7 @@ public enum SaldoHistoryFilter
 public sealed record SaldoHistoryEntry
 {
     public Guid Id { get; init; }
-    /// <summary>order, topUp, charge, transferIn or transferOut; a newer API may add kinds.</summary>
+    /// <summary>order, topUp, charge, transferIn, transferOut or refund; a newer API may add kinds.</summary>
     public string Kind { get; init; } = "";
     public DateTime CreatedOn { get; init; }
     /// <summary>Signed: negative took money off the saldo.</summary>
@@ -201,6 +201,23 @@ public sealed record SaldoHistoryEntry
     public string? OtherUserName { get; init; }
     /// <summary>The saldo right after this change; null on a filtered list.</summary>
     public decimal? BalanceAfter { get; init; }
+    /// <summary>Orders: an approved correction took it back (a refund line follows). The id is then the correction's.</summary>
+    public bool? Refunded { get; init; }
+    /// <summary>Orders: you can still delete it yourself. Null from an older API.</summary>
+    public bool? CanDelete { get; init; }
+    /// <summary>Orders: Pending, Approved or Rejected when a correction was asked for.</summary>
+    public string? CorrectionStatus { get; init; }
+}
+
+/// <summary>"Zo waardeer je op" (GET api/v1/TopUp/instructions), set by admins.</summary>
+public sealed record TopUpInstructions
+{
+    public bool Configured { get; init; }
+    public string? Text { get; init; }
+    public string? Iban { get; init; }
+    public string? AccountName { get; init; }
+    /// <summary>An https link only.</summary>
+    public string? PaymentLink { get; init; }
 }
 
 /// <summary>A page of the saldo history and the saldo now.</summary>

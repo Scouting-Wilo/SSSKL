@@ -24,6 +24,7 @@ import {
 import { OnboardingCardComponent } from '../onboarding/onboarding-card.component';
 import { TodayStripComponent } from './today-strip.component';
 import { YearInReviewBannerComponent } from '../year-in-review/year-in-review-banner.component';
+import { FriendlyDatePipe } from '../../shared/pipes/friendly-date.pipe';
 
 /** Show the people search field once the list no longer fits comfortably on a phone screen. */
 const USER_SEARCH_THRESHOLD = 6;
@@ -89,7 +90,7 @@ function initialsOf(name: string): string {
 
 @Component({
   selector: 'app-pos',
-  imports: [CurrencyPipe, DatePipe, SkeletonModule, DialogModule, ConfirmDialogModule, ResolveApiUrlPipe, OnboardingCardComponent, TodayStripComponent, YearInReviewBannerComponent],
+  imports: [FriendlyDatePipe, CurrencyPipe, DatePipe, SkeletonModule, DialogModule, ConfirmDialogModule, ResolveApiUrlPipe, OnboardingCardComponent, TodayStripComponent, YearInReviewBannerComponent],
   template: `
   <div class="pos-page text-surface-900 dark:text-surface-0">
     <!--
@@ -280,6 +281,14 @@ function initialsOf(name: string): string {
               <span class="text-sm font-medium opacity-80">{{ ls.t().pos_select_hint }}</span>
             }
           </button>
+          @if (minimumSaldoError(); as message) {
+            <div role="alert" class="minimum-saldo text-sm rounded-xl p-3 flex flex-col gap-2">
+              <span>{{ message }}</span>
+              <button type="button" class="self-start bg-transparent border-0 p-0 cursor-pointer font-semibold underline" (click)="openTopUpInstructions()">
+                {{ ls.t().pos_minimum_saldo_link }} <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
+              </button>
+            </div>
+          }
 
           @if (lastOrder(); as last) {
             <div class="undo-bar mt-2.5" role="status">
@@ -324,7 +333,7 @@ function initialsOf(name: string): string {
           <li class="queue-row px-3.5 py-3 rounded-[.875rem] ring-1 ring-(--pos-line)">
             <div class="font-semibold">{{ item.order.description }} · {{ item.order.total | currency:'EUR':'symbol':'1.2-2' }}</div>
             <div class="text-sm text-surface-600 dark:text-surface-300">
-              {{ ls.translate('pos_queue_for', { people: item.order.people.join(', '), time: (item.order.createdAt | date:'d MMM HH:mm') ?? '' }) }}
+              {{ ls.translate('pos_queue_for', { people: item.order.people.join(', '), time: (item.order.createdAt | friendlyDate) }) }}
             </div>
             @if (item.status) {
               <div class="queue-status text-sm font-semibold text-(--pos-alert)">{{ item.status }}</div>
@@ -434,6 +443,7 @@ function initialsOf(name: string): string {
       border-radius: 9999px; font-size: .75rem; font-variant-numeric: tabular-nums;
       background: var(--p-primary-500); color: #fff;
     }
+    .minimum-saldo { border: 1px solid var(--pos-alert); color: var(--pos-alert); }
     .frequent-badge { position: absolute; right: .75rem; bottom: .625rem; line-height: 1; color: var(--pos-accent-text); }
     .frequent-badge .pi { font-size: .75rem; }
     .stock-note { font-size: .8125rem; font-weight: 600; line-height: 1.2; color: var(--pos-alert); }
@@ -520,8 +530,9 @@ function initialsOf(name: string): string {
     /* Phones and tablets: the pay section is a frosted bottom sheet */
     @media (max-width: 1023.98px) {
       .pos-pay {
-        position: fixed; inset-inline: 0; bottom: 0; z-index: 100;
-        padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom));
+        /* Above the website's bottom tab bar on phones (--tab-bar-height is 0 without it) */
+        position: fixed; inset-inline: 0; bottom: var(--tab-bar-height, 0px); z-index: 100;
+        padding: 1rem 1rem calc(1rem + var(--tab-bar-safe-bottom, env(safe-area-inset-bottom)));
         border-radius: 1.5rem 1.5rem 0 0; background: var(--pos-sheet-bg);
         -webkit-backdrop-filter: saturate(1.6) blur(18px); backdrop-filter: saturate(1.6) blur(18px);
         box-shadow: 0 -1px 0 var(--pos-line), 0 -12px 32px -12px rgba(0, 0, 0, .25);
@@ -616,6 +627,13 @@ export default class PosComponent implements OnInit, OnDestroy {
   readonly userQuery = signal('');
 
   private readonly currentUser = computed(() => this.authService.currentUser());
+  /** The last order was refused for the minimum saldo: shown under the order button until the next order. */
+  readonly minimumSaldoError = signal<string | null>(null);
+
+  openTopUpInstructions(): void {
+    void this.router.navigate(['/orders/saldo'], { queryParams: { opwaarderen: 1 } });
+  }
+
   /** "Nog 3" when the stock is tracked and low, "Op" when it ran out (stale or offline data); null otherwise. */
   stockLabel(product: ProductDto): string | null {
     if (product.trackStock === false) {
@@ -902,6 +920,7 @@ export default class PosComponent implements OnInit, OnDestroy {
     }
 
     this.isSubmitting.set(true);
+    this.minimumSaldoError.set(null);
 
     const order = {
       products: this.selectedProducts(),
@@ -957,7 +976,12 @@ export default class PosComponent implements OnInit, OnDestroy {
         }
         const detail = err instanceof HttpErrorResponse && status === 409 && typeof err.error?.detail === 'string'
           ? err.error.detail : this.ls.t().order_failed;
-        this.messageService.add({ severity: 'error', summary: this.ls.t().error, detail });
+        if (err instanceof HttpErrorResponse && status === 409 && err.error?.code === 'minimum_saldo') {
+          // Stays under the order button, with the way to Mijn saldo's top-up instructions.
+          this.minimumSaldoError.set(detail);
+        } else {
+          this.messageService.add({ severity: 'error', summary: this.ls.t().error, detail });
+        }
         this.isSubmitting.set(false);
         console.error(err);
       }

@@ -11,6 +11,7 @@ public static class Texts
     public static string AppName => "SSSKL";
     public static string TabPos => "Kassa";
     public static string TabProfile => "Profiel";
+    public static string TabEvents => "Evenementen";
     public static string TabMore => "Meer";
     public static string TabNotifications => "Notificaties";
 
@@ -62,6 +63,21 @@ public static class Texts
     public static string SaldoTransferFrom(string name) => $"Van {name}";
     public static string SaldoTransferToName(string name) => $"Naar {name}";
     public static string SaldoBalanceAfter(string saldo) => $"Saldo {saldo}";
+    /// <summary>The refund line of an order an admin took back after a correction request.</summary>
+    public static string SaldoKindRefund(string product) => $"Teruggestort: {product}";
+    /// <summary>On the order line an approved correction took back.</summary>
+    public static string SaldoRefunded => "teruggestort";
+    public static string SaldoOrderActions => "Wat wil je met deze bestelling?";
+    public static string SaldoOrderWrong => "Klopt niet?";
+    public static string SaldoOrderCorrectionPending => "Er is al een correctie voor deze bestelling aangevraagd.";
+    public static string TopUpHow => "Zo waardeer je op";
+    public static string TopUpIban => "IBAN";
+    public static string TopUpAccountName(string name) => $"Ten name van {name}";
+    public static string TopUpCopyIban => "IBAN kopiëren";
+    public static string TopUpIbanCopied => "IBAN gekopieerd";
+    public static string TopUpPay => "Betalen";
+    /// <summary>The Kassa refused an order for the minimum saldo: the button that opens Mijn saldo.</summary>
+    public static string MinimumSaldoTopUp => "Zo waardeer je op";
     public static string SearchMembers => "Zoek een lid";
     public static string NoUsers => "Geen leden gevonden";
     public static string NoUsersHint => "Probeer een andere naam.";

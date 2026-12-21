@@ -14,7 +14,8 @@ internal sealed class PushWarnings(
 {
     internal static readonly TimeSpan NegativeReminderInterval = TimeSpan.FromDays(7);
     private static readonly CultureInfo Dutch = CultureInfo.GetCultureInfo("nl-NL");
-    private const string SaldoLink = "/orders/saldo";
+    /// <summary>Mijn saldo with "Zo waardeer je op" opened.</summary>
+    internal const string SaldoLink = "/orders/saldo?opwaarderen=1";
 
     public async Task CheckBalancesAsync(IEnumerable<BalanceChange> changes)
     {
@@ -27,7 +28,7 @@ internal sealed class PushWarnings(
             await userNotifier.NotifyAsync(
                 change.UserId,
                 change.After < 0 ? "Je saldo is negatief" : "Je saldo is laag",
-                $"Je saldo is {FormatMoney(change.After)}. Vergeet niet op te waarderen.",
+                $"Je saldo is {FormatMoney(change.After)}. Tik hier om te zien hoe je opwaardeert.",
                 SaldoLink,
                 sendPush: true,
                 type: NotificationType.LowBalance);
@@ -50,7 +51,7 @@ internal sealed class PushWarnings(
             await userNotifier.NotifyAsync(
                 user.Id,
                 user.Saldo < 0 ? "Je saldo is negatief" : "Je saldo is laag",
-                $"Je saldo staat op {FormatMoney(user.Saldo)}. Waardeer je saldo op.",
+                $"Je saldo staat op {FormatMoney(user.Saldo)}. Tik hier om te zien hoe je opwaardeert.",
                 SaldoLink,
                 sendPush: true,
                 type: NotificationType.LowBalance);

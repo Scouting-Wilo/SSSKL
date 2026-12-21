@@ -10,7 +10,7 @@ import {
 import { catchError, finalize, interval, of, Subscription, switchMap, takeWhile } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { DatePipe, CurrencyPipe } from '@angular/common';
+import { CurrencyPipe } from '@angular/common';
 import { TableModule } from '@openng/optimus-ui/table';
 import { ButtonModule } from '@openng/optimus-ui/button';
 import { DialogModule } from '@openng/optimus-ui/dialog';
@@ -34,6 +34,7 @@ import { MultiSelect } from '@openng/optimus-ui/multiselect';
 import { AvatarModule } from '@openng/optimus-ui/avatar';
 import { ResolveApiUrlPipe } from '../../../shared/pipes/resolve-api-url.pipe';
 import { RoleService } from '../services/role.service';
+import { FriendlyDatePipe } from '../../../shared/pipes/friendly-date.pipe';
 
 const RECALCULATE_ALL_POLL_INTERVAL_MS = 3000;
 
@@ -41,9 +42,9 @@ const RECALCULATE_ALL_POLL_INTERVAL_MS = 3000;
   selector: 'app-users',
   standalone: true,
   imports: [
+    FriendlyDatePipe,
     FormsModule,
     ReactiveFormsModule,
-    DatePipe,
     CurrencyPipe,
     TableModule,
     ButtonModule,
@@ -158,7 +159,7 @@ const RECALCULATE_ALL_POLL_INTERVAL_MS = 3000;
             <td [attr.data-label]="ls.t().full_name">{{ user.fullName }}</td>
             <td [attr.data-label]="ls.t().balance">{{ user.saldo | currency: 'EUR' }}</td>
             <td [attr.data-label]="ls.t().last_ordered">
-              {{ user.lastOrdered ? (user.lastOrdered | date: 'dd-MM-yyyy HH:mm') : ls.t().never }}
+              {{ user.lastOrdered ? (user.lastOrdered | friendlyDate) : ls.t().never }}
             </td>
             <td [attr.data-label]="ls.t().actions">
               <div class="flex gap-2">

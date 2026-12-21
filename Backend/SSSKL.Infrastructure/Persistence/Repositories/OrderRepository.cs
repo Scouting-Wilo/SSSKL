@@ -179,7 +179,7 @@ public class OrderRepository(IDbContextFactory<ApplicationDbContext> dbContextFa
                     .SetProperty(u => u.Saldo, u => u.Saldo - delta)
                     .SetProperty(u => u.LastOrdered, now));
                 if (updated == 0 && minimumSaldo != null)
-                    throw new ConflictException("Onvoldoende saldo voor deze bestelling.");
+                    throw new ConflictException("Onvoldoende saldo voor deze bestelling. Op Mijn saldo staat hoe je opwaardeert.", ConflictException.MinimumSaldo);
             }
             foreach (var (productId, delta) in stockDeltas)
             {

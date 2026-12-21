@@ -1,5 +1,5 @@
 import { Component, ChangeDetectionStrategy, inject, signal, OnDestroy } from '@angular/core';
-import { DatePipe, CurrencyPipe, DOCUMENT } from '@angular/common';
+import { CurrencyPipe, DOCUMENT } from '@angular/common';
 import { TableModule } from '@openng/optimus-ui/table';
 import { ButtonModule } from '@openng/optimus-ui/button';
 import { CardModule } from '@openng/optimus-ui/card';
@@ -13,6 +13,7 @@ import { LanguageService } from '../../../core/services/language.service';
 import { AuthService } from '../../../core/auth/auth.service';
 import { CsvExportJob } from '../../../core/models/recalculation-job.model';
 import { OrderCorrectionsComponent } from './order-corrections.component';
+import { FriendlyDatePipe } from '../../../shared/pipes/friendly-date.pipe';
 
 const CSV_EXPORT_POLL_INTERVAL_MS = 3000;
 
@@ -20,7 +21,7 @@ const CSV_EXPORT_POLL_INTERVAL_MS = 3000;
   selector: 'app-admin-orders',
   standalone: true,
   imports: [
-    DatePipe,
+    FriendlyDatePipe,
     CurrencyPipe,
     TableModule,
     ButtonModule,
@@ -64,7 +65,7 @@ const CSV_EXPORT_POLL_INTERVAL_MS = 3000;
         </ng-template>
         <ng-template #body let-order>
           <tr>
-            <td [attr.data-label]="ls.t().date">{{ order.createdOn | date:'dd-MM-yyyy HH:mm' }}</td>
+            <td [attr.data-label]="ls.t().date">{{ order.createdOn | friendlyDate }}</td>
             <td [attr.data-label]="ls.t().user">{{ order.userFullName }}</td>
             <td [attr.data-label]="ls.t().product">{{ order.productName }}</td>
             <td [attr.data-label]="ls.t().amount">{{ order.amount }}</td>
