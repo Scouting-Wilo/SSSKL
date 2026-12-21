@@ -283,7 +283,7 @@ function initialsOf(name: string): string {
           @if (minimumSaldoError(); as message) {
             <div role="alert" class="minimum-saldo text-sm rounded-xl p-3 flex flex-col gap-2">
               <span>{{ message }}</span>
-              <button type="button" class="minimum-saldo-link self-start font-semibold underline" (click)="openTopUpInstructions()">
+              <button type="button" class="self-start bg-transparent border-0 p-0 cursor-pointer font-semibold underline" (click)="openTopUpInstructions()">
                 {{ ls.t().pos_minimum_saldo_link }} <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
               </button>
             </div>
@@ -443,7 +443,6 @@ function initialsOf(name: string): string {
       background: var(--p-primary-500); color: #fff;
     }
     .minimum-saldo { border: 1px solid var(--pos-alert); color: var(--pos-alert); }
-    .minimum-saldo-link { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }
     .frequent-badge { position: absolute; right: .75rem; bottom: .625rem; line-height: 1; color: var(--pos-accent-text); }
     .frequent-badge .pi { font-size: .75rem; }
     .stock-note { font-size: .8125rem; font-weight: 600; line-height: 1.2; color: var(--pos-alert); }
