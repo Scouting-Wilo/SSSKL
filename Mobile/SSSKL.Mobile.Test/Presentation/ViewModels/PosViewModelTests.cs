@@ -790,6 +790,18 @@ public class PosViewModelTests
     }
 
     [TestMethod]
+    public void ProductItem_ShowsLowAndSoldOutStock()
+    {
+        var low = new ProductItemViewModel(new OrderProduct(Guid.NewGuid(), "Bier", 3, 1m, IsLowStock: true));
+        low.StockText.Should().Be("Nog 3");
+        low.HasStockText.Should().BeTrue();
+        low.Description.Should().Contain("nog 3");
+        new ProductItemViewModel(new OrderProduct(Guid.NewGuid(), "Bier", 0, 1m)).StockText.Should().Be("Op");
+        new ProductItemViewModel(new OrderProduct(Guid.NewGuid(), "Cola", 20, 1m)).HasStockText.Should().BeFalse();
+        new ProductItemViewModel(new OrderProduct(Guid.NewGuid(), "Water", 0, 0m, TrackStock: false)).HasStockText.Should().BeFalse();
+    }
+
+    [TestMethod]
     public async Task Undo_AfterOrdering_UndoesThePlacedOrders()
     {
         var sut = await CreateLoadedSutAsync();

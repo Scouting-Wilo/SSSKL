@@ -10,6 +10,8 @@ public class OrderInitializeProductDto
     public decimal Price { get; set; }
     /// <summary>False: the stock isn't tracked and <see cref="Stock"/> means nothing.</summary>
     public bool TrackStock { get; set; } = true;
+    /// <summary>The stock is tracked and at or below the <c>LowStockThreshold</c> setting: the POS shows how many are left.</summary>
+    public bool IsLowStock { get; set; }
     /// <summary>The POS group (one of <see cref="OrderInitializeDto.Categories"/>); null: no category.</summary>
     public Guid? CategoryId { get; set; }
     public string? CategoryName { get; set; }
