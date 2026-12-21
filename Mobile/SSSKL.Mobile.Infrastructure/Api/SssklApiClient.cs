@@ -397,6 +397,41 @@ public sealed class SssklApiClient(HttpClient httpClient) : ISssklApi
         await EnsureSuccessAsync(response, cancellationToken);
     }
 
+    public async Task<ProductWishList> GetProductWishesAsync(string status, CancellationToken cancellationToken = default) =>
+        await GetAsync($"api/v1/ProductWish?status={Uri.EscapeDataString(status)}", ApiJsonContext.Default.ProductWishList, cancellationToken);
+
+    public async Task<ProductWishItem> CreateProductWishAsync(ProductWishCreate wish, CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.PostAsJsonAsync("api/v1/ProductWish", wish, ApiJsonContext.Default.ProductWishCreate, cancellationToken);
+        return await ReadProductWishAsync(response, cancellationToken);
+    }
+
+    public async Task<ProductWishItem> ToggleProductWishVoteAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.PostAsync($"api/v1/ProductWish/{id}/vote", content: null, cancellationToken);
+        return await ReadProductWishAsync(response, cancellationToken);
+    }
+
+    public async Task DeleteProductWishAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.DeleteAsync($"api/v1/ProductWish/{id}", cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+    }
+
+    public async Task<ProductWishItem> SetProductWishStatusAsync(Guid id, string status, CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.PutAsJsonAsync($"api/v1/ProductWish/{id}/status",
+            new ProductWishStatusUpdate { Status = status }, ApiJsonContext.Default.ProductWishStatusUpdate, cancellationToken);
+        return await ReadProductWishAsync(response, cancellationToken);
+    }
+
+    private async Task<ProductWishItem> ReadProductWishAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync(ApiJsonContext.Default.ProductWishItem, cancellationToken)
+               ?? throw new ApiException(response.StatusCode, "Empty response");
+    }
+
     public async Task<IReadOnlyList<Reaction>> GetReactionsAsync(Guid targetId, string targetType, CancellationToken cancellationToken = default) =>
         await GetAsync($"api/v1/Reactions/{targetId}/{Uri.EscapeDataString(targetType)}", ApiJsonContext.Default.ListReaction, cancellationToken);
 

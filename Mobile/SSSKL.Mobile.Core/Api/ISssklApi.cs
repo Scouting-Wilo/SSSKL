@@ -165,6 +165,16 @@ public interface ISssklApi
     Task<bool> ToggleQuoteVoteAsync(Guid id, CancellationToken cancellationToken = default);
     Task DeleteQuoteAsync(Guid id, CancellationToken cancellationToken = default);
 
+    /// <summary>Product wishes with this status (open, added, declined), most votes first.</summary>
+    Task<ProductWishList> GetProductWishesAsync(string status, CancellationToken cancellationToken = default);
+    /// <summary>Adds a wish; 409 when the same wish is already open or you have too many open wishes.</summary>
+    Task<ProductWishItem> CreateProductWishAsync(ProductWishCreate wish, CancellationToken cancellationToken = default);
+    /// <summary>Adds or removes your vote and returns the wish.</summary>
+    Task<ProductWishItem> ToggleProductWishVoteAsync(Guid id, CancellationToken cancellationToken = default);
+    Task DeleteProductWishAsync(Guid id, CancellationToken cancellationToken = default);
+    /// <summary>Admins: marks a wish as added, declined or open again.</summary>
+    Task<ProductWishItem> SetProductWishStatusAsync(Guid id, string status, CancellationToken cancellationToken = default);
+
     /// <summary>Comments on an event, quote or reaction, each with its replies and likes.</summary>
     Task<IReadOnlyList<Reaction>> GetReactionsAsync(Guid targetId, string targetType, CancellationToken cancellationToken = default);
     Task ToggleReactionAsync(ToggleReaction reaction, CancellationToken cancellationToken = default);

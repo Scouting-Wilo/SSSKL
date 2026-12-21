@@ -63,6 +63,7 @@ export function buildMenuItems(t: Texts, options: MenuOptions): MenuItem[] {
       ...(canTransfer(options.roles) ? [{ label: t.saldo_transfer, icon: 'pi pi-send', routerLink: '/orders/transfer' }] : []),
       { label: t.events, icon: 'pi pi-calendar', routerLink: '/events' },
       ...(options.canAccessQuotes ? [{ label: t.quotes, icon: 'pi pi-comment', routerLink: '/quotes' }] : []),
+      ...(canTransfer(options.roles) ? [{ label: t.product_wishes, icon: 'pi pi-lightbulb', routerLink: '/product-wishes' }] : []),
       { label: t.achievements, icon: 'pi pi-verified', routerLink: '/achievements' },
       { label: t.leaderboard, icon: 'pi pi-chart-bar', routerLink: '/leaderboard' },
       { label: t.user_overview, icon: 'pi pi-users', routerLink: '/users' },
@@ -113,7 +114,7 @@ export function buildMenuItems(t: Texts, options: MenuOptions): MenuItem[] {
   return baseItems;
 }
 
-/** Members, admins and review accounts (which only look) have "Saldo overmaken"; kiosk accounts don't. */
+/** Members, admins and review accounts (which only look) have "Saldo overmaken" and "Productwensen"; kiosk accounts don't. */
 function canTransfer(roles: string[] | null): boolean {
   return !!roles && roles.some(r => r === 'User' || r === 'Admin' || r === 'Reviewer');
 }

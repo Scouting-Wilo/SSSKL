@@ -43,6 +43,8 @@ namespace SSSKL.Infrastructure.Persistence
         public DbSet<OrderRequestKey> OrderRequestKey { get; set; } = default!;
         public DbSet<AuditEntry> AuditEntry { get; set; } = default!;
         public DbSet<SaldoTransfer> SaldoTransfer { get; set; } = default!;
+        public DbSet<ProductWish> ProductWish { get; set; } = default!;
+        public DbSet<ProductWishVote> ProductWishVote { get; set; } = default!;
 
         protected override void OnModelCreating(ModelBuilder builder)
         {
@@ -320,6 +322,7 @@ namespace SSSKL.Infrastructure.Persistence
                 .HasIndex(i => new { i.EventId, i.CreatedOn });
 
             ConfigureEventPolls(builder, utcNow);
+            ConfigureProductWishes(builder, utcNow);
 
             builder.Entity<EventImage>()
                 .Property(s => s.CreatedOn)
@@ -557,6 +560,43 @@ namespace SSSKL.Infrastructure.Persistence
             builder.Entity<QuoteVote>()
                 .HasIndex(p => new { p.QuoteId, p.UserId })
                 .IsUnique();
+        }
+
+        private static void ConfigureProductWishes(ModelBuilder builder, string utcNow)
+        {
+            builder.Entity<ProductWish>(wish =>
+            {
+                wish.Property(w => w.Name).IsRequired().HasMaxLength(Domain.Entities.ProductWish.MaxNameLength);
+                wish.Property(w => w.Note).HasMaxLength(Domain.Entities.ProductWish.MaxNoteLength);
+                wish.Property(w => w.Status).HasConversion<int>();
+                wish.Property(w => w.CreatedOn)
+                    .HasDefaultValueSql(utcNow)
+                    .HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+                wish.Property(w => w.StatusChangedOn)
+                    .HasConversion(v => v, v => v.HasValue ? DateTime.SpecifyKind(v.Value, DateTimeKind.Utc) : v);
+                // Members are archived, never deleted (Restrict also avoids a second cascade path to the votes).
+                wish.HasOne(w => w.CreatedBy)
+                    .WithMany()
+                    .HasForeignKey(w => w.CreatedById)
+                    .OnDelete(DeleteBehavior.Restrict);
+                wish.HasIndex(w => new { w.Status, w.CreatedOn });
+            });
+
+            builder.Entity<ProductWishVote>(vote =>
+            {
+                vote.Property(v => v.CreatedOn)
+                    .HasDefaultValueSql(utcNow)
+                    .HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+                vote.HasOne(v => v.ProductWish)
+                    .WithMany()
+                    .HasForeignKey(v => v.ProductWishId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                vote.HasOne(v => v.User)
+                    .WithMany()
+                    .HasForeignKey(v => v.UserId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                vote.HasIndex(v => new { v.ProductWishId, v.UserId }).IsUnique();
+            });
         }
 
         private static void ConfigureEventPolls(ModelBuilder builder, string utcNow)

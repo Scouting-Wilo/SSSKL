@@ -25,6 +25,7 @@ public static class DependencyInjection
         services.AddTransient<OrdersViewModel>();
         services.AddTransient<TopUpsViewModel>();
         services.AddTransient<SaldoTransferViewModel>();
+        services.AddTransient<ProductWishesViewModel>();
         services.AddTransient<SaldoListViewModel>();
         services.AddTransient<LeaderboardViewModel>();
         services.AddTransient<StatsViewModel>();
