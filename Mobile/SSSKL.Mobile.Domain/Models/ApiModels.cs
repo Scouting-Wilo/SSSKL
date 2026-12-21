@@ -257,8 +257,13 @@ public sealed record EventItem
     public IReadOnlyList<EventMember> Organisers { get; init; } = [];
     public IReadOnlyList<EventMember> AcceptedUsers { get; init; } = [];
     public IReadOnlyList<EventMember> DeclinedUsers { get; init; } = [];
+    /// <summary>"Misschien" (empty from older APIs).</summary>
+    public IReadOnlyList<EventMember> MaybeUsers { get; init; } = [];
     /// <summary><see cref="EventResponse.Accepted"/>, <see cref="EventResponse.Declined"/> or null.</summary>
     public string? UserResponse { get; init; }
+    /// <summary><see cref="EventAnswer.Yes"/>, <see cref="EventAnswer.Maybe"/>, <see cref="EventAnswer.No"/> or null (also from older APIs).</summary>
+    public string? UserAnswer { get; init; }
+    public string? UserNote { get; init; }
     public string? LocationName { get; init; }
     public double? Latitude { get; init; }
     public double? Longitude { get; init; }
@@ -271,7 +276,39 @@ public sealed record EventItem
     public bool IsFull { get; init; }
 }
 
-public sealed record EventMember(string UserId, string UserName, string? ProfilePictureUrl);
+public sealed record EventMember(string UserId, string UserName, string? ProfilePictureUrl)
+{
+    /// <summary>The note they gave with their answer; null: none.</summary>
+    public string? Note { get; init; }
+}
+
+/// <summary>The answers of PUT events/{id}/answer ("Misschien" is not in v1's EventResponseStatus).</summary>
+public static class EventAnswer
+{
+    public const string Yes = "yes";
+    public const string Maybe = "maybe";
+    public const string No = "no";
+}
+
+public sealed record EventAnswerSave(string Answer, string? Note);
+
+/// <summary>Something on an event's "wie neemt wat mee" list (EventBringItemDto).</summary>
+public sealed record EventBringItem
+{
+    public Guid Id { get; init; }
+    public string Name { get; init; } = "";
+    /// <summary>Who brings it; null: still open.</summary>
+    public EventMember? ClaimedBy { get; init; }
+}
+
+public sealed record EventBringList
+{
+    public IReadOnlyList<EventBringItem> Items { get; init; } = [];
+    /// <summary>Organisers and admins add and remove items.</summary>
+    public bool CanManage { get; init; }
+}
+
+public sealed record EventBringItemSave(string Name);
 
 /// <summary>A new or changed event, as the event form sends it (EventCreateDto, multipart form). Times are UTC.</summary>
 public sealed record EventSave

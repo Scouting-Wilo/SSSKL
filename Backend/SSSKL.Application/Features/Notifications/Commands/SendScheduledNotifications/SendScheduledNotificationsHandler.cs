@@ -65,7 +65,10 @@ internal sealed class SendScheduledNotificationsHandler(
 
             var responses = evt.Responses.ToDictionary(r => r.UserId, r => r.Status, StringComparer.Ordinal);
             var going = responses.Where(r => r.Value == EventResponseStatus.Accepted).Select(r => r.Key).ToList();
-            var unanswered = invited.Where(id => !responses.ContainsKey(id)).Distinct(StringComparer.Ordinal).ToList();
+            // "Misschien" counts as not decided yet: they get the nudge too.
+            var unanswered = invited
+                .Where(id => !responses.TryGetValue(id, out var status) || status == EventResponseStatus.Maybe)
+                .Distinct(StringComparer.Ordinal).ToList();
 
             var when = DescribeStart(evt.StartDateTime, now);
             var link = $"/events/{evt.Id}";

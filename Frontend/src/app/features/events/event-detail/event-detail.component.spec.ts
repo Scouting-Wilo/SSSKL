@@ -68,6 +68,8 @@ describe('EventDetailComponent', () => {
       getEvent: vi.fn(() => of(evt)),
       updateEventImage: vi.fn(() => of(void 0)),
       rsvp: vi.fn(() => of(void 0)),
+      answer: vi.fn(() => of(null)),
+      getBringList: vi.fn(() => of({ items: [], canManage: false })),
       deleteEvent: vi.fn(() => of(void 0)),
     };
     messageService = { add: vi.fn() };
@@ -249,21 +251,34 @@ describe('EventDetailComponent', () => {
     expect(messageService.add).toHaveBeenCalledWith(expect.objectContaining({ summary: 'Gekopieerd' }));
   });
 
-  it('RSVPs and reloads the event', () => {
+  it('answers and reloads the event', () => {
     create();
-    component.rsvp('Accepted');
-    expect(eventService.rsvp).toHaveBeenCalledWith('e1', 'Accepted');
+    component.answer('yes');
+    expect(eventService.answer).toHaveBeenCalledWith('e1', 'yes', null);
     expect(component.rsvpLoading()).toBe(false);
     expect(messageService.add).toHaveBeenCalledWith(expect.objectContaining({ detail: 'Je bent aangemeld!' }));
 
-    component.rsvp('Declined');
+    component.answer('no');
     expect(messageService.add).toHaveBeenCalledWith(expect.objectContaining({ detail: 'Je bent afgemeld.' }));
+  });
+
+  it('answers maybe with the typed note and shows what the API returns', () => {
+    create();
+    eventService.answer.mockReturnValue(of({ id: 'e1', userAnswer: 'maybe', userNote: 'Kom later' }));
+    component.note.set('  Kom later ');
+
+    component.answer('maybe');
+
+    expect(eventService.answer).toHaveBeenCalledWith('e1', 'maybe', 'Kom later');
+    expect(component.myAnswer()).toBe('maybe');
+    expect(component.noteChanged()).toBe(false);
+    expect(messageService.add).toHaveBeenCalledWith(expect.objectContaining({ detail: 'Je staat op misschien.' }));
   });
 
   it('reports a failed RSVP', () => {
     create();
-    eventService.rsvp.mockReturnValue(throwError(() => new Error('x')));
-    component.rsvp('Accepted');
+    eventService.answer.mockReturnValue(throwError(() => new Error('x')));
+    component.answer('yes');
     expect(component.rsvpLoading()).toBe(false);
     expect(messageService.add).toHaveBeenCalledWith(expect.objectContaining({ detail: 'RSVP mislukt' }));
   });
@@ -302,9 +317,9 @@ describe('EventDetailComponent', () => {
     eventService.getEvent.mockReturnValue(throwError(() => new Error('x')));
     create();
     component.share();
-    component.rsvp('Accepted');
+    component.answer('yes');
     component.deleteEvent();
-    expect(eventService.rsvp).not.toHaveBeenCalled();
+    expect(eventService.answer).not.toHaveBeenCalled();
     expect(eventService.deleteEvent).not.toHaveBeenCalled();
   });
 });

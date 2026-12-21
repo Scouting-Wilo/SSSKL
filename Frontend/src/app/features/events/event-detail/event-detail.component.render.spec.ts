@@ -51,6 +51,8 @@ describe('EventDetailComponent (rendered)', () => {
       getEvent: vi.fn(() => of(event)),
       updateEventImage: vi.fn(() => of(void 0)),
       rsvp: vi.fn(() => of(void 0)),
+      answer: vi.fn(() => of(null)),
+      getBringList: vi.fn(() => of({ items: [], canManage: false })),
       deleteEvent: vi.fn(() => of(void 0)),
       calendarPath: (id: string) => `/api/v1/Events/${id}/calendar`,
     };
@@ -263,10 +265,10 @@ describe('EventDetailComponent (rendered)', () => {
   it('reloads and warns when the RSVP is refused with 409', () => {
     create(evt());
     const messages = TestBed.inject(MessageService) as unknown as { add: ReturnType<typeof vi.fn> };
-    eventService.rsvp.mockReturnValue(throwError(() => ({ status: 409 })));
+    eventService.answer.mockReturnValue(throwError(() => ({ status: 409 })));
     eventService.getEvent.mockClear();
 
-    component.rsvp('Accepted');
+    component.answer('yes');
 
     expect(eventService.getEvent).toHaveBeenCalledWith('e1');
     expect(messages.add).toHaveBeenCalledWith(expect.objectContaining({ severity: 'warn' }));
