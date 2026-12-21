@@ -337,6 +337,145 @@ public class OrdersAndTopUpsViewModelTests
         await _launcher.Received(1).OpenAsync(new Uri("https://bunq.me/wilo"));
     }
 
+    [TestMethod]
+    public async Task TopUps_Instructions_ShowTheTextAndFoldOpenOnTap()
+    {
+        // Arrange: a positive saldo keeps them folded; an http link is not offered.
+        ReturnHistory(SaldoHistoryFilter.All);
+        _api.GetTopUpInstructionsAsync(Arg.Any<CancellationToken>()).Returns(new TopUpInstructions
+        {
+            Configured = true, Text = "Maak het over naar de penningmeester.", PaymentLink = "http://example.org/pay"
+        });
+        var sut = TopUps();
+
+        // Act
+        await sut.LoadCommand.ExecuteAsync(null);
+
+        // Assert
+        sut.IsInstructionsOpen.Should().BeFalse();
+        sut.HasInstructionsText.Should().BeTrue();
+        sut.InstructionsText.Should().Be("Maak het over naar de penningmeester.");
+        sut.HasIban.Should().BeFalse();
+        sut.HasAccountName.Should().BeFalse();
+        sut.HasPaymentLink.Should().BeFalse();
+
+        sut.ToggleInstructionsCommand.Execute(null);
+        sut.IsInstructionsOpen.Should().BeTrue();
+
+        await sut.CopyIbanCommand.ExecuteAsync(null);
+        await sut.OpenPaymentLinkCommand.ExecuteAsync(null);
+        await _clipboard.DidNotReceiveWithAnyArgs().SetTextAsync(default!);
+        await _launcher.DidNotReceiveWithAnyArgs().OpenAsync(default!);
+    }
+
+    [TestMethod]
+    public async Task TopUps_Instructions_FailToLoad_KeepThePage()
+    {
+        // Arrange
+        ReturnHistory(SaldoHistoryFilter.All, OrderLine(true));
+        _api.GetTopUpInstructionsAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new HttpRequestException("offline"));
+        var sut = TopUps();
+
+        // Act
+        await sut.LoadCommand.ExecuteAsync(null);
+
+        // Assert
+        sut.HasLoadError.Should().BeFalse();
+        sut.Items.Should().ContainSingle();
+        sut.HasInstructions.Should().BeFalse();
+    }
+
+    [TestMethod]
+    public async Task TopUps_OpenRow_IgnoresLinesWithoutActions()
+    {
+        // Arrange
+        ReturnHistory(SaldoHistoryFilter.All, new SaldoHistoryEntry { Id = Guid.NewGuid(), Kind = "topUp", CreatedOn = Now, Amount = 5m });
+        var sut = TopUps();
+        await sut.LoadCommand.ExecuteAsync(null);
+
+        // Act
+        await sut.OpenRowCommand.ExecuteAsync(sut.Items[0]);
+
+        // Assert
+        await _dialogs.DidNotReceiveWithAnyArgs().ActionSheetAsync(default!, default!, default, default!);
+        await _dialogs.DidNotReceiveWithAnyArgs().AlertAsync(default!, default!);
+    }
+
+    [TestMethod]
+    public async Task TopUps_OpenRow_PendingCorrection_SaysItIsWaiting()
+    {
+        // Arrange
+        ReturnHistory(SaldoHistoryFilter.All, OrderLine(false, "Pending"));
+        var sut = TopUps();
+        await sut.LoadCommand.ExecuteAsync(null);
+
+        // Act
+        await sut.OpenRowCommand.ExecuteAsync(sut.Items[0]);
+
+        // Assert
+        await _dialogs.Received(1).AlertAsync(sut.Items[0].Title, Texts.SaldoOrderCorrectionPending);
+        await _api.DidNotReceiveWithAnyArgs().RequestOrderCorrectionAsync(default, default!, default);
+    }
+
+    [TestMethod]
+    public async Task TopUps_OpenRow_DeleteDeclined_KeepsTheOrder()
+    {
+        // Arrange
+        ReturnHistory(SaldoHistoryFilter.All, OrderLine(true));
+        _dialogs.ActionSheetAsync(Texts.SaldoOrderActions, Texts.Cancel, Texts.Delete).Returns(Texts.Delete);
+        _dialogs.ConfirmAsync(default!, default!, default!, default!).ReturnsForAnyArgs(false);
+        var sut = TopUps();
+        await sut.LoadCommand.ExecuteAsync(null);
+
+        // Act
+        await sut.OpenRowCommand.ExecuteAsync(sut.Items[0]);
+
+        // Assert
+        await _api.DidNotReceiveWithAnyArgs().DeleteOrderAsync(default, default);
+    }
+
+    [TestMethod]
+    public async Task TopUps_OpenRow_DeleteRefused_ShowsTheApiMessage()
+    {
+        // Arrange
+        ReturnHistory(SaldoHistoryFilter.All, OrderLine(true));
+        _dialogs.ActionSheetAsync(Texts.SaldoOrderActions, Texts.Cancel, Texts.Delete).Returns(Texts.Delete);
+        _dialogs.ConfirmAsync(default!, default!, default!, default!).ReturnsForAnyArgs(true);
+        _api.DeleteOrderAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new ApiException(System.Net.HttpStatusCode.Conflict, "Te laat om te verwijderen"));
+        var sut = TopUps();
+        await sut.LoadCommand.ExecuteAsync(null);
+
+        // Act
+        await sut.OpenRowCommand.ExecuteAsync(sut.Items[0]);
+
+        // Assert
+        await _dialogs.Received(1).AlertAsync(Texts.Error, "Te laat om te verwijderen");
+        await _dialogs.DidNotReceive().ToastAsync(Texts.OrderDeleted);
+    }
+
+    [TestMethod]
+    public async Task TopUps_OpenRow_CorrectionCancelledOrFailed_LeavesTheRow()
+    {
+        // Arrange
+        ReturnHistory(SaldoHistoryFilter.All, OrderLine(false));
+        _dialogs.ActionSheetAsync(Texts.SaldoOrderActions, Texts.Cancel, null, Texts.SaldoOrderWrong).Returns(Texts.SaldoOrderWrong);
+        _dialogs.PromptAsync(default!, default!, default!, default!, default!, default).ReturnsForAnyArgs(" ", "Niet besteld");
+        _api.RequestOrderCorrectionAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new HttpRequestException("offline"));
+        var sut = TopUps();
+        await sut.LoadCommand.ExecuteAsync(null);
+
+        // Act: first an empty reason, then one that fails to send.
+        await sut.OpenRowCommand.ExecuteAsync(sut.Items[0]);
+        await sut.OpenRowCommand.ExecuteAsync(sut.Items[0]);
+
+        // Assert
+        await _api.Received(1).RequestOrderCorrectionAsync(Arg.Any<Guid>(), "Niet besteld", Arg.Any<CancellationToken>());
+        await _dialogs.Received(1).AlertAsync(Texts.Error, Texts.CorrectionFailed);
+        sut.Items[0].CorrectionStatus.Should().BeNull();
+    }
+
     private void ReturnHistory(SaldoHistoryFilter filter, params SaldoHistoryEntry[] items) =>
         _api.GetSaldoHistoryAsync(Arg.Is(0), Arg.Any<int>(), filter, Arg.Any<CancellationToken>()).Returns(new SaldoHistoryPage
         {
