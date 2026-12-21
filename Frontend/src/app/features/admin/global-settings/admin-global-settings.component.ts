@@ -14,6 +14,7 @@ import { GlobalSettingsService } from '../services/global-settings.service';
 import { LanguageService } from '../../../core/services/language.service';
 import { MultiSelectModule } from '@openng/optimus-ui/multiselect';
 import { ToggleSwitchModule } from '@openng/optimus-ui/toggleswitch';
+import { TextareaModule } from '@openng/optimus-ui/textarea';
 import { SelectButtonModule } from '@openng/optimus-ui/selectbutton';
 import { RoleService } from '../../admin/services/role.service';
 import { Role } from '../../../core/models/role.model';
@@ -47,6 +48,7 @@ interface SettingsSection {
     DividerModule,
     MultiSelectModule,
     ToggleSwitchModule,
+    TextareaModule,
     SelectButtonModule
   ],
   template: `
@@ -180,6 +182,37 @@ interface SettingsSection {
                              aria-describedby="largeTopUpAlertThresholdHelp" class="w-full md:w-48"
                              [attr.aria-invalid]="globalSettingsForm.controls.largeTopUpAlertThreshold.invalid" />
                       <small id="largeTopUpAlertThresholdHelp" class="text-surface-500">{{ ls.t().large_top_up_alert_threshold_help }}</small>
+                    </div>
+                  </div>
+                </p-card>
+                <!-- "Zo waardeer je op" on Mijn saldo (GET v1/topup/instructions) -->
+                <p-card [header]="ls.t().gs_topup_title" [subheader]="ls.t().gs_topup_desc">
+                  <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="flex flex-col gap-2 md:col-span-2">
+                      <label for="topUpInstructions" class="font-bold">{{ ls.t().gs_topup_text }}</label>
+                      <textarea pTextarea id="topUpInstructions" formControlName="topUpInstructions" [rows]="3" [autoResize]="true" maxlength="1000"
+                                aria-describedby="topUpInstructionsHelp" class="w-full"></textarea>
+                      <small id="topUpInstructionsHelp" class="text-surface-500">{{ ls.t().gs_topup_text_help }}</small>
+                    </div>
+                    <div class="flex flex-col gap-2">
+                      <label for="topUpIban" class="font-bold">{{ ls.t().topup_iban }}</label>
+                      <input pInputText id="topUpIban" formControlName="topUpIban" placeholder="NL00 BANK 0123 4567 89" autocomplete="off" class="w-full"
+                             [attr.aria-invalid]="globalSettingsForm.controls.topUpIban.invalid" aria-describedby="topUpIbanHelp" />
+                      <small id="topUpIbanHelp" class="text-surface-500">{{ ls.t().gs_topup_iban_help }}</small>
+                    </div>
+                    <div class="flex flex-col gap-2">
+                      <label for="topUpAccountName" class="font-bold">{{ ls.t().topup_account_name }}</label>
+                      <input pInputText id="topUpAccountName" formControlName="topUpAccountName" class="w-full" />
+                    </div>
+                    <div class="flex flex-col gap-2">
+                      <label for="topUpPaymentLink" class="font-bold">{{ ls.t().gs_topup_link }}</label>
+                      <input pInputText id="topUpPaymentLink" formControlName="topUpPaymentLink" type="url" inputmode="url" placeholder="https://bunq.me/..." class="w-full"
+                             [attr.aria-invalid]="globalSettingsForm.controls.topUpPaymentLink.invalid" aria-describedby="topUpPaymentLinkHelp" />
+                      <small id="topUpPaymentLinkHelp" class="text-surface-500">{{ ls.t().gs_topup_link_help }}</small>
+                    </div>
+                    <div class="flex items-center gap-3 self-end">
+                      <p-toggleswitch inputId="topUpShowQr" formControlName="topUpShowQr" />
+                      <label for="topUpShowQr" class="font-bold">{{ ls.t().gs_topup_qr }}</label>
                     </div>
                   </div>
                 </p-card>
@@ -334,7 +367,8 @@ export default class AdminGlobalSettingsComponent implements OnInit {
   readonly sections: readonly SettingsSection[] = [
     { id: 'general', label: 'gs_tab_general', icon: 'pi pi-sliders-h', controls: ['whatsNewContent', 'quotesAllowedRoles', 'yearInReviewLiveOn', 'christmasTheme'] },
     { id: 'orders', label: 'gs_tab_orders', icon: 'pi pi-wallet',
-      controls: ['minimumSaldo', 'orderSelfDeleteHours', 'lowBalanceThreshold', 'saldoReminderThreshold', 'largeTopUpAlertThreshold'] },
+      controls: ['minimumSaldo', 'orderSelfDeleteHours', 'lowBalanceThreshold', 'saldoReminderThreshold', 'largeTopUpAlertThreshold',
+        'topUpInstructions', 'topUpIban', 'topUpAccountName', 'topUpPaymentLink', 'topUpShowQr'] },
     { id: 'integrations', label: 'gs_tab_integrations', icon: 'pi pi-link',
       controls: ['googleMapsApiKey', 'googleMapsMapId', 'emailSmtpServer', 'emailSmtpPort', 'emailSmtpUsername', 'emailSmtpPassword', 'emailSenderEmail', 'emailSenderName'] },
     { id: 'security', label: 'gs_tab_security', icon: 'pi pi-shield',
@@ -395,6 +429,11 @@ export default class AdminGlobalSettingsComponent implements OnInit {
     largeTopUpAlertThreshold: 'LargeTopUpAlertThreshold',
     minimumSaldo: 'MinimumSaldo',
     orderSelfDeleteHours: 'OrderSelfDeleteHours',
+    topUpInstructions: 'TopUpInstructions',
+    topUpIban: 'TopUpIban',
+    topUpAccountName: 'TopUpAccountName',
+    topUpPaymentLink: 'TopUpPaymentLink',
+    topUpShowQr: 'TopUpShowQr',
     retentionNotificationsDays: 'RetentionNotificationsDays',
     retentionAuditDays: 'RetentionAuditDays',
     retentionPushTokensDays: 'RetentionPushTokensDays',
@@ -407,6 +446,21 @@ export default class AdminGlobalSettingsComponent implements OnInit {
 
   /** A day (yyyy-MM-dd, what a date input gives) or empty. */
   private static readonly dayPattern = /^(\d{4}-\d{2}-\d{2})?$/;
+
+  /** Empty or an https link: the API leaves other links out. */
+  private static readonly httpsPattern = /^(\s*https:\/\/\S+\s*)?$/i;
+
+  /** Empty or something shaped like an IBAN: two letters, two digits, then 8 to 30 letters or digits (spaces allowed). */
+  private static readonly ibanPattern = /^(\s*[a-z]{2}\s*\d{2}(\s*[a-z0-9]){8,30}\s*)?$/i;
+
+  /**
+   * Settings are stored HTML-sanitized, which turns "&" into "&amp;": show plain-text settings as typed again.
+   * Parsed as an inert document, so nothing in it runs.
+   */
+  private static decodeText(value: string): string {
+    if (!value.includes('&')) return value;
+    return new DOMParser().parseFromString(value, 'text/html').documentElement.textContent ?? value;
+  }
 
   /** Whole hours such as "0" or "24". */
   private static readonly hoursPattern = /^\s*\d{1,4}\s*$/;
@@ -455,6 +509,11 @@ export default class AdminGlobalSettingsComponent implements OnInit {
     largeTopUpAlertThreshold: ['', Validators.pattern(AdminGlobalSettingsComponent.moneyPattern)],
     minimumSaldo: ['', Validators.pattern(AdminGlobalSettingsComponent.moneyPattern)],
     orderSelfDeleteHours: ['', Validators.pattern(AdminGlobalSettingsComponent.hoursPattern)],
+    topUpInstructions: ['', Validators.maxLength(1000)],
+    topUpIban: ['', Validators.pattern(AdminGlobalSettingsComponent.ibanPattern)],
+    topUpAccountName: [''],
+    topUpPaymentLink: ['', Validators.pattern(AdminGlobalSettingsComponent.httpsPattern)],
+    topUpShowQr: [false],
     retentionNotificationsDays: ['', Validators.pattern(AdminGlobalSettingsComponent.daysPattern)],
     retentionAuditDays: ['', Validators.pattern(AdminGlobalSettingsComponent.daysPattern)],
     retentionPushTokensDays: ['', Validators.pattern(AdminGlobalSettingsComponent.daysPattern)],
@@ -548,6 +607,11 @@ export default class AdminGlobalSettingsComponent implements OnInit {
       largeTopUpAlertThreshold: get('LargeTopUpAlertThreshold'),
       minimumSaldo: get('MinimumSaldo'),
       orderSelfDeleteHours: get('OrderSelfDeleteHours'),
+      topUpInstructions: get('TopUpInstructions'),
+      topUpIban: get('TopUpIban'),
+      topUpAccountName: get('TopUpAccountName'),
+      topUpPaymentLink: get('TopUpPaymentLink'),
+      topUpShowQr: get('TopUpShowQr'),
       retentionNotificationsDays: get('RetentionNotificationsDays'),
       retentionAuditDays: get('RetentionAuditDays'),
       retentionPushTokensDays: get('RetentionPushTokensDays'),
@@ -577,6 +641,11 @@ export default class AdminGlobalSettingsComponent implements OnInit {
           largeTopUpAlertThreshold: results.largeTopUpAlertThreshold.value,
           minimumSaldo: results.minimumSaldo.value,
           orderSelfDeleteHours: results.orderSelfDeleteHours.value,
+          topUpInstructions: AdminGlobalSettingsComponent.decodeText(results.topUpInstructions.value),
+          topUpIban: results.topUpIban.value,
+          topUpAccountName: AdminGlobalSettingsComponent.decodeText(results.topUpAccountName.value),
+          topUpPaymentLink: AdminGlobalSettingsComponent.decodeText(results.topUpPaymentLink.value),
+          topUpShowQr: results.topUpShowQr.value === 'true',
           retentionNotificationsDays: results.retentionNotificationsDays.value,
           retentionAuditDays: results.retentionAuditDays.value,
           retentionPushTokensDays: results.retentionPushTokensDays.value,

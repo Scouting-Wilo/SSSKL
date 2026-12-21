@@ -14,6 +14,11 @@ public sealed class ShareService : IShareService
         }));
 }
 
+public sealed class ClipboardService : IClipboardService
+{
+    public Task SetTextAsync(string text) => MainThread.InvokeOnMainThreadAsync(() => Clipboard.Default.SetTextAsync(text));
+}
+
 public sealed class ExternalLauncher : IExternalLauncher
 {
     public Task OpenAsync(Uri url) => MainThread.InvokeOnMainThreadAsync(() => Launcher.Default.TryOpenAsync(url));

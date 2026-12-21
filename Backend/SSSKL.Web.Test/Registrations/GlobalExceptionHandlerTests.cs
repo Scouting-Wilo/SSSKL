@@ -75,6 +75,16 @@ public class GlobalExceptionHandlerTests
     }
 
     [TestMethod]
+    public async Task TryHandleAsync_ConflictWithCode_ReturnsTheCode()
+    {
+        var (handler, context) = Create();
+
+        await handler.TryHandleAsync(context, new ConflictException("Onvoldoende saldo", ConflictException.MinimumSaldo), CancellationToken.None);
+
+        (await ReadBody(context)).GetProperty("code").GetString().Should().Be("minimum_saldo");
+    }
+
+    [TestMethod]
     [DataRow(typeof(NotFoundException))]
     [DataRow(typeof(UnauthorizedAccessException))]
     [DataRow(typeof(ArgumentException))]

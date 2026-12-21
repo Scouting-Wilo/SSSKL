@@ -5,6 +5,7 @@ using SSSKL.Application.Features.TopUps.Commands.ChargeMembers;
 using SSSKL.Application.Features.TopUps.Commands.CreateTopUp;
 using SSSKL.Application.Features.TopUps.Commands.DeleteTopUp;
 using SSSKL.Application.Features.TopUps.Queries.GetPersonalTopUps;
+using SSSKL.Application.Features.TopUps.Queries.GetTopUpInstructions;
 using SSSKL.Application.Features.TopUps.Queries.GetTopUpById;
 using SSSKL.Application.Features.TopUps.Queries.GetTopUps;
 using SSSKL.Application.Features.TopUps.Queries.PreviewMemberCharge;
@@ -38,6 +39,12 @@ public class TopUpController(ISender sender) : ControllerBase
 
         return Ok(await sender.Send(new GetPersonalTopUpsQuery(username, skip, take)));
     }
+
+    // GET v1/topup/instructions - "Zo waardeer je op" on Mijn saldo
+    [Authorize]
+    [HttpGet("instructions")]
+    public async Task<ActionResult<TopUpInstructionsDto>> GetInstructions()
+        => Ok(await sender.Send(new GetTopUpInstructionsQuery(), HttpContext.RequestAborted));
 
     // GET v1/topup/{id}
     [Authorize(Roles = "Admin")]

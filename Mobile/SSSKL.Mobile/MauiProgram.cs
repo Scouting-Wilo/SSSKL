@@ -132,6 +132,7 @@ public static class MauiProgram
         services.AddSingleton<IPhotoPicker, MediaPhotoPicker>();
         services.AddSingleton<IShareService, ShareService>();
         services.AddSingleton<IExternalLauncher, ExternalLauncher>();
+        services.AddSingleton<IClipboardService, ClipboardService>();
         services.AddSingleton<IMapsApp, MapsApp>();
         services.AddSingleton<IQuickActionPlatform, QuickActionPlatform>();
         services.AddSingleton<IHomeWidget, HomeWidget>();
