@@ -49,6 +49,8 @@ export interface EventDto {
   responsesClosed?: boolean;
   /** As many people accepted as maxAttendees allows; only declining is still possible. */
   isFull?: boolean;
+  /** Only in the answer to a create: how many events it made (more than 1 for a repeating event). */
+  createdCount?: number | null;
 }
 
 /** The signed-in user's personal calendar feed. */
