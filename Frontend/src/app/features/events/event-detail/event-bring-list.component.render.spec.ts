@@ -87,4 +87,57 @@ describe('EventBringListComponent (render)', () => {
     expect(messages.add).toHaveBeenCalledWith(expect.objectContaining({ detail: 'Iemand anders neemt dit al mee.' }));
     expect(eventService['getBringList']).toHaveBeenCalledTimes(2);
   });
+
+  it('lets organisers free items others claimed and lets you give yours back', () => {
+    const { fixture, root } = render({
+      items: [
+        { id: 'a', name: 'Bier', claimedBy: { userId: 'me', userName: 'Ik' } },
+        { id: 'b', name: 'Stokken', claimedBy: { userId: 'anna', userName: 'Anna' } },
+      ],
+      canManage: true,
+    });
+    const buttons = () => [...root.querySelectorAll('button')];
+
+    buttons().find((b) => b.textContent?.includes('Toch niet'))?.click();
+    buttons().find((b) => b.textContent?.includes('Vrijgeven'))?.click();
+    buttons().filter((b) => b.getAttribute('aria-label')?.includes('Stokken'))[0]?.click();
+    fixture.detectChanges();
+
+    expect(eventService['claimBringItem']).toHaveBeenCalledWith('e1', 'a', false);
+    expect(eventService['claimBringItem']).toHaveBeenCalledWith('e1', 'b', false);
+    expect(eventService['deleteBringItem']).toHaveBeenCalledWith('e1', 'b');
+  });
+
+  it('reports failures to load, add, claim and remove', () => {
+    eventService['getBringList'].mockReturnValue(throwError(() => ({ status: 500 })));
+    TestBed.configureTestingModule({
+      imports: [EventBringListComponent],
+      providers: [
+        { provide: EventService, useValue: eventService },
+        { provide: MessageService, useValue: messages },
+        { provide: AuthService, useValue: { currentUser: signal({ id: 'me', roles: ['User'] }) } },
+      ],
+    });
+    const fixture = TestBed.createComponent(EventBringListComponent);
+    fixture.componentRef.setInput('eventId', 'e1');
+    fixture.componentRef.setInput('canAct', true);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    expect(component.items()).toEqual([]);
+
+    eventService['addBringItem'].mockReturnValue(throwError(() => ({ status: 500 })));
+    eventService['claimBringItem'].mockReturnValue(throwError(() => ({ status: 500 })));
+    eventService['deleteBringItem'].mockReturnValue(throwError(() => ({ status: 500 })));
+    component.newItem.setValue('  ');
+    component.add();
+    component.newItem.setValue('Chips');
+    component.add();
+    component.claim({ id: 'a', name: 'Bier' }, true);
+    component.remove({ id: 'a', name: 'Bier' });
+
+    expect(eventService['addBringItem']).toHaveBeenCalledTimes(1);
+    expect(component.adding()).toBe(false);
+    expect(messages.add).toHaveBeenCalledTimes(3);
+    expect(messages.add).toHaveBeenCalledWith(expect.objectContaining({ detail: 'Dat lukte niet. Probeer het opnieuw.' }));
+  });
 });
