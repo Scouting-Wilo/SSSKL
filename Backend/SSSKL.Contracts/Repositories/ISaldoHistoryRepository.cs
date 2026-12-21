@@ -5,12 +5,16 @@ public enum SaldoHistorySource
 {
     Order,
     TopUp,
-    Transfer
+    Transfer,
+    /// <summary>An order an admin took back by approving an <c>OrderCorrection</c>: the money that came back.</summary>
+    Refund
 }
 
 /// <summary>
 /// One change of a member's saldo, signed: orders and sent transfers are negative, top-ups and received transfers
-/// positive, charges (negative top-ups) negative.
+/// positive, charges (negative top-ups) negative. An order that an approved correction took back is gone from the
+/// orders, so it comes from the correction instead: once as the order (<see cref="SaldoHistoryItem.Refunded"/>, its
+/// <see cref="SaldoHistoryItem.Id"/> is the correction's) and once as the <see cref="SaldoHistorySource.Refund"/>.
 /// </summary>
 public sealed record SaldoHistoryItem(
     Guid Id,
@@ -21,7 +25,8 @@ public sealed record SaldoHistoryItem(
     int Quantity = 0,
     string? Description = null,
     string? OtherUserId = null,
-    string? OtherUserName = null);
+    string? OtherUserName = null,
+    bool Refunded = false);
 
 public interface ISaldoHistoryRepository
 {

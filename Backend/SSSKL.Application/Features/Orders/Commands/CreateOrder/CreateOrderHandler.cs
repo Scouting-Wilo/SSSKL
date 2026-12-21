@@ -132,7 +132,8 @@ internal sealed class CreateOrderHandler(
         var names = string.Join(", ", below);
         throw new ConflictException(
             $"Onvoldoende saldo: {names} {(below.Count == 1 ? "zou" : "zouden")} onder het minimum van " +
-            $"{minimum.ToString("C", CultureInfo.GetCultureInfo("nl-NL"))} komen. Waardeer eerst op.");
+            $"{minimum.ToString("C", CultureInfo.GetCultureInfo("nl-NL"))} komen. Waardeer eerst op: op Mijn saldo staat hoe.",
+            ConflictException.MinimumSaldo);
     }
 
     private static OrderRequestKey? BuildRequestKey(CreateOrderCommand request)

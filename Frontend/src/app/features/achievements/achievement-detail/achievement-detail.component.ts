@@ -1,5 +1,5 @@
 import { Component, ChangeDetectionStrategy, inject, signal, OnInit, computed } from '@angular/core';
-import { CommonModule, DatePipe } from '@angular/common';
+import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterModule } from '@angular/router';
 import { forkJoin, of } from 'rxjs';
 import { ButtonModule } from '@openng/optimus-ui/button';
@@ -16,11 +16,13 @@ import { AchievementEntry, AchievementListing, AchievementTier } from '../../../
 import { ResolveApiUrlPipe } from '../../../shared/pipes/resolve-api-url.pipe';
 import { UserProfileDrawerService } from '../../../core/services/user-profile-drawer.service';
 import { TierBadgeComponent } from '../../../shared/components/tier-badge/tier-badge.component';
+import { FriendlyDatePipe } from '../../../shared/pipes/friendly-date.pipe';
 
 @Component({
   selector: 'app-achievement-detail',
   standalone: true,
   imports: [
+    FriendlyDatePipe,
     CommonModule,
     RouterModule,
     ButtonModule,
@@ -30,7 +32,6 @@ import { TierBadgeComponent } from '../../../shared/components/tier-badge/tier-b
     DividerModule,
     ProgressSpinnerModule,
     ImageModule,
-    DatePipe,
     ResolveApiUrlPipe,
     TierBadgeComponent
   ],
@@ -146,7 +147,7 @@ import { TierBadgeComponent } from '../../../shared/components/tier-badge/tier-b
                       }
                       <div class="flex items-center gap-1 mt-0.5">
                         <i class="pi pi-calendar text-xs text-primary-400"></i>
-                        <span class="text-xs text-surface-500">{{ earner.dateAdded | date:'d MMM yyyy' }}</span>
+                        <span class="text-xs text-surface-500">{{ earner.dateAdded | friendlyDate:'day' }}</span>
                       </div>
                     </div>
 
