@@ -557,3 +557,48 @@ public sealed record TopUpCreate(string UserName, decimal Saldo, string? Descrip
 
 /// <summary>Who an admin tops up from the app's top-up sheet.</summary>
 public sealed record TopUpTarget(string UserId, string UserName, string DisplayName, decimal Saldo);
+
+/// <summary>The status texts of a product wish.</summary>
+public static class ProductWishStatus
+{
+    public const string Open = "open";
+    public const string Added = "added";
+    public const string Declined = "declined";
+}
+
+/// <summary>A product a member would like the bar to sell (GET api/v1/productwish). Times are UTC.</summary>
+public sealed record ProductWishItem
+{
+    public Guid Id { get; init; }
+    public string Name { get; init; } = "";
+    public string? Note { get; init; }
+    public DateTime CreatedOn { get; init; }
+    public string CreatedById { get; init; } = "";
+    public string? CreatedByName { get; init; }
+    /// <summary><see cref="ProductWishStatus"/>: open, added or declined.</summary>
+    public string Status { get; init; } = ProductWishStatus.Open;
+    public DateTime? StatusChangedOn { get; init; }
+    public int VoteCount { get; init; }
+    public bool HasVoted { get; init; }
+    public bool CanDelete { get; init; }
+}
+
+/// <summary>The wishes, most votes first; <see cref="CanManage"/> for admins (they mark wishes as added or declined).</summary>
+public sealed record ProductWishList
+{
+    public IReadOnlyList<ProductWishItem> Items { get; init; } = [];
+    public bool CanManage { get; init; }
+}
+
+/// <summary>A new wish (POST api/v1/productwish); it starts with your own vote.</summary>
+public sealed record ProductWishCreate
+{
+    public string Name { get; init; } = "";
+    public string? Note { get; init; }
+}
+
+/// <summary>Admins: the new status of a wish (PUT api/v1/productwish/{id}/status).</summary>
+public sealed record ProductWishStatusUpdate
+{
+    public string Status { get; init; } = "";
+}

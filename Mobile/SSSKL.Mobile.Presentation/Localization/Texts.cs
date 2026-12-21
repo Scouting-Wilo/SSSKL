@@ -618,4 +618,37 @@ public static class Texts
     public static string WidgetSignedOut => "Log in in de app";
     /// <summary>When the app last wrote the widget's data, e.g. "bijgewerkt 14:03".</summary>
     public static string WidgetUpdated(string time) => $"bijgewerkt {time}";
+
+    // Productwensen
+    public static string ProductWishes => "Productwensen";
+    public static string ProductWishesHint => "Mis je iets in de bar? Doe een wens en stem op die van anderen.";
+    public static string ProductWishesOpen => "Open";
+    public static string ProductWishesAdded => "Toegevoegd";
+    public static string ProductWishesDeclined => "Afgewezen";
+    public static string ProductWishesEmpty => "Nog geen wensen. Doe de eerste!";
+    public static string ProductWishesEmptyAdded => "Nog geen wensen toegevoegd.";
+    public static string ProductWishesEmptyDeclined => "Geen afgewezen wensen.";
+    public static string ProductWishNew => "Nieuwe wens";
+    public static string ProductWishNamePlaceholder => "Welk product? Bijv. Club-Mate";
+    public static string ProductWishNotePlaceholder => "Toelichting (optioneel)";
+    public static string ProductWishAdd => "Wens toevoegen";
+    public static string ProductWishAdded => "Wens toegevoegd";
+    public static string ProductWishAddFailed => "Wens niet toegevoegd";
+    public static string ProductWishActionFailed => "Dat is niet gelukt. Probeer het opnieuw.";
+    public static string ProductWishNameTooLongFormat => "Houd de naam kort: hooguit {0} tekens.";
+    /// <summary>"Door Anna S · za 12 dec".</summary>
+    public static string ProductWishByFormat => "Door {0} · {1}";
+    public static string ProductWishAddedOn => "toegevoegd";
+    public static string ProductWishDeclinedOn => "afgewezen";
+    /// <summary>Screen readers: "Club-Mate, 5 stemmen, jij stemde".</summary>
+    public static string ProductWishDescriptionFormat => "{0}, {1} stemmen{2}";
+    public static string ProductWishYouVoted => ", jij stemde";
+    public static string ProductWishVote => "Stemmen";
+    public static string ProductWishActions => "Opties";
+    public static string ProductWishMarkAdded => "Toegevoegd aan de bar";
+    public static string ProductWishMarkDeclined => "Afwijzen";
+    public static string ProductWishReopen => "Heropenen";
+    public static string ProductWishStatusSaved => "Status opgeslagen";
+    public static string ProductWishDelete => "Wens verwijderen";
+    public static string ProductWishDeleteConfirmFormat => "\"{0}\" en alle stemmen erop verwijderen?";
 }

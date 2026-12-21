@@ -154,6 +154,7 @@ public static class MauiProgram
         services.AddTransient<OrdersPage>();
         services.AddTransient<TopUpsPage>();
         services.AddTransient<SaldoTransferPage>();
+        services.AddTransient<ProductWishesPage>();
         services.AddTransient<SaldoListPage>();
         services.AddTransient<LeaderboardPage>();
         services.AddTransient<StatsPage>();

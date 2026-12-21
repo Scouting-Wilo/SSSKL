@@ -59,6 +59,8 @@ public static class Icons
     public const string Users = "ti_users.png";
     public const string Wallet = "ti_wallet.png";
     public const string Send = "ti_send.png";
+    public const string Bulb = "ti_bulb.png";
+    public const string ThumbUp = "ti_thumb_up.png";
     public const string Receipt = "ti_receipt.png";
     public const string ArrowDownLeft = "ti_arrow_down_left.png";
     public const string X = "ti_x.png";

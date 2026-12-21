@@ -23,7 +23,7 @@ public class MoreMenuTests
         // Assert
         sections.Select(s => s.Title).Should().Equal(Texts.SectionGeneral, Texts.SectionApp);
         Paths(sections).Should().Equal(
-            "orders/personal", "orders/saldo", "orders/transfer", "events", "quotes", "achievements",
+            "orders/personal", "orders/saldo", "orders/transfer", "events", "quotes", "product-wishes", "achievements",
             "leaderboard", "stats", "users", "chooser", "discover", "settings", "about");
     }
 
@@ -57,6 +57,13 @@ public class MoreMenuTests
         // Assert
         sections.Single(s => s.Title == Texts.SectionAdmin).Entries.Select(e => e.Path).Should().Equal("admin/orders");
         Paths(sections).Should().NotContain(NativeRoutes.SaldoTransferPath);
+    }
+
+    [TestMethod]
+    public void Build_ListsProductWishes_ForMembersNotKiosks()
+    {
+        Paths(MoreMenu.Build(User(RoleNames.User), canAccessQuotes: true)).Should().Contain(NativeRoutes.ProductWishesPath);
+        Paths(MoreMenu.Build(User(RoleNames.Kiosk), canAccessQuotes: true)).Should().NotContain(NativeRoutes.ProductWishesPath);
     }
 
     [TestMethod]
