@@ -328,6 +328,8 @@ public static class Texts
     public static string OrderUndone => "Bestelling ongedaan gemaakt";
     public static string UndoFailed => "Ongedaan maken is mislukt. Je kunt de bestelling nog verwijderen bij Mijn bestellingen.";
     public static string FrequentlyOrdered => "vaak besteld";
+    /// <summary>On a Kassa tile when the stock is low.</summary>
+    public static string StockLeft(int count) => $"Nog {count}";
     public static string PosCategoryAll => "Alles";
     public static string PosCategoryOther => "Overig";
     /// <summary>For screen readers: how many products of a Kassa category chip are selected.</summary>
