@@ -241,7 +241,7 @@ export const routes: Routes = [
       {
         path: 'product-wishes',
         loadComponent: () => import('./features/product-wishes/product-wishes.component'),
-        canActivate: [authGuard, roleGuard, nativePageGuard],
+        canActivate: [authGuard, roleGuard, featureGuard('productWishes'), nativePageGuard],
         data: { roles: ['Admin', 'User', 'Reviewer'] },
         title: 'Productwensen - SSSKL'
       },

@@ -117,12 +117,12 @@ public class MoreMenuTests
     {
         var user = User(RoleNames.Admin) with
         {
-            DisabledFeatures = [AppFeatures.Quotes, AppFeatures.SaldoTransfers, AppFeatures.Achievements, AppFeatures.Chooser, AppFeatures.YearInReview],
+            DisabledFeatures = [AppFeatures.Quotes, AppFeatures.SaldoTransfers, AppFeatures.Achievements, AppFeatures.Chooser, AppFeatures.YearInReview, AppFeatures.ProductWishes],
         };
 
         var paths = Paths(MoreMenu.Build(user, canAccessQuotes: true, yearInReviewYear: 2026)).ToList();
 
-        paths.Should().NotContain(["quotes", "orders/transfer", "achievements", "admin/achievements", "chooser", MoreMenu.YearInReviewPath]);
+        paths.Should().NotContain(["quotes", "orders/transfer", "achievements", "admin/achievements", "chooser", MoreMenu.YearInReviewPath, "product-wishes"]);
         paths.Should().Contain(["leaderboard", "admin/roles", "admin/announcements"]);
     }
 

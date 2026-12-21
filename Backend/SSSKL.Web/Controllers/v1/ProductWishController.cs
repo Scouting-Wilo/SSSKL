@@ -4,11 +4,14 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SSSKL.Application.Features.ProductWishes;
 using SSSKL.Contracts.Dto.Api.v1;
+using SSSKL.Domain.Constants;
+using SSSKL.Web.Registrations;
 
 namespace SSSKL.Web.Controllers.v1;
 
 /// <summary>Product wishes: members suggest products and upvote them, admins see the ranking and handle them.</summary>
 [Authorize(Roles = "User,Admin,Reviewer")]
+[FeatureGate(AppFeatures.ProductWishes)]
 [Route("v1/[controller]")]
 [ApiController]
 public class ProductWishController(ISender sender) : ControllerBase
