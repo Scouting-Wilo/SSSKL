@@ -5,6 +5,8 @@ using Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SSSKL.Application.Features.Events.Calendar;
+using SSSKL.Application.Features.Events;
+using SSSKL.Application.Features.Events.BringList;
 using SSSKL.Application.Features.Events.Commands.CreateEvent;
 using SSSKL.Application.Features.Events.Commands.DeleteEvent;
 using SSSKL.Application.Features.Events.Commands.ResetCalendarFeed;
@@ -19,6 +21,7 @@ using SSSKL.Application.Features.Events.Queries.SearchPlaces;
 using SSSKL.Application.Util;
 using SSSKL.Contracts.Dto.Api;
 using SSSKL.Contracts.Dto.Api.v1;
+using SSSKL.Domain.Entities;
 using SSSKL.Web.Logging;
 using SSSKL.Domain.Constants;
 using SSSKL.Web.Registrations;
@@ -252,7 +255,74 @@ public class EventsController(ISender sender, ILogger<EventsController> logger, 
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrEmpty(userId)) return Unauthorized();
 
+        // v1 knows Accepted and Declined only; "Misschien" goes through PUT {id}/answer.
+        if (dto.Status is not (EventResponseStatus.Accepted or EventResponseStatus.Declined))
+            return BadRequest("Status must be Accepted or Declined.");
+
         await sender.Send(new RespondToEventCommand(id, userId, dto.Status));
         return Ok();
+    }
+
+    // PUT v1/events/{id}/answer - Ja, Misschien or Nee, with an optional note; returns the event as the user sees it
+    [Authorize(Roles = "User,Admin")]
+    [HttpPut("{id:guid}/answer")]
+    public async Task<ActionResult<EventDto>> Answer(Guid id, [FromBody] EventAnswerDto dto)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(userId)) return Unauthorized();
+
+        if (EventMappings.FromAnswer(dto.Answer) is not { } status)
+            return BadRequest("Answer must be yes, maybe or no.");
+
+        await sender.Send(new RespondToEventCommand(id, userId, status, dto.Note, SetNote: true));
+        return Ok(await sender.Send(new GetEventByIdQuery(id, userId)));
+    }
+
+    // GET v1/events/{id}/bringlist - "wie neemt wat mee"
+    [HttpGet("{id:guid}/bringlist")]
+    public async Task<ActionResult<EventBringListDto>> GetBringList(Guid id)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(userId)) return Unauthorized();
+
+        return Ok(await sender.Send(new GetBringListQuery(id, userId)));
+    }
+
+    [Authorize(Roles = "User,Admin")]
+    [HttpPost("{id:guid}/bringlist")]
+    public async Task<ActionResult<EventBringItemDto>> AddBringItem(Guid id, [FromBody] EventBringItemCreateDto dto)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(userId)) return Unauthorized();
+
+        return Ok(await sender.Send(new AddBringItemCommand(id, userId, dto.Name)));
+    }
+
+    [Authorize(Roles = "User,Admin")]
+    [HttpDelete("{id:guid}/bringlist/{itemId:guid}")]
+    public async Task<IActionResult> DeleteBringItem(Guid id, Guid itemId)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(userId)) return Unauthorized();
+
+        await sender.Send(new DeleteBringItemCommand(id, itemId, userId));
+        return NoContent();
+    }
+
+    // POST claims ("ik neem het mee"), DELETE frees it
+    [Authorize(Roles = "User,Admin")]
+    [HttpPost("{id:guid}/bringlist/{itemId:guid}/claim")]
+    public Task<ActionResult<EventBringItemDto>> ClaimBringItem(Guid id, Guid itemId) => SetClaim(id, itemId, true);
+
+    [Authorize(Roles = "User,Admin")]
+    [HttpDelete("{id:guid}/bringlist/{itemId:guid}/claim")]
+    public Task<ActionResult<EventBringItemDto>> UnclaimBringItem(Guid id, Guid itemId) => SetClaim(id, itemId, false);
+
+    private async Task<ActionResult<EventBringItemDto>> SetClaim(Guid id, Guid itemId, bool claim)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(userId)) return Unauthorized();
+
+        return Ok(await sender.Send(new ClaimBringItemCommand(id, itemId, userId, claim)));
     }
 }

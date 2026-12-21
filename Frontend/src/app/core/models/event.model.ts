@@ -7,6 +7,25 @@ export interface EventResponseUserDto {
   userId: string;
   userName: string;
   profilePictureUrl?: string | null;
+  /** The note they gave with their answer; null: none. */
+  note?: string | null;
+}
+
+/** An answer through PUT events/{id}/answer: "Misschien" is not in the v1 enum. */
+export type EventAnswer = 'yes' | 'maybe' | 'no';
+
+/** Something on an event's "wie neemt wat mee" list. */
+export interface EventBringItemDto {
+  id: string;
+  name: string;
+  /** Who brings it; null: still open. */
+  claimedBy?: EventResponseUserDto | null;
+}
+
+export interface EventBringListDto {
+  items: EventBringItemDto[];
+  /** Organisers and admins add and remove items. */
+  canManage: boolean;
 }
 
 export interface EventCreateDto {
@@ -34,7 +53,12 @@ export interface EventDto {
   createdOn: string;
   acceptedUsers: EventResponseUserDto[];
   declinedUsers: EventResponseUserDto[];
+  /** "Misschien" (missing from older API versions). */
+  maybeUsers?: EventResponseUserDto[];
   userResponse?: EventResponseStatus | null;
+  /** The user's answer including "maybe" (missing from older API versions). */
+  userAnswer?: EventAnswer | null;
+  userNote?: string | null;
   locationName?: string;
   latitude?: number;
   longitude?: number;

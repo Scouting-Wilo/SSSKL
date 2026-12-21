@@ -120,9 +120,9 @@
                                                        Color="{AppThemeBinding Light={StaticResource Primary700}, Dark={StaticResource Primary300}}" />
                                     <Label Text="{Binding DeadlineText}" FontAttributes="Bold" VerticalOptions="Center" LineBreakMode="WordWrap" />
                                 </HorizontalStackLayout>
-                                <Grid ColumnDefinitions="*,*" ColumnSpacing="10" IsVisible="{Binding CanRsvp}">
+                                <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8" IsVisible="{Binding CanRsvp}">
                                     <Button Text="{x:Static loc:Texts.Accept}" Command="{Binding RsvpCommand}"
-                                            CommandParameter="{x:Static models:EventResponse.Accepted}" Style="{StaticResource LinkButton}">
+                                            CommandParameter="{x:Static models:EventAnswer.Yes}" Style="{StaticResource LinkButton}" Padding="8,0">
                                         <Button.Triggers>
                                             <DataTrigger TargetType="Button" Binding="{Binding IsAccepted}" Value="True">
                                                 <Setter Property="BackgroundColor" Value="#166534" />
@@ -134,8 +134,21 @@
                                             <controls:PressScaleBehavior />
                                         </Button.Behaviors>
                                     </Button>
-                                    <Button Grid.Column="1" Text="{x:Static loc:Texts.Decline}" Command="{Binding RsvpCommand}"
-                                            CommandParameter="{x:Static models:EventResponse.Declined}" Style="{StaticResource LinkButton}">
+                                    <Button Grid.Column="1" Text="{x:Static loc:Texts.AnswerMaybe}" Command="{Binding RsvpCommand}"
+                                            CommandParameter="{x:Static models:EventAnswer.Maybe}" Style="{StaticResource LinkButton}" Padding="8,0">
+                                        <Button.Triggers>
+                                            <DataTrigger TargetType="Button" Binding="{Binding IsMaybe}" Value="True">
+                                                <Setter Property="BackgroundColor" Value="#92400E" />
+                                                <Setter Property="TextColor" Value="White" />
+                                                <Setter Property="BorderColor" Value="#92400E" />
+                                            </DataTrigger>
+                                        </Button.Triggers>
+                                        <Button.Behaviors>
+                                            <controls:PressScaleBehavior />
+                                        </Button.Behaviors>
+                                    </Button>
+                                    <Button Grid.Column="2" Text="{x:Static loc:Texts.Decline}" Command="{Binding RsvpCommand}"
+                                            CommandParameter="{x:Static models:EventAnswer.No}" Style="{StaticResource LinkButton}" Padding="8,0">
                                         <Button.Triggers>
                                             <DataTrigger TargetType="Button" Binding="{Binding IsDeclined}" Value="True">
                                                 <Setter Property="BackgroundColor" Value="#991B1B" />
@@ -148,6 +161,19 @@
                                         </Button.Behaviors>
                                     </Button>
                                 </Grid>
+                                <!-- A short note with the answer ("kom wat later"); saved with the next answer, or on its own -->
+                                <VerticalStackLayout Spacing="6" IsVisible="{Binding CanRsvp}">
+                                    <Label Text="{x:Static loc:Texts.AnswerNote}" Style="{StaticResource Muted}" />
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                        <Border Style="{StaticResource FieldBox}">
+                                            <Entry Text="{Binding Note}" MaxLength="140" Placeholder="{x:Static loc:Texts.AnswerNotePlaceholder}"
+                                                   ReturnType="Done" ReturnCommand="{Binding SaveNoteCommand}"
+                                                   SemanticProperties.Description="{x:Static loc:Texts.AnswerNote}" />
+                                        </Border>
+                                        <Button Grid.Column="1" Text="{x:Static loc:Texts.AnswerNoteSave}" Command="{Binding SaveNoteCommand}"
+                                                IsVisible="{Binding NoteChanged}" Style="{StaticResource LinkButton}" Padding="12,0" />
+                                    </Grid>
+                                </VerticalStackLayout>
                                 <Label Text="{x:Static loc:Texts.RsvpNoRole}" IsVisible="{Binding ShowsRsvpNoRole}" Style="{StaticResource Muted}"
                                        FontAttributes="Italic" />
                             </VerticalStackLayout>
@@ -186,6 +212,55 @@
                                     </DataTemplate>
                                 </BindableLayout.ItemTemplate>
                             </VerticalStackLayout>
+                        </VerticalStackLayout>
+
+                        <VerticalStackLayout Spacing="8" IsVisible="{Binding HasMaybe}">
+                            <Label Text="{Binding MaybeText}" Style="{StaticResource SectionHeader}" Margin="0" SemanticProperties.HeadingLevel="Level2" />
+                            <VerticalStackLayout Spacing="8" Margin="-16,0" BindableLayout.ItemsSource="{Binding Maybe}">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:MemberRow">
+                                        <controls:MemberRowView Command="{Binding OpenMemberCommand, Source={RelativeSource AncestorType={x:Type vm:EventDetailViewModel}}, x:DataType=vm:EventDetailViewModel}" />
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </VerticalStackLayout>
+                        </VerticalStackLayout>
+
+                        <!-- "Wie neemt wat mee?": organisers list it, members claim one thing each tap -->
+                        <VerticalStackLayout Spacing="8" IsVisible="{Binding ShowsBringList}">
+                            <Label Text="{x:Static loc:Texts.BringListTitle}" Style="{StaticResource SectionHeader}" Margin="0" SemanticProperties.HeadingLevel="Level2" />
+                            <Label Text="{x:Static loc:Texts.BringListEmptyManage}" IsVisible="{Binding ShowsBringListHint}" Style="{StaticResource Muted}" />
+                            <Border Style="{StaticResource Group}" IsVisible="{Binding HasBringItems}">
+                                <VerticalStackLayout BindableLayout.ItemsSource="{Binding BringItems}">
+                                    <BindableLayout.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:BringItemRow">
+                                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Padding="16,10">
+                                                <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                                                    <Label Text="{Binding Name}" FontAttributes="Bold" LineBreakMode="WordWrap" />
+                                                    <Label Text="{Binding Status}" Style="{StaticResource Muted}" />
+                                                </VerticalStackLayout>
+                                                <Button Grid.Column="1" Text="{Binding ActionText}" IsVisible="{Binding HasAction}"
+                                                        Command="{Binding ToggleBringItemCommand, Source={RelativeSource AncestorType={x:Type vm:EventDetailViewModel}}, x:DataType=vm:EventDetailViewModel}"
+                                                        CommandParameter="{Binding .}" Style="{StaticResource LinkButton}" Padding="12,0" VerticalOptions="Center" />
+                                                <controls:Pressable Grid.Column="2" IsVisible="{Binding CanRemove}" VerticalOptions="Center" Padding="6"
+                                                                    Command="{Binding RemoveBringItemCommand, Source={RelativeSource AncestorType={x:Type vm:EventDetailViewModel}}, x:DataType=vm:EventDetailViewModel}"
+                                                                    CommandParameter="{Binding .}"
+                                                                    SemanticProperties.Description="{Binding RemoveText}">
+                                                    <controls:IconView Icon="{x:Static loc:Icons.Trash}" Size="20" Color="{StaticResource Danger}" />
+                                                </controls:Pressable>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </BindableLayout.ItemTemplate>
+                                </VerticalStackLayout>
+                            </Border>
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding CanManageBringList}">
+                                <Border Style="{StaticResource FieldBox}">
+                                    <Entry Text="{Binding NewBringItem}" MaxLength="100" Placeholder="{x:Static loc:Texts.BringListAddPlaceholder}"
+                                           ReturnType="Done" ReturnCommand="{Binding AddBringItemCommand}"
+                                           SemanticProperties.Description="{x:Static loc:Texts.BringListAddPlaceholder}" />
+                                </Border>
+                                <Button Grid.Column="1" Text="{x:Static loc:Texts.BringListAdd}" Command="{Binding AddBringItemCommand}"
+                                        Style="{StaticResource PrimaryButton}" Padding="14,0" />
+                            </Grid>
                         </VerticalStackLayout>
 
                         <!-- Organisers and admins; deleting only the creator and admins -->
