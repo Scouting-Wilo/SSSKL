@@ -9,8 +9,8 @@ internal sealed class GetReactionTimelineHandler(IReactionRepository reactionRep
 {
     public async ValueTask<IReadOnlyList<ReactionDto>> Handle(GetReactionTimelineQuery request, CancellationToken cancellationToken)
     {
-        var (hiddenRootIds, hideQuotes) = await reactionAccess.GetTimelineFilter(request.UserId);
-        var reactions = await reactionRepository.GetTimeline(request.Skip, request.Take, hiddenRootIds, hideQuotes);
+        var (hiddenRootIds, hideQuotes, hideEvents) = await reactionAccess.GetTimelineFilter(request.UserId);
+        var reactions = await reactionRepository.GetTimeline(request.Skip, request.Take, hiddenRootIds, hideQuotes, hideEvents);
         return reactions.Select(r => r.ToDto()).ToList();
     }
 }

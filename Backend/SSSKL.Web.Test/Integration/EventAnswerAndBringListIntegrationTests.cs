@@ -62,6 +62,30 @@ public class EventAnswerAndBringListIntegrationTests : IntegrationTestBase
     }
 
     [TestMethod]
+    public async Task SignedOut_SeesNoResponsesOrNotes()
+    {
+        var (organiser, _) = await CreateAuthenticatedClientAsync(Roles.User);
+        var id = await CreateEventAsync(organiser);
+        var (member, _) = await CreateAuthenticatedClientAsync(Roles.User);
+        (await member.PutAsJsonAsync($"/api/v1/events/{id}/answer", new { answer = "no", note = "Ben ziek" }, CT)).EnsureSuccessStatusCode();
+        var anonymous = AnonymousClient();
+
+        var byId = await anonymous.GetStringAsync($"/api/v1/events/{id}", CT);
+        var list = await anonymous.GetStringAsync("/api/v1/events/public?futureOnly=true&take=100", CT);
+
+        byId.Should().NotContain("Ben ziek");
+        list.Should().NotContain("Ben ziek");
+        var dto = JsonSerializer.Deserialize<JsonElement>(byId);
+        dto.GetProperty("declinedUsers").GetArrayLength().Should().Be(0);
+        dto.GetProperty("acceptedUsers").GetArrayLength().Should().Be(0);
+        dto.GetProperty("maybeUsers").GetArrayLength().Should().Be(0);
+
+        // Members still see who answered, with the note.
+        var seen = await ReadJsonAsync<JsonElement>(await organiser.GetAsync($"/api/v1/events/{id}", CT));
+        seen.GetProperty("declinedUsers")[0].GetProperty("note").GetString().Should().Be("Ben ziek");
+    }
+
+    [TestMethod]
     public async Task Rsvp_V1_RefusesMaybe_AndAnswerRefusesUnknownOrLongNotes()
     {
         var (organiser, _) = await CreateAuthenticatedClientAsync(Roles.User);

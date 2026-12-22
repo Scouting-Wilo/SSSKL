@@ -51,6 +51,27 @@ public class GlobalSettingsSecurityIntegrationTests : IntegrationTestBase
     }
 
     [TestMethod]
+    public async Task Anonymous_ReadsOnlyTheSignedOutPagesKeys_MembersReadTheRest()
+    {
+        await SeedGlobalSettingAsync(GlobalSettingsKeys.TopUpIban, "NL91ABNA0417164300");
+        await SeedGlobalSettingAsync(GlobalSettingsKeys.ChristmasTheme, "on");
+        await SeedGlobalSettingAsync("SomeFutureSetting", "x");
+        var anonymous = AnonymousClient();
+
+        foreach (var key in new[] { "topupiban", GlobalSettingsKeys.TopUpAccountName, "SomeFutureSetting", "NeverSet" })
+        {
+            var refused = await anonymous.GetAsync($"/api/v1/globalsettings/{key}", CT);
+            refused.StatusCode.Should().Be(HttpStatusCode.Forbidden, key);
+            (await refused.Content.ReadAsStringAsync(CT)).Should().NotContain("NL91");
+        }
+        (await anonymous.GetAsync("/api/v1/globalsettings/christmastheme", CT)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await anonymous.GetAsync($"/api/v1/globalsettings/{GlobalSettingsKeys.WhatsNewContent}", CT)).StatusCode.Should().BeOneOf(HttpStatusCode.OK, HttpStatusCode.NoContent);
+
+        var (member, _) = await CreateAuthenticatedClientAsync(Roles.User);
+        (await member.GetAsync($"/api/v1/globalsettings/{GlobalSettingsKeys.TopUpIban}", CT)).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [TestMethod]
     [DynamicData(nameof(SensitiveVariants))]
     public async Task Member_CannotReadSensitiveKey_InAnyCasing(string key)
     {

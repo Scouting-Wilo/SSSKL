@@ -24,7 +24,7 @@ internal sealed class GetSocialPreviewHandler(IBlobStorageItemRepository blobSto
                     ?? throw new NotFoundException("Image not found");
 
         using var stream = await blobAgent.OpenDownloadStreamAsync(image.FileName);
-        using var sourceImage = await SafeImageLoader.LoadAsync(stream, cancellationToken);
+        using var sourceImage = await SafeImageLoader.LoadAsync(stream, seen => seen.Width >= Width && seen.Height >= Height, cancellationToken);
 
         // Centre crop to 1.91:1 and scale (up or down) to exactly 1200x630, so og:image:width/height are always right.
         // The JPEG carries no metadata (camera, location).

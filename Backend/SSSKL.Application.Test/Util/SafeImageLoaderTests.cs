@@ -85,4 +85,58 @@ public class SafeImageLoaderTests
     {
         public override bool CanSeek => false;
     }
+
+    [TestMethod]
+    public void Decode_LargeJpegWithASizeHint_DecodesAtTheSmallestScaleThatIsBigEnough()
+    {
+        var jpeg = TestImages.Jpeg(4000, 3000);
+
+        using var image = SafeImageLoader.Decode(jpeg, seen => Math.Max(seen.Width, seen.Height) >= 2048);
+
+        // JPEG scales in eighths: 5/8 is 2500 px wide, 4/8 (2000 px) would be too small.
+        image.Width.Should().Be(2500);
+        image.Height.Should().Be(1875);
+    }
+
+    [TestMethod]
+    public void Decode_RotatedJpeg_ChecksTheHintAgainstTheSizeAsSeen()
+    {
+        // Stored 4000x1000, shown turned (EXIF 6) as 1000x4000: "at least 2000 px high" is about the stored width.
+        var jpeg = TestImages.WithExif(TestImages.Jpeg(4000, 1000), orientation: 6);
+
+        using var image = SafeImageLoader.Decode(jpeg, seen => seen.Height >= 2000);
+
+        image.Width.Should().Be(500);
+        image.Height.Should().Be(2000);
+    }
+
+    [TestMethod]
+    public void Decode_HintNoSmallerScaleSatisfies_DecodesFullSize()
+    {
+        var jpeg = TestImages.Jpeg(1000, 800);
+
+        using var image = SafeImageLoader.Decode(jpeg, seen => seen.Width >= 1000);
+
+        image.Width.Should().Be(1000);
+    }
+
+    [TestMethod]
+    public void Decode_PngWithAHint_DecodesFullSize()
+    {
+        using var image = SafeImageLoader.Decode(Png(1200, 900), seen => seen.Width >= 100);
+
+        image.Width.Should().Be(1200);
+    }
+
+    [TestMethod]
+    public async Task LoadAsync_ManyAtOnce_AllLoad()
+    {
+        var jpeg = TestImages.Jpeg(800, 600);
+
+        var images = await Task.WhenAll(Enumerable.Range(0, SafeImageLoader.MaxConcurrentDecodes * 3)
+            .Select(_ => SafeImageLoader.LoadAsync(new MemoryStream(jpeg), TestContext.CancellationToken)));
+
+        images.Should().AllSatisfy(i => i.Width.Should().Be(800));
+        foreach (var image in images) image.Dispose();
+    }
 }

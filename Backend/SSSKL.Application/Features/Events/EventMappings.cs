@@ -7,8 +7,13 @@ public static class EventMappings
 {
     /// <summary>Maps an event to its DTO.</summary>
     /// <param name="userId">The viewing user; fills <see cref="EventDto.UserResponse"/> when set.</param>
+    /// <summary>
+    /// The event as <paramref name="userId"/> sees it. Without a signed-in user (the anonymous public list and
+    /// event page) the responses are left out: who answered, and their notes, are for members only.
+    /// </summary>
     public static EventDto ToDto(this Event e, string? userId)
     {
+        var signedIn = userId != null;
         var dto = new EventDto
         {
             Id = e.Id,
@@ -24,9 +29,9 @@ public static class EventMappings
             LocationName = e.LocationName,
             Latitude = e.Latitude,
             Longitude = e.Longitude,
-            AcceptedUsers = MapResponses(e, EventResponseStatus.Accepted),
-            DeclinedUsers = MapResponses(e, EventResponseStatus.Declined),
-            MaybeUsers = MapResponses(e, EventResponseStatus.Maybe),
+            AcceptedUsers = signedIn ? MapResponses(e, EventResponseStatus.Accepted) : [],
+            DeclinedUsers = signedIn ? MapResponses(e, EventResponseStatus.Declined) : [],
+            MaybeUsers = signedIn ? MapResponses(e, EventResponseStatus.Maybe) : [],
             RequiredRoles = e.RequiredRoles?.Select(r => r.Name ?? string.Empty).ToList() ?? new List<string>(),
             Organisers = MapOrganisers(e),
             ResponseDeadline = e.ResponseDeadline,
@@ -35,7 +40,7 @@ public static class EventMappings
             IsFull = e.IsFull
         };
 
-        if (userId != null)
+        if (signedIn)
         {
             var own = e.Responses.FirstOrDefault(r => r.UserId == userId);
             // v1's enum knows Accepted and Declined only: "Misschien" is UserAnswer alone.
