@@ -293,6 +293,22 @@ public class EventPollViewModelTests
     }
 
     [TestMethod]
+    public async Task Events_FeatureDisabled404_ShowsTheErrorState()
+    {
+        _api.GetMeAsync(Arg.Any<CancellationToken>()).Returns(new CurrentUser { Id = "me", FullName = "Ik", Roles = [RoleNames.User] });
+        var currentUser = new CurrentUserService(_api);
+        await currentUser.RefreshAsync(TestContext.CancellationToken);
+        _api.GetEventsAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new ApiException(System.Net.HttpStatusCode.NotFound, "Resource not found", "feature_disabled"));
+        var sut = new EventsViewModel(_api, currentUser, _navigator, _dialogs, _endpoints, new FakeTimeProvider(Now),
+            Substitute.For<IExternalLauncher>(), Substitute.For<IShareService>(), NullLogger<EventsViewModel>.Instance);
+
+        await sut.LoadAsync();
+
+        sut.HasLoadError.Should().BeTrue();
+    }
+
+    [TestMethod]
     public async Task Events_PollsFail_EventsStillShow()
     {
         _api.GetMeAsync(Arg.Any<CancellationToken>()).Returns(new CurrentUser { Id = "me", FullName = "Ik", Roles = [RoleNames.User] });
