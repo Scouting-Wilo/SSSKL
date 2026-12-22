@@ -325,6 +325,48 @@ public class OrderIntegrationTests : IntegrationTestBase
     }
 
     [TestMethod]
+    public async Task CsvExport_WithPeriod_OnlyExportsOrdersOfThoseDays()
+    {
+        var product = await SeedProductAsync(name: $"Rng {Guid.NewGuid():N}"[..12]);
+        var (user, userEntity) = await CreateAuthenticatedClientAsync(Roles.User, saldo: 10m);
+        var recent = await PlaceOrderAsync(user, product.Id, userEntity.Id);
+        var old = await PlaceOrderAsync(user, product.Id, userEntity.Id);
+        await WithDbAsync(async db =>
+        {
+            var order = await db.Order.SingleAsync(o => o.Id == old, CT);
+            order.CreatedOn = new DateTime(2020, 6, 15, 12, 0, 0);
+            await db.SaveChangesAsync(CT);
+            return 0;
+        });
+        var (admin, _) = await CreateAuthenticatedClientAsync(Roles.Admin);
+
+        var start = await admin.PostAsJsonAsync("/api/v1/order/export/csv", new { from = "2020-06-01", to = "2020-06-30" }, CT);
+        start.StatusCode.Should().Be(HttpStatusCode.Accepted, await Describe(start));
+        var started = await ReadJsonAsync<JsonElement>(start);
+        started.GetProperty("fileName").GetString().Should().Be("Orders_Export_2020-06-01_2020-06-30.csv");
+        started.GetProperty("from").GetString().Should().Be("2020-06-01");
+        var jobId = started.GetProperty("id").GetGuid();
+
+        var job = await PollAsync(
+            async () => await ReadJsonAsync<JsonElement>(await admin.GetAsync($"/api/v1/order/export/csv/{jobId}", CT)),
+            j => j.GetProperty("status").GetString() is "Completed" or "Failed");
+        job.GetProperty("status").GetString().Should().Be("Completed", job.ToString());
+
+        var csv = await (await admin.GetAsync($"/api/v1/order/export/csv/{jobId}/download", CT)).Content.ReadAsStringAsync(CT);
+        csv.Should().Contain(old.ToString()).And.NotContain(recent.ToString());
+    }
+
+    [TestMethod]
+    public async Task CsvExport_EndBeforeStart_Returns400()
+    {
+        var (admin, _) = await CreateAuthenticatedClientAsync(Roles.Admin);
+
+        var response = await admin.PostAsJsonAsync("/api/v1/order/export/csv", new { from = "2026-02-01", to = "2026-01-31" }, CT);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [TestMethod]
     public async Task CsvExport_UnknownJob_Returns404_AsUser_Returns403()
     {
         var (admin, _) = await CreateAuthenticatedClientAsync(Roles.Admin);

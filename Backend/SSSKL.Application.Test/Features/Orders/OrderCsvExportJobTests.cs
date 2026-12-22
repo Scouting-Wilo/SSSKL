@@ -44,6 +44,26 @@ public class OrderCsvExportJobTests
     }
 
     [TestMethod]
+    public async Task StartExport_WithPeriod_QueriesClubDaysInUtcAndNamesTheFile()
+    {
+        var orderRepository = Substitute.For<IOrderRepository>();
+        orderRepository.GetAllAsync(Arg.Any<DateTime?>(), Arg.Any<DateTime?>()).Returns(new List<Order>());
+        var sut = CreateSut(orderRepository);
+
+        var started = sut.StartExport("admin", new OrderCsvExportPeriod(new DateOnly(2026, 1, 1), new DateOnly(2026, 6, 30)));
+        var completed = await WaitForTerminalState(sut, started.Job.Id);
+
+        completed!.Status.Should().Be(CsvExportJobStatus.Completed);
+        completed.FileName.Should().Be("Orders_Export_2026-01-01_2026-06-30.csv");
+        completed.From.Should().Be(new DateOnly(2026, 1, 1));
+        completed.To.Should().Be(new DateOnly(2026, 6, 30));
+        // Midnight in Amsterdam: CET (+1) on 1 January, CEST (+2) on 1 July
+        await orderRepository.Received(1).GetAllAsync(
+            new DateTime(2025, 12, 31, 23, 0, 0, DateTimeKind.Utc),
+            new DateTime(2026, 6, 30, 22, 0, 0, DateTimeKind.Utc));
+    }
+
+    [TestMethod]
     public async Task RunJob_WhenExportFails_MarksJobFailedAndDoesNotExposeCsv()
     {
         var orderRepository = Substitute.For<IOrderRepository>();
@@ -56,6 +76,35 @@ public class OrderCsvExportJobTests
         failed!.Status.Should().Be(CsvExportJobStatus.Failed);
         failed.ErrorMessage.Should().Be("database down");
         sut.GetCsv(started.Job.Id).Should().BeNull();
+    }
+
+    [TestMethod]
+    public async Task Handler_WhenEndIsBeforeStart_ThrowsAndStartsNothing()
+    {
+        var orderRepository = Substitute.For<IOrderRepository>();
+        var job = CreateSut(orderRepository);
+        var sut = new StartOrderCsvExportHandler(job);
+
+        var act = async () => await sut.Handle(
+            new StartOrderCsvExportCommand("admin", new DateOnly(2026, 5, 2), new DateOnly(2026, 5, 1)), CancellationToken.None);
+
+        await act.Should().ThrowAsync<ArgumentException>();
+        await orderRepository.DidNotReceiveWithAnyArgs().GetAllAsync();
+    }
+
+    [TestMethod]
+    public async Task Handler_PassesThePeriodToTheJob()
+    {
+        var orderRepository = Substitute.For<IOrderRepository>();
+        orderRepository.GetAllAsync(Arg.Any<DateTime?>(), Arg.Any<DateTime?>()).Returns(new List<Order>());
+        var sut = new StartOrderCsvExportHandler(CreateSut(orderRepository));
+
+        var result = await sut.Handle(new StartOrderCsvExportCommand("admin", new DateOnly(2026, 5, 1), null), CancellationToken.None);
+
+        result.Started.Should().BeTrue();
+        result.Job.From.Should().Be(new DateOnly(2026, 5, 1));
+        result.Job.To.Should().BeNull();
+        result.Job.FileName.Should().Be("Orders_Export_2026-05-01_eind.csv");
     }
 
     private static OrderCsvExportJob CreateSut(IOrderRepository orderRepository)

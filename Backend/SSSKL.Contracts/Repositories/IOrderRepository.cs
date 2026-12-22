@@ -6,7 +6,8 @@ public interface IOrderRepository
 {
     Task<int> GetCount();
     Task<int> GetPersonalCount(string username);
-    public Task<IList<Order>> GetAllAsync();
+    /// <summary>Every order placed at or after <paramref name="fromUtc"/> and before <paramref name="toUtc"/> (no bound when null), newest first, with user and product.</summary>
+    public Task<IList<Order>> GetAllAsync(DateTime? fromUtc = null, DateTime? toUtc = null);
     public Task<IList<Order>> GetAll(int skip, int take);
     public Task<IList<Order>> GetPersonal(string username, int skip, int take);
     public Task<IList<Order>> GetPersonal(string username);
