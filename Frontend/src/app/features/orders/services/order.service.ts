@@ -76,8 +76,9 @@ export class OrderService {
     return this.http.post<void>(`${this.API_URL}/corrections/${id}/${approve ? 'approve' : 'reject'}`, { note: note || null });
   }
 
-  startCsvExport(): Observable<CsvExportJob> {
-    return this.http.post<CsvExportJob>(`${this.API_URL}/export/csv`, {});
+  /** Admins: `from`/`to` are club days (yyyy-MM-dd, both inclusive); null leaves that side open. */
+  startCsvExport(from: string | null = null, to: string | null = null): Observable<CsvExportJob> {
+    return this.http.post<CsvExportJob>(`${this.API_URL}/export/csv`, { from, to });
   }
 
   getCsvExportStatus(jobId: string): Observable<CsvExportJob> {

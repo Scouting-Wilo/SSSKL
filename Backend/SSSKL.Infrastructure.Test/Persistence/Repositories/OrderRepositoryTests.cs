@@ -56,6 +56,23 @@ public class OrderRepositoryTests : RepositoryTest
         Assert.IsGreaterThanOrEqualTo(result[2].CreatedOn, result[1].CreatedOn);
         Assert.IsNotNull(result[0].User);
     }
+
+    [TestMethod]
+    public async Task GetAllAsync_WithBounds_ReturnsOrdersFromInclusiveToExclusive()
+    {
+        var start = new DateTime(2026, 3, 1, 0, 0, 0);
+        var before = CreateTestOrder(start.AddTicks(-1));
+        var atStart = CreateTestOrder(start);
+        var inside = CreateTestOrder(start.AddDays(10));
+        var atEnd = CreateTestOrder(start.AddDays(31));
+        await SaveOrdersDirectly(before, atStart, inside, atEnd);
+
+        var result = await _sut.GetAllAsync(start, start.AddDays(31));
+
+        CollectionAssert.AreEqual(new[] { inside.Id, atStart.Id }, result.Select(o => o.Id).ToArray());
+        Assert.HasCount(4, await _sut.GetAllAsync());
+        Assert.HasCount(3, await _sut.GetAllAsync(fromUtc: start));
+    }
     
     #endregion
 

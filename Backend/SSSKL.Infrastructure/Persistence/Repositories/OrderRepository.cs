@@ -37,12 +37,15 @@ public class OrderRepository(IDbContextFactory<ApplicationDbContext> dbContextFa
             .ToListAsync();
     }
     
-    public async Task<IList<Order>> GetAllAsync()
+    public async Task<IList<Order>> GetAllAsync(DateTime? fromUtc = null, DateTime? toUtc = null)
     {
         await using var context = await dbContextFactory.CreateDbContextAsync();
-        return await context.Order
+        IQueryable<Order> query = context.Order
             .Include(x => x.User)
-            .Include(x => x.Product)
+            .Include(x => x.Product);
+        if (fromUtc is { } from) query = query.Where(x => x.CreatedOn >= from);
+        if (toUtc is { } to) query = query.Where(x => x.CreatedOn < to);
+        return await query
             .OrderByDescending(x => x.CreatedOn)
             .ToListAsync();
     }

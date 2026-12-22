@@ -19,8 +19,9 @@ public sealed class OrderCsvExportJob(
     private readonly Lock _startLock = new();
     private Guid? _activeJobId;
 
-    public (CsvExportJobDto Job, bool Started) StartExport(string startedByUserId)
+    public (CsvExportJobDto Job, bool Started) StartExport(string startedByUserId, OrderCsvExportPeriod? period = null)
     {
+        period ??= OrderCsvExportPeriod.All;
         lock (_startLock)
         {
             if (_activeJobId is { } activeId &&
@@ -36,7 +37,8 @@ public sealed class OrderCsvExportJob(
                 Status = CsvExportJobStatus.Pending,
                 StartedAt = DateTime.UtcNow,
                 StartedByUserId = startedByUserId,
-                FileName = $"Orders_Export_{DateTime.UtcNow:yyyy-MM-dd}.csv"
+                FileName = period.FileName(DateTime.UtcNow),
+                Period = period
             };
 
             _jobs[job.Id] = job;
@@ -68,6 +70,8 @@ public sealed class OrderCsvExportJob(
         job.Status = CsvExportJobStatus.Running;
         using var activity = SssklTelemetry.ActivitySource.StartActivity("OrderCsvExportJob");
         activity?.SetTag("job.id", job.Id);
+        activity?.SetTag("export.from", job.Period.From?.ToString("O"));
+        activity?.SetTag("export.to", job.Period.To?.ToString("O"));
         if (logger.IsEnabled(LogLevel.Information))
             logger.LogInformation("Order CSV export job {JobId} started", job.Id);
 
@@ -75,7 +79,7 @@ public sealed class OrderCsvExportJob(
         {
             using var scope = scopeFactory.CreateScope();
             var orderRepository = scope.ServiceProvider.GetRequiredService<IOrderRepository>();
-            var orders = await orderRepository.GetAllAsync();
+            var orders = await orderRepository.GetAllAsync(job.Period.FromUtc, job.Period.ToUtc);
             var csv = OrderCsvWriter.Write(orders);
 
             job.CsvBytes = Encoding.UTF8.GetBytes(csv);
@@ -111,6 +115,7 @@ public sealed class OrderCsvExportJob(
         public string? ErrorMessage;
         public required string StartedByUserId { get; init; }
         public required string FileName { get; init; }
+        public required OrderCsvExportPeriod Period { get; init; }
         public byte[]? CsvBytes;
 
         public CsvExportJobDto ToDto() => new()
@@ -121,7 +126,9 @@ public sealed class OrderCsvExportJob(
             CompletedAt = CompletedAt,
             ErrorMessage = ErrorMessage,
             StartedByUserId = StartedByUserId,
-            FileName = FileName
+            FileName = FileName,
+            From = Period.From,
+            To = Period.To
         };
     }
 }
