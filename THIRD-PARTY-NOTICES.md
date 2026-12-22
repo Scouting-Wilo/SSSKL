@@ -144,4 +144,5 @@ the CI license check (`.github/workflows/license-check.yml`) keeps new dependenc
 | [vitest](https://github.com/vitest-dev/vitest) | 5.1.2 | MIT |
 
 The `sentry` npm package (Sentry CLI, FSL-1.1-Apache-2.0) is only a build tool: it uploads source maps and is
-not part of the web app.
+not part of the web app. fastlane and its Ruby gems (`Mobile/Gemfile`) only upload the mobile apps to the app
+stores and aren't listed here; see "Build and release tools" in LICENSE-EXCEPTIONS.md.

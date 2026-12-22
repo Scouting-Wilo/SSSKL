@@ -1,7 +1,8 @@
 # Keeps SSSKL's dependencies open source (AGPL-compatible): on every pull request, dependencies that the PR adds or
 # changes (NuGet, npm, GitHub Actions, Docker) must carry one of the licenses below. See CONTRIBUTING.md.
 # Proprietary mobile platform libraries are covered by LICENSE-EXCEPTIONS.md; the `sentry` npm package (Sentry CLI,
-# FSL-1.1-Apache-2.0) is accepted as a build tool only.
+# FSL-1.1-Apache-2.0) and fastlane's Ruby gems (Mobile/Gemfile.lock) are release tools only, never conveyed with SSSKL
+# ("Build and release tools" in LICENSE-EXCEPTIONS.md).
 name: License check
 
 on:
@@ -33,5 +34,36 @@ jobs:
             GPL-3.0-only, GPL-3.0-or-later, ISC, LGPL-2.1-only, LGPL-2.1-or-later, LGPL-3.0-only, LGPL-3.0-or-later,
             MIT, MIT-0, MPL-2.0, OFL-1.1, PostgreSQL, Python-2.0, Unicode-3.0, Unicode-DFS-2016, Unlicense, WTFPL,
             X11, Zlib
-          allow-dependencies-licenses: pkg:npm/sentry
+          # Build and release tools: the Sentry CLI, and fastlane's gems whose licenses (Ruby, Ruby or BSD-2-Clause, none)
+          # the list above doesn't take. Add a gem here when a fastlane update brings in another one.
+          allow-dependencies-licenses: >-
+            pkg:npm/sentry,
+            pkg:gem/abbrev,
+            pkg:gem/base64,
+            pkg:gem/benchmark,
+            pkg:gem/bigdecimal,
+            pkg:gem/cgi,
+            pkg:gem/colored,
+            pkg:gem/csv,
+            pkg:gem/erb,
+            pkg:gem/highline,
+            pkg:gem/io-console,
+            pkg:gem/irb,
+            pkg:gem/json,
+            pkg:gem/logger,
+            pkg:gem/mutex_m,
+            pkg:gem/net-http,
+            pkg:gem/net-protocol,
+            pkg:gem/nkf,
+            pkg:gem/optparse,
+            pkg:gem/ostruct,
+            pkg:gem/pp,
+            pkg:gem/prettyprint,
+            pkg:gem/pstore,
+            pkg:gem/rbs,
+            pkg:gem/rdoc,
+            pkg:gem/reline,
+            pkg:gem/timeout,
+            pkg:gem/tsort,
+            pkg:gem/uri
           comment-summary-in-pr: on-failure

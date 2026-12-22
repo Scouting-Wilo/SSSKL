@@ -105,7 +105,8 @@ def main() -> None:
     lines += [
         "",
         "The `sentry` npm package (Sentry CLI, FSL-1.1-Apache-2.0) is only a build tool: it uploads source maps and is",
-        "not part of the web app.",
+        "not part of the web app. fastlane and its Ruby gems (`Mobile/Gemfile`) only upload the mobile apps to the app",
+        "stores and aren't listed here; see \"Build and release tools\" in LICENSE-EXCEPTIONS.md.",
         "",
     ]
     (ROOT / "THIRD-PARTY-NOTICES.md").write_text("\n".join(lines))

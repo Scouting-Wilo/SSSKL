@@ -44,6 +44,13 @@ or reverse engineering) beyond those of the GNU AGPL, provided that the Correspo
 to every recipient under the GNU AGPL, free of charge, for example through a link in the app or its store listing.
 These store terms are not "further restrictions" in the sense of section 10 for the purpose of this permission.
 
+## Build and release tools
+
+Tools that only build, test or release SSSKL are not part of the Program and are never conveyed with it, so their
+licenses don't need to be compatible with the GNU AGPL. They include fastlane and its Ruby gems (`Mobile/Gemfile`,
+which upload the signed mobile apps to the app stores) and the Sentry CLI (the `sentry` npm package, which uploads
+source maps and debug symbols). The license check (`.github/workflows/license-check.yml`) accepts them.
+
 ## Contributions
 
 Contributions are accepted under the same license and additional permissions, with a Developer Certificate of
