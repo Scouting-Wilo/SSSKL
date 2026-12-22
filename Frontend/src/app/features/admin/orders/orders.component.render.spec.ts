@@ -42,4 +42,25 @@ describe('OrdersComponent (rendered, mobile layout)', () => {
     const labels = Array.from(el.querySelectorAll('tbody tr:first-child td')).map((td) => td.getAttribute('data-label'));
     expect(labels).toEqual(['date', 'user', 'product', 'amount', 'price', 'actions'].map((k) => t[k]));
   });
+
+  it('renders the export dialog with presets and both date fields', async () => {
+    const fixture = TestBed.createComponent(OrdersComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.componentInstance.openExportDialog();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const t = TestBed.inject(LanguageService).t() as Record<string, string>;
+    const dialog = document.body;
+    expect(dialog.querySelector('#export-from')).not.toBeNull();
+    expect(dialog.querySelector('#export-to')).not.toBeNull();
+    const pressed = Array.from(dialog.querySelectorAll('.filter-chip[aria-pressed="true"]')).map((b) => b.textContent?.trim());
+    expect(pressed).toEqual([t['export_csv_this_month']]);
+
+    fixture.componentInstance.exportForm.setValue({ from: new Date(2026, 4, 2), to: new Date(2026, 4, 1) });
+    fixture.detectChanges();
+    expect(dialog.textContent).toContain(t['export_csv_range_invalid']);
+  });
 });

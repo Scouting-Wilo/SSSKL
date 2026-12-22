@@ -326,6 +326,20 @@ public class OrderControllerTests
     }
 
     [TestMethod]
+    public async Task StartCsvExport_WithPeriod_SendsItToTheCommand()
+    {
+        SetUserContext("admin-id", "admin", isAdmin: true);
+        var job = new CsvExportJobDto { Id = Guid.NewGuid(), Status = CsvExportJobStatus.Pending, StartedByUserId = "admin-id" };
+        var from = new DateOnly(2026, 1, 1);
+        var to = new DateOnly(2026, 1, 31);
+        _sender.Send(new StartOrderCsvExportCommand("admin-id", from, to), Arg.Any<CancellationToken>()).Returns(new StartOrderCsvExportResult(job, true));
+
+        var result = await _sut.StartCsvExport(new OrderCsvExportRequestDto { From = from, To = to });
+
+        result.Should().BeOfType<AcceptedAtActionResult>().Which.Value.Should().Be(job);
+    }
+
+    [TestMethod]
     public async Task StartCsvExport_WhenJobAlreadyRunning_ReturnsConflictJob()
     {
         SetUserContext("admin-id", "admin", isAdmin: true);

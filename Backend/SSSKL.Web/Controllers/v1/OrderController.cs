@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using SSSKL.Application.Features.Orders.Commands.CreateOrder;
 using SSSKL.Application.Features.Orders.Commands.DeleteOrder;
 using SSSKL.Application.Features.Orders.Commands.RequestOrderCorrection;
@@ -163,12 +164,14 @@ public class OrderController(ISender sender) : ControllerBase
         return NoContent();
     }
 
-    // POST v1/order/export/csv - starts a background job that exports all orders to CSV
+    // POST v1/order/export/csv - starts a background job that exports the orders to CSV.
+    // The optional body ({ from, to }: club days, both inclusive) limits the period; without it every order is exported.
     [Authorize(Roles = "Admin")]
     [HttpPost("export/csv")]
-    public async Task<IActionResult> StartCsvExport()
+    public async Task<IActionResult> StartCsvExport(
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] OrderCsvExportRequestDto? request = null)
     {
-        var (job, started) = await sender.Send(new StartOrderCsvExportCommand(GetUserId() ?? string.Empty));
+        var (job, started) = await sender.Send(new StartOrderCsvExportCommand(GetUserId() ?? string.Empty, request?.From, request?.To));
         if (!started)
         {
             return StatusCode(StatusCodes.Status409Conflict, job);

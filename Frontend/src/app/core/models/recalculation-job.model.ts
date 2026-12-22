@@ -22,4 +22,8 @@ export interface CsvExportJob {
   errorMessage?: string;
   startedByUserId: string;
   fileName: string;
+  /** First exported club day (yyyy-MM-dd), absent for no lower bound. */
+  from?: string | null;
+  /** Last exported club day (yyyy-MM-dd), absent for no upper bound. */
+  to?: string | null;
 }

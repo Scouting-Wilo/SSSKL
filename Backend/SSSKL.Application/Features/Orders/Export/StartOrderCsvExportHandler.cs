@@ -1,5 +1,4 @@
 using Mediator;
-using SSSKL.Contracts.Dto.Api.v1;
 
 namespace SSSKL.Application.Features.Orders.Export;
 
@@ -8,7 +7,10 @@ internal sealed class StartOrderCsvExportHandler(OrderCsvExportJob exportJob)
 {
     public ValueTask<StartOrderCsvExportResult> Handle(StartOrderCsvExportCommand request, CancellationToken cancellationToken)
     {
-        var (job, started) = exportJob.StartExport(request.StartedByUserId);
+        if (request.From is { } from && request.To is { } to && to < from)
+            throw new ArgumentException("De einddatum ligt vóór de begindatum.");
+
+        var (job, started) = exportJob.StartExport(request.StartedByUserId, new OrderCsvExportPeriod(request.From, request.To));
         return ValueTask.FromResult(new StartOrderCsvExportResult(job, started));
     }
 }
