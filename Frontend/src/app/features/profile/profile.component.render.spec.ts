@@ -82,6 +82,7 @@ describe('ProfileComponent (render)', () => {
     expect(root.textContent).toContain('Hoi');
     expect(root.querySelector('.negative')).not.toBeNull();
     expect(root.querySelector('img')?.getAttribute('src')).toContain('/api/v1/blob/p.png');
+    expect(root.querySelector('.avatar img')?.classList).toContain('rounded-full');
   });
 
   it('shows initials and dashes when the profile and stats fail to load', () => {

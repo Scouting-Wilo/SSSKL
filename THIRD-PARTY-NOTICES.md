@@ -30,9 +30,9 @@ the CI license check (`.github/workflows/license-check.yml`) keeps new dependenc
 | [FirebaseAdmin](https://github.com/Firebase/firebase-admin-dotnet) | 3.7.1 | Apache-2.0 |
 | [FluentValidation](https://fluentvalidation.net/) | 12.2.0 | Apache-2.0 |
 | [FluentValidation.AspNetCore](https://fluentvalidation.net/) | 11.3.1 | Apache-2.0 |
-| [HtmlSanitizer](https://github.com/mganss/HtmlSanitizer) | 11.0.88 | MIT |
+| [HtmlSanitizer](https://github.com/mganss/HtmlSanitizer) | 11.0.103 | MIT |
 | [Lib.Net.Http.WebPush](https://github.com/tpeczek/Lib.Net.Http.WebPush) | 3.3.1 | MIT |
-| [MailKit](http://www.mimekit.net/) | 5.1.1 | MIT |
+| [MailKit](http://www.mimekit.net/) | 5.2.0 | MIT |
 | [Mediator.Abstractions](https://github.com/martinothamar/Mediator) | 3.0.2 | MIT |
 | [Mediator.SourceGenerator](https://github.com/martinothamar/Mediator) | 3.0.2 | MIT |
 | [Microsoft.ApplicationInsights](https://go.microsoft.com/fwlink/?LinkId=392727) | 3.2.0 | MIT |
@@ -79,12 +79,12 @@ the CI license check (`.github/workflows/license-check.yml`) keeps new dependenc
 | [NSubstitute](https://nsubstitute.github.io/) | 6.2.0 | BSD-3-Clause |
 | [OpenTelemetry.Exporter.OpenTelemetryProtocol](https://opentelemetry.io/) | 1.22.0 | Apache-2.0 |
 | [OpenTelemetry.Extensions.Hosting](https://opentelemetry.io/) | 1.22.0 | Apache-2.0 |
-| [OpenTelemetry.Instrumentation.AspNetCore](https://opentelemetry.io/) | 1.21.0 | Apache-2.0 |
-| [OpenTelemetry.Instrumentation.Http](https://opentelemetry.io/) | 1.21.0 | Apache-2.0 |
-| [OpenTelemetry.Instrumentation.Runtime](https://opentelemetry.io/) | 1.21.0 | Apache-2.0 |
-| QRCoder | 1.9.0 | MIT |
-| [Scalar.AspNetCore](https://scalar.com/) | 3.5.2 | MIT |
-| [Scalar.AspNetCore.Microsoft](https://scalar.com/) | 3.5.2 | MIT |
+| [OpenTelemetry.Instrumentation.AspNetCore](https://opentelemetry.io/) | 1.22.0 | Apache-2.0 |
+| [OpenTelemetry.Instrumentation.Http](https://opentelemetry.io/) | 1.22.0 | Apache-2.0 |
+| [OpenTelemetry.Instrumentation.Runtime](https://opentelemetry.io/) | 1.22.0 | Apache-2.0 |
+| QRCoder | 1.10.0 | MIT |
+| [Scalar.AspNetCore](https://scalar.com/) | 3.6.0 | MIT |
+| [Scalar.AspNetCore.Microsoft](https://scalar.com/) | 3.6.0 | MIT |
 | [Sentry.AspNetCore](https://sentry.io/) | 7.1.0 | MIT |
 | [Sentry.Maui](https://sentry.io/) | 7.1.0 | MIT |
 | [SkiaSharp](https://go.microsoft.com/fwlink/?linkid=868515) | 4.159.0 | MIT |
@@ -98,27 +98,28 @@ the CI license check (`.github/workflows/license-check.yml`) keeps new dependenc
 | [Xamarin.AndroidX.Lifecycle.Common.Java8](https://aka.ms/android-libraries) | 2.11.1 | MIT AND Apache-2.0 |
 | [Xamarin.AndroidX.WebKit](https://aka.ms/android-libraries) | 1.18.0 | MIT AND Apache-2.0 |
 | [Xamarin.Firebase.Messaging](https://aka.ms/android-libraries) | 126.0.2 | MIT AND Apache-2.0 |
+| [YamlDotNet](https://github.com/aaubry/YamlDotNet/wiki) | 18.1.2 | MIT |
 
 ## npm packages (web app; build and test tools last)
 
 | Package | Version | License |
 | :--- | :--- | :--- |
-| [@angular/animations](https://github.com/angular/angular) | 22.3.3 | MIT |
+| [@angular/animations](https://github.com/angular/angular) | 22.3.4 | MIT |
 | [@angular/cdk](https://github.com/angular/components) | 22.3.4 | MIT |
-| [@angular/common](https://github.com/angular/angular) | 22.3.3 | MIT |
-| [@angular/compiler](https://github.com/angular/angular) | 22.3.3 | MIT |
-| [@angular/core](https://github.com/angular/angular) | 22.3.3 | MIT |
-| [@angular/forms](https://github.com/angular/angular) | 22.3.3 | MIT |
-| [@angular/platform-browser](https://github.com/angular/angular) | 22.3.3 | MIT |
-| [@angular/router](https://github.com/angular/angular) | 22.3.3 | MIT |
-| [@angular/service-worker](https://github.com/angular/angular) | 22.3.3 | MIT |
+| [@angular/common](https://github.com/angular/angular) | 22.3.4 | MIT |
+| [@angular/compiler](https://github.com/angular/angular) | 22.3.4 | MIT |
+| [@angular/core](https://github.com/angular/angular) | 22.3.4 | MIT |
+| [@angular/forms](https://github.com/angular/angular) | 22.3.4 | MIT |
+| [@angular/platform-browser](https://github.com/angular/angular) | 22.3.4 | MIT |
+| [@angular/router](https://github.com/angular/angular) | 22.3.4 | MIT |
+| [@angular/service-worker](https://github.com/angular/angular) | 22.3.4 | MIT |
 | [@googlemaps/js-api-loader](https://github.com/googlemaps/js-api-loader) | 2.1.3 | Apache-2.0 |
 | [@microsoft/signalr](https://github.com/dotnet/aspnetcore) | 11.0.0 | MIT |
 | [@openng/icons](https://github.com/openng-org/icons) | 1.0.0 | MIT |
 | [@openng/optimus-ui](https://github.com/openng-org/optimus-ui) | 2.2.3 | MIT |
 | [@openng/optimus-ui-tailwindcss](https://github.com/openng-org/optimus-ui) | 2.2.3 | MIT |
 | [@openng/optimus-ui-themes](https://github.com/openng-org/optimus-ui) | 2.2.3 | MIT |
-| [@sentry/angular](https://github.com/getsentry/sentry-javascript) | 11.27.0 | MIT |
+| [@sentry/angular](https://github.com/getsentry/sentry-javascript) | 11.29.0 | MIT |
 | [canvas-confetti](https://github.com/catdad/canvas-confetti) | 1.9.4 | ISC |
 | [qrcode](https://github.com/soldair/node-qrcode) | 1.5.4 | MIT |
 | [quill](https://github.com/slab/quill) | 2.0.3 | BSD-3-Clause |
@@ -126,8 +127,8 @@ the CI license check (`.github/workflows/license-check.yml`) keeps new dependenc
 | [tslib](https://github.com/Microsoft/tslib) | 2.9.1 | 0BSD |
 | [@angular/build](https://github.com/angular/angular-cli) | 22.3.2 | MIT |
 | [@angular/cli](https://github.com/angular/angular-cli) | 22.3.2 | MIT |
-| [@angular/compiler-cli](https://github.com/angular/angular) | 22.3.3 | MIT |
-| [@playwright/test](https://github.com/microsoft/playwright) | 1.66.0 | Apache-2.0 |
+| [@angular/compiler-cli](https://github.com/angular/angular) | 22.3.4 | MIT |
+| [@playwright/test](https://github.com/microsoft/playwright) | 1.66.1 | Apache-2.0 |
 | [@tailwindcss/postcss](https://github.com/tailwindlabs/tailwindcss) | 4.3.5 | MIT |
 | [@types/canvas-confetti](https://github.com/DefinitelyTyped/DefinitelyTyped) | 1.9.0 | MIT |
 | [@types/google.maps](https://github.com/DefinitelyTyped/DefinitelyTyped) | 3.67.1 | MIT |
@@ -137,7 +138,7 @@ the CI license check (`.github/workflows/license-check.yml`) keeps new dependenc
 | [jsdom](https://github.com/jsdom/jsdom) | 31.3.0 | MIT |
 | postcss | 8.5.35 | MIT |
 | prettier | 3.10.3 | MIT |
-| [sentry](https://github.com/getsentry/toolkit) | 4.8.0 | FSL-1.1-Apache-2.0 |
+| [sentry](https://github.com/getsentry/toolkit) | 4.9.0 | FSL-1.1-Apache-2.0 |
 | [tailwindcss](https://github.com/tailwindlabs/tailwindcss) | 4.3.5 | MIT |
 | [typescript](https://github.com/microsoft/TypeScript) | 6.0.3 | Apache-2.0 |
 | [vitest](https://github.com/vitest-dev/vitest) | 5.1.2 | MIT |
