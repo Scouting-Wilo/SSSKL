@@ -1,6 +1,6 @@
 import { registerLocaleData } from '@angular/common';
 import localeNl from '@angular/common/locales/nl';
-import { Component, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
@@ -12,12 +12,9 @@ import { NotificationService } from '../../core/services/notification.service';
 import { NotificationDrawerService } from '../../core/services/notification-drawer.service';
 import { ApplicationUserService } from '../users/services/application-user.service';
 import { AchievementService } from '../achievements/services/achievement.service';
-import { OnboardingCardComponent } from '../onboarding/onboarding-card.component';
+import { OnboardingService } from '../onboarding/onboarding.service';
 
 registerLocaleData(localeNl, 'nl-NL');
-
-@Component({ selector: 'app-onboarding-card', template: '' })
-class OnboardingCardStub {}
 
 interface TestUser { id: string; fullName: string; userName: string; saldo: number; roles: string[]; disabledFeatures?: string[] }
 
@@ -55,9 +52,9 @@ function render(user: TestUser, options: Options = {}) {
       { provide: HttpClient, useValue: http },
       { provide: ApplicationUserService, useValue: users },
       { provide: AchievementService, useValue: achievements },
+      { provide: OnboardingService, useValue: { get: vi.fn().mockReturnValue(of({ dismissed: true })), dismiss: vi.fn() } },
     ],
   });
-  TestBed.overrideComponent(ProfileComponent, { remove: { imports: [OnboardingCardComponent] }, add: { imports: [OnboardingCardStub] } });
   const fixture = TestBed.createComponent(ProfileComponent);
   fixture.detectChanges();
   const messages = vi.spyOn(fixture.debugElement.injector.get(MessageService), 'add');
