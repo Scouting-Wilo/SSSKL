@@ -32,4 +32,11 @@ describe('SiteSearchService', () => {
     service.search('jan', 10).subscribe();
     expect(http.expectOne((r) => r.url === '/api/v1/search').request.params.get('take')).toBe('10');
   });
+
+  it('counts the requests to open the search dialog', () => {
+    expect(service.openRequests()).toBe(0);
+    service.requestOpen();
+    service.requestOpen();
+    expect(service.openRequests()).toBe(2);
+  });
 });

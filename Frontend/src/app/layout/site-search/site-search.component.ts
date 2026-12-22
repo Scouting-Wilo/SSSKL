@@ -4,8 +4,10 @@ import {
   DOCUMENT,
   ElementRef,
   computed,
+  effect,
   inject,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { CurrencyPipe, DatePipe } from '@angular/common';
@@ -286,6 +288,10 @@ export class SiteSearchComponent {
   private readonly queries = new Subject<string>();
 
   constructor() {
+    // The phone Meer page's search bar asks for the dialog through the service.
+    effect(() => {
+      if (this.searchService.openRequests() > 0) untracked(() => this.open());
+    });
     this.queries
       .pipe(
         debounceTime(SEARCH_DEBOUNCE_MS),

@@ -338,6 +338,38 @@ public class TodayAndTopUpViewModelTests
     }
 
     [TestMethod]
+    public async Task SaldoList_Admin_SeesTheTotalOfAllSaldos()
+    {
+        await SignInAsync(RoleNames.Admin);
+        _api.GetUsersAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(new Page<UserSummary>
+        {
+            Items =
+            [
+                new UserSummary { Id = "u1", FullName = "Anna", Saldo = -30.25m },
+                new UserSummary { Id = "u2", FullName = "Bert", Saldo = 12.5m },
+            ],
+            TotalCount = 2
+        });
+        var sut = SaldoList();
+
+        await sut.LoadCommand.ExecuteAsync(null);
+
+        sut.ShowsTotal.Should().BeTrue();
+        sut.TotalSaldo.Should().Be("€ -17,75");
+        sut.IsTotalNegative.Should().BeTrue();
+    }
+
+    [TestMethod]
+    public async Task SaldoList_Member_SeesNoTotal()
+    {
+        await SignInAsync(RoleNames.User);
+
+        var sut = await LoadedSaldoListAsync();
+
+        sut.ShowsTotal.Should().BeFalse();
+    }
+
+    [TestMethod]
     public async Task SaldoList_Admin_TopsUpFromTheList_AndReloads()
     {
         await SignInAsync(RoleNames.Admin);

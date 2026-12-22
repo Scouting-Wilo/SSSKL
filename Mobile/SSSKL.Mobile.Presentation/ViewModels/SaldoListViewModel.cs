@@ -73,6 +73,9 @@ public sealed partial class SaldoListViewModel(
                 .Select(u => new MemberRow(u.Id, u.DisplayName, endpoints.ResolveApiUrl(u.ProfilePictureUrl),
                     Display.Money(u.Saldo), IsSelf: u.Id == me, IsDetailNegative: u.Saldo < 0))
                 .ToList();
+            var total = page.Items.Sum(u => u.Saldo);
+            TotalSaldo = Display.Money(total);
+            IsTotalNegative = total < 0;
             HasLoaded = true;
             ApplyFilter();
         }
@@ -88,6 +91,18 @@ public sealed partial class SaldoListViewModel(
             OnPropertyChanged(nameof(IsEmpty));
         }
     }
+
+    /// <summary>The sum of every listed member's saldo, shown to admins below the list (like the website).</summary>
+    [ObservableProperty]
+    public partial string TotalSaldo { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool IsTotalNegative { get; set; }
+
+    /// <summary>Only admins see the total, and only once the list has loaded.</summary>
+    public bool ShowsTotal => CanTopUp && HasLoaded && _all.Count > 0;
+
+    partial void OnHasLoadedChanged(bool value) => OnPropertyChanged(nameof(ShowsTotal));
 
     /// <summary>Admins top members up from here (the API only lets admins).</summary>
     public bool CanTopUp => currentUser.User?.IsInRole(RoleNames.Admin) ?? false;

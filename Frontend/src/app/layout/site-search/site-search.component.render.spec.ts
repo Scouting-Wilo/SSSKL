@@ -14,7 +14,7 @@ import { SearchResultsDto } from '../../core/models/search.model';
 describe('SiteSearchComponent (rendered)', () => {
   let fixture: ComponentFixture<SiteSearchComponent>;
   let component: SiteSearchComponent;
-  let search: { search: ReturnType<typeof vi.fn> };
+  let search: { search: ReturnType<typeof vi.fn>; openRequests: ReturnType<typeof signal<number>> };
   let router: { navigate: ReturnType<typeof vi.fn>; navigateByUrl: ReturnType<typeof vi.fn> };
   let drawer: { open: ReturnType<typeof vi.fn> };
 
@@ -56,7 +56,7 @@ describe('SiteSearchComponent (rendered)', () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
-    search = { search: vi.fn(() => of(results)) };
+    search = { search: vi.fn(() => of(results)), openRequests: signal(0) };
     router = { navigate: vi.fn(), navigateByUrl: vi.fn() };
     drawer = { open: vi.fn() };
 

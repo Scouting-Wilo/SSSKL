@@ -12,7 +12,7 @@ import { SearchResultsDto } from '../../core/models/search.model';
 
 describe('SiteSearchComponent', () => {
   let component: SiteSearchComponent;
-  let search: { search: ReturnType<typeof vi.fn> };
+  let search: { search: ReturnType<typeof vi.fn>; openRequests: ReturnType<typeof signal<number>> };
   let router: { navigate: ReturnType<typeof vi.fn>; navigateByUrl: ReturnType<typeof vi.fn> };
   let drawer: { open: ReturnType<typeof vi.fn> };
   let http: { get: ReturnType<typeof vi.fn> };
@@ -38,10 +38,11 @@ describe('SiteSearchComponent', () => {
       ],
     });
     TestBed.overrideComponent(SiteSearchComponent, { set: { template: '' } });
-    const fixture = TestBed.createComponent(SiteSearchComponent);
+    fixture = TestBed.createComponent(SiteSearchComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
   }
+  let fixture: ReturnType<typeof TestBed.createComponent<SiteSearchComponent>>;
 
   const type = (value: string) => component.onInput({ target: { value } } as unknown as Event);
   const key = (k: string, extra: Partial<KeyboardEvent> = {}) =>
@@ -49,7 +50,7 @@ describe('SiteSearchComponent', () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
-    search = { search: vi.fn(() => of(results)) };
+    search = { search: vi.fn(() => of(results)), openRequests: signal(0) };
     router = { navigate: vi.fn(), navigateByUrl: vi.fn() };
     drawer = { open: vi.fn() };
     http = { get: vi.fn(() => of({ items: [] })) };
@@ -141,6 +142,16 @@ describe('SiteSearchComponent', () => {
     type('zzzz');
     vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS);
     expect(component.message()).toBe('Zoeken is mislukt. Probeer het opnieuw.');
+  });
+
+  it('opens when another page asks for it (the Meer page)', () => {
+    create();
+    expect(component.visible()).toBe(false);
+
+    search.openRequests.set(1);
+    fixture.detectChanges();
+
+    expect(component.visible()).toBe(true);
   });
 
   it('opens with Ctrl+K or Cmd+K and clears when closed', () => {

@@ -35,7 +35,7 @@ import { LanguageService } from '../../core/services/language.service';
           <router-outlet />
         </main>
         @if (!embedded) {
-          <app-bottom-tab-bar (moreClicked)="toggleSidebar()" />
+          <app-bottom-tab-bar />
         }
       </div>
     </div>
