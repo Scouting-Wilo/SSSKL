@@ -250,6 +250,27 @@ jobs:
           api-key-id: ${{ secrets.ASC_KEY_ID }}
           api-private-key: ${{ secrets.ASC_KEY_P8 }}
 
+      - name: Download the widget's App Store provisioning profile
+        # The home-screen widget (Mobile/SSSKL.Mobile.Widget) is an app extension with its own App ID and profile.
+        uses: apple-actions/download-provisioning-profiles@233aa54e59082c0e8a8cf8b0b02c72dea2422ef9 # v7.1.0
+        with:
+          bundle-id: nl.scoutingwilo.ssskl.widget
+          profile-type: IOS_APP_STORE
+          issuer-id: ${{ secrets.ASC_ISSUER_ID }}
+          api-key-id: ${{ secrets.ASC_KEY_ID }}
+          api-private-key: ${{ secrets.ASC_KEY_P8 }}
+
+      - name: Find the widget's profile
+        # build.sh embeds it in the extension and takes the App ID and team from it (.NET only does that for the app).
+        run: |
+          for f in "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/"*.mobileprovision; do
+            app_id=$(security cms -D -i "$f" | plutil -extract Entitlements.application-identifier raw -o - -)
+            if [[ "$app_id" == *.nl.scoutingwilo.ssskl.widget ]]; then
+              echo "WIDGET_PROFILE=$f" >> "$GITHUB_ENV"; exit 0
+            fi
+          done
+          echo "::error::No App Store profile for nl.scoutingwilo.ssskl.widget (see docs/mobile-release.md)"; exit 1
+
       - name: Copy profiles to the legacy location
         # The action installs into Xcode 16+'s folder; older .NET for iOS tooling looks in MobileDevice.
         run: |
@@ -270,6 +291,7 @@ jobs:
           -p:ArchiveOnBuild=true
           -p:CodesignKey="Apple Distribution"
           -p:CodesignProvision=Automatic
+          -p:SssklWidgetProvisioningProfile="$WIDGET_PROFILE"
           -o "$RUNNER_TEMP/publish"
 
       - name: Collect .ipa

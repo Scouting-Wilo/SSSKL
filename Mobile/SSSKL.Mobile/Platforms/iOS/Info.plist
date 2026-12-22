@@ -43,6 +43,19 @@
 	<string>Kies een foto om als profielfoto te gebruiken.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Maak een foto om als profielfoto te gebruiken.</string>
+	<!-- The app's own URL scheme: a tap on the home-screen widget opens nl.scoutingwilo.ssskl://open?path=<route>
+	     (Core's LaunchActions.PathFromUrl, Services/LaunchActionReceiver). Only native pages are opened. -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>nl.scoutingwilo.ssskl</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>nl.scoutingwilo.ssskl</string>
+			</array>
+		</dict>
+	</array>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<!-- Only lets the simulator reach the local dev server over http (npm run start:mobile). -->

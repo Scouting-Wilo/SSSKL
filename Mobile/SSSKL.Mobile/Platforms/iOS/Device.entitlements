@@ -16,5 +16,12 @@
 	     capability too. Non-Release builds use DeviceDevelopment.entitlements (development gateway). -->
 	<key>aps-environment</key>
 	<string>production</string>
+	<!-- The home-screen widget (Mobile/SSSKL.Mobile.Widget) reads the snapshot the app writes into this group's
+	     UserDefaults (Services/HomeWidget). The App ID needs the App Groups capability with this group, like the
+	     widget's App ID (nl.scoutingwilo.ssskl.widget). -->
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.nl.scoutingwilo.ssskl</string>
+	</array>
 </dict>
 </plist>

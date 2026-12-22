@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Reads the snapshot the app writes (WidgetSnapshot.swift, the app's Services/HomeWidget). The extension's App
+	     ID (nl.scoutingwilo.ssskl.widget) needs the App Groups capability with this group, like the app's.
+	     SSSKL.Mobile.csproj signs the extension with this file. -->
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.nl.scoutingwilo.ssskl</string>
+	</array>
+</dict>
+</plist>

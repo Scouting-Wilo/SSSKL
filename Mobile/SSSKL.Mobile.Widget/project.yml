@@ -1,0 +1,69 @@
+# XcodeGen spec of the iOS home-screen widget. SSSKLWidget.xcodeproj is generated from it and committed, so
+# building needs only Xcode; after changing this file run `xcodegen` in this folder (brew install xcodegen).
+# build.sh builds both products for the .NET app (SSSKL.Mobile.csproj embeds them).
+name: SSSKLWidget
+options:
+  bundleIdPrefix: nl.scoutingwilo.ssskl
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1"
+    # .NET's build signs the products when it embeds them (SSSKL.Mobile.csproj), never xcodebuild.
+    CODE_SIGNING_ALLOWED: "NO"
+    CODE_SIGN_IDENTITY: ""
+targets:
+  # Shared code of the widget and the app: reads the snapshot, formats it, and lets the app reload the widget.
+  SSSKLWidgetCore:
+    type: framework
+    platform: iOS
+    sources: [Core]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: nl.scoutingwilo.ssskl.widgetcore
+        APPLICATION_EXTENSION_API_ONLY: "YES"
+        GENERATE_INFOPLIST_FILE: "YES"
+        DEFINES_MODULE: "YES"
+        SKIP_INSTALL: "YES"
+  SSSKLWidget:
+    type: app-extension
+    platform: iOS
+    sources: [Widget]
+    dependencies:
+      # Not embedded: the app carries the framework (Frameworks/), the extension finds it through its rpath.
+      - target: SSSKLWidgetCore
+        embed: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: nl.scoutingwilo.ssskl.widget
+        INFOPLIST_FILE: Widget/Info.plist
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks"
+        APPLICATION_EXTENSION_API_ONLY: "YES"
+        # The simulator reads entitlements from this section, not from the signature (Xcode only adds it when it
+        # signs, and here .NET signs): without it the widget can't open the App Group there.
+        "OTHER_LDFLAGS[sdk=iphonesimulator*]": "$(inherited) -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __entitlements -Xlinker $(SRCROOT)/Widget/SSSKLWidget.entitlements"
+  SSSKLWidgetCoreTests:
+    type: bundle.unit-test
+    platform: iOS
+    # XCTest needs iOS 17.
+    deploymentTarget: "17.0"
+    sources: [Tests]
+    dependencies:
+      - target: SSSKLWidgetCore
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: "YES"
+        CODE_SIGNING_ALLOWED: "YES"
+        CODE_SIGN_IDENTITY: "-"
+schemes:
+  SSSKLWidget:
+    build:
+      targets:
+        SSSKLWidgetCore: all
+        SSSKLWidget: all
+    test:
+      targets: [SSSKLWidgetCoreTests]

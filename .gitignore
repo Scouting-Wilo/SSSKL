@@ -782,3 +782,7 @@ Backend/SSSKL.Web/screenshots-blobs/
 
 # Firebase config for app push: written by the release workflow from the GOOGLE_SERVICES_JSON secret
 Mobile/SSSKL.Mobile/Platforms/Android/google-services.json
+
+# Xcode per-user state (Mobile/SSSKL.Mobile.Widget)
+xcuserdata/
+*.xcuserstate

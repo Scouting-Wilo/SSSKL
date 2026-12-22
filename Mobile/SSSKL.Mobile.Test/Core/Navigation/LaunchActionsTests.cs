@@ -55,4 +55,32 @@ public class LaunchActionsTests
 
         _sut.TakePending().Should().BeNull();
     }
+
+    [TestMethod]
+    [DataRow("nl.scoutingwilo.ssskl://open?path=orders/saldo", "orders/saldo")]
+    [DataRow("nl.scoutingwilo.ssskl://open?path=orders%2Fsaldo", "orders/saldo")]
+    [DataRow("NL.ScoutingWilo.SSSKL://OPEN?path=events/3f2504e0-4f89-11d3-9a0c-0305e82c3301", "events/3f2504e0-4f89-11d3-9a0c-0305e82c3301")]
+    [DataRow("nl.scoutingwilo.ssskl://open?x=1&path=events", "events")]
+    [DataRow("nl.scoutingwilo.ssskl://open", "")]
+    public void PathFromUrl_TheWidgetsLinks_GiveTheRoute(string url, string expected)
+    {
+        LaunchActions.PathFromUrl(new Uri(url)).Should().Be(expected);
+    }
+
+    [TestMethod]
+    [DataRow("https://ssskl.scoutingwilo.nl/orders/saldo")]
+    [DataRow("nl.scoutingwilo.ssskl://other?path=orders/saldo")]
+    [DataRow("other://open?path=orders/saldo")]
+    public void PathFromUrl_OtherUrls_AreNotTheApps(string url)
+    {
+        LaunchActions.PathFromUrl(new Uri(url)).Should().BeNull();
+    }
+
+    [TestMethod]
+    public void PathFromUrl_ARouteThatIsNotNative_IsStillRefusedByOffer()
+    {
+        var path = LaunchActions.PathFromUrl(new Uri("nl.scoutingwilo.ssskl://open?path=admin/users"));
+
+        _sut.Offer(path).Should().BeFalse();
+    }
 }
