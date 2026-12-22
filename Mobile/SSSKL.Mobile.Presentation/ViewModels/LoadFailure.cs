@@ -1,3 +1,4 @@
+using SSSKL.Mobile.Core.Api;
 
 using SSSKL.Mobile.Core.Services;
 using SSSKL.Mobile.Presentation.Localization;
@@ -11,6 +12,10 @@ namespace SSSKL.Mobile.Presentation.ViewModels;
 /// </summary>
 public static class LoadFailure
 {
+    /// <summary>The failures a load expects (API errors, no connection, time-outs, bad JSON): shown, not crashed on.</summary>
+    public static bool IsExpected(Exception ex) =>
+        ex is ApiException or HttpRequestException or TaskCanceledException or System.Text.Json.JsonException;
+
     /// <summary>Tells the user that a load failed, with a toast when the page still has data to show.</summary>
     /// <returns>Whether the page should show its inline error state.</returns>
     public static async Task<bool> ReportAsync(IUserDialogs dialogs, IHaptics? haptics, bool hasData)

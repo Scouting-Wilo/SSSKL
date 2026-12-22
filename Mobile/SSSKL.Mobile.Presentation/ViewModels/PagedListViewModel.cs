@@ -77,8 +77,14 @@ public abstract partial class PagedListViewModel<TItem>(IUserDialogs dialogs, IL
             HasLoaded = true;
             await OnLoadedAsync();
         }
-        catch (Exception ex) when (IsExpected(ex))
+        // No exception filter (`when`) in this generic class: on iOS (CoreCLR, Debug) a filter in its shared
+        // generic code doesn't catch, so a failed load (offline, a 404 for a switched-off feature) crashed the app.
+        catch (Exception ex)
         {
+            if (!LoadFailure.IsExpected(ex))
+            {
+                throw;
+            }
             logger.LogWarning(ex, "Loading {List} failed", GetType().Name);
             HasLoadError = await LoadFailure.ReportAsync(dialogs, null, HasLoaded);
         }
@@ -108,8 +114,12 @@ public abstract partial class PagedListViewModel<TItem>(IUserDialogs dialogs, IL
             }
             HasMore = Items.Count < total && items.Count == PageSize;
         }
-        catch (Exception ex) when (IsExpected(ex))
+        catch (Exception ex)
         {
+            if (!LoadFailure.IsExpected(ex))
+            {
+                throw;
+            }
             // Scrolling again retries; no alert while scrolling.
             logger.LogWarning(ex, "Loading more of {List} failed", GetType().Name);
         }
@@ -133,8 +143,12 @@ public abstract partial class PagedListViewModel<TItem>(IUserDialogs dialogs, IL
             {
                 await animate(item);
             }
-            catch (Exception ex) when (ex is InvalidOperationException or OperationCanceledException)
+            catch (Exception ex)
             {
+                if (ex is not (InvalidOperationException or OperationCanceledException))
+                {
+                    throw;
+                }
                 // A failed or interrupted animation (the page went away) must not keep a deleted row in the list.
                 logger.LogDebug(ex, "Removal animation failed");
             }
@@ -143,6 +157,5 @@ public abstract partial class PagedListViewModel<TItem>(IUserDialogs dialogs, IL
         NotifyEmptyChanged();
     }
 
-    protected static bool IsExpected(Exception ex) =>
-        ex is ApiException or HttpRequestException or TaskCanceledException or System.Text.Json.JsonException;
+    protected static bool IsExpected(Exception ex) => LoadFailure.IsExpected(ex);
 }

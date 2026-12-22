@@ -36,6 +36,29 @@ public class NotificationInboxTests
     }
 
     [TestMethod]
+    [DataRow(0, "Geen nieuwe notificaties")]
+    [DataRow(1, "1 nieuwe notificatie")]
+    [DataRow(12, "12 nieuwe notificaties")]
+    public async Task Summary_SaysHowManyAreUnread(int count, string expected)
+    {
+        // Arrange
+        _api.GetUnreadNotificationCountAsync(Arg.Any<CancellationToken>()).Returns(count);
+        var sut = CreateSut();
+        var changed = new List<string?>();
+        sut.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        // Act
+        await sut.RefreshAsync(TestContext.CancellationToken);
+
+        // Assert
+        sut.Summary.Should().Be(expected);
+        if (count > 0)
+        {
+            changed.Should().Contain(nameof(NotificationInbox.Summary));
+        }
+    }
+
+    [TestMethod]
     public async Task RefreshAsync_Fails_KeepsTheLastCount()
     {
         // Arrange

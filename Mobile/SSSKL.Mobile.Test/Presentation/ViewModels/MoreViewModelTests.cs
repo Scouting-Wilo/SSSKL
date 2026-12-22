@@ -61,7 +61,8 @@ public class MoreViewModelTests
         sut.HasPicture.Should().BeTrue();
         sut.IsSaldoNegative.Should().BeTrue();
         sut.Saldo.Should().Contain("2,50");
-        sut.Sections.SelectMany(s => s.Entries).Should().NotContain(e => e.Path == "notifications", "Notificaties has its own tab");
+        sut.Sections.SelectMany(s => s.Entries).Should().NotContain(e => e.Path == "notifications", "Notificaties is on the Profiel tab");
+        sut.Sections.SelectMany(s => s.Entries).Should().NotContain(e => e.Path == "orders/saldo", "Mijn saldo is the Saldo tab");
         sut.Sections.SelectMany(s => s.Entries).Should().Contain(e => e.Path == "quotes");
     }
 

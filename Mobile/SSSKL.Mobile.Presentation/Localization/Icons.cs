@@ -15,6 +15,8 @@ public static class Icons
     public const string BrandGithub = "ti_brand_github.png";
     public const string Calendar = "ti_calendar.png";
     public const string CalendarPlus = "ti_calendar_plus.png";
+    public const string CalendarQuestion = "ti_calendar_question.png";
+    public const string Rss = "ti_rss.png";
     public const string ChartBar = "ti_chart_bar.png";
     public const string ChartLine = "ti_chart_line.png";
     public const string Check = "ti_check.png";

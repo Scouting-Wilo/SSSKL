@@ -255,11 +255,57 @@ public class EventPollViewModelTests
 
         sut.ShowsPolls.Should().BeTrue();
         sut.HasPolls.Should().BeTrue();
+        sut.ShowsPollsSection.Should().BeTrue();
         sut.Polls.Should().ContainSingle().Which.Id.Should().Be(PollId);
         await sut.OpenPollCommand.ExecuteAsync(sut.Polls[0]);
         await _navigator.Received(1).OpenAsync($"events/polls/{PollId}");
         await sut.NewPollCommand.ExecuteAsync(null);
         await _navigator.Received(1).OpenWebAsync("events/polls/new");
+    }
+
+    [TestMethod]
+    public async Task Events_NoPolls_HidesThePollsSection_ButKeepsNewPoll()
+    {
+        _api.GetMeAsync(Arg.Any<CancellationToken>()).Returns(new CurrentUser { Id = "me", FullName = "Ik", Roles = [RoleNames.User] });
+        var currentUser = new CurrentUserService(_api);
+        await currentUser.RefreshAsync(TestContext.CancellationToken);
+        _api.GetEventsAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(new Page<EventItem> { Items = [], TotalCount = 0 });
+        var polls = new Page<EventPollItem> { Items = [], TotalCount = 0 };
+        _api.GetEventPollsAsync(0, EventsViewModel.PollCount, Arg.Any<CancellationToken>()).Returns(_ => polls);
+        var sut = new EventsViewModel(_api, currentUser, _navigator, _dialogs, _endpoints, new FakeTimeProvider(Now),
+            Substitute.For<IExternalLauncher>(), Substitute.For<IShareService>(), NullLogger<EventsViewModel>.Instance);
+        var changed = new List<string?>();
+        sut.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        await sut.LoadCommand.ExecuteAsync(null);
+
+        // The toolbar's new-poll item follows ShowsPolls; the section only shows with polls in it.
+        sut.ShowsPolls.Should().BeTrue();
+        sut.ShowsPollsSection.Should().BeFalse();
+
+        polls = new Page<EventPollItem> { Items = [Poll()], TotalCount = 1 };
+        changed.Clear();
+        await sut.LoadCommand.ExecuteAsync(null);
+
+        sut.ShowsPollsSection.Should().BeTrue();
+        changed.Should().Contain(nameof(EventsViewModel.ShowsPollsSection));
+    }
+
+    [TestMethod]
+    public async Task Events_FeatureDisabled404_ShowsTheErrorState()
+    {
+        _api.GetMeAsync(Arg.Any<CancellationToken>()).Returns(new CurrentUser { Id = "me", FullName = "Ik", Roles = [RoleNames.User] });
+        var currentUser = new CurrentUserService(_api);
+        await currentUser.RefreshAsync(TestContext.CancellationToken);
+        _api.GetEventsAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new ApiException(System.Net.HttpStatusCode.NotFound, "Resource not found", "feature_disabled"));
+        var sut = new EventsViewModel(_api, currentUser, _navigator, _dialogs, _endpoints, new FakeTimeProvider(Now),
+            Substitute.For<IExternalLauncher>(), Substitute.For<IShareService>(), NullLogger<EventsViewModel>.Instance);
+
+        await sut.LoadAsync();
+
+        sut.HasLoadError.Should().BeTrue();
     }
 
     [TestMethod]

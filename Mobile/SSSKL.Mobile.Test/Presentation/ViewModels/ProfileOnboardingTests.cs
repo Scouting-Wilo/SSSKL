@@ -54,6 +54,7 @@ public class ProfileOnboardingTests
         _navigator,
         new AppEndpoints(new Uri("https://api.test"), new Uri("https://web.test")),
         CreatePush(_api, _platform, _settings),
+        new SSSKL.Mobile.Presentation.Services.NotificationInbox(_api, NullLogger<SSSKL.Mobile.Presentation.Services.NotificationInbox>.Instance),
         NullLogger<ProfileViewModel>.Instance);
 
     [TestMethod]

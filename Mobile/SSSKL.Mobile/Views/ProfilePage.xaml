@@ -7,6 +7,7 @@
              xmlns:loc="clr-namespace:SSSKL.Mobile.Presentation.Localization;assembly=SSSKL.Mobile.Presentation"
              xmlns:ios="clr-namespace:Microsoft.Maui.Controls.PlatformConfiguration.iOSSpecific;assembly=Microsoft.Maui.Controls"
              x:Class="SSSKL.Mobile.Views.ProfilePage"
+             ios:Page.LargeTitleDisplay="Always"
              x:DataType="vm:ProfileViewModel"
              Title="{x:Static loc:Texts.TabProfile}">
     <ContentPage.Resources>
@@ -45,6 +46,34 @@
                            SemanticProperties.HeadingLevel="Level1" />
                     <Label Text="{Binding UserName}" Style="{StaticResource Muted}" HorizontalTextAlignment="Center" />
                 </VerticalStackLayout>
+
+                <!-- Notificaties: no tab of its own, so it sits at the top of your profile, with the unread count
+                     (also the Profiel tab's badge). Opens the notifications on this tab. -->
+                <controls:Pressable Command="{Binding OpenNotificationsCommand}"
+                                    SemanticProperties.Description="{x:Static loc:Texts.TabNotifications}"
+                                    SemanticProperties.Hint="{Binding Inbox.Summary}">
+                    <Border Style="{StaticResource Group}">
+                        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12" Padding="14">
+                            <Border WidthRequest="44" HeightRequest="44" StrokeThickness="0" StrokeShape="RoundRectangle 12"
+                                    BackgroundColor="{AppThemeBinding Light={StaticResource Primary100}, Dark={StaticResource Primary900}}">
+                                <controls:IconView Icon="{x:Static loc:Icons.Bell}" Size="24"
+                                                   Color="{AppThemeBinding Light={StaticResource Primary700}, Dark={StaticResource Primary300}}" />
+                            </Border>
+                            <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                <Label Text="{x:Static loc:Texts.TabNotifications}" FontAttributes="Bold" FontSize="{StaticResource FontSizeCallout}" />
+                                <Label Text="{Binding Inbox.Summary}" Style="{StaticResource Muted}" />
+                            </VerticalStackLayout>
+                            <Border Grid.Column="2" IsVisible="{Binding Inbox.BadgeText, Converter={StaticResource NotNull}}"
+                                    StrokeThickness="0" StrokeShape="RoundRectangle 12" BackgroundColor="{StaticResource Danger}"
+                                    Padding="8,2" MinimumWidthRequest="24" HeightRequest="24" VerticalOptions="Center">
+                                <Label Text="{Binding Inbox.BadgeText}" FontAutoScalingEnabled="False" FontSize="{StaticResource FontSizeCaption}"
+                                       FontAttributes="Bold" TextColor="White" HorizontalOptions="Center" VerticalOptions="Center" />
+                            </Border>
+                            <controls:IconView Grid.Column="3" Icon="{x:Static loc:Icons.ChevronRight}" Size="16" VerticalOptions="Center"
+                                               Color="{AppThemeBinding Light={StaticResource MutedLight}, Dark={StaticResource MutedDark}}" />
+                        </Grid>
+                    </Border>
+                </controls:Pressable>
 
                 <!-- New members: the onboarding checklist (hides when everything is done or it was closed) -->
                 <Border Style="{StaticResource Card}" IsVisible="{Binding ShowOnboarding}">

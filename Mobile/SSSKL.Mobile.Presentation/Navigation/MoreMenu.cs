@@ -31,8 +31,8 @@ public sealed record MenuSection
 /// <summary>
 /// The "Meer" tab: every SPA feature without a tab of its own, grouped like the SPA's side menu
 /// (Frontend layout/sidebar/sidebar.component.ts) and filtered on the same roles. Keep the two in step.
-/// Notificaties and Evenementen have their own tabs, your profile is the card at the top of the page; "Vingeren"
-/// is the only app-only entry.
+/// Saldo, Evenementen and Profiel have their own tabs (Notificaties is on the Profiel tab), and the card at the top
+/// of the page also opens your profile; "Vingeren" is the only app-only entry.
 /// </summary>
 public static class MoreMenu
 {
@@ -40,12 +40,24 @@ public static class MoreMenu
     public const string YearInReviewPath = "jaaroverzicht";
 
     /// <summary>
-    /// What the search bar finds besides the menu: the pages with a tab or a card of their own (Evenementen, your
-    /// profile), which the menu leaves out.
+    /// What the search bar finds besides the menu: the pages with a tab of their own (Mijn saldo, Evenementen, your
+    /// profile) and Notificaties (on the Profiel tab), which the menu leaves out.
     /// </summary>
-    public static MenuSection SearchOnly(CurrentUser user) => new(Texts.SectionGeneral, user.MembershipPending || !user.IsFeatureEnabled(AppFeatures.Events)
-        ? [new(Texts.TabProfile, Icons.Users, "profile")]
-        : [new(Texts.Events, Icons.Calendar, "events"), new(Texts.TabProfile, Icons.Users, "profile")]);
+    public static MenuSection SearchOnly(CurrentUser user)
+    {
+        var entries = new List<MenuEntry>();
+        if (!user.MembershipPending)
+        {
+            entries.Add(new(Texts.MySaldoPage, Icons.Wallet, "orders/saldo"));
+            if (user.IsFeatureEnabled(AppFeatures.Events))
+            {
+                entries.Add(new(Texts.Events, Icons.Calendar, "events"));
+            }
+        }
+        entries.Add(new(Texts.TabProfile, Icons.Users, "profile"));
+        entries.Add(new(Texts.TabNotifications, Icons.Bell, "notifications"));
+        return new(Texts.SectionGeneral, entries);
+    }
 
     /// <summary>Builds the menu sections the user may see.</summary>
     /// <param name="yearInReviewYear">The Jaaroverzicht's year while members can open it; null hides the entry.</param>
@@ -66,11 +78,7 @@ public static class MoreMenu
         {
             general.Add(new(Texts.YearInReview(year), Icons.Gift, YearInReviewPath));
         }
-        general.AddRange(
-        [
-            new(Texts.MyOrders, Icons.History, "orders/personal"),
-            new(Texts.MySaldoPage, Icons.Wallet, "orders/saldo"),
-        ]);
+        general.Add(new(Texts.MyOrders, Icons.History, "orders/personal"));
         // Like the SPA: members, admins and review accounts (which only look); not kiosk accounts.
         if ((user.IsInRole(RoleNames.User) || user.IsInRole(RoleNames.Admin) || user.IsInRole(RoleNames.Reviewer))
             && user.IsFeatureEnabled(AppFeatures.SaldoTransfers))

@@ -47,5 +47,20 @@ public class CurrentUserServiceFeatureTests
         await sut.RefreshAsync(TestContext.CancellationToken);
 
         sut.ShowsEvents.Should().BeFalse();
+        sut.ShowsSaldo.Should().BeFalse();
+    }
+
+    [TestMethod]
+    public async Task Member_SaldoTab()
+    {
+        _api.GetMeAsync(Arg.Any<CancellationToken>()).Returns(new CurrentUser { Id = "me" });
+        var sut = new CurrentUserService(_api);
+        var changed = new List<string?>();
+        sut.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        await sut.RefreshAsync(TestContext.CancellationToken);
+
+        sut.ShowsSaldo.Should().BeTrue();
+        changed.Should().Contain(nameof(CurrentUserService.ShowsSaldo));
     }
 }

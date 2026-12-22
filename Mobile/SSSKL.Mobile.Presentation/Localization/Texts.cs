@@ -14,6 +14,15 @@ public static class Texts
     public static string TabEvents => "Evenementen";
     public static string TabMore => "Meer";
     public static string TabNotifications => "Notificaties";
+    public static string TabSaldo => "Saldo";
+
+    /// <summary>The line under "Notificaties" on the Profiel tab.</summary>
+    public static string UnreadNotifications(int count) => count switch
+    {
+        <= 0 => "Geen nieuwe notificaties",
+        1 => "1 nieuwe notificatie",
+        _ => $"{count} nieuwe notificaties"
+    };
 
     // Notificaties
     public static string NotificationsSubtitle => "Bekijk je recente activiteit en reacties";

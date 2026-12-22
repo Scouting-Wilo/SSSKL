@@ -83,6 +83,12 @@ public sealed partial class EventsViewModel(
     /// <summary>The polls section: members only (guests can't see polls), unless admins switched polls off.</summary>
     public bool ShowsPolls => CanCreate && currentUser.IsFeatureEnabled(AppFeatures.EventPolls);
 
+    /// <summary>
+    /// The "Peilingen" section above the events: only while there are polls to show. A new poll starts from the
+    /// toolbar, which shows whenever <see cref="ShowsPolls"/> does.
+    /// </summary>
+    public bool ShowsPollsSection => ShowsPolls && HasPolls;
+
     /// <summary>Like the SPA's events/new route: User and Admin.</summary>
     public bool CanCreate => currentUser.User is { } user && (user.IsInRole(RoleNames.Admin) || user.IsInRole(RoleNames.User));
 
@@ -109,6 +115,7 @@ public sealed partial class EventsViewModel(
         {
             Polls.Clear();
             OnPropertyChanged(nameof(HasPolls));
+        OnPropertyChanged(nameof(ShowsPollsSection));
             return;
         }
         try
@@ -126,6 +133,7 @@ public sealed partial class EventsViewModel(
             Logger.LogWarning(ex, "Loading the date polls failed");
         }
         OnPropertyChanged(nameof(HasPolls));
+        OnPropertyChanged(nameof(ShowsPollsSection));
     }
 
     [RelayCommand]

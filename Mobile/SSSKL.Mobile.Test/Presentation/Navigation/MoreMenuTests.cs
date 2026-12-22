@@ -23,7 +23,7 @@ public class MoreMenuTests
         // Assert
         sections.Select(s => s.Title).Should().Equal(Texts.SectionGeneral, Texts.SectionApp);
         Paths(sections).Should().Equal(
-            "orders/personal", "orders/saldo", "orders/transfer", "quotes", "product-wishes", "achievements",
+            "orders/personal", "orders/transfer", "quotes", "product-wishes", "achievements",
             "leaderboard", "stats", "users", "chooser", "discover", "settings", "about");
     }
 
@@ -108,8 +108,8 @@ public class MoreMenuTests
     [TestMethod]
     public void SearchOnly_FindsTheTabsTheMenuLeavesOut()
     {
-        Paths([MoreMenu.SearchOnly(User(RoleNames.User))]).Should().Equal("events", "profile");
-        Paths([MoreMenu.SearchOnly(User(RoleNames.Guest) with { MembershipPending = true })]).Should().Equal("profile");
+        Paths([MoreMenu.SearchOnly(User(RoleNames.User))]).Should().Equal("orders/saldo", "events", "profile", "notifications");
+        Paths([MoreMenu.SearchOnly(User(RoleNames.Guest) with { MembershipPending = true })]).Should().Equal("profile", "notifications");
     }
 
     [TestMethod]
@@ -132,6 +132,7 @@ public class MoreMenuTests
             .Should().BeEmpty();
 
     [TestMethod]
-    public void SearchOnly_EventsSwitchedOff_FindsOnlyTheProfile() =>
-        Paths([MoreMenu.SearchOnly(User(RoleNames.User) with { DisabledFeatures = [AppFeatures.Events] })]).Should().Equal("profile");
+    public void SearchOnly_EventsSwitchedOff_LeavesOutEvents() =>
+        Paths([MoreMenu.SearchOnly(User(RoleNames.User) with { DisabledFeatures = [AppFeatures.Events] })])
+            .Should().Equal("orders/saldo", "profile", "notifications");
 }
