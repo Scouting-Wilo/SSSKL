@@ -79,7 +79,7 @@ public sealed record HomeWidgetSnapshot(decimal Saldo, DateTime UpdatedUtc, Home
     };
 }
 
-/// <summary>The home-screen widget (Android App Widget; iOS has none yet, see docs/mobile-release.md).</summary>
+/// <summary>The home-screen widget (the Android App Widget, the iOS WidgetKit extension in Mobile/SSSKL.Mobile.Widget).</summary>
 /// <remarks>
 /// Implementations report a platform failure (a launcher or storage error) as <see cref="InvalidOperationException"/>,
 /// so callers catch that one type.

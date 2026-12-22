@@ -52,7 +52,7 @@ public static class MauiProgram
                     // A quick action on the app icon; MauiUISceneDelegate also hands over the one that started the app
                     // (once the window is up). Answers whether it was one of ours.
                     .PerformActionForShortcutItem((_, item, completionHandler) => completionHandler(LaunchActionReceiver.Receive(item)))
-                    // A cold start: the link comes with the scene's connection options.
+                    // A cold start: the link (or the widget's URL) comes with the scene's connection options.
                     .SceneWillConnect((_, _, options) =>
                     {
                         foreach (var activity in options.UserActivities)
@@ -62,8 +62,30 @@ public static class MauiProgram
                                 AppLinkReceiver.Receive(userActivity);
                             }
                         }
+                        // Null (not empty) when the app wasn't opened with a URL.
+                        foreach (var context in options.UrlContexts ?? [])
+                        {
+                            if (context is UIKit.UIOpenUrlContext urlContext)
+                            {
+                                LaunchActionReceiver.Receive(urlContext.Url);
+                            }
+                        }
                     })
-                    .SceneContinueUserActivity((_, activity) => AppLinkReceiver.Receive(activity)));
+                    .SceneContinueUserActivity((_, activity) => AppLinkReceiver.Receive(activity))
+                    // A tap on the home-screen widget while the app runs (nl.scoutingwilo.ssskl://open?path=…).
+                    // Answers whether it was one of the app's own URLs.
+                    .SceneOpenUrl((_, contexts) =>
+                    {
+                        var handled = false;
+                        foreach (var context in contexts)
+                        {
+                            if (context is UIKit.UIOpenUrlContext urlContext)
+                            {
+                                handled |= LaunchActionReceiver.Receive(urlContext.Url);
+                            }
+                        }
+                        return handled;
+                    }));
 #endif
             })
             // Crashes, errors and traces to Sentry (project ssskl-mobile). The DSN is a public client key.

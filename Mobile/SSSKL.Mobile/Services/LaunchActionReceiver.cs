@@ -9,7 +9,7 @@ namespace SSSKL.Mobile.Services;
 
 /// <summary>
 /// Hands the app icon's quick actions (Services/QuickActionPlatform) and taps on the home-screen widget
-/// (Platforms/Android/SaldoWidgetProvider) to <see cref="AppNavigator.OpenLaunchAction"/>. Wired up in MauiProgram's
+/// (Platforms/Android/SaldoWidgetProvider, iOS: Mobile/SSSKL.Mobile.Widget) to <see cref="AppNavigator.OpenLaunchAction"/>. Wired up in MauiProgram's
 /// lifecycle events. Both carry the SPA route to open; Core's LaunchActions only accepts native pages.
 /// </summary>
 public static class LaunchActionReceiver
@@ -70,6 +70,26 @@ public static class LaunchActionReceiver
             return false;
         }
         Open(path);
+        return true;
+    }
+
+    /// <summary>
+    /// A URL the app was opened with: a tap on the home-screen widget opens <c>nl.scoutingwilo.ssskl://open?path=…</c>
+    /// (Core's <c>LaunchActions.PathFromUrl</c>).
+    /// </summary>
+    /// <returns>Whether it was one of the app's own URLs.</returns>
+    public static bool Receive(NSUrl? url)
+    {
+        if (url?.AbsoluteString is not { } text || !Uri.TryCreate(text, UriKind.Absolute, out var uri)
+            || Core.Navigation.LaunchActions.PathFromUrl(uri) is not { } path)
+        {
+            return false;
+        }
+        // No route: the app just opens.
+        if (path.Length > 0)
+        {
+            Open(path);
+        }
         return true;
     }
 #endif

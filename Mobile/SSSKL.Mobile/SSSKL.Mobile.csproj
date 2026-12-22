@@ -104,6 +104,52 @@
     <CodesignEntitlements Condition="'$(Configuration)' != 'Release'">Platforms\iOS\DeviceDevelopment.entitlements</CodesignEntitlements>
   </PropertyGroup>
 
+  <!-- Simulator builds (an iossimulator-* RID, or none: the SDK defaults to the simulator) carry only the App Group,
+       so the home-screen widget gets the app's snapshot. The simulator signs ad hoc: no certificate or App ID. -->
+  <PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios' and !$(RuntimeIdentifier.StartsWith('ios-'))">
+    <CodesignEntitlements>Platforms\iOS\Simulator.entitlements</CodesignEntitlements>
+    <!-- With entitlements the SDK looks for a signing certificate; ad hoc ("-") is all the simulator needs. -->
+    <CodesignKey Condition="'$(CodesignKey)' == ''">-</CodesignKey>
+  </PropertyGroup>
+
+  <!-- The iOS home-screen widget: a WidgetKit extension built with Xcode (Mobile/SSSKL.Mobile.Widget, see its
+       build.sh). Before the app bundle is assembled, build the extension and the framework it shares with the app
+       for this build's SDK and architecture, then embed both: the extension in PlugIns/ (signed with its own
+       entitlements, the App Group) and the framework in Frameworks/ (the app reloads the widget through it,
+       Services/HomeWidget). Needs a Mac with Xcode, like every iOS build. -p:SssklWidget=false leaves it out.
+       Device builds for the App Store also pass the extension's own provisioning profile:
+       -p:SssklWidgetProvisioningProfile=<path>.mobileprovision (mobile-release.yml; see docs/mobile-release.md). -->
+  <Target Name="SssklBuildWidget"
+          Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios' and '$(SssklWidget)' != 'false'"
+          BeforeTargets="_SanitizeNativeReferences;_ResolveAppExtensionReferences"
+          DependsOnTargets="_DetectSdkLocations">
+    <PropertyGroup>
+      <_SssklWidgetDir>$(MSBuildProjectDirectory)/../SSSKL.Mobile.Widget</_SssklWidgetDir>
+      <_SssklWidgetSdk Condition="'$(_SdkIsSimulator)' == 'true'">iphonesimulator</_SssklWidgetSdk>
+      <_SssklWidgetSdk Condition="'$(_SdkIsSimulator)' != 'true'">iphoneos</_SssklWidgetSdk>
+      <_SssklWidgetArch Condition="$(RuntimeIdentifier.EndsWith('-x64'))">x86_64</_SssklWidgetArch>
+      <_SssklWidgetArch Condition="'$(_SssklWidgetArch)' == ''">arm64</_SssklWidgetArch>
+      <_SssklWidgetConfiguration Condition="'$(Configuration)' == 'Release'">Release</_SssklWidgetConfiguration>
+      <_SssklWidgetConfiguration Condition="'$(Configuration)' != 'Release'">Debug</_SssklWidgetConfiguration>
+      <_SssklWidgetOutput>$(MSBuildProjectDirectory)/$(IntermediateOutputPath)widget</_SssklWidgetOutput>
+      <_SssklWidgetProducts>Build/Products/$(_SssklWidgetConfiguration)-$(_SssklWidgetSdk)</_SssklWidgetProducts>
+    </PropertyGroup>
+    <!-- The extension's version and build number must match the app's. -->
+    <Exec Command="&quot;$(_SssklWidgetDir)/build.sh&quot; $(_SssklWidgetSdk) $(_SssklWidgetConfiguration) $(_SssklWidgetArch) &quot;$(_SssklWidgetOutput)&quot; &quot;$(ApplicationDisplayVersion)&quot; &quot;$(ApplicationVersion)&quot; &quot;$(SssklWidgetProvisioningProfile)&quot;" />
+    <ItemGroup>
+      <AdditionalAppExtensions Include="$(_SssklWidgetOutput)">
+        <Name>SSSKLWidget</Name>
+        <BuildOutput>$(_SssklWidgetProducts)</BuildOutput>
+        <!-- Widget/SSSKLWidget.entitlements, completed by build.sh from the profile when there is one. -->
+        <CodesignEntitlements>$(_SssklWidgetOutput)/SSSKLWidget.entitlements</CodesignEntitlements>
+      </AdditionalAppExtensions>
+      <NativeReference Include="$(_SssklWidgetOutput)/$(_SssklWidgetProducts)/SSSKLWidgetCore.framework">
+        <Kind>Framework</Kind>
+        <SmartLink>false</SmartLink>
+      </NativeReference>
+    </ItemGroup>
+  </Target>
+
   <!-- Apple's privacy manifest: required-reason APIs the .NET runtime uses and the data the app collects. -->
   <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">
     <BundleResource Include="Platforms\iOS\PrivacyInfo.xcprivacy" LogicalName="PrivacyInfo.xcprivacy" />

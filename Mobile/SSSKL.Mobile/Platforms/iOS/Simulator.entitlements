@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Simulator builds (SSSKL.Mobile.csproj). The simulator signs ad hoc and needs no App ID; device builds use
+	     Device.entitlements / DeviceDevelopment.entitlements. -->
+	<!-- What the SDK writes itself for a simulator build without entitlements: SecureStorage (the tokens) needs the
+	     keychain group, and keeping it the same keeps existing simulator sign-ins. -->
+	<key>application-identifier</key>
+	<string>nl.scoutingwilo.ssskl</string>
+	<key>keychain-access-groups</key>
+	<array>
+		<string>nl.scoutingwilo.ssskl</string>
+	</array>
+	<!-- The home-screen widget (Mobile/SSSKL.Mobile.Widget) reads the snapshot the app writes into this group. -->
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.nl.scoutingwilo.ssskl</string>
+	</array>
+</dict>
+</plist>
