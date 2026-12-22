@@ -173,6 +173,19 @@ export const routes: Routes = [
         title: 'Achievements - SSSKL'
       },
       {
+        path: 'profile',
+        loadComponent: () => import('./features/profile/profile.component'),
+        canActivate: [authGuard, roleGuard, nativePageGuard],
+        data: { roles: ['Admin', 'User', 'Reviewer'] },
+        title: 'Profiel - SSSKL'
+      },
+      {
+        path: 'more',
+        loadComponent: () => import('./features/more/more.component'),
+        canActivate: [authGuard],
+        title: 'Meer - SSSKL'
+      },
+      {
         path: 'notifications',
         loadComponent: () => import('./features/notifications/notifications.component').then(m => m.NotificationsComponent),
         canActivate: [authGuard, nativePageGuard],

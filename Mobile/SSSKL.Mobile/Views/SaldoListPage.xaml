@@ -28,7 +28,20 @@
                                              Title="{x:Static loc:Texts.NoUsers}" Hint="{x:Static loc:Texts.NoUsersHint}" />
                 </CollectionView.EmptyView>
                 <CollectionView.Footer>
-                    <BoxView HeightRequest="16" Color="Transparent" />
+                    <!-- Admins: the sum of everyone's saldo, below the list -->
+                    <VerticalStackLayout Padding="16,8,16,16">
+                        <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding ShowsTotal}" Padding="0,8"
+                              SemanticProperties.Description="{Binding TotalSaldo, StringFormat='Totaal saldo: {0}'}">
+                            <Label Text="{x:Static loc:Texts.SaldoTotal}" FontAttributes="Bold" VerticalOptions="Center" />
+                            <Label Grid.Column="1" Text="{Binding TotalSaldo}" FontAttributes="Bold" VerticalOptions="Center">
+                                <Label.Triggers>
+                                    <DataTrigger TargetType="Label" Binding="{Binding IsTotalNegative}" Value="True">
+                                        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Danger}, Dark={StaticResource DangerDark}}" />
+                                    </DataTrigger>
+                                </Label.Triggers>
+                            </Label>
+                        </Grid>
+                    </VerticalStackLayout>
                 </CollectionView.Footer>
             </CollectionView>
         </RefreshView>

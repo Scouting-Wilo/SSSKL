@@ -1,18 +1,17 @@
 import { DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { FeatureSwitchService } from '../../core/services/feature-switches';
 import { LanguageService } from '../../core/services/language.service';
 import { NotificationService } from '../../core/services/notification.service';
-import { NotificationDrawerService } from '../../core/services/notification-drawer.service';
 
 /** Roles that get the tab bar: members, admins and review accounts. Kiosks (shared screens) and pending guests don't. */
 const TAB_BAR_ROLES = ['User', 'Admin', 'Reviewer'];
 
 /**
- * The main navigation on phones, like the app's tab bar: Bestellen, Saldo, Evenementen, Meldingen (with the unread
- * count) and Meer (the side menu). Hidden from md up, where the sidebar is always there, on kiosk accounts, for
+ * The main navigation on phones, the same tabs as the app: Bestellen, Saldo, Evenementen, Profiel (with the unread
+ * count: the notifications open from the profile page) and Meer (the /more page, like the app's Meer tab). Hidden from md up, where the sidebar is always there, on kiosk accounts, for
  * accounts waiting for approval, and in embedded mode (the app has its own tabs; the layout leaves it out).
  */
 @Component({
@@ -32,19 +31,18 @@ const TAB_BAR_ROLES = ['User', 'Admin', 'Reviewer'];
             <i class="pi pi-calendar" aria-hidden="true"></i><span>{{ ls.t().events }}</span>
           </a>
         }
-        <button type="button" class="tab" [class.active]="drawer.drawerVisible()" aria-haspopup="dialog"
-          [attr.aria-label]="notificationsLabel()" (click)="drawer.open()">
+        <a class="tab" routerLink="/profile" routerLinkActive="active" ariaCurrentWhenActive="page" [attr.aria-label]="profileLabel()">
           <span class="icon-wrap">
-            <i class="pi pi-bell" aria-hidden="true"></i>
+            <i class="pi pi-user" aria-hidden="true"></i>
             @if (unreadBadge(); as badge) {
               <span class="badge" aria-hidden="true">{{ badge }}</span>
             }
           </span>
-          <span aria-hidden="true">{{ ls.t().tabbar_notifications }}</span>
-        </button>
-        <button type="button" class="tab" aria-haspopup="menu" (click)="moreClicked.emit()">
+          <span aria-hidden="true">{{ ls.t().profile }}</span>
+        </a>
+        <a class="tab" routerLink="/more" routerLinkActive="active" ariaCurrentWhenActive="page">
           <i class="pi pi-bars" aria-hidden="true"></i><span>{{ ls.t().tabbar_more }}</span>
-        </button>
+        </a>
       </nav>
     }
   `,
@@ -102,12 +100,9 @@ const TAB_BAR_ROLES = ['User', 'Admin', 'Reviewer'];
 export class BottomTabBarComponent {
   private readonly auth = inject(AuthService);
   private readonly notifications = inject(NotificationService);
-  protected readonly drawer = inject(NotificationDrawerService);
   readonly ls = inject(LanguageService);
   protected readonly features = inject(FeatureSwitchService);
 
-  /** Meer: open the side menu. */
-  readonly moreClicked = output<void>();
 
   readonly visible = computed(() => {
     const user = this.auth.currentUser();
@@ -128,10 +123,8 @@ export class BottomTabBarComponent {
     return count > 9 ? '9+' : count > 0 ? String(count) : null;
   });
 
-  readonly notificationsLabel = computed(() => {
+  readonly profileLabel = computed(() => {
     const count = this.notifications.unreadCount();
-    return count > 0
-      ? this.ls.translate('tabbar_notifications_unread', { count })
-      : this.ls.t().tabbar_notifications;
+    return count > 0 ? this.ls.translate('tabbar_profile_unread', { count }) : this.ls.t().profile;
   });
 }

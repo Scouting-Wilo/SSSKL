@@ -134,17 +134,19 @@ describe('SidebarComponent', () => {
     expect(labels()).toHaveLength(2);
   });
 
-  it('opens the own profile and closes the sidebar', () => {
+  it('opens the own profile page and closes the sidebar', () => {
     create();
+    const navigate = vi.spyOn(component.router, 'navigate').mockResolvedValue(true);
     const closed = vi.fn();
     component.closed.subscribe(closed);
 
     component.openOwnProfile();
-    expect(drawerService.open).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
 
     currentUser.set({ id: 'u1', roles: [] });
     component.openOwnProfile();
-    expect(drawerService.open).toHaveBeenCalledWith('u1');
+    expect(navigate).toHaveBeenCalledWith(['/profile']);
     expect(closed).toHaveBeenCalled();
+    expect(drawerService.open).not.toHaveBeenCalled();
   });
 });

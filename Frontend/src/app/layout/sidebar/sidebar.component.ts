@@ -19,7 +19,6 @@ import { LanguageService } from '../../core/services/language.service';
 import { BrandingComponent } from '../../shared/components/branding/branding.component';
 import { buildMenuItems, probeQuotesAccess } from './menu-items';
 import { ResolveApiUrlPipe } from '../../shared/pipes/resolve-api-url.pipe';
-import { UserProfileDrawerService } from '../../core/services/user-profile-drawer.service';
 import { EmbeddedService } from '../../core/services/embedded.service';
 import { YearInReviewService, hasYearInReview } from '../../features/year-in-review/services/year-in-review.service';
 
@@ -213,7 +212,6 @@ import { YearInReviewService, hasYearInReview } from '../../features/year-in-rev
 export class SidebarComponent {
   authService = inject(AuthService);
   ls = inject(LanguageService);
-  private readonly drawerService = inject(UserProfileDrawerService);
   private readonly http = inject(HttpClient);
   public router = inject(Router);
   private readonly embedded = inject(EmbeddedService).isEmbedded;
@@ -247,10 +245,10 @@ export class SidebarComponent {
     probeQuotesAccess(this.http).subscribe((canAccess) => this.canAccessQuotes.set(canAccess));
   }
 
+  /** The user card opens your profile page (in the app: the Profiel tab). */
   openOwnProfile() {
-    const user = this.authService.currentUser();
-    if (user) {
-      this.drawerService.open(user.id);
+    if (this.authService.currentUser()) {
+      void this.router.navigate(['/profile']);
       this.closed.emit();
     }
   }

@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, inject, signal, OnInit } from '@angular/core';
+import { Component, ChangeDetectionStrategy, computed, inject, signal, OnInit } from '@angular/core';
 import { CurrencyPipe } from '@angular/common';
 import { TableModule } from '@openng/optimus-ui/table';
 import { CardModule } from '@openng/optimus-ui/card';
@@ -65,6 +65,14 @@ import { AuthService } from '../../core/auth/auth.service';
             <td>{{ user.saldo | currency: 'EUR' }}</td>
           </tr>
         </ng-template>
+        @if (isAdmin() && users().length) {
+          <ng-template #footer>
+            <tr>
+              <td class="font-bold">{{ ls.t().saldo_total }}</td>
+              <td class="font-bold" [class.text-red-600]="totalSaldo() < 0">{{ totalSaldo() | currency: 'EUR' }}</td>
+            </tr>
+          </ng-template>
+        }
         <ng-template #emptymessage>
           <tr>
             <td colspan="2" class="text-center p-4 text-surface-500">{{ ls.t().no_users }}</td>
@@ -83,6 +91,10 @@ export default class UsersOverviewComponent implements OnInit {
 
   users = signal<ApplicationUserDto[]>([]);
   loading = signal<boolean>(false);
+
+  /** Admins see the sum of everyone's saldo below the list (what the club owes its members, or is owed). */
+  readonly isAdmin = computed(() => this.authService.currentUser()?.roles?.includes('Admin') ?? false);
+  readonly totalSaldo = computed(() => Math.round(this.users().reduce((sum, u) => sum + u.saldo, 0) * 100) / 100);
 
   ngOnInit(): void {
     this.loadUsers();

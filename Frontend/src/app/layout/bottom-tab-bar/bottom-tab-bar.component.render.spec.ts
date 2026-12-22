@@ -4,24 +4,21 @@ import { provideRouter } from '@angular/router';
 import { BottomTabBarComponent } from './bottom-tab-bar.component';
 import { AuthService } from '../../core/auth/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
-import { NotificationDrawerService } from '../../core/services/notification-drawer.service';
 
 interface TestUser { roles: string[]; membershipPending?: boolean; disabledFeatures?: string[] }
 
 function render(user: TestUser | null, unread = 0) {
-  const drawer = new NotificationDrawerService();
   TestBed.configureTestingModule({
     imports: [BottomTabBarComponent],
     providers: [
       provideRouter([]),
       { provide: AuthService, useValue: { currentUser: signal(user) } },
       { provide: NotificationService, useValue: { unreadCount: signal(unread) } },
-      { provide: NotificationDrawerService, useValue: drawer },
     ],
   });
   const fixture = TestBed.createComponent(BottomTabBarComponent);
   fixture.detectChanges();
-  return { fixture, root: fixture.nativeElement as HTMLElement, drawer };
+  return { fixture, root: fixture.nativeElement as HTMLElement };
 }
 
 describe('BottomTabBarComponent (render)', () => {
@@ -31,15 +28,16 @@ describe('BottomTabBarComponent (render)', () => {
     const nav = root.querySelector('nav');
     expect(nav?.getAttribute('aria-label')).toBe('Hoofdmenu');
     const labels = [...root.querySelectorAll('.tab')].map(tab => tab.textContent?.trim());
-    expect(labels).toEqual(['Bestellen', 'Saldo', 'Evenementen', 'Meldingen', 'Meer']);
+    expect(labels).toEqual(['Bestellen', 'Saldo', 'Evenementen', 'Profiel', 'Meer']);
     expect(root.querySelector('a[href="/orders/saldo"]')).not.toBeNull();
+    expect(root.querySelector('a[href="/profile"]')).not.toBeNull();
   });
 
   it('leaves Evenementen out while events are switched off', () => {
     const { root } = render({ roles: ['User'], disabledFeatures: ['events'] });
 
     const labels = [...root.querySelectorAll('.tab')].map(tab => tab.textContent?.trim());
-    expect(labels).toEqual(['Bestellen', 'Saldo', 'Meldingen', 'Meer']);
+    expect(labels).toEqual(['Bestellen', 'Saldo', 'Profiel', 'Meer']);
   });
 
   it.each([
@@ -53,31 +51,25 @@ describe('BottomTabBarComponent (render)', () => {
     expect(root.querySelector('nav')).toBeNull();
   });
 
-  it('shows the unread count on Meldingen and opens the drawer', () => {
-    const { root, drawer } = render({ roles: ['Admin'] }, 12);
+  it('shows the unread count on Profiel, where the notifications open', () => {
+    const { root } = render({ roles: ['Admin'] }, 12);
 
-    const button = root.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')!;
-    expect(button.getAttribute('aria-label')).toBe('Meldingen, 12 ongelezen');
-    expect(button.querySelector('.badge')?.textContent).toBe('9+');
-
-    button.click();
-    expect(drawer.drawerVisible()).toBe(true);
+    const profile = root.querySelector<HTMLAnchorElement>('a[href="/profile"]')!;
+    expect(profile.getAttribute('aria-label')).toBe('Profiel, 12 ongelezen meldingen');
+    expect(profile.querySelector('.badge')?.textContent).toBe('9+');
   });
 
   it('has no badge without unread notifications', () => {
     const { root } = render({ roles: ['Reviewer'] });
 
     expect(root.querySelector('.badge')).toBeNull();
-    expect(root.querySelector('button[aria-haspopup="dialog"]')?.getAttribute('aria-label')).toBe('Meldingen');
+    expect(root.querySelector('a[href="/profile"]')?.getAttribute('aria-label')).toBe('Profiel');
   });
 
-  it('asks the layout to open the menu on Meer', () => {
-    const { fixture, root } = render({ roles: ['User'] });
-    let opened = false;
-    fixture.componentInstance.moreClicked.subscribe(() => (opened = true));
+  it('links Meer to the Meer page', () => {
+    const { root } = render({ roles: ['User'] });
 
-    root.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!.click();
-
-    expect(opened).toBe(true);
+    expect(root.querySelector('a[href="/more"]')?.textContent?.trim()).toBe('Meer');
   });
+
 });

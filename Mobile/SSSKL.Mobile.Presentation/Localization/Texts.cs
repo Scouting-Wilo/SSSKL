@@ -587,6 +587,7 @@ public static class Texts
     public static string Quotes => "Quotes";
     public static string Leaderboard => "Leaderboard";
     public static string SaldoList => "Saldolijst";
+    public static string SaldoTotal => "Totaal saldo";
     public static string About => "Over SSSKL";
     public static string AdminOrders => "Bestellingen";
     public static string AdminProducts => "Producten";
