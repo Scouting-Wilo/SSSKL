@@ -40,7 +40,7 @@ import { environment } from '../../../environments/environment';
           <button type="button" class="avatar w-28 h-28 rounded-full overflow-hidden flex items-center justify-center bg-surface-100 dark:bg-surface-800 border-4 border-primary cursor-pointer p-0"
             [attr.aria-label]="ls.t().change_picture" [disabled]="uploading()" (click)="fileInput.click()">
             @if (user()?.profilePictureUrl; as url) {
-              <img [src]="url | resolveApiUrl" class="w-full h-full object-cover" [alt]="''" />
+              <img [src]="url | resolveApiUrl" class="block w-full h-full rounded-full object-cover" [alt]="''" />
             } @else {
               <span class="text-4xl font-bold uppercase text-surface-500 dark:text-surface-400" aria-hidden="true">{{ initials() }}</span>
             }
@@ -156,6 +156,7 @@ import { environment } from '../../../environments/environment';
     </div>
   `,
   styles: `
+    /* visible so the edit badge can stick out; the picture rounds itself */
     .avatar { position: relative; overflow: visible; }
     .avatar:focus-visible, .row-card:focus-visible { outline: 2px solid var(--p-primary-500); outline-offset: 2px; }
     .edit-badge { border: 2px solid var(--p-surface-0); }
