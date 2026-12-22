@@ -9,14 +9,18 @@
         <Tab x:Name="PosTab" Title="{x:Static loc:Texts.TabPos}" Route="pos" Icon="tab_pos.png">
             <ShellContent x:Name="PosContent" />
         </Tab>
-        <!-- BadgeText (the unread count) is set from code; null hides the bubble -->
-        <Tab x:Name="NotificationsTab" Title="{x:Static loc:Texts.TabNotifications}" Route="notifications" Icon="tab_notifications.png"
-             BadgeColor="{StaticResource Danger}" BadgeTextColor="White">
-            <ShellContent x:Name="NotificationsContent" />
+        <!-- Mijn saldo. Hidden from code while the account waits for approval (the API refuses it a saldo) -->
+        <Tab x:Name="SaldoTab" Title="{x:Static loc:Texts.TabSaldo}" Route="saldo" Icon="tab_saldo.png">
+            <ShellContent x:Name="SaldoContent" />
         </Tab>
-        <!-- Hidden from code while the account waits for approval (the API refuses it events) -->
+        <!-- Hidden from code while the account waits for approval (the API refuses it events) or events are off -->
         <Tab x:Name="EventsTab" Title="{x:Static loc:Texts.TabEvents}" Route="events" Icon="tab_events.png">
             <ShellContent x:Name="EventsContent" />
+        </Tab>
+        <!-- Notificaties is pushed on this tab. BadgeText (the unread count) is set from code; null hides the bubble -->
+        <Tab x:Name="ProfileTab" Title="{x:Static loc:Texts.TabProfile}" Route="profile" Icon="tab_profile.png"
+             BadgeColor="{StaticResource Danger}" BadgeTextColor="White">
+            <ShellContent x:Name="ProfileContent" />
         </Tab>
         <Tab x:Name="MoreTab" Title="{x:Static loc:Texts.TabMore}" Route="more" Icon="tab_more.png">
             <ShellContent x:Name="MoreContent" />

@@ -19,6 +19,8 @@ public sealed class SegmentItem
 /// <see cref="SegmentItem"/> and a raised pill that slides to the selected one. <see cref="SelectedValue"/>
 /// comes from the view model; a tap runs <see cref="Command"/> with the segment's value, so the view model
 /// stays the one that decides.
+/// Segments share the width equally while every label fits; when they don't (long Dutch labels on a narrow phone,
+/// large text) each segment takes the width it needs and the track scrolls sideways, so labels never overlap.
 /// </summary>
 [ContentProperty(nameof(Items))]
 public sealed class SegmentedControl : ContentView
@@ -34,6 +36,9 @@ public sealed class SegmentedControl : ContentView
 
     private readonly Grid _grid = new() { ColumnSpacing = Spacing };
     private readonly Border _pill;
+    private readonly Border _track;
+    private readonly ScrollView _scroll;
+    private bool _fits = true;
     private readonly List<(Grid Cell, Label Label, IconView? Icon)> _segments = [];
     private int _selected = -1;
 
@@ -49,14 +54,22 @@ public sealed class SegmentedControl : ContentView
             StrokeThickness = 0,
             InputTransparent = true,
             Shadow = new Shadow { Brush = Colors.Black, Opacity = 0.08f, Radius = 4, Offset = new Point(0, 1) },
-            IsVisible = false
+            IsVisible = false,
+            HorizontalOptions = LayoutOptions.Start
         };
         _pill.SetAppThemeColor(BackgroundColorProperty, Resource("SurfaceLight"), Resource("SurfaceDark"));
         _grid.Add(_pill);
         _grid.SizeChanged += (_, _) => UpdateSelection(animate: false);
 
-        var track = new Border { Style = (Style)Application.Current!.Resources["SegmentTrack"], Content = _grid };
-        Content = track;
+        _track = new Border { Style = (Style)Application.Current!.Resources["SegmentTrack"], Content = _grid };
+        _scroll = new ScrollView
+        {
+            Orientation = ScrollOrientation.Horizontal,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Never,
+            Content = _track
+        };
+        _scroll.SizeChanged += (_, _) => UpdateFit();
+        Content = _scroll;
     }
 
     public IList<SegmentItem> Items { get; }
@@ -73,9 +86,9 @@ public sealed class SegmentedControl : ContentView
         for (var i = 0; i < Items.Count; i++)
         {
             var item = Items[i];
-            _grid.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+            _grid.ColumnDefinitions.Add(new ColumnDefinition(_fits ? GridLength.Star : GridLength.Auto));
 
-            var label = new Label { Text = item.Text, Style = (Style)Application.Current!.Resources["SegmentText"] };
+            var label = new Label { Text = item.Text, Style = (Style)Application.Current!.Resources["SegmentText"], MaxLines = 1 };
             var row = new HorizontalStackLayout { Spacing = 6, HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center };
             IconView? icon = null;
             if (!string.IsNullOrEmpty(item.Icon))
@@ -89,10 +102,36 @@ public sealed class SegmentedControl : ContentView
             SemanticProperties.SetDescription(cell, item.Text);
             var index = i;
             cell.GestureRecognizers.Add(new TapGestureRecognizer { Command = new Command(() => OnTapped(index)) });
+            cell.SizeChanged += (_, _) => UpdateSelection(animate: false);
             _grid.Add(cell, i);
             _segments.Add((cell, label, icon));
         }
+        // The pill spans every column and is placed on the selected cell, so it never sizes a column.
+        Grid.SetColumnSpan(_pill, Math.Max(1, Items.Count));
+        UpdateFit();
         UpdateSelection(animate: false);
+    }
+
+    /// <summary>
+    /// Equal segments across the full width when every label fits in its share, otherwise segments as wide as
+    /// their label in a track that scrolls.
+    /// </summary>
+    private void UpdateFit()
+    {
+        var available = _scroll.Width;
+        if (available <= 0 || _segments.Count == 0)
+            return;
+
+        var inner = available - _track.Padding.HorizontalThickness;
+        var share = (inner - Spacing * (_segments.Count - 1)) / _segments.Count;
+        var fits = _segments.All(s => s.Cell.Measure(double.PositiveInfinity, double.PositiveInfinity).Width <= share);
+        _track.WidthRequest = fits ? available : -1;
+        if (fits == _fits && _grid.ColumnDefinitions.Count == _segments.Count)
+            return;
+
+        _fits = fits;
+        foreach (var column in _grid.ColumnDefinitions)
+            column.Width = fits ? GridLength.Star : GridLength.Auto;
     }
 
     private void OnTapped(int index)
@@ -133,13 +172,21 @@ public sealed class SegmentedControl : ContentView
             return;
         }
 
-        var segmentWidth = (_grid.Width - Spacing * (_segments.Count - 1)) / _segments.Count;
-        var x = selected * (segmentWidth + Spacing);
+        var target = _segments[selected].Cell;
+        if (target.Width <= 0)
+        {
+            _selected = selected;
+            return;
+        }
+        var x = target.X;
+        _pill.WidthRequest = target.Width;
         _pill.CancelAnimations();
         if (animate && _selected >= 0 && _selected != selected)
             _ = _pill.TranslateToAsync(x, 0, 220, Easing.CubicOut);
         else
             _pill.TranslationX = x;
+        if (!_fits && _selected != selected)
+            _ = _scroll.ScrollToAsync(target, ScrollToPosition.MakeVisible, animate);
         _selected = selected;
     }
 

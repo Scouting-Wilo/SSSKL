@@ -6,7 +6,6 @@
              xmlns:loc="clr-namespace:SSSKL.Mobile.Presentation.Localization;assembly=SSSKL.Mobile.Presentation"
              xmlns:ios="clr-namespace:Microsoft.Maui.Controls.PlatformConfiguration.iOSSpecific;assembly=Microsoft.Maui.Controls"
              x:Class="SSSKL.Mobile.Views.NotificationsPage"
-             ios:Page.LargeTitleDisplay="Always"
              x:DataType="vm:NotificationsViewModel"
              Title="{x:Static loc:Texts.TabNotifications}">
 

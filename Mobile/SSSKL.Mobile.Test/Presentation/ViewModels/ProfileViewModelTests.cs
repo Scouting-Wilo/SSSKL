@@ -17,16 +17,46 @@ public class ProfileViewModelTests
     private readonly ISssklApi _api = Substitute.For<ISssklApi>();
     private readonly IUserDialogs _dialogs = Substitute.For<IUserDialogs>();
     private readonly IPhotoPicker _photoPicker = Substitute.For<IPhotoPicker>();
+    private readonly IAppNavigator _navigator = Substitute.For<IAppNavigator>();
 
     private ProfileViewModel CreateSut() => new(
         _api,
         new CurrentUserService(_api),
         _dialogs,
         _photoPicker,
-        Substitute.For<IAppNavigator>(),
+        _navigator,
         new AppEndpoints(new Uri("https://api.test"), new Uri("https://web.test")),
         ProfileOnboardingTests.CreatePush(_api, Substitute.For<SSSKL.Mobile.Core.Push.IPushPlatform>(), new SSSKL.Mobile.Test.Util.InMemorySettingsStore()),
+        new SSSKL.Mobile.Presentation.Services.NotificationInbox(_api, NullLogger<SSSKL.Mobile.Presentation.Services.NotificationInbox>.Instance),
         NullLogger<ProfileViewModel>.Instance);
+
+    [TestMethod]
+    public async Task LoadAsync_RefreshesTheUnreadNotifications()
+    {
+        // Arrange
+        _api.GetMeAsync(Arg.Any<CancellationToken>()).Returns(new CurrentUser { Id = "me", FullName = "Jan Jansen" });
+        _api.GetStatsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(new UserStats());
+        _api.GetAchievementEntriesAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns([]);
+        _api.GetUnreadNotificationCountAsync(Arg.Any<CancellationToken>()).Returns(3);
+        var sut = CreateSut();
+
+        // Act
+        await sut.LoadCommand.ExecuteAsync(null);
+
+        // Assert
+        sut.Inbox.BadgeText.Should().Be("3");
+        sut.Inbox.Summary.Should().Be("3 nieuwe notificaties");
+    }
+
+    [TestMethod]
+    public async Task OpenNotificationsCommand_OpensTheNotifications()
+    {
+        // Act
+        await CreateSut().OpenNotificationsCommand.ExecuteAsync(null);
+
+        // Assert
+        await _navigator.Received(1).OpenAsync("notifications");
+    }
 
     [TestMethod]
     public async Task ChangePictureCommand_PickerThrows_ShowsAlertInsteadOfCrashing()

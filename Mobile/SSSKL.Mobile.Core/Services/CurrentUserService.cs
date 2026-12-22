@@ -27,6 +27,9 @@ public sealed partial class CurrentUserService(ISssklApi api) : ObservableObject
     /// <summary>The Evenementen tab shows: not for accounts waiting for approval, nor while events are switched off.</summary>
     public bool ShowsEvents => !IsMembershipPending && IsFeatureEnabled(AppFeatures.Events);
 
+    /// <summary>The Saldo tab shows: not for accounts waiting for approval (the API refuses them their saldo).</summary>
+    public bool ShowsSaldo => !IsMembershipPending;
+
     public async Task<CurrentUser> RefreshAsync(CancellationToken cancellationToken = default)
     {
         var user = await api.GetMeAsync(cancellationToken);
@@ -43,5 +46,6 @@ public sealed partial class CurrentUserService(ISssklApi api) : ObservableObject
         OnPropertyChanged(nameof(IsReadOnly));
         OnPropertyChanged(nameof(IsMembershipPending));
         OnPropertyChanged(nameof(ShowsEvents));
+        OnPropertyChanged(nameof(ShowsSaldo));
     }
 }

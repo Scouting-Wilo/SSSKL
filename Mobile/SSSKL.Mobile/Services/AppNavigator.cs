@@ -43,6 +43,8 @@ public sealed class AppNavigator(
     /// <summary>The "Meer" tab's route (AppShell.xaml); web pages are pushed on its stack.</summary>
     private const string MoreRoute = "more";
 
+    private const string ProfileRoute = "profile";
+
     private Window? _window;
     /// <summary>The WebView page of the current shell, created on first use and reused (see <see cref="WebPage"/>).</summary>
     private WebPage? _webPage;
@@ -200,12 +202,14 @@ public sealed class AppNavigator(
     {
         null => OpenWebAsync(path.TrimStart('/')),
         { Page: NativePage.Pos } => SwitchTabAsync("pos"),
-        { Page: NativePage.Notifications } => SwitchTabAsync("notifications"),
+        { Page: NativePage.Notifications } => OpenNotificationsAsync(),
         { Page: NativePage.Profile } => OpenProfileAsync(),
         { Page: NativePage.Settings } => OpenSettingsAsync(),
         // Your own profile is the Profiel tab.
         { Page: NativePage.UserProfile, Id: var id } when id == currentUser.User?.Id => OpenProfileAsync(),
         { Page: NativePage.Orders } route => PushAsync<OrdersPage>(route),
+        { Page: NativePage.TopUps } when currentUser.ShowsSaldo => SwitchTabAsync("saldo"),
+        // No Saldo tab while the account waits for approval: pushed, like before it was a tab.
         { Page: NativePage.TopUps } route => PushAsync<TopUpsPage>(route),
         { Page: NativePage.SaldoList } route => PushAsync<SaldoListPage>(route),
         { Page: NativePage.UserProfile } route => PushAsync<UserProfilePage>(route),
@@ -272,18 +276,25 @@ public sealed class AppNavigator(
         await shell.Navigation.PushAsync(services.GetRequiredService<SettingsPage>());
     });
 
-    /// <summary>Your profile: no tab of its own since Evenementen took its place, so it opens from Meer.</summary>
-    public Task OpenProfileAsync() => GuardedAsync(async shell =>
+    /// <summary>Your profile: the Profiel tab.</summary>
+    public Task OpenProfileAsync() => SwitchTabAsync(ProfileRoute);
+
+    /// <summary>Notificaties: pushed on the Profiel tab, where its card is (back returns to your profile).</summary>
+    private Task OpenNotificationsAsync() => GuardedAsync(async shell =>
     {
-        if (TopPage(shell) is ProfilePage)
+        if (shell.CurrentItem?.CurrentItem?.Route != ProfileRoute)
+        {
+            await shell.GoToAsync("//" + ProfileRoute);
+        }
+        if (TopPage(shell) is NotificationsPage)
         {
             return;
         }
-        if (shell.CurrentItem?.CurrentItem?.Route != MoreRoute)
+        if (shell.Navigation.NavigationStack.Count > 1)
         {
-            await shell.GoToAsync("//" + MoreRoute);
+            await shell.Navigation.PopToRootAsync(false);
         }
-        await shell.Navigation.PushAsync(services.GetRequiredService<ProfilePage>());
+        await shell.Navigation.PushAsync(services.GetRequiredService<NotificationsPage>());
     });
 
     /// <summary>Switches to a tab (a route in AppShell.xaml).</summary>

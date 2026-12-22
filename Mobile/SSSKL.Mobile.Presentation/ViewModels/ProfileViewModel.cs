@@ -9,6 +9,7 @@ using SSSKL.Mobile.Core.Push;
 using SSSKL.Mobile.Core.Services;
 using SSSKL.Mobile.Domain.Models;
 using SSSKL.Mobile.Presentation.Localization;
+using SSSKL.Mobile.Presentation.Services;
 
 namespace SSSKL.Mobile.Presentation.ViewModels;
 
@@ -30,6 +31,7 @@ public sealed partial class ProfileViewModel(
     IAppNavigator navigator,
     AppEndpoints endpoints,
     PushRegistration push,
+    NotificationInbox inbox,
     ILogger<ProfileViewModel> logger) : ObservableObject
 {
     /// <summary>Profile pictures above this size are rejected client-side, like the SPA does.</summary>
@@ -38,6 +40,9 @@ public sealed partial class ProfileViewModel(
     private static readonly CultureInfo Dutch = CultureInfo.GetCultureInfo("nl-NL");
 
     public ObservableCollection<AchievementItem> Achievements { get; } = [];
+
+    /// <summary>The unread count behind the Notificaties card (a singleton; bindings to it are weak).</summary>
+    public NotificationInbox Inbox { get; } = inbox;
 
     /// <summary>The onboarding checklist's steps, done ones included (they show a tick).</summary>
     public ObservableCollection<OnboardingStepItem> OnboardingSteps { get; } = [];
@@ -140,7 +145,9 @@ public sealed partial class ProfileViewModel(
                 ? api.GetAchievementEntriesAsync(user.Id)
                 : Task.FromResult<IReadOnlyList<AchievementEntry>>([]);
             var onboardingTask = LoadOnboardingAsync();
-            await Task.WhenAll(statsTask, achievementsTask, onboardingTask);
+            // Never fails: keeps the last known count.
+            var inboxTask = Inbox.RefreshAsync();
+            await Task.WhenAll(statsTask, achievementsTask, onboardingTask, inboxTask);
 
             TotalOrders = statsTask.Result.TotalOrders;
             CurrentStreak = statsTask.Result.CurrentStreak;
@@ -377,6 +384,9 @@ public sealed partial class ProfileViewModel(
 
     [RelayCommand]
     private Task OpenSettingsAsync() => navigator.OpenSettingsAsync();
+
+    [RelayCommand]
+    private Task OpenNotificationsAsync() => navigator.OpenAsync("notifications");
 
     [RelayCommand]
     private async Task LogoutAsync()
