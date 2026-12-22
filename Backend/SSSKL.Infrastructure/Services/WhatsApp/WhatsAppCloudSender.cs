@@ -82,7 +82,7 @@ public sealed class WhatsAppCloudSender(
         132001 => "De WhatsApp-template bestaat niet of is nog niet goedgekeurd.",
         132015 or 132016 => "De WhatsApp-template is gepauzeerd of uitgeschakeld door WhatsApp.",
         null => "WhatsApp heeft het bericht geweigerd.",
-        var code => $"WhatsApp heeft het bericht geweigerd (code {code})."
+        _ => $"WhatsApp heeft het bericht geweigerd (code {error.Code})."
     };
 
     private static async Task<GraphError?> ReadErrorAsync(HttpResponseMessage response, CancellationToken cancellationToken)

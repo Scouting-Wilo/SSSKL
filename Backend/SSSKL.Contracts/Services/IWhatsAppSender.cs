@@ -17,6 +17,8 @@ public interface IWhatsAppSender
     Task<WhatsAppSendResult> SendPaymentRequestAsync(string phoneNumber, IReadOnlyList<string> bodyParameters, CancellationToken cancellationToken = default);
 }
 
+/// <summary>What happened to one message: accepted by Meta, or refused and why.</summary>
+/// <param name="Success">Meta accepted the message (not yet that it was delivered).</param>
 /// <param name="MessageId">WhatsApp's message id (wamid...) when Meta accepted the message.</param>
 /// <param name="Error">Why it wasn't sent, in Dutch.</param>
 public sealed record WhatsAppSendResult(bool Success, string? MessageId = null, string? Error = null)
