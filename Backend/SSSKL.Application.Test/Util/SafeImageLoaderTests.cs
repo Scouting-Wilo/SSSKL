@@ -134,7 +134,11 @@ public class SafeImageLoaderTests
         var jpeg = TestImages.Jpeg(800, 600);
 
         var images = await Task.WhenAll(Enumerable.Range(0, SafeImageLoader.MaxConcurrentDecodes * 3)
-            .Select(_ => SafeImageLoader.LoadAsync(new MemoryStream(jpeg), TestContext.CancellationToken)));
+            .Select(async _ =>
+            {
+                using var stream = new MemoryStream(jpeg);
+                return await SafeImageLoader.LoadAsync(stream, TestContext.CancellationToken);
+            }));
 
         images.Should().AllSatisfy(i => i.Width.Should().Be(800));
         foreach (var image in images) image.Dispose();
