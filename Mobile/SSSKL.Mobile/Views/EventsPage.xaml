@@ -9,6 +9,14 @@
              ios:Page.LargeTitleDisplay="Always"
              x:DataType="vm:EventsViewModel"
              Title="{x:Static loc:Texts.Events}">
+    <!-- Top right, like Mijn saldo's Saldo overmaken. Clicked, not a bound Command: toolbar items don't get the
+         page's BindingContext on iOS. The poll item is taken off from code while polls don't show -->
+    <ContentPage.ToolbarItems>
+        <ToolbarItem x:Name="NewPollItem" Text="{x:Static loc:Texts.NewPoll}" IconImageSource="ti_calendar_question.png"
+                     Clicked="OnNewPollClicked" SemanticProperties.Description="{x:Static loc:Texts.NewPoll}" />
+        <ToolbarItem Text="{x:Static loc:Texts.CalendarSubscribe}" IconImageSource="ti_rss.png"
+                     Clicked="OnSubscribeClicked" SemanticProperties.Description="{x:Static loc:Texts.CalendarSubscribe}" />
+    </ContentPage.ToolbarItems>
     <Grid>
         <RefreshView IsRefreshing="{Binding IsRefreshing}" Command="{Binding LoadCommand}">
             <CollectionView controls:ListAnimation.Rows="True" ItemsSource="{Binding Items}" SelectionMode="None"
@@ -19,29 +27,14 @@
 
                 <CollectionView.Header>
                     <VerticalStackLayout Padding="16,8,16,4" Spacing="12">
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                            <Label Text="{x:Static loc:Texts.EventsSubtitle}" Style="{StaticResource Muted}" VerticalOptions="Center" />
-                            <Button Grid.Column="1" Text="{x:Static loc:Texts.CalendarSubscribe}" Command="{Binding SubscribeCalendarCommand}"
-                                    Style="{StaticResource SecondaryButton}" VerticalOptions="Center">
-                                <Button.Behaviors>
-                                    <controls:PressScaleBehavior />
-                                </Button.Behaviors>
-                            </Button>
-                        </Grid>
-                        <!-- Date polls (members): open ones, and closed ones whose event still has to be planned -->
-                        <VerticalStackLayout Spacing="8" IsVisible="{Binding ShowsPolls}">
-                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                                <VerticalStackLayout VerticalOptions="Center">
-                                    <Label Text="{x:Static loc:Texts.Polls}" Style="{StaticResource SectionHeader}" Margin="0" SemanticProperties.HeadingLevel="Level2" />
-                                    <Label Text="{x:Static loc:Texts.PollsHint}" Style="{StaticResource Muted}" FontSize="{StaticResource FontSizeFootnote}" />
-                                </VerticalStackLayout>
-                                <Button Grid.Column="1" Text="{x:Static loc:Texts.NewPoll}" Command="{Binding NewPollCommand}"
-                                        Style="{StaticResource SecondaryButton}" VerticalOptions="Center">
-                                    <Button.Behaviors>
-                                        <controls:PressScaleBehavior />
-                                    </Button.Behaviors>
-                                </Button>
-                            </Grid>
+                        <Label Text="{x:Static loc:Texts.EventsSubtitle}" Style="{StaticResource Muted}" />
+                        <!-- Date polls (members): open ones, and closed ones whose event still has to be planned; hidden
+                             while there are none (a new poll starts from the toolbar) -->
+                        <VerticalStackLayout Spacing="8" IsVisible="{Binding ShowsPollsSection}">
+                            <VerticalStackLayout>
+                                <Label Text="{x:Static loc:Texts.Polls}" Style="{StaticResource SectionHeader}" Margin="0" SemanticProperties.HeadingLevel="Level2" />
+                                <Label Text="{x:Static loc:Texts.PollsHint}" Style="{StaticResource Muted}" FontSize="{StaticResource FontSizeFootnote}" />
+                            </VerticalStackLayout>
                             <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding Polls}">
                                 <BindableLayout.ItemTemplate>
                                     <DataTemplate x:DataType="vm:EventPollRow">
