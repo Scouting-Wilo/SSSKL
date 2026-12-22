@@ -118,6 +118,21 @@ public static class GlobalSettingsKeys
     /// <summary>Google Maps JavaScript API key of the site (referrer-restricted). Admins only.</summary>
     public const string GoogleMapsApiKey = "GoogleMapsApiKey";
 
+    /// <summary>The "Wat is er nieuw" text the website and the app show once after an update.</summary>
+    public const string WhatsNewContent = "WhatsNewContent";
+
+    /// <summary>
+    /// The only keys a caller who isn't signed in may read: what the signed-out pages (login, live display, the
+    /// app's welcome page) need. Every other setting needs a session, so a new setting is never public by default.
+    /// Compared case-insensitively.
+    /// </summary>
+    public static readonly IReadOnlySet<string> AnonymousReadableKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        ChristmasTheme,
+        WhatsNewContent,
+        DisabledFeatures
+    };
+
     /// <summary>
     /// Keys that are sensitive: they can be stored and used internally, but
     /// can only be retrieved by admins. Compared case-insensitively, like the settings store looks keys up.

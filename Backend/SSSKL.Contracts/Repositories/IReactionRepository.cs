@@ -10,9 +10,10 @@ public interface IReactionRepository
     Task<IList<Reaction>> GetByTargets(ReactionTargetType targetType, IEnumerable<Guid> targetIds);
     /// <summary>
     /// The newest reactions, leaving out those on <paramref name="hiddenRootIds"/> (events or quotes the reader may
-    /// not see) and on any quote when <paramref name="hideQuotes"/>, replies to them included.
+    /// not see), on any quote when <paramref name="hideQuotes"/> and on any event when <paramref name="hideEvents"/>,
+    /// replies to them included.
     /// </summary>
-    Task<IList<Reaction>> GetTimeline(int skip, int take, IReadOnlyCollection<Guid> hiddenRootIds, bool hideQuotes);
+    Task<IList<Reaction>> GetTimeline(int skip, int take, IReadOnlyCollection<Guid> hiddenRootIds, bool hideQuotes, bool hideEvents = false);
     Task<int> CountByTarget(ReactionTargetType targetType, Guid targetId);
     Task<IDictionary<Guid, int>> CountByTargets(ReactionTargetType targetType, IEnumerable<Guid> targetIds);
     Task Add(Reaction reaction);

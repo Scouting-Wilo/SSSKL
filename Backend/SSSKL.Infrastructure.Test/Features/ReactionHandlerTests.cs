@@ -34,6 +34,7 @@ public class ReactionHandlerTests : RepositoryTest
     private IUserNotifier _userNotifier = null!;
     private IDomainEventDispatcher _mockEventDispatcher = null!;
     private IUserStatRepository _mockUserStatRepository = null!;
+    private readonly HashSet<string> _disabledFeatures = new(StringComparer.OrdinalIgnoreCase);
 
     [TestInitialize]
     public void TestInitialize()
@@ -57,7 +58,10 @@ public class ReactionHandlerTests : RepositoryTest
     {
         var quotes = new QuoteRepository(_dbContext);
         var settings = Substitute.For<IGlobalSettingRepository>();
-        return new ReactionAccess(_reactionRepository, _eventRepository, quotes, _roleProvider, new QuoteAccess(settings, _roleProvider));
+        var features = Substitute.For<IFeatureSwitches>();
+        features.GetDisabledAsync(Arg.Any<CancellationToken>()).Returns(_ => (IReadOnlySet<string>)_disabledFeatures);
+        features.IsEnabledAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(call => !_disabledFeatures.Contains(call.Arg<string>()));
+        return new ReactionAccess(_reactionRepository, _eventRepository, quotes, _roleProvider, new QuoteAccess(settings, _roleProvider), features);
     }
 
     private async Task ToggleReaction(Guid targetId, string targetType, string content, string userId) =>
@@ -420,6 +424,26 @@ public class ReactionHandlerTests : RepositoryTest
 
         (await GetTimeline(0, 10, "member")).Select(r => r.Content).Should().BeEquivalentTo(["open"]);
         (await GetTimeline(0, 10, "admin")).Should().HaveCount(4);
+    }
+
+    [TestMethod]
+    public async Task EventsSwitchedOff_HidesTheirCommentsAndTimeline()
+    {
+        var evt = await CreateTestEvent();
+        var comment = new Reaction { Id = Guid.NewGuid(), TargetId = evt.Id, TargetType = ReactionTargetType.Event, UserId = TestUser.Id, Content = "event", CreatedOn = DateTime.UtcNow };
+        var reply = new Reaction { TargetId = comment.Id, TargetType = ReactionTargetType.Reaction, UserId = TestUser.Id, Content = "antwoord", CreatedOn = DateTime.UtcNow };
+        _dbContext.Reaction.AddRange(comment, reply);
+        await _dbContext.SaveChangesAsync(TestContext.CancellationToken);
+        _roleProvider.GetRoles("admin").Returns(new List<string> { Roles.Admin });
+
+        _disabledFeatures.Add(AppFeatures.Events);
+
+        (await GetReactionsForTarget(evt.Id, "Event", "admin")).Should().BeEmpty();
+        (await GetReactionsForTarget(comment.Id, "Reaction", "admin")).Should().BeEmpty();
+        (await GetTimeline(0, 10, "admin")).Should().BeEmpty();
+
+        _disabledFeatures.Clear();
+        (await GetTimeline(0, 10, "admin")).Should().HaveCount(2);
     }
 
     private async Task<Event> CreateTestEvent()

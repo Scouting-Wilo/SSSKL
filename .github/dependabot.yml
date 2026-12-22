@@ -31,6 +31,10 @@ updates:
       vitest:
         # vitest and its plugins must move in lockstep or npm ci fails with ERESOLVE.
         patterns: ["vitest", "@vitest/*"]
+      # Optimus UI is a young community fork, pinned exactly in package.json: its updates come in their own
+      # PR so the changelog gets read before merging.
+      optimus-ui:
+        patterns: ["@openng/*"]
       npm-minor-patch:
         update-types: [minor, patch]
       npm-major:

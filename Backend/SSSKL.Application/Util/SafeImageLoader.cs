@@ -13,17 +13,47 @@ public static class SafeImageLoader
     // Roughly 8000x5000; larger than any phone camera, far below what would threaten the App Service plan
     public const long MaxPixels = 40_000_000;
 
+    /// <summary>
+    /// How many images are decoded at the same time. A decode can hold a few hundred MB (a 40 MP bitmap and its
+    /// rotated copy), so parallel uploads wait for each other instead of piling up in memory.
+    /// </summary>
+    internal static readonly int MaxConcurrentDecodes = Math.Clamp(Environment.ProcessorCount, 2, 4);
+
+    private static readonly SemaphoreSlim DecodeSlots = new(MaxConcurrentDecodes, MaxConcurrentDecodes);
+
     /// <summary>Decodes an image after checking that its size stays within <see cref="MaxPixels"/>.</summary>
+    /// <param name="stream">The encoded image.</param>
+    /// <param name="bigEnough">
+    /// Optional: whether a (smaller) size, as the picture is seen, is still enough for what the caller makes of it.
+    /// Formats that can decode at a reduced scale (JPEG, WebP) are then decoded at the smallest such size, which
+    /// takes a fraction of the memory of the full picture.
+    /// </param>
+    /// <param name="cancellationToken">Cancels reading the stream or waiting for a decode slot.</param>
     /// <exception cref="UnreadableImageException">The data is not a supported image, or it is too large.</exception>
-    public static async Task<SKBitmap> LoadAsync(Stream stream, CancellationToken cancellationToken = default)
+    public static async Task<SKBitmap> LoadAsync(Stream stream, Func<SKSizeI, bool>? bigEnough = null,
+        CancellationToken cancellationToken = default)
     {
         using var buffer = new MemoryStream();
         await stream.CopyToAsync(buffer, cancellationToken);
-        return Decode(buffer.ToArray());
+        var bytes = buffer.ToArray();
+
+        await DecodeSlots.WaitAsync(cancellationToken);
+        try
+        {
+            return Decode(bytes, bigEnough);
+        }
+        finally
+        {
+            DecodeSlots.Release();
+        }
     }
 
-    /// <inheritdoc cref="LoadAsync"/>
-    public static SKBitmap Decode(byte[] bytes)
+    /// <inheritdoc cref="LoadAsync(Stream, Func{SKSizeI, bool}?, CancellationToken)"/>
+    public static Task<SKBitmap> LoadAsync(Stream stream, CancellationToken cancellationToken) =>
+        LoadAsync(stream, null, cancellationToken);
+
+    /// <inheritdoc cref="LoadAsync(Stream, Func{SKSizeI, bool}?, CancellationToken)"/>
+    public static SKBitmap Decode(byte[] bytes, Func<SKSizeI, bool>? bigEnough = null)
     {
         using var data = SKData.CreateCopy(bytes);
         using var codec = SKCodec.Create(data)
@@ -39,9 +69,11 @@ public static class SafeImageLoader
             throw new UnreadableImageException($"Image of {info.Width}x{info.Height} exceeds the {MaxPixels} pixel limit");
         }
 
-        // Decoding into an sRGB target converts wide-gamut photos (Display P3) using their ICC profile.
-        var target = new SKImageInfo(info.Width, info.Height, SKColorType.Rgba8888, SKAlphaType.Premul, SKColorSpace.CreateSrgb());
         var origin = codec.EncodedOrigin;
+        var size = ChooseDecodeSize(codec, origin, bigEnough);
+
+        // Decoding into an sRGB target converts wide-gamut photos (Display P3) using their ICC profile.
+        var target = new SKImageInfo(size.Width, size.Height, SKColorType.Rgba8888, SKAlphaType.Premul, SKColorSpace.CreateSrgb());
         var decoded = DecodePixels(codec, target);
         // Without a rotation the decoded bitmap itself goes to the caller, who then owns it.
         if (origin == SKEncodedOrigin.TopLeft) return decoded;
@@ -49,6 +81,35 @@ public static class SafeImageLoader
         {
             return Orient(decoded, origin);
         }
+    }
+
+    /// <summary>
+    /// The smallest size the codec can decode to that <paramref name="bigEnough"/> accepts, or the full size.
+    /// JPEG decodes in steps of 1/8, WebP at any scale; other formats only at full size.
+    /// </summary>
+    internal static SKSizeI ChooseDecodeSize(SKCodec codec, SKEncodedOrigin origin, Func<SKSizeI, bool>? bigEnough)
+    {
+        var full = codec.Info.Size;
+        if (bigEnough == null) return full;
+
+        // Origins 5-8 turn the picture, so the size as seen has width and height swapped.
+        var swap = origin is SKEncodedOrigin.LeftTop or SKEncodedOrigin.RightTop
+            or SKEncodedOrigin.RightBottom or SKEncodedOrigin.LeftBottom;
+        SKSizeI Seen(SKSizeI s) => swap ? new SKSizeI(s.Height, s.Width) : s;
+
+        var best = full;
+        for (var eighths = 1; eighths < 8; eighths++)
+        {
+            var candidate = codec.GetScaledDimensions(eighths / 8f);
+            if (candidate.Width <= 0 || candidate.Height <= 0) continue;
+            if ((long)candidate.Width * candidate.Height >= (long)best.Width * best.Height) continue;
+            if (bigEnough(Seen(candidate)))
+            {
+                best = candidate;
+                break;
+            }
+        }
+        return best;
     }
 
     private static SKBitmap DecodePixels(SKCodec codec, SKImageInfo target)

@@ -17,7 +17,7 @@ internal static class ProfilePictures
     /// </summary>
     public static async Task<MemoryStream> EncodeAsync(Stream input, CancellationToken cancellationToken)
     {
-        using var image = await SafeImageLoader.LoadAsync(input, cancellationToken);
+        using var image = await SafeImageLoader.LoadAsync(input, seen => Math.Min(seen.Width, seen.Height) >= Size, cancellationToken);
         using var square = WebImage.CoverCrop(image, Size, Size);
         return WebImage.EncodePng(square);
     }

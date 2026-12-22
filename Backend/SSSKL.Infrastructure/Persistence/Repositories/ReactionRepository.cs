@@ -30,13 +30,13 @@ public class ReactionRepository(ApplicationDbContext dbContext) : IReactionRepos
             .ToListAsync();
     }
 
-    public async Task<IList<Reaction>> GetTimeline(int skip, int take, IReadOnlyCollection<Guid> hiddenRootIds, bool hideQuotes)
+    public async Task<IList<Reaction>> GetTimeline(int skip, int take, IReadOnlyCollection<Guid> hiddenRootIds, bool hideQuotes, bool hideEvents = false)
     {
         var hidden = hiddenRootIds.ToList();
         // Comments on a hidden event or quote, then replies two levels down (the depth the threads show)
         var level1 = dbContext.Reaction
             .Where(r => r.TargetType != ReactionTargetType.Reaction &&
-                        (hidden.Contains(r.TargetId) || (hideQuotes && r.TargetType == ReactionTargetType.Quote)))
+                        (hidden.Contains(r.TargetId) || (hideQuotes && r.TargetType == ReactionTargetType.Quote) || (hideEvents && r.TargetType == ReactionTargetType.Event)))
             .Select(r => r.Id);
         var level2 = dbContext.Reaction
             .Where(r => r.TargetType == ReactionTargetType.Reaction && level1.Contains(r.TargetId))
@@ -47,7 +47,7 @@ public class ReactionRepository(ApplicationDbContext dbContext) : IReactionRepos
 
         return await dbContext.Reaction
             .Where(r => !(r.TargetType != ReactionTargetType.Reaction &&
-                          (hidden.Contains(r.TargetId) || (hideQuotes && r.TargetType == ReactionTargetType.Quote))))
+                          (hidden.Contains(r.TargetId) || (hideQuotes && r.TargetType == ReactionTargetType.Quote) || (hideEvents && r.TargetType == ReactionTargetType.Event))))
             .Where(r => r.TargetType != ReactionTargetType.Reaction ||
                         !(level1.Contains(r.TargetId) || level2.Contains(r.TargetId) || level3.Contains(r.TargetId)))
             .Include(r => r.User.ProfileImage)

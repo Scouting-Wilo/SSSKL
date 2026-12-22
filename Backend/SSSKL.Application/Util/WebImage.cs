@@ -32,7 +32,7 @@ public static class WebImage
     /// <summary>The re-encoded JPEG, positioned at the start.</summary>
     /// <exception cref="ArgumentException">The data isn't an image the server can decode, or it is too large.</exception>
     public static Task<MemoryStream> ReencodeAsync(Stream input, CancellationToken cancellationToken = default) =>
-        ReencodeAsync(input, image =>
+        ReencodeAsync(input, seen => Math.Max(seen.Width, seen.Height) >= MaxLongSide, image =>
         {
             var longSide = Math.Max(image.Width, image.Height);
             if (longSide <= MaxLongSide) return null;
@@ -49,19 +49,19 @@ public static class WebImage
     /// For product pictures on the POS tiles.
     /// </summary>
     public static Task<MemoryStream> ReencodeSquareAsync(Stream input, int size, CancellationToken cancellationToken = default) =>
-        ReencodeAsync(input, image =>
+        ReencodeAsync(input, seen => Math.Min(seen.Width, seen.Height) >= size, image =>
         {
             var side = Math.Min(size, Math.Min(image.Width, image.Height));
             return CoverCrop(image, side, side);
         }, cancellationToken);
 
-    private static async Task<MemoryStream> ReencodeAsync(Stream input, Func<SKBitmap, SKBitmap?> resize,
-        CancellationToken cancellationToken)
+    private static async Task<MemoryStream> ReencodeAsync(Stream input, Func<SKSizeI, bool> bigEnough,
+        Func<SKBitmap, SKBitmap?> resize, CancellationToken cancellationToken)
     {
         SKBitmap image;
         try
         {
-            image = await SafeImageLoader.LoadAsync(input, cancellationToken);
+            image = await SafeImageLoader.LoadAsync(input, bigEnough, cancellationToken);
         }
         catch (UnreadableImageException ex)
         {

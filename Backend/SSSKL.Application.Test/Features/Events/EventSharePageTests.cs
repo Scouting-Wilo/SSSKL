@@ -2,7 +2,9 @@ using AwesomeAssertions;
 using NSubstitute;
 using SSSKL.Application.Features.Events.Queries.GetEventSharePage;
 using SSSKL.Application.Features.Events.Share;
+using SSSKL.Application.Test.Util;
 using SSSKL.Contracts.Repositories;
+using SSSKL.Domain.Constants;
 using SSSKL.Domain.Entities;
 
 namespace SSSKL.Application.Test.Features.Events;
@@ -98,7 +100,7 @@ public class EventSharePageTests
         // An unconfigured substitute's GetById completes with null
         var repository = Substitute.For<IEventRepository>();
 
-        var html = await new GetEventSharePageHandler(repository).Handle(new GetEventSharePageQuery(Guid.NewGuid(), Site, Site), CancellationToken.None);
+        var html = await new GetEventSharePageHandler(repository, new TestFeatureSwitches()).Handle(new GetEventSharePageQuery(Guid.NewGuid(), Site, Site), CancellationToken.None);
 
         html.Should().BeNull();
     }
@@ -110,8 +112,21 @@ public class EventSharePageTests
         var repository = Substitute.For<IEventRepository>();
         repository.GetById(e.Id).Returns(e);
 
-        var html = await new GetEventSharePageHandler(repository).Handle(new GetEventSharePageQuery(e.Id, Site + "/", Site + "/s"), CancellationToken.None);
+        var html = await new GetEventSharePageHandler(repository, new TestFeatureSwitches()).Handle(new GetEventSharePageQuery(e.Id, Site + "/", Site + "/s"), CancellationToken.None);
 
         html.Should().Contain($"href=\"{Site}/events/{e.Id}\"");
+    }
+
+    [TestMethod]
+    public async Task Handler_EventsSwitchedOff_ReturnsNull()
+    {
+        var e = NewEvent();
+        var repository = Substitute.For<IEventRepository>();
+        repository.GetById(e.Id).Returns(e);
+
+        var html = await new GetEventSharePageHandler(repository, new TestFeatureSwitches(AppFeatures.Events))
+            .Handle(new GetEventSharePageQuery(e.Id, Site, Site), CancellationToken.None);
+
+        html.Should().BeNull();
     }
 }

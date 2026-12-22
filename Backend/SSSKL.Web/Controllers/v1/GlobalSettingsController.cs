@@ -24,12 +24,13 @@ public class GlobalSettingsController(ISender sender) : ControllerBase
         return Ok(await sender.Send(new GetTurnstileConfigQuery(), HttpContext.RequestAborted));
     }
 
-    // GET v1/globalsettings/{key} - 204 when the setting hasn't been set
+    // GET v1/globalsettings/{key} - 204 when the setting hasn't been set. Signed out: only the keys the signed-out
+    // pages need (GlobalSettingsKeys.AnonymousReadableKeys), anything else is 403.
     [AllowAnonymous]
     [HttpGet("{key}")]
     public async Task<ActionResult<GlobalSettingDto>> GetSetting(string key)
     {
-        var setting = await sender.Send(new GetGlobalSettingQuery(key, User.IsInRole(Roles.Admin)));
+        var setting = await sender.Send(new GetGlobalSettingQuery(key, User.IsInRole(Roles.Admin), User.Identity?.IsAuthenticated == true));
         return setting is null ? NoContent() : Ok(setting);
     }
 
