@@ -20,8 +20,37 @@ public interface IQuickActionPlatform
 /// </summary>
 public sealed class LaunchActions
 {
+    /// <summary>
+    /// The app's own URL scheme (iOS Info.plist <c>CFBundleURLTypes</c>): the iOS home-screen widget opens
+    /// <c>nl.scoutingwilo.ssskl://open?path=&lt;route&gt;</c> (SSSKL.Mobile.Widget's <c>WidgetLinks</c>).
+    /// </summary>
+    public const string UrlScheme = "nl.scoutingwilo.ssskl";
+
     private readonly Lock _lock = new();
     private string? _pending;
+
+    /// <summary>
+    /// The route of an <see cref="UrlScheme"/> URL: its <c>path</c> query value; an empty string when it has none
+    /// (just open the app); null for other URLs. The route still goes through <see cref="Offer"/>.
+    /// </summary>
+    public static string? PathFromUrl(Uri? url)
+    {
+        if (url is null || !url.IsAbsoluteUri
+            || !string.Equals(url.Scheme, UrlScheme, StringComparison.OrdinalIgnoreCase)
+            || !string.Equals(url.Host, "open", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+        foreach (var part in url.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var separator = part.IndexOf('=');
+            if (separator > 0 && part[..separator] == "path")
+            {
+                return Uri.UnescapeDataString(part[(separator + 1)..].Replace('+', ' '));
+            }
+        }
+        return "";
+    }
 
     /// <summary>
     /// Keeps the page until the app can open it; a newer one replaces it. Only native pages are accepted: the request
