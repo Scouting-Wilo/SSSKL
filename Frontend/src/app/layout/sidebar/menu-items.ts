@@ -92,6 +92,7 @@ export function buildMenuItems(t: Texts, options: MenuOptions): MenuItem[] {
         { label: t.products, icon: 'pi pi-box', routerLink: '/admin/products' },
         { label: t.top_ups, icon: 'pi pi-wallet', routerLink: '/admin/topups' },
         { label: t.charge_members, icon: 'pi pi-receipt', routerLink: '/admin/charges' },
+        { label: t.payment_requests, icon: 'pi pi-whatsapp', routerLink: '/admin/payment-requests' },
         { label: t.users, icon: 'pi pi-users', routerLink: '/admin/users' },
         { label: t.roles, icon: 'pi pi-id-card', routerLink: '/admin/roles' },
         ...(on('achievements') ? [{ label: t.achievements, icon: 'pi pi-verified', routerLink: '/admin/achievements' }] : []),

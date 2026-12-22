@@ -739,16 +739,65 @@ public class UserHandlerTests
         ((FakeUserManager)_fakeUserManager).ResetPasswordFunc = (user, token, pwd) => Task.FromResult(IdentityResult.Success);
         ((FakeUserManager)_fakeUserManager).FindByIdFunc = (uid) => Task.FromResult<ApplicationUser?>(existing);
 
-        var dto = new ApplicationUserUpdateDto { UserName = "newname", Email = "new@example.com", PhoneNumber = "123", Name = "New", Surname = "Name", Password = "newpass" };
+        var dto = new ApplicationUserUpdateDto { UserName = "newname", Email = "new@example.com", PhoneNumber = "06 1234 5678", Name = "New", Surname = "Name", Password = "newpass" };
 
         var result = await UpdateUser(id, dto);
 
         result.Should().NotBeNull();
         result.UserName.Should().Be("newname");
         result.Email.Should().Be("new@example.com");
-        result.PhoneNumber.Should().Be("123");
+        result.PhoneNumber.Should().Be("+31612345678");
         result.Name.Should().Be("New");
         result.Surname.Should().Be("Name");
+    }
+
+    [TestMethod]
+    public async Task UpdateUser_WhenPhoneNumberInvalid_ThrowsArgumentException()
+    {
+        var existing = CreateApplicationUser("user1", "old", "Test", "User", "old@example.com");
+        ((FakeUserManager)_fakeUserManager).FindByIdFunc = _ => Task.FromResult<ApplicationUser?>(existing);
+
+        Func<Task> act = async () => await UpdateUser("user1", new ApplicationUserUpdateDto { PhoneNumber = "bel me" });
+
+        await act.Should().ThrowAsync<ArgumentException>().WithMessage("*geldig telefoonnummer*");
+    }
+
+    [TestMethod]
+    public async Task UpdateUser_WhenPhoneNumberUnchanged_DoesNotCheckItAgain()
+    {
+        var existing = CreateApplicationUser("user1", "old", "Test", "User", "old@example.com");
+        existing.PhoneNumber = "123";
+        var setCalled = false;
+        ((FakeUserManager)_fakeUserManager).FindByIdFunc = _ => Task.FromResult<ApplicationUser?>(existing);
+        ((FakeUserManager)_fakeUserManager).SetPhoneFunc = (_, _) =>
+        {
+            setCalled = true;
+            return Task.FromResult(IdentityResult.Success);
+        };
+
+        var result = await UpdateUser("user1", new ApplicationUserUpdateDto { PhoneNumber = "123" });
+
+        result.PhoneNumber.Should().Be("123");
+        setCalled.Should().BeFalse();
+    }
+
+    [TestMethod]
+    public async Task UpdateUser_WhenPhoneNumberEmpty_ClearsIt()
+    {
+        var existing = CreateApplicationUser("user1", "old", "Test", "User", "old@example.com");
+        existing.PhoneNumber = "+31612345678";
+        string? stored = "unset";
+        ((FakeUserManager)_fakeUserManager).FindByIdFunc = _ => Task.FromResult<ApplicationUser?>(existing);
+        ((FakeUserManager)_fakeUserManager).SetPhoneFunc = (_, phone) =>
+        {
+            stored = phone;
+            return Task.FromResult(IdentityResult.Success);
+        };
+
+        var result = await UpdateUser("user1", new ApplicationUserUpdateDto { PhoneNumber = "" });
+
+        stored.Should().BeNull();
+        result.PhoneNumber.Should().BeNull();
     }
 
     [TestMethod]

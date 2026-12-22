@@ -231,7 +231,7 @@ public class SettingsViewModelTests
     }
 
     [TestMethod]
-    public async Task SaveCommand_SendsTrimmedFieldsAndEmptyAsUnchanged()
+    public async Task SaveCommand_SendsTrimmedFields_EmptyNameAsUnchanged_EmptyPhoneClears()
     {
         // Arrange
         var sut = CreateSut();
@@ -244,12 +244,30 @@ public class SettingsViewModelTests
         await sut.SaveCommand.ExecuteAsync(null);
 
         // Assert
-        await _api.Received(1).UpdateMeAsync(new SelfUpdate("Johannes", "Jansen", null), Arg.Any<CancellationToken>());
+        await _api.Received(1).UpdateMeAsync(new SelfUpdate("Johannes", "Jansen", ""), Arg.Any<CancellationToken>());
         await _dialogs.Received(1).ToastAsync(Texts.SettingsSaved);
         sut.IsSaving.Should().BeFalse();
-        // Shows what the server stored afterwards (it kept the phone number).
+        // Shows what the server stored afterwards (here the fake still has the phone number).
         sut.PhoneNumber.Should().Be("0612345678");
         sut.IsDirty.Should().BeFalse();
+    }
+
+    [TestMethod]
+    public async Task SaveCommand_InvalidPhoneNumber_SaysSo()
+    {
+        // Arrange
+        _api.UpdateMeAsync(Arg.Any<SelfUpdate>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new ApiException(System.Net.HttpStatusCode.BadRequest, "Bad request"));
+        var sut = CreateSut();
+        await sut.LoadCommand.ExecuteAsync(null);
+        sut.PhoneNumber = "bel me";
+
+        // Act
+        await sut.SaveCommand.ExecuteAsync(null);
+
+        // Assert
+        await _dialogs.Received(1).AlertAsync(Texts.Error, Texts.PhoneNumberInvalid);
+        sut.PhoneNumber.Should().Be("bel me");
     }
 
     [TestMethod]

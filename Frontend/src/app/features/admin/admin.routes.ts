@@ -28,6 +28,13 @@ export const routes: Routes = [
         title: 'Leden Belasten - SSSKL'
       },
       {
+        path: 'payment-requests',
+        loadComponent: () => import('./payment-requests/payment-requests.component'),
+        canActivate: [roleGuard],
+        data: { roles: ['Admin'] },
+        title: 'Betaalverzoeken - SSSKL'
+      },
+      {
         path: 'orders',
         loadComponent: () => import('./orders/orders.component'),
         canActivate: [roleGuard],

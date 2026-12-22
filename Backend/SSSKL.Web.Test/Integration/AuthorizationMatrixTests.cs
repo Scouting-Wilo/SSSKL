@@ -55,6 +55,9 @@ public class AuthorizationMatrixTests : IntegrationTestBase
         yield return ["GET", "/api/v1/topup", Roles.User, HttpStatusCode.Forbidden];
         yield return ["POST", "/api/v1/topup", Roles.User, HttpStatusCode.Forbidden];
         yield return ["DELETE", $"/api/v1/topup/{id}", Roles.User, HttpStatusCode.Forbidden];
+        yield return ["GET", "/api/v1/paymentrequest", Roles.User, HttpStatusCode.Forbidden];
+        yield return ["POST", "/api/v1/paymentrequest", Roles.User, HttpStatusCode.Forbidden];
+        yield return ["PUT", "/api/v1/applicationuser/someone/phonenumber", Roles.User, HttpStatusCode.Forbidden];
         yield return ["POST", "/api/v1/product", Roles.User, HttpStatusCode.Forbidden];
         yield return ["PUT", $"/api/v1/product/{id}", Roles.User, HttpStatusCode.Forbidden];
         yield return ["DELETE", $"/api/v1/product/{id}", Roles.User, HttpStatusCode.Forbidden];

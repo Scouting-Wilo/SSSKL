@@ -35,6 +35,7 @@ import { AvatarModule } from '@openng/optimus-ui/avatar';
 import { ResolveApiUrlPipe } from '../../../shared/pipes/resolve-api-url.pipe';
 import { RoleService } from '../services/role.service';
 import { FriendlyDatePipe } from '../../../shared/pipes/friendly-date.pipe';
+import { formatPhoneNumber, normalizePhoneNumber, phoneNumberValidator } from '../../../shared/utils/phone-number';
 
 const RECALCULATE_ALL_POLL_INTERVAL_MS = 3000;
 
@@ -273,7 +274,12 @@ const RECALCULATE_ALL_POLL_INTERVAL_MS = 3000;
 
         <div class="flex flex-col gap-2">
           <label for="phoneNumber">{{ ls.t().phone_number }}</label>
-          <input pInputText id="phoneNumber" formControlName="phoneNumber" class="w-full" />
+          <input pInputText id="phoneNumber" type="tel" formControlName="phoneNumber" class="w-full"
+            aria-describedby="phoneNumber-hint" [attr.aria-invalid]="editForm.controls.phoneNumber.invalid" />
+          @if (editForm.controls.phoneNumber.invalid) {
+            <small class="text-red-600 dark:text-red-400" role="alert">{{ ls.t().phone_number_invalid }}</small>
+          }
+          <small id="phoneNumber-hint" class="text-surface-600 dark:text-surface-300">{{ ls.t().phone_number_hint }}</small>
         </div>
 
         <div class="flex items-center gap-2">
@@ -404,7 +410,7 @@ export default class UsersComponent implements OnInit, OnDestroy {
     userName: [{ value: '', disabled: true }, Validators.required],
     email: [''],
     emailConfirmed: [false],
-    phoneNumber: [''],
+    phoneNumber: ['', phoneNumberValidator],
     phoneNumberConfirmed: [false],
     name: [''],
     surname: [''],
@@ -466,7 +472,7 @@ export default class UsersComponent implements OnInit, OnDestroy {
           userName: details.userName,
           email: details.email ?? '',
           emailConfirmed: details.emailConfirmed,
-          phoneNumber: details.phoneNumber ?? '',
+          phoneNumber: formatPhoneNumber(details.phoneNumber),
           phoneNumberConfirmed: details.phoneNumberConfirmed,
           name: details.name ?? '',
           surname: details.surname ?? '',
@@ -501,7 +507,8 @@ export default class UsersComponent implements OnInit, OnDestroy {
       userName: formValue.userName,
       email: formValue.email || undefined,
       emailConfirmed: formValue.emailConfirmed,
-      phoneNumber: formValue.phoneNumber || undefined,
+      // An empty field clears the number; the API stores it as +31612345678
+      phoneNumber: normalizePhoneNumber(formValue.phoneNumber) ?? formValue.phoneNumber,
       phoneNumberConfirmed: formValue.phoneNumberConfirmed,
       name: formValue.name || undefined,
       surname: formValue.surname || undefined,

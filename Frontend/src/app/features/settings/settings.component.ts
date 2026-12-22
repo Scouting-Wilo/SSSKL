@@ -34,6 +34,7 @@ type SettingsTab = (typeof TABS)[number];
 import { DevicesCardComponent } from './devices-card.component';
 import { RetentionInfoComponent } from './retention-info.component';
 import { FriendlyDatePipe } from '../../shared/pipes/friendly-date.pipe';
+import { formatPhoneNumber, normalizePhoneNumber, phoneNumberValidator } from '../../shared/utils/phone-number';
 @Component({
   selector: 'app-settings',
   standalone: true,
@@ -162,7 +163,12 @@ import { FriendlyDatePipe } from '../../shared/pipes/friendly-date.pipe';
 
                     <div class="flex flex-col gap-2">
                       <label for="phoneNumber" class="font-semibold cursor-pointer">{{ ls.t().phone_number }}</label>
-                      <input pInputText id="phoneNumber" formControlName="phoneNumber" class="w-full text-lg p-3" />
+                      <input pInputText id="phoneNumber" type="tel" autocomplete="tel" formControlName="phoneNumber" class="w-full text-lg p-3"
+                        aria-describedby="phoneNumber-hint" [attr.aria-invalid]="form.controls['phoneNumber'].invalid" />
+                      @if (form.controls['phoneNumber'].invalid) {
+                        <small class="text-red-600 dark:text-red-400" role="alert">{{ ls.t().phone_number_invalid }}</small>
+                      }
+                      <small id="phoneNumber-hint" class="text-surface-600 dark:text-surface-300">{{ ls.t().phone_number_hint }}</small>
                     </div>
 
                     <div class="flex justify-end mt-4">
@@ -520,7 +526,7 @@ export default class SettingsComponent {
   form: FormGroup = this.fb.group({
     name: [''],
     surname: [''],
-    phoneNumber: ['']
+    phoneNumber: ['', phoneNumberValidator]
   });
 
   securityForm: FormGroup = this.fb.group({
@@ -579,7 +585,7 @@ export default class SettingsComponent {
         this.form.patchValue({
           name: user.name || '',
           surname: user.surname || '',
-          phoneNumber: user.phoneNumber || ''
+          phoneNumber: formatPhoneNumber(user.phoneNumber)
         }, { emitEvent: false });
       }
     });
@@ -647,7 +653,8 @@ export default class SettingsComponent {
     this.authService.updateMe({
       name: formData.name || null,
       surname: formData.surname || null,
-      phoneNumber: formData.phoneNumber || null
+      // An empty field clears the number (null would leave it as it is); the API stores it as +31612345678
+      phoneNumber: normalizePhoneNumber(formData.phoneNumber) ?? formData.phoneNumber
     }).subscribe({
       next: () => {
         this.isLoading.set(false);

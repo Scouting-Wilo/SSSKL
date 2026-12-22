@@ -12,6 +12,8 @@ public static class AuditActions
     public const string TopUpBulkCharged = "TopUp.BulkCharged";
     /// <summary>A member sent saldo to another member.</summary>
     public const string TopUpTransferred = "TopUp.Transferred";
+    /// <summary>An admin sent a member a payment request on WhatsApp (one entry per member it went to).</summary>
+    public const string TopUpPaymentRequested = "TopUp.PaymentRequested";
 
     public const string OrderDeleted = "Order.Deleted";
     public const string OrderUndone = "Order.Undone";

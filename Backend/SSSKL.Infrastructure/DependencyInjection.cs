@@ -15,6 +15,7 @@ using SSSKL.Infrastructure.Persistence;
 using SSSKL.Infrastructure.Persistence.Repositories;
 using SSSKL.Infrastructure.Services;
 using SSSKL.Infrastructure.Services.Push;
+using SSSKL.Infrastructure.Services.WhatsApp;
 
 namespace SSSKL.Infrastructure;
 
@@ -47,7 +48,8 @@ public static class InfrastructureServiceCollectionExtensions
             .AddHttpClient()
             .AddTurnstile()
             .AddPlaceSearch()
-            .AddNativePush();
+            .AddNativePush()
+            .AddWhatsApp();
 
         return builder;
     }
@@ -206,6 +208,21 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<IPlatformPushSender, FcmPushSender>();
         services.AddSingleton<IPlatformPushSender, ApnsPushSender>();
         services.AddTransient<INativePushService, NativePushService>();
+        return services;
+    }
+
+    /// <summary>
+    /// WhatsApp payment requests (section WhatsApp). No retries: Meta has no idempotency key, so a retried POST
+    /// could send the same request twice.
+    /// </summary>
+    private static IServiceCollection AddWhatsApp(this IServiceCollection services)
+    {
+        services.AddOptions<WhatsAppOptions>().BindConfiguration(WhatsAppOptions.SectionName);
+        // ServiceDefaults adds the standard resilience handler (with retries) to every client; take it off this one.
+#pragma warning disable EXTEXP0001 // Experimental, but the only way to undo ConfigureHttpClientDefaults for one client
+        services.AddHttpClient<IWhatsAppSender, WhatsAppCloudSender>(client => client.Timeout = TimeSpan.FromSeconds(20))
+            .RemoveAllResilienceHandlers();
+#pragma warning restore EXTEXP0001
         return services;
     }
 

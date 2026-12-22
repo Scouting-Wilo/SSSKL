@@ -1,6 +1,7 @@
 using Mediator;
 using Microsoft.AspNetCore.Identity;
 using SSSKL.Application.Shared;
+using SSSKL.Application.Util;
 using SSSKL.Contracts.Dto.Api.v1;
 using SSSKL.Contracts.Repositories;
 using SSSKL.Domain.Constants;
@@ -90,11 +91,24 @@ internal sealed class UpdateUserHandler(
             user.Email = dto.Email;
         }
 
-        if (dto.PhoneNumber != null && dto.PhoneNumber != user.PhoneNumber)
-        {
-            (await userManager.SetPhoneNumberAsync(user, dto.PhoneNumber)).ThrowIfFailed();
-            user.PhoneNumber = dto.PhoneNumber;
-        }
+        await UpdatePhoneNumber(user, dto.PhoneNumber);
+    }
+
+    /// <summary>
+    /// Null leaves the number alone (older clients send null for an empty field), an empty string clears it. A number
+    /// sent back unchanged isn't checked again, so a number stored before the check doesn't block other changes.
+    /// </summary>
+    private async Task UpdatePhoneNumber(ApplicationUser user, string? phoneNumber)
+    {
+        if (phoneNumber == null || phoneNumber == user.PhoneNumber)
+            return;
+
+        var normalized = PhoneNumbers.Normalize(phoneNumber);
+        if (normalized == user.PhoneNumber)
+            return;
+
+        (await userManager.SetPhoneNumberAsync(user, normalized)).ThrowIfFailed();
+        user.PhoneNumber = normalized;
     }
 
     private async Task UpdateProfileFields(ApplicationUser user, ApplicationUserUpdateDto dto)

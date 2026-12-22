@@ -636,6 +636,7 @@ public static class Texts
     public static string FirstName => "Voornaam";
     public static string LastName => "Achternaam";
     public static string PhoneNumber => "Telefoonnummer";
+    public static string PhoneNumberInvalid => "Vul een geldig telefoonnummer in, bijvoorbeeld 06 12345678 of +31 6 12345678.";
     public static string Save => "Opslaan";
     public static string SettingsSaved => "Je instellingen zijn bijgewerkt.";
     public static string SettingsSaveFailed => "Bijwerken van instellingen mislukt. Probeer het opnieuw.";

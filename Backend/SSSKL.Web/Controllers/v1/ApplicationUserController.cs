@@ -157,6 +157,16 @@ public class ApplicationUserController(ISender sender, ILogger<ApplicationUserCo
         return await UpdateUser(new UpdateUserCommand(UserReference.ById(id), dto, User.Identity?.Name, User.IsInRole("Admin")));
     }
 
+    // PUT v1/applicationuser/{id}/phonenumber - set or clear a member's phone number (Admin only)
+    [Authorize(Roles = "Admin")]
+    [HttpPut("{id}/phonenumber")]
+    public async Task<IActionResult> UpdatePhoneNumber(string id, [FromBody] PhoneNumberUpdateDto dto)
+    {
+        // Empty clears the number; null would mean "unchanged" to the update
+        var changes = new ApplicationUserUpdateDto { PhoneNumber = dto.PhoneNumber ?? string.Empty };
+        return await UpdateUser(new UpdateUserCommand(UserReference.ById(id), changes, User.Identity?.Name, IsAdmin: true));
+    }
+
     // PUT v1/applicationuser/me - update current user (only phone, name, surname)
     [GuestAccess]
     [HttpPut("me")]

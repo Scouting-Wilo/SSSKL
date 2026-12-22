@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Net;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
@@ -158,10 +159,16 @@ public sealed partial class SettingsViewModel(
         IsSaving = true;
         try
         {
-            // Like the SPA: an empty field is sent as null, which leaves it unchanged.
-            await api.UpdateMeAsync(new SelfUpdate(NullIfEmpty(Name), NullIfEmpty(Surname), NullIfEmpty(PhoneNumber)));
+            // Like the SPA: an empty name is sent as null, which leaves it unchanged; an empty phone number clears it.
+            await api.UpdateMeAsync(new SelfUpdate(NullIfEmpty(Name), NullIfEmpty(Surname), Normalize(PhoneNumber)));
             Apply(await currentUser.RefreshAsync(), overwriteEdits: true);
             await dialogs.ToastAsync(Texts.SettingsSaved);
+        }
+        catch (ApiException ex) when (ex.StatusCode == HttpStatusCode.BadRequest)
+        {
+            // The only field the API checks: the phone number
+            logger.LogWarning(ex, "Saving settings was refused");
+            await dialogs.AlertAsync(Texts.Error, Texts.PhoneNumberInvalid);
         }
         catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
         {
