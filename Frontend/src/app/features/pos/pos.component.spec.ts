@@ -176,6 +176,73 @@ describe('PosComponent', () => {
     expect(component.userQuery()).toBe('');
   });
 
+  describe('amount per product', () => {
+    it('prices each product with its own amount', () => {
+      create();
+      component.toggleProduct('p1');
+      component.toggleProduct('p2');
+      component.changeProductAmount('p1', 1);
+      expect(component.selectedProductRows().map(r => r.amount)).toEqual([2, 1]);
+      // 2 × €1,50 + 1 × €1,00
+      expect(component.summary()).toEqual({ perUser: 4, total: 4 });
+    });
+
+    it('sends productAmounts only when the amounts differ', () => {
+      create();
+      component.toggleProduct('p1');
+      component.toggleProduct('p2');
+      component.changeProductAmount('p1', 2);
+      component.submitOrder();
+      expect(orderService.submit).toHaveBeenCalledWith(
+        { products: ['p1', 'p2'], users: ['me'], amount: 1, split: false, productAmounts: { p1: 3, p2: 1 } }, expect.any(String));
+      expect(component.productAmounts().size).toBe(0);
+    });
+
+    it('sends one amount when every product has the same', () => {
+      create();
+      component.toggleProduct('p1');
+      component.toggleProduct('p2');
+      component.changeProductAmount('p1', 1);
+      component.changeProductAmount('p2', 1);
+      component.submitOrder();
+      expect(orderService.submit).toHaveBeenCalledWith({ products: ['p1', 'p2'], users: ['me'], amount: 2, split: false }, expect.any(String));
+    });
+
+    it('hands the amount of the remaining product back to the single stepper', () => {
+      create();
+      component.toggleProduct('p1');
+      component.toggleProduct('p2');
+      component.changeProductAmount('p2', 3);
+      component.toggleProduct('p1');
+      expect(component.amount()).toBe(4);
+      expect(component.productAmounts().size).toBe(0);
+      expect(component.selectedProductRows()).toEqual([expect.objectContaining({ id: 'p2', amount: 4 })]);
+    });
+
+    it('keeps an amount per product within 1 and 99', () => {
+      create();
+      component.toggleProduct('p1');
+      component.toggleProduct('p2');
+      component.changeProductAmount('p1', -1);
+      expect(component.selectedProductRows()[0].amount).toBe(1);
+      component.changeProductAmount('p1', 500);
+      expect(component.selectedProductRows()[0].amount).toBe(99);
+    });
+
+    it('shows a stepper per product instead of the single one', () => {
+      const fixture = create({ render: true });
+      component.toggleProduct('p1');
+      component.toggleProduct('p2');
+      fixture.detectChanges();
+      const el: HTMLElement = fixture.nativeElement;
+      expect(el.querySelectorAll('.stepper-sm').length).toBe(2);
+      expect(el.querySelector('.stepper-input')).toBeNull();
+      (el.querySelector('[aria-label="Meer Biertje"]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(component.selectedProductRows()[0].amount).toBe(2);
+    });
+  });
+
   it('keeps the selection when ordering fails', () => {
     orderService.submit.mockReturnValue(throwError(() => new Error('boom')));
     vi.spyOn(console, 'error').mockImplementation(() => {});
