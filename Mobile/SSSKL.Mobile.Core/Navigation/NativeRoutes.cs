@@ -26,6 +26,8 @@ public enum NativePage
     EventEdit,
     Quotes,
     QuoteDetail,
+    /// <summary>The quote form: a new quote (quotes?new, no id) or an existing one (quotes?edit=&lt;id&gt;).</summary>
+    QuoteEdit,
     Chooser,
     /// <summary>A date poll: answer it, and (creator, admin) close it and plan the event. Its form stays in the SPA.</summary>
     EventPollDetail,
@@ -80,14 +82,15 @@ public static class NativeRoutes
             ["achievements", var id] when Guid.TryParse(id, out _) => new NativeRoute(NativePage.AchievementDetail, id),
             ["about"] => new NativeRoute(NativePage.About),
             ["discover"] => new NativeRoute(NativePage.Discover),
-            // The quote form (quotes?new / ?edit=) stays in the SPA.
             ["events"] => new NativeRoute(NativePage.Events),
             ["events", "new"] => new NativeRoute(NativePage.EventEdit, PollId: GuidOrNull(QueryValue(query, "pollId"))),
             // The poll form (events/polls/new, events/polls/{id}/edit) stays in the SPA.
             ["events", "polls", var id] when Guid.TryParse(id, out _) => new NativeRoute(NativePage.EventPollDetail, id),
             ["events", var id] when Guid.TryParse(id, out _) => new NativeRoute(NativePage.EventDetail, id),
             ["events", var id, "edit"] when Guid.TryParse(id, out _) => new NativeRoute(NativePage.EventEdit, id),
-            ["quotes"] when QueryValue(query, "new") is null && QueryValue(query, "edit") is null => new NativeRoute(NativePage.Quotes),
+            ["quotes"] when QueryValue(query, "edit") is { } editId => Guid.TryParse(editId, out _) ? new NativeRoute(NativePage.QuoteEdit, editId) : null,
+            ["quotes"] when QueryValue(query, "new") is not null => new NativeRoute(NativePage.QuoteEdit),
+            ["quotes"] => new NativeRoute(NativePage.Quotes),
             ["quotes", var id] when Guid.TryParse(id, out _) => new NativeRoute(NativePage.QuoteDetail, id),
             // Not an SPA route: the app's own finger chooser ("Vingeren").
             [ChooserPath] => new NativeRoute(NativePage.Chooser),

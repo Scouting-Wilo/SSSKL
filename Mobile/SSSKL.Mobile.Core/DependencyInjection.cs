@@ -5,6 +5,7 @@ using SSSKL.Mobile.Core.Navigation;
 using SSSKL.Mobile.Core.Orders;
 using SSSKL.Mobile.Core.Popups;
 using SSSKL.Mobile.Core.Push;
+using SSSKL.Mobile.Core.Security;
 using SSSKL.Mobile.Core.Services;
 using SSSKL.Mobile.Core.Widgets;
 
@@ -25,6 +26,7 @@ public static class DependencyInjection
         services.AddSingleton<CurrentUserService>();
         services.AddSingleton<ThemePreference>();
         services.AddSingleton<FestivePreference>();
+        services.AddSingleton<AppLock>();
         services.AddSingleton<AchievementPopupCoordinator>();
         services.AddSingleton<WhatsNewCoordinator>();
         services.AddSingleton<PushEvents>();
