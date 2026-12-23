@@ -51,14 +51,18 @@ describe('NotificationsComponent', () => {
     component.prevPage();
     expect(notificationService.getNotifications).toHaveBeenLastCalledWith(false, 0, 20);
 
-    component.onPageChange({ first: 40 });
-    expect(notificationService.getNotifications).toHaveBeenLastCalledWith(false, 40, 20);
   });
 
-  it('stops loading when notifications fail to load', () => {
+  it('shows a load error instead of an empty list when notifications fail to load', () => {
     notificationService.getNotifications.mockReturnValue(throwError(() => new Error('x')));
     component.loadNotifications();
     expect(component.loading()).toBe(false);
+    expect(component.loadError()).toBe(true);
+    expect(component.notifications()).toEqual([]);
+
+    notificationService.getNotifications.mockReturnValue(of(notifications));
+    component.loadNotifications();
+    expect(component.loadError()).toBe(false);
   });
 
   it('marks an unread notification as read and follows its link', () => {

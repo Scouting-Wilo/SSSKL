@@ -155,7 +155,7 @@ describe('ReactionItemComponent', () => {
   });
 
   it('opens the profile of the author', () => {
-    fixture.nativeElement.querySelector('span.font-bold').click();
+    fixture.nativeElement.querySelector('button.member-link').click();
     expect(drawerService.open).toHaveBeenCalledWith('u2');
   });
 
