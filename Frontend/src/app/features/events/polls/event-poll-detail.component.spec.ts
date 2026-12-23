@@ -5,7 +5,7 @@ import localeNl from '@angular/common/locales/nl';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
-import { MessageService } from '@openng/optimus-ui/api';
+import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { vi } from 'vitest';
 import EventPollDetailComponent from './event-poll-detail.component';
 import { EventPollService } from '../services/event-poll.service';
@@ -49,6 +49,7 @@ describe('EventPollDetailComponent', () => {
         { provide: EventPollService, useValue: service },
         options.render ? provideRouter([]) : { provide: Router, useValue: router },
         { provide: MessageService, useValue: messages },
+        { provide: ConfirmationService, useValue: { confirm: (c: { accept?: () => void }) => c.accept?.() } },
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => 'p1' } } } },
       ],
     });
@@ -130,7 +131,6 @@ describe('EventPollDetailComponent', () => {
   });
 
   it('deletes after confirming and goes back to the events', () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     create();
     component.deletePoll();
     expect(service['deletePoll']).toHaveBeenCalledWith('p1');
@@ -156,7 +156,6 @@ describe('EventPollDetailComponent', () => {
   it('reports failed closing and deleting', () => {
     service['close'].mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
     service['deletePoll'].mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     create();
     component.openClose();
     component.confirmClose();
