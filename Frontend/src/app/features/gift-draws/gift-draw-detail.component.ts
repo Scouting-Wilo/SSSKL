@@ -253,7 +253,7 @@ export default class GiftDrawDetailComponent {
         error: (err: HttpErrorResponse) => {
           if (err.status === 404) {
             this.messageService.add({ severity: 'warn', summary: this.ls.t().gift_draws_not_found });
-            this.router.navigate(['/lootjes']);
+            void this.router.navigate(['/lootjes']);
           } else {
             this.loadFailed.set(true);
           }
@@ -358,7 +358,7 @@ export default class GiftDrawDetailComponent {
         this.service.delete(d.id)
           .pipe(finalize(() => this.busy.set(false)))
           .subscribe({
-            next: () => this.router.navigate(['/lootjes']),
+            next: () => void this.router.navigate(['/lootjes']),
             error: (err: HttpErrorResponse) => this.toastError(problemText(err, this.ls.t().gift_draws_save_failed)),
           });
       },

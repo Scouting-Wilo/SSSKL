@@ -119,7 +119,7 @@ export default class GiftDrawsComponent implements OnInit {
         next: draw => {
           this.form()?.clear();
           this.messageService.add({ severity: 'success', summary: this.ls.t().gift_draws_created, detail: draw.name });
-          this.router.navigate(['/lootjes', draw.id]);
+          void this.router.navigate(['/lootjes', draw.id]);
         },
         error: (err: HttpErrorResponse) => this.messageService.add({
           severity: 'error', summary: this.ls.t().error, detail: problemText(err, this.ls.t().gift_draws_save_failed),
