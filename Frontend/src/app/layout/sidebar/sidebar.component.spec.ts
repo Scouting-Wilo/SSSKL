@@ -149,4 +149,29 @@ describe('SidebarComponent', () => {
     expect(closed).toHaveBeenCalled();
     expect(drawerService.open).not.toHaveBeenCalled();
   });
+
+  it('shows the admin to-do counts on the admin entries', () => {
+    http.get.mockImplementation((url: string) =>
+      url.includes('admin/todo')
+        ? of({ total: 7, pendingAccounts: 2, openCorrections: 1, lowStockProducts: 150, openProductWishes: 0, membersBelowMinimum: 0 })
+        : of({ items: [] }),
+    );
+    currentUser.set({ id: 'a', roles: ['Admin'], disabledFeatures: [] });
+    create();
+
+    const items = component.items().flatMap((group) => group.items ?? []);
+    const badge = (link: string) => items.find((i) => i.routerLink === link)?.badge;
+    expect(badge('/admin/todo')).toBe('7');
+    expect(badge('/admin/users')).toBe('2');
+    expect(badge('/admin/orders')).toBe('1');
+    expect(badge('/admin/products')).toBe('99+');
+    expect(items.some((i) => i.routerLink === '/admin/treasury')).toBe(true);
+  });
+
+  it('shows no counts and no to-do entry to members', () => {
+    currentUser.set({ id: 'm', roles: ['User'], disabledFeatures: [] });
+    create();
+    expect(links()).not.toContain('/admin/todo');
+    expect(http.get).not.toHaveBeenCalledWith('/api/v1/admin/todo');
+  });
 });

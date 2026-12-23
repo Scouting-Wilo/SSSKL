@@ -19,6 +19,22 @@ export interface MenuOptions {
   yearInReviewYear?: number | null;
   /** The features admins switched off (`disabledFeatures` on GET /me): their pages are left out. */
   disabledFeatures?: readonly string[];
+  /** Admins: what waits for them (GET /api/v1/admin/todo), shown as counts on the admin entries; null: no counts. */
+  adminTodo?: AdminTodoCounts | null;
+}
+
+/** The parts of the admin "Te doen" counts the menu shows. */
+export interface AdminTodoCounts {
+  total: number;
+  pendingAccounts: number;
+  openCorrections: number;
+  lowStockProducts: number;
+}
+
+/** A count on a menu entry: nothing at 0, "99+" above 99. */
+export function menuBadge(count: number | undefined): Pick<MenuItem, 'badge' | 'badgeStyleClass'> {
+  if (!count) return {};
+  return { badge: count > 99 ? '99+' : String(count), badgeStyleClass: 'menu-count' };
 }
 
 /** The sidebar menu: groups of pages. The site search matches pages from it too. */
@@ -83,16 +99,22 @@ export function buildMenuItems(t: Texts, options: MenuOptions): MenuItem[] {
 
     const adminItems: MenuItem[] = [];
 
+    const todo = isAdmin ? options.adminTodo : null;
+    if (isAdmin) {
+      adminItems.push({ label: t.admin_todo, icon: 'pi pi-inbox', routerLink: '/admin/todo', ...menuBadge(todo?.total) });
+    }
+
     if (isAdmin || isKiosk) {
-      adminItems.push({ label: t.orders, icon: 'pi pi-list', routerLink: '/admin/orders' });
+      adminItems.push({ label: t.orders, icon: 'pi pi-list', routerLink: '/admin/orders', ...menuBadge(todo?.openCorrections) });
     }
 
     if (isAdmin) {
       adminItems.push(
-        { label: t.products, icon: 'pi pi-box', routerLink: '/admin/products' },
+        { label: t.treasury, icon: 'pi pi-chart-line', routerLink: '/admin/treasury' },
+        { label: t.products, icon: 'pi pi-box', routerLink: '/admin/products', ...menuBadge(todo?.lowStockProducts) },
         { label: t.top_ups, icon: 'pi pi-wallet', routerLink: '/admin/topups' },
         { label: t.charge_members, icon: 'pi pi-receipt', routerLink: '/admin/charges' },
-        { label: t.users, icon: 'pi pi-users', routerLink: '/admin/users' },
+        { label: t.users, icon: 'pi pi-users', routerLink: '/admin/users', ...menuBadge(todo?.pendingAccounts) },
         { label: t.roles, icon: 'pi pi-id-card', routerLink: '/admin/roles' },
         ...(on('achievements') ? [{ label: t.achievements, icon: 'pi pi-verified', routerLink: '/admin/achievements' }] : []),
         { label: t.announcements, icon: 'pi pi-megaphone', routerLink: '/admin/announcements' },

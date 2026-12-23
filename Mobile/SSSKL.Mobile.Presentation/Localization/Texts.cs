@@ -590,6 +590,8 @@ public static class Texts
     public static string SaldoTotal => "Totaal saldo";
     public static string About => "Over SSSKL";
     public static string AdminOrders => "Bestellingen";
+    public static string AdminTodo => "Te doen";
+    public static string AdminTreasury => "Penningmeester";
     public static string AdminProducts => "Producten";
     public static string AdminTopUps => "Opwaarderingen";
     public static string AdminUsers => "Gebruikers";

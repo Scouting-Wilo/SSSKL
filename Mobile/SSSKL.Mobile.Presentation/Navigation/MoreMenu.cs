@@ -115,6 +115,11 @@ public static class MoreMenu
 
         var isAdmin = user.IsInRole(RoleNames.Admin);
         var admin = new List<MenuEntry>();
+        if (isAdmin)
+        {
+            // The website's admin overviews, shown in the WebView.
+            admin.Add(new(Texts.AdminTodo, Icons.CircleCheck, "admin/todo"));
+        }
         if (isAdmin || user.IsInRole(RoleNames.Kiosk))
         {
             admin.Add(new(Texts.AdminOrders, Icons.List, "admin/orders"));
@@ -123,6 +128,7 @@ public static class MoreMenu
         {
             admin.AddRange(
             [
+                new(Texts.AdminTreasury, Icons.ChartLine, "admin/treasury"),
                 new(Texts.AdminProducts, Icons.Box, "admin/products"),
                 new(Texts.AdminTopUps, Icons.Wallet, "admin/topups"),
                 new(Texts.AdminUsers, Icons.Users, "admin/users"),
