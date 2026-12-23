@@ -33,7 +33,7 @@ public class EventHandlerTests
     private IBlobStorageAgent _blobStorageAgent = null!;
     private IUserRoleProvider _roleProvider = null!;
     private IEventNotifier _eventNotifier = null!;
-    private IEventPhotoRepository _photoRepository = Substitute.For<IEventPhotoRepository>();
+    private readonly IEventPhotoRepository _photoRepository = Substitute.For<IEventPhotoRepository>();
     private IRoleRepository _roleRepository = null!;
     private IApplicationUserRepository _userRepository = null!;
     private FakeTimeProvider _timeProvider = null!;

@@ -481,8 +481,9 @@ public sealed partial class EventDetailViewModel(
         {
             return;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
+            // Permission or decoding errors from the platform picker (Presentation can't name MAUI's exception types).
             logger.LogWarning(ex, "Picking an event photo failed");
             await dialogs.AlertAsync(Texts.Error, Texts.EventPhotoFailed);
             return;

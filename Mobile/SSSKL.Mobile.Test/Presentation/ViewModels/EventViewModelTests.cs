@@ -652,6 +652,55 @@ public class EventViewModelTests
     }
 
     [TestMethod]
+    public async Task Detail_Photos_FailuresKeepThePageWorking()
+    {
+        SignIn();
+        await _currentUser.RefreshAsync(TestContext.CancellationToken);
+        _api.GetEventAsync(EventId, Arg.Any<CancellationToken>()).Returns(Event());
+        var id = Guid.NewGuid();
+        var sut = Detail();
+        // An older API without photos: the page loads without them.
+        _api.GetEventPhotosAsync(EventId, Arg.Any<CancellationToken>()).Returns<EventPhotoList>(_ => throw new ApiException(HttpStatusCode.NotFound, "Not found"));
+        await sut.LoadCommand.ExecuteAsync(null);
+        sut.ShowsPhotos.Should().BeFalse();
+
+        _api.GetEventPhotosAsync(EventId, Arg.Any<CancellationToken>()).Returns(new EventPhotoList { Items = [Photo(id, canDelete: true)], CanUpload = true, MaxPhotos = 100 });
+        await sut.LoadCommand.ExecuteAsync(null);
+
+        // Cancelled, failed or empty picks add nothing.
+        _photoPicker.PickAsync().Returns(Task.FromException<PickedPhoto?>(new OperationCanceledException()));
+        await sut.AddPhotoCommand.ExecuteAsync(null);
+        _photoPicker.PickAsync().Returns(Task.FromException<PickedPhoto?>(new InvalidOperationException("No permission")));
+        await sut.AddPhotoCommand.ExecuteAsync(null);
+        _photoPicker.PickAsync().Returns(Task.FromResult<PickedPhoto?>(null));
+        await sut.AddPhotoCommand.ExecuteAsync(null);
+        _photoPicker.PickAsync().Returns(new PickedPhoto("kamp.jpg", "image/jpeg", [1]));
+        _api.AddEventPhotoAsync(EventId, Arg.Any<Base64FileUpload>(), Arg.Any<CancellationToken>())
+            .Returns<EventPhoto>(_ => throw new HttpRequestException("offline"));
+        await sut.AddPhotoCommand.ExecuteAsync(null);
+
+        await _dialogs.Received(2).AlertAsync(Texts.Error, Texts.EventPhotoFailed);
+        sut.Photos.Should().ContainSingle();
+        sut.IsUploadingPhoto.Should().BeFalse();
+
+        // Declining the confirmation keeps the photo; a failed delete says so; one already gone drops off.
+        _dialogs.ActionSheetAsync(Arg.Any<string?>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<string[]>()).Returns(Texts.EventPhotoDelete);
+        _dialogs.ConfirmAsync(default!, default!, default!, default!).ReturnsForAnyArgs(false);
+        await sut.OpenPhotoCommand.ExecuteAsync(sut.Photos[0]);
+        await _api.DidNotReceiveWithAnyArgs().DeleteEventPhotoAsync(default, default, default);
+
+        _dialogs.ConfirmAsync(default!, default!, default!, default!).ReturnsForAnyArgs(true);
+        _api.DeleteEventPhotoAsync(EventId, id, Arg.Any<CancellationToken>()).Returns(Task.FromException(new HttpRequestException("offline")));
+        await sut.OpenPhotoCommand.ExecuteAsync(sut.Photos[0]);
+        await _dialogs.Received(1).AlertAsync(Texts.Error, Texts.EventPhotoDeleteFailed);
+        sut.Photos.Should().ContainSingle();
+
+        _api.DeleteEventPhotoAsync(EventId, id, Arg.Any<CancellationToken>()).Returns(Task.FromException(new ApiException(HttpStatusCode.NotFound, "Not found")));
+        await sut.OpenPhotoCommand.ExecuteAsync(sut.Photos[0]);
+        sut.Photos.Should().BeEmpty();
+    }
+
+    [TestMethod]
     public async Task Detail_BringList_OrganisersAddItems()
     {
         SignIn();
