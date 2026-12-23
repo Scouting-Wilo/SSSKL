@@ -99,6 +99,7 @@ public sealed record OnboardingState(bool HasPasskey, bool HasPush, bool HasProf
 
 public sealed record OrderUser(string Id, string FullName, string? ProfilePictureUrl);
 
+/// <summary><c>POST order</c> (OrderSubmitDto): the products, who they are for, and how many of each.</summary>
 /// <param name="ProductAmounts">Optional: a different amount per product (product id → amount); the others use
 /// <paramref name="Amount"/>. Only sent when the amounts differ.</param>
 public sealed record OrderSubmit(
