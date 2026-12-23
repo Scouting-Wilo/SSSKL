@@ -98,7 +98,7 @@ public class InviteAndBirthdayIntegrationTests : IntegrationTestBase
 
         (await client.PutAsJsonAsync("/api/v1/applicationuser/me/birthday", new { day = 31, month = 4 }, CT))
             .StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await client.PutAsJsonAsync("/api/v1/applicationuser/me/birthday", new { day = (int?)null, month = (int?)null }, CT))
+        (await client.PutAsJsonAsync("/api/v1/applicationuser/me/birthday", new Dictionary<string, int?> { ["day"] = null, ["month"] = null }, CT))
             .StatusCode.Should().Be(HttpStatusCode.OK);
         read = await ReadJsonAsync<JsonElement>(await client.GetAsync("/api/v1/applicationuser/me/birthday", CT));
         read.GetProperty("day").ValueKind.Should().Be(JsonValueKind.Null);
