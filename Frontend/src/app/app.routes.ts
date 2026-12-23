@@ -1,3 +1,4 @@
+import { unsavedChangesGuard } from './core/guards/unsaved-changes.guard';
 import { featureGuard } from './core/services/feature-switches';
 import { isDevMode } from '@angular/core';
 import { nativePageGuard, nativeRouteGuard } from './core/auth/native-route.guard';
@@ -211,6 +212,7 @@ export const routes: Routes = [
             path: 'new',
             loadComponent: () => import('./features/events/event-edit/event-edit.component'),
             canActivate: [authGuard, roleGuard, nativePageGuard],
+            canDeactivate: [unsavedChangesGuard],
             data: { roles: ['Admin', 'User'] },
             title: 'Evenement Toevoegen - SSSKL'
           },
@@ -219,6 +221,7 @@ export const routes: Routes = [
             path: 'polls/new',
             loadComponent: () => import('./features/events/polls/event-poll-edit.component'),
             canActivate: [authGuard, roleGuard, featureGuard('eventPolls')],
+            canDeactivate: [unsavedChangesGuard],
             data: { roles: ['Admin', 'User'] },
             title: 'Nieuwe peiling - SSSKL'
           },
@@ -233,6 +236,7 @@ export const routes: Routes = [
             path: 'polls/:id/edit',
             loadComponent: () => import('./features/events/polls/event-poll-edit.component'),
             canActivate: [authGuard, roleGuard, featureGuard('eventPolls')],
+            canDeactivate: [unsavedChangesGuard],
             data: { roles: ['Admin', 'User'] },
             title: 'Peiling bewerken - SSSKL'
           },
@@ -246,6 +250,7 @@ export const routes: Routes = [
             path: ':id/edit',
             loadComponent: () => import('./features/events/event-edit/event-edit.component'),
             canActivate: [authGuard, roleGuard, nativePageGuard],
+            canDeactivate: [unsavedChangesGuard],
             data: { roles: ['Admin', 'User'] },
             title: 'Evenement Bewerken - SSSKL'
           }

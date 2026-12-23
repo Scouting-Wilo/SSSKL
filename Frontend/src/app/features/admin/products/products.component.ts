@@ -1,4 +1,5 @@
 import { Component, ChangeDetectionStrategy, inject, signal, computed, OnInit, OnDestroy } from '@angular/core';
+import { HasUnsavedChanges, warnBeforeUnload } from '../../../core/guards/unsaved-changes.guard';
 import { finalize, map, Observable, of, switchMap } from 'rxjs';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -155,7 +156,13 @@ const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
       </ng-template>
     </p-dialog>
 
-    <p-dialog [header]="isEdit() ? ls.t().edit_product : ls.t().add_product" [(visible)]="dialogVisible" [modal]="true" [style]="{width: '500px'}" [breakpoints]="{'768px': '90vw'}">
+    <!-- Not closable by itself: the close button and Escape ask first when there are unsaved changes. -->
+    <p-dialog [header]="isEdit() ? ls.t().edit_product : ls.t().add_product" [visible]="dialogVisible()" [closable]="false" [closeOnEscape]="false"
+      [modal]="true" [style]="{width: '500px'}" [breakpoints]="{'768px': '90vw'}">
+      <ng-template #header>
+        <span class="p-dialog-title">{{ isEdit() ? ls.t().edit_product : ls.t().add_product }}</span>
+        <p-button icon="pi pi-times" [rounded]="true" [text]="true" severity="secondary" [ariaLabel]="ls.t().close" (onClick)="requestCloseDialog()"></p-button>
+      </ng-template>
       <form [formGroup]="productForm" (ngSubmit)="saveProduct()" class="flex flex-col gap-4 mt-2">
         <div class="flex flex-col gap-2">
           <label for="name">{{ ls.t().product_name }}</label>
@@ -225,16 +232,20 @@ const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
         @if (isEdit()) {
           <p-button [label]="ls.t().view_livedisplay" icon="pi pi-external-link" [text]="true" severity="info" (onClick)="openLiveDisplay()"></p-button>
         }
-        <p-button [label]="ls.t().cancel" icon="pi pi-times" [text]="true" severity="secondary" (onClick)="dialogVisible.set(false)"></p-button>
+        <p-button [label]="ls.t().cancel" icon="pi pi-times" [text]="true" severity="secondary" (onClick)="requestCloseDialog()"></p-button>
         <p-button [label]="ls.t().save" icon="pi pi-check" (onClick)="saveProduct()" [loading]="saving()" [disabled]="productForm.invalid"></p-button>
       </ng-template>
     </p-dialog>
   `,
   styles: ``,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  providers: [ConfirmationService]
+  providers: [ConfirmationService],
+  host: {
+    '(document:keydown.escape)': 'onEscape()',
+    '(window:beforeunload)': 'onBeforeUnload($event)',
+  },
 })
-export default class ProductsComponent implements OnInit, OnDestroy {
+export default class ProductsComponent implements OnInit, OnDestroy, HasUnsavedChanges {
   private readonly productService = inject(ProductService);
   private readonly categoryService = inject(ProductCategoryService);
   private readonly fb = inject(FormBuilder);
@@ -246,6 +257,7 @@ export default class ProductsComponent implements OnInit, OnDestroy {
   totalRecords = signal<number>(0);
   loading = signal<boolean>(false);
   dialogVisible = signal<boolean>(false);
+  private confirmingClose = false;
   isEdit = signal<boolean>(false);
   editingProductId = signal<string | null>(null);
   saving = signal<boolean>(false);
@@ -485,8 +497,49 @@ export default class ProductsComponent implements OnInit, OnDestroy {
       trackStock: product.trackStock !== false,
       categoryId: product.categoryId ?? ''
     });
+    this.productForm.markAsPristine();
     this.resetPicture(product);
     this.dialogVisible.set(true);
+  }
+
+  /** The product dialog is open with a change that wasn't saved (a field or the picture). */
+  hasUnsavedChanges(): boolean {
+    return this.dialogVisible() && (this.productForm.dirty || this.imageFile !== null || this.imageRemoved);
+  }
+
+  /** Cancel, the close button and Escape: closes the dialog, after "Wijzigingen weggooien?" when something changed. */
+  requestCloseDialog(): void {
+    if (!this.hasUnsavedChanges()) {
+      this.dialogVisible.set(false);
+      return;
+    }
+    if (this.confirmingClose) return;
+    this.confirmingClose = true;
+    const t = this.ls.t();
+    this.confirmationService.confirm({
+      header: t.unsaved_title,
+      message: t.unsaved_message,
+      icon: 'pi pi-exclamation-triangle',
+      acceptLabel: t.unsaved_discard,
+      rejectLabel: t.unsaved_stay,
+      acceptButtonStyleClass: 'p-button-danger',
+      rejectButtonStyleClass: 'p-button-text p-button-secondary',
+      accept: () => {
+        this.confirmingClose = false;
+        this.dialogVisible.set(false);
+        this.resetPicture(null);
+      },
+      reject: () => (this.confirmingClose = false),
+    });
+  }
+
+  onEscape(): void {
+    // While "Wijzigingen weggooien?" shows, Escape closes that question (keeping the dialog), not the dialog.
+    if (this.dialogVisible() && !this.confirmingClose) this.requestCloseDialog();
+  }
+
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    warnBeforeUnload(event, this.hasUnsavedChanges());
   }
 
   openLiveDisplay(): void {

@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
+import { HasUnsavedChanges, warnBeforeUnload } from '../../../core/guards/unsaved-changes.guard';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   AbstractControl,
@@ -150,7 +151,7 @@ const optionsValid: ValidatorFn = (array: AbstractControl): ValidationErrors | n
                 severity="secondary"
                 [outlined]="true"
                 [disabled]="options.length >= maxOptions"
-                (onClick)="addOption()"
+                (onClick)="addOption(); form.markAsDirty()"
               />
             </div>
           </fieldset>
@@ -209,8 +210,9 @@ const optionsValid: ValidatorFn = (array: AbstractControl): ValidationErrors | n
     `,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
 })
-export default class EventPollEditComponent implements OnInit {
+export default class EventPollEditComponent implements OnInit, HasUnsavedChanges {
   private readonly pollService = inject(EventPollService);
   private readonly roleService = inject(RoleService);
   private readonly route = inject(ActivatedRoute);
@@ -276,6 +278,7 @@ export default class EventPollEditComponent implements OnInit {
   removeOption(index: number): void {
     if (this.options.length <= POLL_MIN_OPTIONS) return;
     this.options.removeAt(index);
+    this.form.markAsDirty();
   }
 
   private apply(poll: EventPollDto): void {
@@ -315,6 +318,14 @@ export default class EventPollEditComponent implements OnInit {
     };
   }
 
+  hasUnsavedChanges(): boolean {
+    return this.form.dirty;
+  }
+
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    warnBeforeUnload(event, this.hasUnsavedChanges());
+  }
+
   save(): void {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
@@ -327,6 +338,7 @@ export default class EventPollEditComponent implements OnInit {
     request.subscribe({
       next: (poll) => {
         this.saving.set(false);
+        this.form.markAsPristine();
         this.messages.add({ severity: 'success', summary: this.ls.t().success, detail: this.ls.t().poll_saved });
         // In the app the poll page is native: nativePageGuard hands this navigation back to it.
         void this.router.navigate(['/events/polls', poll.id]);

@@ -217,7 +217,9 @@ describe('EventEditComponent', () => {
 
   it('sets and clears the location', () => {
     create();
+    expect(component.hasUnsavedChanges()).toBe(false);
     component.onLocationChanged({ name: 'Bos', lat: 51, lng: 4 });
+    expect(component.hasUnsavedChanges()).toBe(true);
     expect(component.eventForm.value).toEqual(expect.objectContaining({ locationName: 'Bos', latitude: 51, longitude: 4 }));
 
     component.onLocationChanged(null);
@@ -241,7 +243,9 @@ describe('EventEditComponent', () => {
       requiredRoles: ['Leiding', 'Bestuur'],
       organiserIds: ['kees-id'],
     });
+    component.eventForm.markAsDirty();
     component.onSubmit();
+    expect(component.hasUnsavedChanges()).toBe(false);
 
     const formData: FormData = eventService.createEvent.mock.calls[0][0];
     expect(formData.get('Title')).toBe('Kamp');
