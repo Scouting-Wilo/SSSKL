@@ -217,6 +217,7 @@ public static class InfrastructureServiceCollectionExtensions
             .AddTransient<IOldUserMigrationRepository, OldUserMigrationRepository>()
             .AddTransient<IOrderRepository, OrderRepository>()
             .AddTransient<IOrderCorrectionRepository, OrderCorrectionRepository>()
+            .AddTransient<IAdminOverviewRepository, AdminOverviewRepository>()
             .AddTransient<IAuditRepository, AuditRepository>()
             .AddTransient<IProductRepository, ProductRepository>()
             .AddTransient<IProductCategoryRepository, ProductCategoryRepository>()

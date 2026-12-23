@@ -7,6 +7,20 @@ export const routes: Routes = [
     path: '',
     children: [
       {
+        path: 'todo',
+        loadComponent: () => import('./todo/admin-todo.component'),
+        canActivate: [roleGuard],
+        data: { roles: ['Admin'] },
+        title: 'Te doen - SSSKL'
+      },
+      {
+        path: 'treasury',
+        loadComponent: () => import('./treasury/treasury.component'),
+        canActivate: [roleGuard],
+        data: { roles: ['Admin'] },
+        title: 'Penningmeester - SSSKL'
+      },
+      {
         path: 'products',
         loadComponent: () => import('./products/products.component'),
         canActivate: [roleGuard],

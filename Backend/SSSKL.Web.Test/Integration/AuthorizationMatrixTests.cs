@@ -86,6 +86,11 @@ public class AuthorizationMatrixTests : IntegrationTestBase
         yield return ["POST", "/api/v1/eventpolls", Roles.Guest, HttpStatusCode.Forbidden];
         yield return ["PUT", $"/api/v1/eventpolls/{id}/options/{id}/answer", Roles.Guest, HttpStatusCode.Forbidden];
         yield return ["GET", "/api/v1/eventpolls", Roles.Kiosk, HttpStatusCode.Forbidden];
+        // Admin overviews: "Te doen" and the treasurer's page.
+        yield return ["GET", "/api/v1/admin/todo", Roles.User, HttpStatusCode.Forbidden];
+        yield return ["GET", "/api/v1/admin/todo", Roles.Kiosk, HttpStatusCode.Forbidden];
+        yield return ["GET", "/api/v1/admin/treasury", Roles.User, HttpStatusCode.Forbidden];
+        yield return ["GET", "/api/v1/admin/treasury", Anonymous, HttpStatusCode.Unauthorized];
         yield return ["GET", "/api/v1/today", Anonymous, HttpStatusCode.Unauthorized];
         yield return ["GET", "/api/v1/today", Roles.Guest, HttpStatusCode.Forbidden];
         yield return ["GET", "/api/v1/today", Roles.Kiosk, HttpStatusCode.Forbidden];
