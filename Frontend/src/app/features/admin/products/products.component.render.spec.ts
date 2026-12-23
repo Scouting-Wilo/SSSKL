@@ -319,4 +319,35 @@ describe('ProductsComponent (rendered, mobile layout)', () => {
     expect(messages.add).toHaveBeenLastCalledWith(expect.objectContaining({ severity: 'error' }));
     expect(component.dialogVisible()).toBe(true);
   });
+
+  it('asks before closing the product dialog with unsaved changes, and closes at once without', async () => {
+    const fixture = TestBed.createComponent(ProductsComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const component = fixture.componentInstance;
+    const confirmation = fixture.debugElement.injector.get(ConfirmationService);
+    const confirm = vi.spyOn(confirmation, 'confirm');
+
+    component.openEditDialog(row);
+    expect(component.hasUnsavedChanges()).toBe(false);
+    component.requestCloseDialog();
+    expect(confirm).not.toHaveBeenCalled();
+    expect(component.dialogVisible()).toBe(false);
+
+    component.openEditDialog(row);
+    component.productForm.controls.name.setValue('Cola Zero');
+    component.productForm.controls.name.markAsDirty();
+    confirm.mockImplementationOnce((options: any) => { options.reject(); return confirmation; });
+    component.requestCloseDialog();
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(component.dialogVisible()).toBe(true);
+
+    confirm.mockImplementationOnce((options: any) => { options.accept(); return confirmation; });
+    component.onEscape();
+    expect(component.dialogVisible()).toBe(false);
+
+    // Opening another product starts clean again.
+    component.openEditDialog(low);
+    expect(component.hasUnsavedChanges()).toBe(false);
+  });
 });

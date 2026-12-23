@@ -73,6 +73,8 @@ describe('EventPollEditComponent', () => {
   it('creates the poll with UTC times and opens it', () => {
     create();
     component.form.patchValue({ title: ' Kerstdiner ' });
+    component.form.markAsDirty();
+    expect(component.hasUnsavedChanges()).toBe(true);
     component.options.at(0).patchValue({ start: new Date('2026-12-18T18:00:00Z') });
     component.options.at(1).patchValue({
       start: new Date('2026-12-19T18:00:00Z'),
@@ -90,6 +92,8 @@ describe('EventPollEditComponent', () => {
       ],
     });
     expect(router.navigate).toHaveBeenCalledWith(['/events/polls', 'new-id']);
+    // Saved: opening the poll doesn't ask to discard anything.
+    expect(component.hasUnsavedChanges()).toBe(false);
   });
 
   it('rejects an end before the start and the same date twice', () => {
