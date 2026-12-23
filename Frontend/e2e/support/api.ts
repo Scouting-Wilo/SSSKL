@@ -26,6 +26,11 @@ export class Api {
     return (await response.json()) as T;
   }
 
+  async post(role: SeededUser, url: string, data?: unknown): Promise<void> {
+    const response = await this.request.post(url, { data, headers: { Authorization: `Bearer ${await this.token(role)}` } });
+    expect(response.ok(), await response.text()).toBe(true);
+  }
+
   async saldo(role: SeededUser): Promise<number> {
     const me = await this.get<{ saldo: number }>(role, '/api/v1/applicationuser/me');
     return me.saldo;
