@@ -1,3 +1,4 @@
+using SSSKL.Infrastructure.Hosting;
 using Mediator;
 using Microsoft.Net.Http.Headers;
 using SSSKL.Application.Features.Events.Queries.GetEventSharePage;

@@ -43,6 +43,7 @@ public static class InfrastructureServiceCollectionExtensions
             .AddTransient<IEmailSender<ApplicationUser>, SmtpEmailSender>()
             .AddTransient<ISecurityAlertSender, SmtpEmailSender>()
             .AddTransient<IAdminAlertSender, SmtpEmailSender>()
+            .AddTransient<IMemberEmailSender, SmtpEmailSender>()
             .AddTransient<IWebPushService, WebPushService>()
             .AddHttpClient()
             .AddTurnstile()

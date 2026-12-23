@@ -15,6 +15,10 @@ public class NotificationTypeTextsTests
     [DataRow("Achievements")]
     [DataRow("LowStock")]
     [DataRow("AdminAlerts")]
+    [DataRow("EventPolls")]
+    [DataRow("SaldoTransfers")]
+    [DataRow("NewEvents")]
+    [DataRow("MonthlyStatement")]
     public void EveryApiType_HasATitleAndADutchDescription(string type)
     {
         NotificationTypeTexts.Title(type).Should().NotBeNullOrWhiteSpace();

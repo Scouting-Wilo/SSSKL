@@ -1,4 +1,6 @@
-namespace SSSKL.Web.Services;
+using Microsoft.Extensions.Configuration;
+
+namespace SSSKL.Infrastructure.Hosting;
 
 /// <summary>The SPA's origin from <c>WEBSITE_DOMAIN</c>, for absolute links to the site.</summary>
 public static class SiteUrl

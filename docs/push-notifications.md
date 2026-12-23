@@ -13,14 +13,16 @@ Every push is also an in-app notification (the Notificaties tab, `/notifications
 |---|---|---|
 | `Orders` | someone orders for you | `/orders/personal` |
 | `LowBalance` | your saldo drops below the threshold, and weekly while it stays below `SaldoReminderThreshold` | `/orders/saldo` |
-| `EventReminders` | 24 hours before an event, if you said yes or haven't answered (and can see it) | `/events/<id>` |
+| `MonthlyStatement` | from 09:00 on the 1st (until the 3rd, once a month, `MonthlyStatementSentFor`): last month's orders, top-ups, charges, transfers and refunds, and your saldo now; only members with saldo changes that month | `/orders/saldo` |
+| `NewEvents` | a new event you may join (its roles, like the reminders), not to its creator; one for a repeated series | `/events/<id>` |
+| `EventReminders` | 24 hours before an event, if you said yes or haven't answered (and can see it); and when an event you said yes or maybe to moves (start or place changes) or is deleted before it ended | `/events/<id>`, `/events` when called off |
 | `EventPolls` | a new date poll you may answer, and a day before its deadline if you haven't answered yet | `/events/polls/<id>` |
 | `Reactions` | comments on your event, replies to your comment | `/events/<id>` |
 | `Quotes` | a new quote (when its author ticks "send notification") | `/quotes` |
 | `Achievements` | you earned an achievement | `/achievements` |
 | `LowStock` | admins: a product whose stock is tracked reaches the threshold | `/admin/products` |
 | `AdminAlerts` | admins (the actor included): someone is made admin, a top-up above `LargeTopUpAlertThreshold` either way, a member is deleted (by an admin or themselves), an admin turns 2FA off or removes their last passkey. Also emailed to every admin, whatever the push setting (`Shared/AdminAlerts`) | `/admin/audit` |
-| `General` | admin messages, job results | as sent |
+| `General` | admin messages, job results, and "Je account is goedgekeurd" when an admin approves a pending account (also emailed, `IMemberEmailSender`) | as sent, `/pos` |
 
 Users turn push off per type (not `General`) in the settings: the website's settings page and the app's native settings (`GET/PUT /api/v1/notifications/preferences`). The in-app notification is still created.
 
