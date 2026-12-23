@@ -1,3 +1,4 @@
+using SSSKL.Application.Features.Birthdays;
 using System.Security.Claims;
 using System.Text.Json;
 using Mediator;
@@ -155,6 +156,26 @@ public class ApplicationUserController(ISender sender, ILogger<ApplicationUserCo
         dto.UserName = null;
 
         return await UpdateUser(new UpdateUserCommand(UserReference.ById(id), dto, User.Identity?.Name, User.IsInRole("Admin")));
+    }
+
+    // GET v1/applicationuser/me/birthday - the member's own birthday (day and month)
+    [Authorize(Roles = "User,Admin")]
+    [HttpGet("me/birthday")]
+    public async Task<ActionResult<BirthdayDto>> GetBirthday()
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId)) return Unauthorized();
+        return Ok(await sender.Send(new GetBirthdayQuery(userId)));
+    }
+
+    // PUT v1/applicationuser/me/birthday - sets it, or clears it with both null (opt-in)
+    [Authorize(Roles = "User,Admin")]
+    [HttpPut("me/birthday")]
+    public async Task<ActionResult<BirthdayDto>> SetBirthday([FromBody] BirthdayDto dto)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId)) return Unauthorized();
+        return Ok(await sender.Send(new SetBirthdayCommand(userId, dto.Day, dto.Month)));
     }
 
     // PUT v1/applicationuser/me - update current user (only phone, name, surname)

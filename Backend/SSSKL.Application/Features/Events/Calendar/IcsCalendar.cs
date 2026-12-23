@@ -14,7 +14,9 @@ public static partial class IcsCalendar
     /// <summary>Writes the events as an iCalendar (RFC 5545) document.</summary>
     /// <param name="websiteUrl">The SPA's origin (e.g. https://ssskl.scoutingwilo.nl), for each event's link; null leaves links out.</param>
     /// <param name="name">The calendar's name, shown by calendar apps that subscribe to a feed; null for a single-event download.</param>
-    public static string Write(IEnumerable<Event> events, string? websiteUrl, DateTime utcNow, string? name = null)
+    /// <param name="birthdays">Members whose birthday (day and month) is added as a yearly all-day entry.</param>
+    public static string Write(IEnumerable<Event> events, string? websiteUrl, DateTime utcNow, string? name = null,
+        IEnumerable<ApplicationUser>? birthdays = null)
     {
         var sb = new StringBuilder();
         AppendLine(sb, "BEGIN:VCALENDAR");
@@ -32,6 +34,11 @@ public static partial class IcsCalendar
         foreach (var e in events)
         {
             AppendEvent(sb, e, websiteUrl, utcNow);
+        }
+
+        foreach (var member in birthdays ?? [])
+        {
+            AppendBirthday(sb, member, utcNow);
         }
 
         AppendLine(sb, "END:VCALENDAR");
@@ -61,6 +68,25 @@ public static partial class IcsCalendar
             AppendLine(sb, string.Create(CultureInfo.InvariantCulture, $"GEO:{lat:0.######};{lon:0.######}"));
         if (url != null)
             AppendLine(sb, "URL:" + url);
+        AppendLine(sb, "END:VEVENT");
+    }
+
+    /// <summary>
+    /// A yearly all-day entry from a leap year, so 29 February exists; calendar apps then show a 29 February
+    /// birthday only in leap years.
+    /// </summary>
+    private static void AppendBirthday(StringBuilder sb, ApplicationUser member, DateTime utcNow)
+    {
+        if (member is not { BirthdayMonth: { } month, BirthdayDay: { } day }) return;
+        var start = new DateOnly(2000, month, day);
+        AppendLine(sb, "BEGIN:VEVENT");
+        AppendLine(sb, $"UID:birthday-{member.Id}@ssskl");
+        AppendLine(sb, "DTSTAMP:" + FormatUtc(utcNow));
+        AppendLine(sb, "DTSTART;VALUE=DATE:" + start.ToString("yyyyMMdd", CultureInfo.InvariantCulture));
+        AppendLine(sb, "DTEND;VALUE=DATE:" + start.AddDays(1).ToString("yyyyMMdd", CultureInfo.InvariantCulture));
+        AppendLine(sb, "RRULE:FREQ=YEARLY");
+        AppendLine(sb, "SUMMARY:" + Escape($"{member.FullName} jarig"));
+        AppendLine(sb, "TRANSP:TRANSPARENT");
         AppendLine(sb, "END:VEVENT");
     }
 

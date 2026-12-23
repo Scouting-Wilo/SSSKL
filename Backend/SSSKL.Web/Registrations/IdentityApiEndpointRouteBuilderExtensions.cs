@@ -22,6 +22,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Configuration;
 using SSSKL.Application.Shared;
+using SSSKL.Application.Features.Invites;
 using SSSKL.Application.Features.Users.Commands.NotifyPendingRegistration;
 using SSSKL.Contracts.Services;
 using SSSKL.Domain.Constants;
@@ -84,6 +85,18 @@ public static class IdentityApiEndpointRouteBuilderExtensions
                 return CreateValidationProblem(IdentityResult.Failed(userManager.ErrorDescriber.InvalidEmail(email)));
             }
 
+            // An invite link skips the admin's approval; one that no longer works is refused before the account
+            // exists, so the member isn't left waiting by surprise.
+            var inviteCode = string.IsNullOrWhiteSpace(registration.InviteCode) ? null : registration.InviteCode.Trim();
+            var mediator = sp.GetRequiredService<Mediator.ISender>();
+            if (inviteCode != null && !(await mediator.Send(new CheckInviteLinkQuery(inviteCode))).Valid)
+            {
+                return TypedResults.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    ["InviteCode"] = ["Deze uitnodigingslink is verlopen of werkt niet meer. Registreer zonder link; een beheerder keurt je account dan goed."]
+                });
+            }
+
             var user = new ApplicationUser();
             user.Name = registration.Name;
             user.Surname = registration.Surname;
@@ -98,6 +111,11 @@ public static class IdentityApiEndpointRouteBuilderExtensions
             }
 
             await userManager.AddToRoleAsync(user, Roles.Guest);
+            if (inviteCode != null && await mediator.Send(new UseInviteLinkCommand(inviteCode, user.Id, user.FullName)))
+            {
+                // Approved straight away, like an admin giving the User role (email confirmation still needed).
+                await userManager.AddToRoleAsync(user, Roles.User);
+            }
 
             await SendConfirmationEmailAsync(user, userManager, context, email);
             return TypedResults.Ok();
@@ -1019,6 +1037,9 @@ public sealed class RegisterRequest
     /// The user's password.
     /// </summary>
     public required string Password { get; init; }
+
+    /// <summary>Optional: the code of an invite link; a working one gives the account the User role straight away.</summary>
+    public string? InviteCode { get; init; }
 }
 
 public sealed class LoginRequest

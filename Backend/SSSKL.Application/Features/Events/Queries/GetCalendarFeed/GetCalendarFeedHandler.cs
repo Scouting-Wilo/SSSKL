@@ -27,6 +27,10 @@ internal sealed class GetCalendarFeedHandler(
         var events = await eventRepository.GetForCalendar(now.AddDays(-PastDays), userRoles, isAdmin);
 
         var visible = events.Where(e => !e.Responses.Any(r => r.UserId == user.Id && r.Status == EventResponseStatus.Declined));
-        return IcsCalendar.Write(visible, request.WebsiteUrl, now, "SSSKL evenementen");
+        // Members also get the birthdays other members added, as yearly all-day entries.
+        var birthdays = isAdmin || userRoles.Contains(Domain.Constants.Roles.User)
+            ? await userRepository.GetAllWithBirthday()
+            : [];
+        return IcsCalendar.Write(visible, request.WebsiteUrl, now, "SSSKL evenementen", birthdays);
     }
 }

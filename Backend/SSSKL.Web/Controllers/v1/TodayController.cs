@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SSSKL.Application.Features.Birthdays;
 using SSSKL.Application.Features.Today.Queries.GetToday;
 using SSSKL.Contracts.Dto.Api.v1;
 
@@ -25,4 +26,10 @@ public class TodayController(ISender sender) : ControllerBase
 
         return Ok(await sender.Send(new GetTodayQuery(userId)));
     }
+
+    // GET v1/today/birthdays - first names of today's birthdays, for the live display (which runs signed out)
+    [AllowAnonymous]
+    [HttpGet("birthdays")]
+    public async Task<ActionResult<IList<BirthdayGreetingDto>>> GetBirthdays() =>
+        Ok(await sender.Send(new GetBirthdayGreetingsQuery()));
 }

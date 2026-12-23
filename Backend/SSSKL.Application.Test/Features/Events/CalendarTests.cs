@@ -143,6 +143,28 @@ public class CalendarTests
     }
 
     [TestMethod]
+    public async Task GetCalendarFeed_AddsMembersBirthdaysAsYearlyAllDayEntries()
+    {
+        var user = new ApplicationUser { Id = "u1" };
+        var users = Substitute.For<IApplicationUserRepository>();
+        users.FindByCalendarFeedToken("tok").Returns(user);
+        users.GetAllWithBirthday().Returns(new List<ApplicationUser>
+        {
+            new() { Id = "s", Name = "Sanne", Surname = "B", BirthdayMonth = 2, BirthdayDay = 29 }
+        });
+        var roles = Substitute.For<IUserRoleProvider>();
+        roles.GetRoles("u1").Returns(new List<string> { Roles.User });
+        var events = Substitute.For<IEventRepository>();
+        events.GetForCalendar(default, default, default).ReturnsForAnyArgs(new List<Event>());
+        var sut = new GetCalendarFeedHandler(users, events, roles, _time);
+
+        var ics = await sut.Handle(new GetCalendarFeedQuery("tok", null), CancellationToken.None);
+
+        ics.Should().Contain("UID:birthday-s@ssskl").And.Contain("DTSTART;VALUE=DATE:20000229")
+            .And.Contain("DTEND;VALUE=DATE:20000301").And.Contain("RRULE:FREQ=YEARLY").And.Contain("SUMMARY:Sanne B jarig");
+    }
+
+    [TestMethod]
     public async Task GetCalendarFeedToken_ExistingToken_IsReturned()
     {
         var users = Substitute.For<IApplicationUserRepository>();

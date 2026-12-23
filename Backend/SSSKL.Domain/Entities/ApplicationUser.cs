@@ -44,6 +44,14 @@ namespace SSSKL.Domain.Entities
         /// admin resets it for everyone (global setting <c>FeatureTourResetOn</c>) after this moment.
         /// </summary>
         public DateTime? FeatureTourSeenOn { get; set; }
+        /// <summary>
+        /// The member's birthday, day and month only (no year): opt-in, null until they add it. Shown on the
+        /// "Vandaag" strip, the live display and in the calendar feed.
+        /// </summary>
+        [PersonalData]
+        public int? BirthdayMonth { get; set; }
+        [PersonalData]
+        public int? BirthdayDay { get; set; }
 
         
         public string FullName
