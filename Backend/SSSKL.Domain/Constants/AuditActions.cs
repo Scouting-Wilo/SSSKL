@@ -20,6 +20,10 @@ public static class AuditActions
 
     public const string UserUpdated = "User.Updated";
     public const string UserDeleted = "User.Deleted";
+    public const string UserInviteCreated = "User.InviteCreated";
+    public const string UserInviteRevoked = "User.InviteRevoked";
+    /// <summary>An account was registered with an invite link and got the User role without approval.</summary>
+    public const string UserJoinedByInvite = "User.JoinedByInvite";
 
     public const string ProductCreated = "Product.Created";
     public const string ProductUpdated = "Product.Updated";

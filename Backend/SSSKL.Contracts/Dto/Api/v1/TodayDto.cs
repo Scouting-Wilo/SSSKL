@@ -11,4 +11,7 @@ public class TodayDto
 
     /// <summary>Date polls the user may answer and hasn't answered yet, soonest deadline first.</summary>
     public List<EventPollDto> OpenPolls { get; set; } = new();
+
+    /// <summary>Members whose birthday is today (those who added one). Older clients ignore it.</summary>
+    public List<BirthdayMemberDto> Birthdays { get; set; } = new();
 }

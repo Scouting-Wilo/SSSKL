@@ -9,6 +9,7 @@ import { LanguageService } from '../../core/services/language.service';
 import { EventDto, EventResponseStatus } from '../../core/models/event.model';
 import { TodayDto } from '../../core/models/today.model';
 import { EventService } from '../events/services/event.service';
+import { joinNames } from '../../core/services/birthday.service';
 import { TodayService } from './services/today.service';
 import { FriendlyDatePipe } from '../../shared/pipes/friendly-date.pipe';
 
@@ -37,6 +38,17 @@ export const TODAY_DISMISSED_KEY = 'ssskl.todayDismissed.';
         </div>
 
         <ul class="list-none m-0 p-0 flex gap-2 overflow-x-auto snap-x pb-1">
+          @if (birthdayText(); as text) {
+            <li class="today-item today-birthday snap-start shrink-0 w-72 max-w-[85vw] flex items-center gap-3 p-3 rounded-xl bg-surface-50 dark:bg-surface-800">
+              <span class="grid place-items-center w-10 h-10 rounded-full bg-primary-100 dark:bg-primary-900 text-primary shrink-0" aria-hidden="true">
+                <i class="pi pi-gift"></i>
+              </span>
+              <span class="flex flex-col min-w-0">
+                <span class="text-xs font-semibold uppercase tracking-wide text-surface-600 dark:text-surface-300">{{ ls.t().birthday_today }}</span>
+                <span class="font-semibold leading-snug line-clamp-2">{{ text }}</span>
+              </span>
+            </li>
+          }
           @for (event of today.events; track event.id) {
             <li class="today-item today-event snap-start shrink-0 w-72 max-w-[85vw] flex flex-col gap-2 p-3 rounded-xl bg-surface-50 dark:bg-surface-800">
               <a [routerLink]="['/events', event.id]" class="flex items-start gap-3 text-inherit no-underline group">
@@ -128,10 +140,24 @@ export class TodayStripComponent {
     return (roles.includes('User') || roles.includes('Admin')) && !roles.includes('Kiosk') && !this.embedded.isEmbedded;
   });
 
+  /** "Gefeliciteerd, Sanne en Bram!", or a line for you when it is your own birthday. */
+  readonly birthdayText = computed(() => {
+    const birthdays = this.today()?.birthdays ?? [];
+    if (birthdays.length === 0) return null;
+    const me = this.auth.currentUser()?.id;
+    if (birthdays.some(b => b.userId === me)) {
+      const others = birthdays.filter(b => b.userId !== me).map(b => b.name);
+      return others.length === 0
+        ? this.ls.t().birthday_you
+        : this.ls.translate('birthday_you_and', { names: joinNames(others) });
+    }
+    return this.ls.translate('birthday_congrats', { names: joinNames(birthdays.map(b => b.name)) });
+  });
+
   readonly visible = computed(() => {
     const today = this.today();
     if (!this.isMember() || !today) return null;
-    if (today.events.length === 0 && today.openPolls.length === 0) return null;
+    if (today.events.length === 0 && today.openPolls.length === 0 && (today.birthdays ?? []).length === 0) return null;
     return this.dismissedOn() === today.date ? null : today;
   });
 

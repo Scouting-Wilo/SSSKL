@@ -1,5 +1,6 @@
 using System.Globalization;
 using Mediator;
+using SSSKL.Application.Features.Birthdays;
 using SSSKL.Application.Features.EventPolls;
 using SSSKL.Application.Features.Events;
 using SSSKL.Application.Shared;
@@ -14,6 +15,7 @@ internal sealed class GetTodayHandler(
     IEventRepository eventRepository,
     IEventPollRepository pollRepository,
     IUserRoleProvider roleProvider,
+    IApplicationUserRepository userRepository,
     TimeProvider timeProvider,
     IFeatureSwitches features) : IRequestHandler<GetTodayQuery, TodayDto>
 {
@@ -48,8 +50,11 @@ internal sealed class GetTodayHandler(
             .Take(MaxPolls)
             .ToList();
 
+        var birthdays = await userRepository.GetWithBirthday(BirthdayCalendar.CelebratedOn(today));
+
         return new TodayDto
         {
+            Birthdays = birthdays.Select(u => u.ToBirthdayDto()).ToList(),
             Date = today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             Events = events.Select(e => e.ToDto(request.UserId)).ToList(),
             OpenPolls = openPolls

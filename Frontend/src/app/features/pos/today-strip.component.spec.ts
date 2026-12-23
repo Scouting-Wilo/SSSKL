@@ -5,6 +5,7 @@ import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { MessageService } from '@openng/optimus-ui/api';
 import { TodayStripComponent, TODAY_DISMISSED_KEY } from './today-strip.component';
+import { joinNames } from '../../core/services/birthday.service';
 import { TodayService } from './services/today.service';
 import { TodayDto } from '../../core/models/today.model';
 import { EventDto } from '../../core/models/event.model';
@@ -100,6 +101,28 @@ describe('TodayStripComponent', () => {
 
     expect(messages.add).toHaveBeenCalledWith(expect.objectContaining({ detail: 'Het evenement is vol' }));
     expect(fixture.componentInstance.answering()).toBeNull();
+  });
+
+  it('congratulates today\'s birthdays, also with nothing else on', () => {
+    today = { date: '2026-12-18', events: [], openPolls: [], birthdays: [
+      { userId: 's', name: 'Sanne B', profilePictureUrl: null },
+      { userId: 'b', name: 'Bram V', profilePictureUrl: null },
+    ] };
+    const fixture = render();
+
+    expect(el(fixture).textContent).toContain('Gefeliciteerd, Sanne B en Bram V!');
+  });
+
+  it('congratulates you on your own birthday', () => {
+    today = { date: '2026-12-18', events: [], openPolls: [], birthdays: [{ userId: 'me', name: 'Ricardo', profilePictureUrl: null }] };
+    const fixture = render();
+
+    expect(el(fixture).textContent).toContain('Gefeliciteerd met je verjaardag!');
+  });
+
+  it('joins names the Dutch way', () => {
+    expect(joinNames(['A'])).toBe('A');
+    expect(joinNames(['A', 'B', 'C'])).toBe('A, B en C');
   });
 
   it('hides until tomorrow once dismissed', () => {

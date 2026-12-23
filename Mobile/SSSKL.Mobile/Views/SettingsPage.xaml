@@ -132,6 +132,8 @@
                         <controls:MenuRow Icon="{x:Static loc:Icons.Shield}" Title="{x:Static loc:Texts.TwoFactor}"
                                           Detail="{Binding TwoFactorStatus}"
                                           Command="{Binding OpenCommand}" CommandParameter="{x:Static vm:SettingsViewModel.TwoFactorPath}" />
+                        <controls:MenuRow Icon="{x:Static loc:Icons.Gift}" Title="{x:Static loc:Texts.Birthday}"
+                                          Command="{Binding OpenCommand}" CommandParameter="{x:Static vm:SettingsViewModel.ProfilePath}" />
                         <controls:MenuRow Icon="{x:Static loc:Icons.Download}" Title="{x:Static loc:Texts.PersonalData}"
                                           Command="{Binding OpenCommand}" CommandParameter="{x:Static vm:SettingsViewModel.PersonalDataPath}" />
                     </VerticalStackLayout>

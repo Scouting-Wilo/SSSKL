@@ -33,11 +33,12 @@ type SettingsTab = (typeof TABS)[number];
 
 import { DevicesCardComponent } from './devices-card.component';
 import { RetentionInfoComponent } from './retention-info.component';
+import { BirthdayCardComponent } from './birthday-card.component';
 import { FriendlyDatePipe } from '../../shared/pipes/friendly-date.pipe';
 @Component({
   selector: 'app-settings',
   standalone: true,
-  imports: [FriendlyDatePipe, CommonModule, ReactiveFormsModule, FormsModule, ButtonModule, InputTextModule, TagModule, TabsModule, ConfirmDialogModule, SelectButtonModule, CardModule, DialogModule, FileUploadModule, ToggleSwitchModule, NotificationPreferencesComponent, DevicesCardComponent, RetentionInfoComponent],
+  imports: [FriendlyDatePipe, CommonModule, ReactiveFormsModule, FormsModule, ButtonModule, InputTextModule, TagModule, TabsModule, ConfirmDialogModule, SelectButtonModule, CardModule, DialogModule, FileUploadModule, ToggleSwitchModule, NotificationPreferencesComponent, DevicesCardComponent, RetentionInfoComponent, BirthdayCardComponent],
   providers: [ConfirmationService],
   template: `
     <div class="max-w-3xl mx-auto">
@@ -74,6 +75,11 @@ import { FriendlyDatePipe } from '../../shared/pipes/friendly-date.pipe';
                       }
                     </div>
                   </div>
+                }
+
+                <!-- Members only: guests waiting for approval, kiosks and review accounts have no birthday line. -->
+                @if (canHaveBirthday()) {
+                  <app-birthday-card />
                 }
                 
                 <!-- The mobile app sets the colour mode natively and has no web push. -->
@@ -495,6 +501,11 @@ export default class SettingsComponent {
   private messageService = inject(MessageService);
   private confirmationService = inject(ConfirmationService);
   protected readonly embedded = inject(EmbeddedService).isEmbedded;
+  /** Members and admins can add a birthday (not pending guests, kiosks or review accounts). */
+  protected readonly canHaveBirthday = computed(() => {
+    const roles = this.authService.currentUser()?.roles ?? [];
+    return roles.includes('User') || roles.includes('Admin');
+  });
 
   /**
    * The tab to open, from ?tab= (the mobile app links to one tab at a time). Follows the query, because the

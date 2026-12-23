@@ -23,6 +23,12 @@ public interface IApplicationUserRepository
     public Task<IList<ApplicationUser>> GetAllForAdmin();
     /// <summary>Ids of members who order (not kiosk, guest, reviewer or archived accounts).</summary>
     public Task<IList<string>> GetConsumerIds();
+    /// <summary>Members (not archived, pending, kiosk or review accounts) with this birthday, by name.</summary>
+    public Task<IList<ApplicationUser>> GetWithBirthday(IReadOnlyCollection<(int Month, int Day)> days);
+    /// <summary>Every member with a birthday, for the calendar feed.</summary>
+    public Task<IList<ApplicationUser>> GetAllWithBirthday();
+    /// <summary>Sets or clears (both null) the member's birthday.</summary>
+    public Task SetBirthday(string userId, int? month, int? day);
     /// <summary>Users with a saldo below <paramref name="threshold"/> whose last low-saldo push is older than <paramref name="notifiedBefore"/> (or never sent).</summary>
     public Task<IList<string>> GetIdsWithSaldoBelowNotNotifiedSince(decimal threshold, DateTime notifiedBefore);
     public Task SetLowBalanceNotifiedOn(IEnumerable<string> userIds, DateTime notifiedOn);

@@ -27,6 +27,8 @@ public sealed partial class SettingsViewModel(
     public const string SecurityPath = "settings?tab=security";
     public const string TwoFactorPath = "settings?tab=twofactor";
     public const string PersonalDataPath = "settings?tab=personaldata";
+    /// <summary>The website's profile tab, where members add their birthday.</summary>
+    public const string ProfilePath = "settings?tab=profile";
     public const string AboutPath = "about";
 
     private (string Name, string Surname, string Phone) _saved = ("", "", "");
