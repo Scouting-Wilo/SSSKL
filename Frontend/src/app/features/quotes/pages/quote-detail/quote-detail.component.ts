@@ -1,6 +1,7 @@
 import { Component, OnInit, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterModule } from '@angular/router';
+import { Title } from '@angular/platform-browser';
 import { QuoteService } from '../../services/quote.service';
 import { QuoteDto } from '../../../../core/models/quote.model';
 import { LanguageService } from '../../../../core/services/language.service';
@@ -79,15 +80,16 @@ import { UserProfileDrawerService } from '../../../../core/services/user-profile
                           shape="circle"
                           size="large"
                           class="cursor-pointer ring-2 ring-primary-500/20"
+                          aria-hidden="true"
                           (click)="drawerService.open(author.applicationUserId)"
                         ></p-avatar>
                         <div class="flex flex-col">
-                          <span
-                            class="text-lg font-bold text-surface-900 dark:text-surface-0 cursor-pointer hover:text-primary-500 transition-colors"
+                          <button type="button"
+                            class="member-link text-lg font-bold text-surface-900 dark:text-surface-0 hover:text-primary-500 transition-colors"
                             (click)="drawerService.open(author.applicationUserId)"
                           >
                             {{ author.applicationUser?.fullName }}
-                          </span>
+                          </button>
                           <span class="text-xs text-surface-500"
                             >@{{ author.applicationUser?.userName }}</span
                           >
@@ -170,6 +172,7 @@ export class QuoteDetailComponent implements OnInit {
   private quoteService = inject(QuoteService);
   public ls = inject(LanguageService);
   public drawerService = inject(UserProfileDrawerService);
+  private readonly title = inject(Title);
 
   quote = signal<QuoteDto | null>(null);
   loading = signal(true);
@@ -185,6 +188,9 @@ export class QuoteDetailComponent implements OnInit {
         next: (q: QuoteDto) => {
           this.quote.set(q);
           this.loading.set(false);
+          // The tab, history and bookmarks show the quote itself instead of a generic title.
+          const text = q.text.length > 50 ? `${q.text.slice(0, 50).trimEnd()}…` : q.text;
+          this.title.setTitle(`“${text}” - SSSKL`);
         },
         error: () => {
           this.loading.set(false);

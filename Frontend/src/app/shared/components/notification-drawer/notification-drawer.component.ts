@@ -1,6 +1,7 @@
 import { Component, ChangeDetectionStrategy, inject, signal, effect, HostListener, ElementRef } from '@angular/core';
 import { trigger, transition, style, animate, group } from '@angular/animations';
-import { CommonModule, DatePipe } from '@angular/common';
+import { CommonModule } from '@angular/common';
+import { TooltipModule } from '@openng/optimus-ui/tooltip';
 import { DrawerModule } from '@openng/optimus-ui/drawer';
 import { ButtonModule } from '@openng/optimus-ui/button';
 import { ProgressSpinnerModule } from '@openng/optimus-ui/progressspinner';
@@ -10,12 +11,13 @@ import { LanguageService } from '../../../core/services/language.service';
 import { NotificationDrawerService } from '../../../core/services/notification-drawer.service';
 import { NotificationDto } from '../../../core/models/notification.model';
 import { finalize } from 'rxjs';
+import { FriendlyDatePipe } from '../../pipes/friendly-date.pipe';
+import { LoadErrorComponent } from '../load-error/load-error.component';
 
 @Component({
   selector: 'app-notification-drawer',
   standalone: true,
-  imports: [CommonModule, DrawerModule, ButtonModule, ProgressSpinnerModule],
-  providers: [DatePipe],
+  imports: [CommonModule, DrawerModule, ButtonModule, ProgressSpinnerModule, TooltipModule, FriendlyDatePipe, LoadErrorComponent],
   animations: [
     trigger('notificationItem', [
       transition(':leave', [
@@ -38,9 +40,9 @@ import { finalize } from 'rxjs';
               styleClass="notification-drawer !h-auto w-full flex flex-col bg-surface-0 dark:bg-surface-900 border-none rounded-b-2xl shadow-xl max-h-[90vh]">
       <ng-template #header>
         <div class="flex items-center justify-between w-full pr-2">
-          <h2 class="text-xl font-bold m-0 text-surface-900 dark:text-surface-0">Notificaties</h2>
+          <h2 class="text-xl font-bold m-0 text-surface-900 dark:text-surface-0">{{ ls.t().notifications_title }}</h2>
           @if (notifications().length > 0) {
-            <p-button label="Alles gelezen" [text]="true" size="small" (onClick)="markAllAsRead()" [loading]="markingAll()" styleClass="text-sm px-2 py-1" />
+            <p-button [label]="ls.t().notifications_mark_all_read" [text]="true" size="small" (onClick)="markAllAsRead()" [loading]="markingAll()" styleClass="text-sm px-2 py-1" />
           }
         </div>
       </ng-template>
@@ -50,43 +52,48 @@ import { finalize } from 'rxjs';
           <div class="flex justify-center p-8">
             <p-progress-spinner class="w-8 h-8" />
           </div>
+        } @else if (loadError()) {
+          <app-load-error (retry)="loadNotifications()" />
         } @else if (notifications().length === 0) {
            <div class="flex flex-col items-center justify-center p-8 text-surface-500">
-             <i class="pi pi-bell-slash text-4xl mb-4"></i>
-             <p>Geen nieuwe notificaties</p>
+             <i class="pi pi-bell-slash text-4xl mb-4" aria-hidden="true"></i>
+             <p>{{ ls.t().notifications_none_new }}</p>
            </div>
         } @else {
-          <div class="flex flex-col gap-2">
+          <ul class="list-none m-0 p-0 flex flex-col gap-2">
             @for (notification of notifications(); track notification.id) {
-              <div [@notificationItem]
-                   class="group flex items-center gap-4 p-4 rounded-xl hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors border border-transparent hover:border-surface-200 dark:hover:border-surface-700 cursor-pointer"
+              <li [@notificationItem]
+                   class="flex items-center gap-2 rounded-xl hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors border border-transparent hover:border-surface-200 dark:hover:border-surface-700">
+                 <!-- The row's text is a real button (Tab, Enter); "mark as read" is a second button beside it, not inside. -->
+                 <button type="button" class="drawer-row flex-1 min-w-0 flex items-center gap-4 p-4 text-left cursor-pointer rounded-xl"
                    (click)="onNotificationClick(notification)">
-                 <div class="bg-primary-100 dark:bg-primary-900/30 w-11 h-11 flex items-center justify-center rounded-full text-primary-600 dark:text-primary-400 flex-shrink-0">
-                    <i class="pi pi-bell text-lg"></i>
-                 </div>
-                 <div class="flex-1 min-w-0">
-                    <h4 class="m-0 font-bold text-surface-900 dark:text-surface-0 truncate text-base leading-tight">{{ notification.title }}</h4>
-                    <p class="m-0 mt-0.5 text-sm text-surface-600 dark:text-surface-400 line-clamp-2 leading-snug">{{ notification.message }}</p>
-                 </div>
-                 <div class="flex items-center gap-2 flex-shrink-0 ml-2">
-                    <span class="text-xs font-medium text-surface-500 whitespace-nowrap">{{ datePipe.transform(notification.createdOn, 'shortTime') }}</span>
-                    <p-button icon="pi pi-check" [rounded]="true" [outlined]="true" size="small" (onClick)="$event.stopPropagation(); markAsRead(notification)" title="Gelezen markeren" styleClass="w-8 h-8" />
-                 </div>
-              </div>
+                   <span class="bg-primary-100 dark:bg-primary-900/30 w-11 h-11 flex items-center justify-center rounded-full text-primary-600 dark:text-primary-400 flex-shrink-0" aria-hidden="true">
+                      <i class="pi pi-bell text-lg"></i>
+                   </span>
+                   <span class="flex-1 min-w-0">
+                      <span class="block font-bold text-surface-900 dark:text-surface-0 truncate text-base leading-tight">{{ notification.title }}</span>
+                      <span class="block mt-0.5 text-sm text-surface-600 dark:text-surface-400 line-clamp-2 leading-snug">{{ notification.message }}</span>
+                   </span>
+                   <span class="text-xs font-medium text-surface-500 whitespace-nowrap">{{ notification.createdOn | friendlyDate }}</span>
+                 </button>
+                 <p-button icon="pi pi-check" [rounded]="true" [outlined]="true" size="small" class="mr-3 flex-shrink-0"
+                   (onClick)="markAsRead(notification)"
+                   [ariaLabel]="ls.t().notifications_mark_read + ': ' + notification.title" [pTooltip]="ls.t().notifications_mark_read" styleClass="w-8 h-8" />
+              </li>
             }
-          </div>
+          </ul>
         }
 
         <div class="mt-4">
           @if (notificationService.unreadCount() > notifications().length) {
             <p-button 
-              label="Bekijk alle {{ notificationService.unreadCount() }} notificaties" 
+              [label]="ls.translate('notifications_view_all_unread', { count: notificationService.unreadCount() })" 
               severity="primary" 
               styleClass="w-full"
               (onClick)="viewAll()" />
           } @else {
             <p-button 
-              label="Bekijk oude notificaties" 
+              [label]="ls.t().notifications_view_older" 
               [outlined]="true" 
               styleClass="w-full"
               (onClick)="viewAll()" />
@@ -96,6 +103,7 @@ import { finalize } from 'rxjs';
     </p-drawer>
   `,
   styles: `
+    .drawer-row:focus-visible { outline: 2px solid var(--p-primary-500); outline-offset: -2px; }
     ::ng-deep .notification-drawer {
       height: auto !important;
     }
@@ -107,11 +115,11 @@ export class NotificationDrawerComponent {
   public drawerService = inject(NotificationDrawerService);
   public ls = inject(LanguageService);
   private router = inject(Router);
-  public datePipe = inject(DatePipe);
   private elementRef = inject(ElementRef);
 
   notifications = signal<NotificationDto[]>([]);
   loading = signal(false);
+  loadError = signal(false);
   markingAll = signal(false);
 
   constructor() {
@@ -150,8 +158,15 @@ export class NotificationDrawerComponent {
     this.loading.set(true);
     this.notificationService.getNotifications(true, 0, 6).pipe(
       finalize(() => this.loading.set(false))
-    ).subscribe(data => {
-      this.notifications.set(data);
+    ).subscribe({
+      next: data => {
+        this.notifications.set(data);
+        this.loadError.set(false);
+      },
+      error: () => {
+        this.notifications.set([]);
+        this.loadError.set(true);
+      },
     });
   }
 
