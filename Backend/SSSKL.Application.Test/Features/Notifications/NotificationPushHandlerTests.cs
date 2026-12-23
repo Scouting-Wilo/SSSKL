@@ -1,6 +1,7 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
+using NSubstitute.ReturnsExtensions;
 using NSubstitute.ExceptionExtensions;
 using SSSKL.Application.Features.Notifications.Commands.RegisterDevice;
 using SSSKL.Application.Features.Notifications.Commands.SendScheduledNotifications;
@@ -185,7 +186,7 @@ public class NotificationPushHandlerTests
         var sut = StatementSut(Substitute.For<IApplicationUserRepository>(), Substitute.For<IUserNotifier>(), history, settings);
 
         await sut.Handle(new SendScheduledNotificationsCommand(new DateTime(2026, 12, 2, 12, 0, 0, DateTimeKind.Utc)), CancellationToken.None);
-        settings.GetByKey(GlobalSettingsKeys.MonthlyStatementSentFor).Returns((GlobalSetting?)null);
+        settings.GetByKey(GlobalSettingsKeys.MonthlyStatementSentFor).ReturnsNull();
         await sut.Handle(new SendScheduledNotificationsCommand(new DateTime(2026, 12, 1, 6, 0, 0, DateTimeKind.Utc)), CancellationToken.None);
         await sut.Handle(new SendScheduledNotificationsCommand(new DateTime(2026, 12, 23, 12, 0, 0, DateTimeKind.Utc)), CancellationToken.None);
 
