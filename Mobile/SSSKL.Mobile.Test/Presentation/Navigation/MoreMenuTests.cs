@@ -23,7 +23,7 @@ public class MoreMenuTests
         // Assert
         sections.Select(s => s.Title).Should().Equal(Texts.SectionGeneral, Texts.SectionApp);
         Paths(sections).Should().Equal(
-            "orders/personal", "orders/transfer", "quotes", "product-wishes", "achievements",
+            "orders/personal", "orders/transfer", "quotes", "product-wishes", "lootjes", "achievements",
             "leaderboard", "stats", "users", "chooser", "discover", "settings", "about");
     }
 
@@ -64,6 +64,14 @@ public class MoreMenuTests
     {
         Paths(MoreMenu.Build(User(RoleNames.User), canAccessQuotes: true)).Should().Contain(NativeRoutes.ProductWishesPath);
         Paths(MoreMenu.Build(User(RoleNames.Kiosk), canAccessQuotes: true)).Should().NotContain(NativeRoutes.ProductWishesPath);
+    }
+
+    [TestMethod]
+    public void Build_ListsGiftDraws_ForMembersNotKiosks()
+    {
+        Paths(MoreMenu.Build(User(RoleNames.User), canAccessQuotes: true)).Should().Contain(MoreMenu.GiftDrawsPath);
+        Paths(MoreMenu.Build(User(RoleNames.Reviewer), canAccessQuotes: true)).Should().Contain(MoreMenu.GiftDrawsPath);
+        Paths(MoreMenu.Build(User(RoleNames.Kiosk), canAccessQuotes: true)).Should().NotContain(MoreMenu.GiftDrawsPath);
     }
 
     [TestMethod]
@@ -117,12 +125,12 @@ public class MoreMenuTests
     {
         var user = User(RoleNames.Admin) with
         {
-            DisabledFeatures = [AppFeatures.Quotes, AppFeatures.SaldoTransfers, AppFeatures.Achievements, AppFeatures.Chooser, AppFeatures.YearInReview, AppFeatures.ProductWishes],
+            DisabledFeatures = [AppFeatures.Quotes, AppFeatures.SaldoTransfers, AppFeatures.Achievements, AppFeatures.Chooser, AppFeatures.YearInReview, AppFeatures.ProductWishes, AppFeatures.GiftDraws],
         };
 
         var paths = Paths(MoreMenu.Build(user, canAccessQuotes: true, yearInReviewYear: 2026)).ToList();
 
-        paths.Should().NotContain(["quotes", "orders/transfer", "achievements", "admin/achievements", "chooser", MoreMenu.YearInReviewPath, "product-wishes"]);
+        paths.Should().NotContain(["quotes", "orders/transfer", "achievements", "admin/achievements", "chooser", MoreMenu.YearInReviewPath, "product-wishes", MoreMenu.GiftDrawsPath]);
         paths.Should().Contain(["leaderboard", "admin/roles", "admin/announcements"]);
     }
 
