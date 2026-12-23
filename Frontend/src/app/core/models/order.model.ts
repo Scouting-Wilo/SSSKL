@@ -6,6 +6,8 @@ export interface OrderSubmitDto {
   users: string[];
   amount: number;
   split: boolean;
+  /** Optional: a different amount per product (product id → amount); the others use amount. */
+  productAmounts?: Record<string, number>;
 }
 
 export interface OrderInitializeDto {

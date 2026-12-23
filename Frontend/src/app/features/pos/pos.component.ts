@@ -10,7 +10,7 @@ import { SkeletonModule } from '@openng/optimus-ui/skeleton';
 import { OrderService } from '../orders/services/order.service';
 import { ApplicationUserDto } from '../../core/models/application-user.model';
 import { ProductCategoryDto, ProductDto } from '../../core/models/product.model';
-import { OrderInitializeDto, OrderPlacedDto } from '../../core/models/order.model';
+import { OrderInitializeDto, OrderPlacedDto, OrderSubmitDto } from '../../core/models/order.model';
 import { AuthService } from '../../core/auth/auth.service';
 import { LanguageService } from '../../core/services/language.service';
 import { EmbeddedService } from '../../core/services/embedded.service';
@@ -218,7 +218,31 @@ function initialsOf(name: string): string {
           <h2 id="pos-pay" class="sr-only lg:not-sr-only section-title font-heading lg:mb-4">{{ ls.t().pay }}</h2>
           <p class="sr-only" aria-live="polite">{{ summaryText() }}</p>
 
+          @if (selectedProductRows().length > 1) {
+            <!-- More than one product: an amount per product (2 beers and a cola) -->
+            <ul class="list-none m-0 p-0 mb-2 max-h-36 overflow-y-auto" [attr.aria-label]="ls.t().pos_amount_per_product">
+              @for (row of selectedProductRows(); track row.id) {
+                <li class="flex items-center gap-2 py-0.5">
+                  <span class="flex-1 min-w-0 truncate text-sm font-semibold">{{ row.name }}</span>
+                  <div class="stepper stepper-sm" role="group" [attr.aria-label]="ls.translate('pos_amount_of', { name: row.name })">
+                    <button type="button" class="stepper-btn w-9! h-9!"
+                      [attr.aria-label]="ls.translate('pos_decrease_amount_of', { name: row.name })"
+                      [disabled]="row.amount <= minAmount"
+                      (click)="changeProductAmount(row.id, -1)"><i class="pi pi-minus" aria-hidden="true"></i></button>
+                    <span class="w-8 text-center font-bold tabular-nums" aria-live="polite">{{ row.amount }}</span>
+                    <button type="button" class="stepper-btn w-9! h-9!"
+                      [attr.aria-label]="ls.translate('pos_increase_amount_of', { name: row.name })"
+                      [disabled]="row.amount >= maxAmount"
+                      (click)="changeProductAmount(row.id, 1)"><i class="pi pi-plus" aria-hidden="true"></i></button>
+                  </div>
+                </li>
+              }
+            </ul>
+          }
+
+          @if (selectedProductRows().length <= 1 || canSplit()) {
           <div class="flex items-center gap-2.5 mb-3">
+            @if (selectedProductRows().length <= 1) {
             <div class="stepper" role="group" [attr.aria-label]="ls.t().amount">
               <button type="button" class="stepper-btn"
                 [attr.aria-label]="ls.t().decrease_amount"
@@ -235,6 +259,7 @@ function initialsOf(name: string): string {
                 [disabled]="amount() >= maxAmount"
                 (click)="changeAmount(1)"><i class="pi pi-plus" aria-hidden="true"></i></button>
             </div>
+            }
 
             @if (canSplit()) {
               <button type="button" class="split-chip"
@@ -245,6 +270,7 @@ function initialsOf(name: string): string {
               </button>
             }
           </div>
+          }
 
           @if (offlineSince(); as since) {
             <p class="offline-note flex items-center gap-2 text-sm font-medium text-(--pos-muted-fg) mb-2.5" role="status">
@@ -623,6 +649,8 @@ export default class PosComponent implements OnInit, OnDestroy {
   readonly selectedProducts = signal<string[]>([]);
   readonly selectedUsers = signal<string[]>([]);
   readonly amount = signal(MIN_AMOUNT);
+  /** Amounts that differ per product, set on the per-product steppers; the others use amount(). */
+  readonly productAmounts = signal<ReadonlyMap<string, number>>(new Map());
   readonly split = signal(false);
   readonly userQuery = signal('');
 
@@ -657,6 +685,17 @@ export default class PosComponent implements OnInit, OnDestroy {
   private kioskScreensaverTimer: ReturnType<typeof setTimeout> | undefined;
 
   readonly selectedProductIds = computed(() => new Set(this.selectedProducts()));
+
+  /** The selected products in the order they were picked, each with its amount. */
+  readonly selectedProductRows = computed(() => {
+    const byId = new Map(this.products().map(p => [p.id, p]));
+    const overrides = this.productAmounts();
+    const amount = this.amount();
+    return this.selectedProducts()
+      .map(id => byId.get(id))
+      .filter((p): p is ProductDto => !!p)
+      .map(p => ({ id: p.id, name: p.name, price: p.price, amount: overrides.get(p.id) ?? amount }));
+  });
 
   /** The categories that have products, in the admin's order, and "Overig" for products without one. */
   readonly categoryChips = computed<CategoryChip[]>(() => {
@@ -735,12 +774,11 @@ export default class PosComponent implements OnInit, OnDestroy {
       return null;
     }
     const split = this.split() && userCount > 1;
-    const perUserCents = this.products()
-      .filter(p => ids.has(p.id))
+    const perUserCents = this.selectedProductRows()
       .reduce((sum, p) => {
         const cents = Math.round(p.price * 100);
-        return sum + (split ? Math.ceil(cents / userCount) : cents);
-      }, 0) * this.amount();
+        return sum + (split ? Math.ceil(cents / userCount) : cents) * p.amount;
+      }, 0);
     return { perUser: perUserCents / 100, total: (perUserCents * userCount) / 100 };
   });
 
@@ -816,6 +854,7 @@ export default class PosComponent implements OnInit, OnDestroy {
     this.queueOpen.set(false);
     this.queuedNotice.set(null);
     this.selectedProducts.set([]);
+    this.productAmounts.set(new Map());
     this.resetSelection();
     this.amount.set(MIN_AMOUNT);
     this.split.set(false);
@@ -894,7 +933,29 @@ export default class PosComponent implements OnInit, OnDestroy {
   }
 
   toggleProduct(id: string) {
-    this.selectedProducts.update(ids => ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id]);
+    const removing = this.selectedProducts().includes(id);
+    if (removing && this.selectedProducts().length === 2) {
+      // Back to one product: the single stepper takes over the amount of the one that stays.
+      const remaining = this.selectedProductRows().find(r => r.id !== id);
+      if (remaining) {
+        this.amount.set(remaining.amount);
+      }
+      this.productAmounts.set(new Map());
+    } else if (removing) {
+      this.productAmounts.update(map => {
+        const next = new Map(map);
+        next.delete(id);
+        return next;
+      });
+    }
+    this.selectedProducts.update(ids => removing ? ids.filter(x => x !== id) : [...ids, id]);
+  }
+
+  /** Changes the amount of one product when more than one is selected. */
+  changeProductAmount(id: string, delta: number) {
+    const current = this.productAmounts().get(id) ?? this.amount();
+    const next = Math.min(MAX_AMOUNT, Math.max(MIN_AMOUNT, current + delta));
+    this.productAmounts.update(map => new Map(map).set(id, next));
   }
 
   toggleUser(id: string) {
@@ -922,13 +983,19 @@ export default class PosComponent implements OnInit, OnDestroy {
     this.isSubmitting.set(true);
     this.minimumSaldoError.set(null);
 
-    const order = {
+    const rows = this.selectedProductRows();
+    const sameAmount = rows.every(r => r.amount === rows[0]?.amount);
+    const order: OrderSubmitDto = {
       products: this.selectedProducts(),
       users: this.selectedUsers(),
-      amount: this.amount(),
+      amount: sameAmount && rows.length > 0 ? rows[0].amount : this.amount(),
       split: this.split() && this.selectedUsers().length > 1
     };
-    const fingerprint = JSON.stringify([[...order.products].sort((a, b) => a.localeCompare(b)), [...order.users].sort((a, b) => a.localeCompare(b)), order.amount, order.split]);
+    // Only when the amounts differ, so the request stays the same as before for older APIs and queued orders.
+    if (!sameAmount) {
+      order.productAmounts = Object.fromEntries(rows.map(r => [r.id, r.amount]));
+    }
+    const fingerprint = JSON.stringify([[...order.products].sort((a, b) => a.localeCompare(b)), [...order.users].sort((a, b) => a.localeCompare(b)), order.amount, order.split, rows.map(r => [r.id, r.amount]).sort()]);
     if (this.pendingRequest?.fingerprint !== fingerprint) {
       this.pendingRequest = { fingerprint, key: newRequestId() };
     }
@@ -991,6 +1058,7 @@ export default class PosComponent implements OnInit, OnDestroy {
   /** Empties the form for the next order. */
   private clearForm() {
     this.selectedProducts.set([]);
+    this.productAmounts.set(new Map());
     this.resetSelection();
     this.amount.set(MIN_AMOUNT);
     this.split.set(false);
@@ -1110,9 +1178,13 @@ export default class PosComponent implements OnInit, OnDestroy {
 
   /** "2× Bier, Fris" for the current selection. */
   private orderDescription(): string {
-    const ids = this.selectedProductIds();
-    const names = this.products().filter(p => ids.has(p.id)).map(p => p.name).join(', ');
-    const amount = this.amount();
+    const rows = this.selectedProductRows();
+    if (rows.some(r => r.amount !== rows[0].amount)) {
+      // "2× Bier, Cola" when the amounts differ.
+      return rows.map(r => r.amount > 1 ? `${r.amount}× ${r.name}` : r.name).join(', ');
+    }
+    const names = rows.map(r => r.name).join(', ');
+    const amount = rows[0]?.amount ?? this.amount();
     return amount > 1 ? `${amount}× ${names}` : names;
   }
 

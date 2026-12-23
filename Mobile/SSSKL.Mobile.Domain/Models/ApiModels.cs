@@ -99,7 +99,11 @@ public sealed record OnboardingState(bool HasPasskey, bool HasPush, bool HasProf
 
 public sealed record OrderUser(string Id, string FullName, string? ProfilePictureUrl);
 
-public sealed record OrderSubmit(IReadOnlyList<Guid> Products, IReadOnlyList<Guid> Users, int Amount, bool Split);
+/// <param name="ProductAmounts">Optional: a different amount per product (product id → amount); the others use
+/// <paramref name="Amount"/>. Only sent when the amounts differ.</param>
+public sealed record OrderSubmit(
+    IReadOnlyList<Guid> Products, IReadOnlyList<Guid> Users, int Amount, bool Split,
+    IReadOnlyDictionary<Guid, int>? ProductAmounts = null);
 
 /// <summary><c>GET applicationuser/{id}/stats</c> (UserStatDto). Only for yourself, or any user for admins.</summary>
 public sealed record UserStats

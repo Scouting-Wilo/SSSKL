@@ -377,6 +377,10 @@ public static class Texts
     public static string CategoryActive => "geselecteerd";
     /// <summary>Kassa's confirmation, e.g. "2× Bier, Cola · € 5,00".</summary>
     public static string OrderPlacedDetail(string products, int amount, string total) => $"{amount}× {products} · {total}";
+    public static string OrderPlacedDetail(string description, string total) => $"{description} · {total}";
+    public static string AmountPerProduct => "Aantal per product";
+    public static string FewerOf(string product) => $"Minder {product}";
+    public static string MoreOf(string product) => $"Meer {product}";
     public static string NewSaldo(string saldo) => $"Je saldo is nu {saldo}";
     public static string OrderFailed => "Bestelling mislukt";
     public static string GuestCannotOrder => "Gasten kunnen geen bestellingen plaatsen.";

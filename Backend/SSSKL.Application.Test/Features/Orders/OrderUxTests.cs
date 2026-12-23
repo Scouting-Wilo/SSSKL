@@ -83,6 +83,46 @@ public class OrderUxTests
         result.UndoUntil.Should().Be(created!.Min(o => o.CreatedOn) + OrderUndo.Window);
     }
 
+    [TestMethod]
+    public async Task CreateOrder_WithProductAmounts_OrdersEachProductItsOwnAmount()
+    {
+        var orders = Substitute.For<IOrderRepository>();
+        var products = Substitute.For<IProductRepository>();
+        var users = Substitute.For<IApplicationUserRepository>();
+        var beer = CreateProduct(Guid.NewGuid(), "Bier", 1.5m);
+        var cola = CreateProduct(Guid.NewGuid(), "Cola", 1m);
+        var a = CreateUser("a");
+        products.GetByIds(Arg.Any<IEnumerable<Guid>>()).Returns(new List<Product> { beer, cola });
+        users.GetByIds(Arg.Any<IEnumerable<string>>()).Returns(new List<ApplicationUser> { a });
+        IList<Order>? created = null;
+        await orders.CreateRange(Arg.Do<IEnumerable<Order>>(o => created = o.ToList()), Arg.Any<OrderCreateOptions?>());
+        var sut = new CreateOrderHandler(orders, products, users, Substitute.For<IPurchaseNotifier>(), Substitute.For<IUserNotifier>(),
+            Substitute.For<IDomainEventDispatcher>(), Substitute.For<IPushWarnings>(), Substitute.For<IGlobalSettingRepository>(),
+            NullLogger<CreateOrderHandler>.Instance);
+        var dto = new OrderSubmitDto
+        {
+            Products = [beer.Id, cola.Id], Users = [Guid.NewGuid()], Amount = 1,
+            ProductAmounts = new Dictionary<Guid, int> { [beer.Id] = 3 }
+        };
+
+        await sut.Handle(new CreateOrderCommand(dto, null, "kiosk-id"), CancellationToken.None);
+
+        created.Should().NotBeNull();
+        created!.Single(o => o.Product == beer).Should().Match<Order>(o => o.Amount == 3 && o.Paid == 4.5m);
+        created!.Single(o => o.Product == cola).Should().Match<Order>(o => o.Amount == 1 && o.Paid == 1m);
+    }
+
+    [TestMethod]
+    public void OrderSubmitDto_AmountFor_FallsBackToAmount()
+    {
+        var listed = Guid.NewGuid();
+        var dto = new OrderSubmitDto { Amount = 2, ProductAmounts = new Dictionary<Guid, int> { [listed] = 5 } };
+
+        dto.AmountFor(listed).Should().Be(5);
+        dto.AmountFor(Guid.NewGuid()).Should().Be(2);
+        new OrderSubmitDto { Amount = 4 }.AmountFor(listed).Should().Be(4);
+    }
+
     #endregion
 
     #region Undo
