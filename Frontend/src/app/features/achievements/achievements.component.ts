@@ -15,6 +15,7 @@ import { LanguageService } from '../../core/services/language.service';
 import { AchievementListing } from '../../core/models/achievement.model';
 import { ApplicationUserDto } from '../../core/models/application-user.model';
 import { ResolveApiUrlPipe } from '../../shared/pipes/resolve-api-url.pipe';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 import { TierBadgeComponent } from '../../shared/components/tier-badge/tier-badge.component';
 import { FriendlyDatePipe } from '../../shared/pipes/friendly-date.pipe';
 
@@ -33,7 +34,8 @@ import { FriendlyDatePipe } from '../../shared/pipes/friendly-date.pipe';
     ImageModule,
     ProgressSpinnerModule,
     ResolveApiUrlPipe,
-    TierBadgeComponent
+    TierBadgeComponent,
+    LoadErrorComponent
   ],
   template: `
     <div class="flex flex-col gap-4">
@@ -143,10 +145,14 @@ import { FriendlyDatePipe } from '../../shared/pipes/friendly-date.pipe';
           </ng-template>
           
           <ng-template #emptymessage>
-            <div class="flex flex-col items-center justify-center p-12 text-surface-500 bg-surface-50 dark:bg-surface-800 rounded-lg border border-dashed border-surface-300 dark:border-surface-600">
-              <i class="pi pi-trophy text-6xl mb-4 opacity-20"></i>
-              <p>{{ ls.t()['no_achievements'] }}</p>
-            </div>
+            @if (loadError()) {
+              <app-load-error [retrying]="loading()" (retry)="retryLoad()" />
+            } @else {
+              <div class="flex flex-col items-center justify-center p-12 text-surface-500 bg-surface-50 dark:bg-surface-800 rounded-lg border border-dashed border-surface-300 dark:border-surface-600">
+                <i class="pi pi-trophy text-6xl mb-4 opacity-20" aria-hidden="true"></i>
+                <p>{{ ls.t()['no_achievements'] }}</p>
+              </div>
+            }
           </ng-template>
         </p-data-view>
       }
@@ -203,6 +209,9 @@ export default class AchievementsComponent implements OnInit {
   users = signal<ApplicationUserDto[]>([]);
   entries = signal<AchievementListing[]>([]);
   loading = signal<boolean>(false);
+  /** The last achievements load failed: the list shows an error with a retry instead of "no achievements". */
+  loadError = signal(false);
+  private lastUserId: string | null = null;
   selectedUser: ApplicationUserDto | null = null;
   private hasInitializedSelection = false;
 
@@ -273,13 +282,23 @@ export default class AchievementsComponent implements OnInit {
   }
 
   loadAchievements(userId: string): void {
+    this.lastUserId = userId;
     this.loading.set(true);
     this.achievementService.getAllForUser(userId).subscribe({
       next: (entries) => {
         this.entries.set(entries);
+        this.loadError.set(false);
         this.loading.set(false);
       },
-      error: () => this.loading.set(false)
+      error: () => {
+        this.entries.set([]);
+        this.loadError.set(true);
+        this.loading.set(false);
+      }
     });
+  }
+
+  retryLoad(): void {
+    if (this.lastUserId) this.loadAchievements(this.lastUserId);
   }
 }

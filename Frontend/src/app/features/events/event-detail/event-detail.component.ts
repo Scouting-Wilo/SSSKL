@@ -31,7 +31,7 @@ import {
   isEventOrganiser,
 } from '../../../core/models/event.model';
 import { ProgressSpinnerModule } from '@openng/optimus-ui/progressspinner';
-import { MenuItem, MessageService } from '@openng/optimus-ui/api';
+import { ConfirmationService, MenuItem, MessageService } from '@openng/optimus-ui/api';
 import { Title } from '@angular/platform-browser';
 import { environment } from '../../../../environments/environment';
 import { AvatarModule } from '@openng/optimus-ui/avatar';
@@ -224,7 +224,7 @@ import { EventPhotosComponent } from './event-photos.component';
                     <p-divider></p-divider>
                     <div class="flex flex-col gap-2">
                       <span class="text-xs text-surface-500 uppercase font-bold tracking-wider"
-                        >Locatie</span
+                        >{{ ls.t().event_location_label }}</span
                       >
                       <div class="flex items-center gap-2 mb-2">
                         <i class="pi pi-map-marker text-primary-500"></i>
@@ -409,7 +409,7 @@ import { EventPhotosComponent } from './event-photos.component';
                 <app-event-photos [eventId]="event()!.id" />
               }
 
-              <p-card header="Reacties">
+              <p-card [header]="ls.t().event_answers_header">
                 <app-reaction-list
                   [targetId]="event()!.id"
                   [targetType]="'Event'"
@@ -428,7 +428,8 @@ import { EventPhotosComponent } from './event-photos.component';
                     ></p-tag>
                   </div>
                   <div class="flex flex-col gap-2 mb-2 px-2">
-                    <div class="flex -space-x-2">
+                    <!-- A preview of the list below, which has the focusable names. -->
+                    <div class="flex -space-x-2" aria-hidden="true">
                       @for (user of event()?.acceptedUsers?.slice(0, 5); track user.userId) {
                         <p-avatar
                           [image]="(user.profilePictureUrl | resolveApiUrl) || undefined"
@@ -456,29 +457,26 @@ import { EventPhotosComponent } from './event-photos.component';
                       <div
                         class="flex items-center gap-2 p-2 bg-surface-50 dark:bg-surface-800 rounded-lg"
                       >
-                        <p-avatar
+                        <span class="flex flex-col min-w-0">
+                          <button type="button" class="member-link text-sm font-medium" (click)="drawerService.open(user.userId)">
+                            <p-avatar
                           [image]="(user.profilePictureUrl | resolveApiUrl) || undefined"
                           [label]="
                             !user.profilePictureUrl ? user.userName.substring(0, 1) : undefined
                           "
                           shape="circle"
                           size="normal"
-                          class="cursor-pointer"
-                          (click)="$event.stopPropagation(); drawerService.open(user.userId)"
-                        ></p-avatar>
-                        <span class="flex flex-col min-w-0">
-                          <span
-                            class="text-sm font-medium cursor-pointer hover:underline"
-                            (click)="drawerService.open(user.userId)"
-                            >{{ user.userName }}</span
-                          >
+                              aria-hidden="true"
+                            ></p-avatar>
+                            <span class="min-w-0 truncate">{{ user.userName }}</span>
+                          </button>
                           @if (user.note) {
                             <span class="text-xs text-surface-500 break-words">{{ user.note }}</span>
                           }
                         </span>
                       </div>
                     } @empty {
-                      <span class="text-xs text-surface-400 italic">Nog geen aanmeldingen</span>
+                      <span class="text-xs text-surface-400 italic">{{ ls.t().answers_yes_empty }}</span>
                     }
                   </div>
 
@@ -491,16 +489,17 @@ import { EventPhotosComponent } from './event-photos.component';
                   <div class="flex flex-col gap-2 max-h-48 overflow-y-auto pr-2 custom-scrollbar">
                     @for (user of event()?.maybeUsers ?? []; track user.userId) {
                       <div class="flex items-center gap-2 p-2 bg-surface-50 dark:bg-surface-800 rounded-lg">
-                        <p-avatar
+                        <span class="flex flex-col min-w-0">
+                          <button type="button" class="member-link text-sm" (click)="drawerService.open(user.userId)">
+                            <p-avatar
                           [image]="(user.profilePictureUrl | resolveApiUrl) || undefined"
                           [label]="!user.profilePictureUrl ? user.userName.substring(0, 1) : undefined"
                           shape="circle"
                           size="normal"
-                          class="cursor-pointer"
-                          (click)="$event.stopPropagation(); drawerService.open(user.userId)"
-                        ></p-avatar>
-                        <span class="flex flex-col min-w-0">
-                          <span class="text-sm cursor-pointer hover:underline" (click)="drawerService.open(user.userId)">{{ user.userName }}</span>
+                              aria-hidden="true"
+                            ></p-avatar>
+                            <span class="min-w-0 truncate">{{ user.userName }}</span>
+                          </button>
                           @if (user.note) {
                             <span class="text-xs text-surface-500 break-words">{{ user.note }}</span>
                           }
@@ -525,35 +524,32 @@ import { EventPhotosComponent } from './event-photos.component';
                       <div
                         class="flex items-center gap-2 p-2 bg-surface-50 dark:bg-surface-800 rounded-lg opacity-60"
                       >
-                        <p-avatar
+                        <span class="flex flex-col min-w-0">
+                          <button type="button" class="member-link text-sm" (click)="drawerService.open(user.userId)">
+                            <p-avatar
                           [image]="(user.profilePictureUrl | resolveApiUrl) || undefined"
                           [label]="
                             !user.profilePictureUrl ? user.userName.substring(0, 1) : undefined
                           "
                           shape="circle"
                           size="normal"
-                          class="cursor-pointer"
-                          (click)="$event.stopPropagation(); drawerService.open(user.userId)"
-                        ></p-avatar>
-                        <span class="flex flex-col min-w-0">
-                          <span
-                            class="text-sm cursor-pointer hover:underline"
-                            (click)="drawerService.open(user.userId)"
-                            >{{ user.userName }}</span
-                          >
+                              aria-hidden="true"
+                            ></p-avatar>
+                            <span class="min-w-0 truncate">{{ user.userName }}</span>
+                          </button>
                           @if (user.note) {
                             <span class="text-xs text-surface-500 break-words">{{ user.note }}</span>
                           }
                         </span>
                       </div>
                     } @empty {
-                      <span class="text-xs text-surface-400 italic">Nog geen afmeldingen</span>
+                      <span class="text-xs text-surface-400 italic">{{ ls.t().answers_no_empty }}</span>
                     }
                   </div>
                 </div>
               </p-card>
 
-              <p-card header="Informatie">
+              <p-card [header]="ls.t().event_info_header">
                 <div class="flex flex-col gap-3 text-sm">
                   <div class="flex justify-between items-start gap-4">
                     <span class="text-surface-500">{{ ls.t().organisers }}</span>
@@ -570,6 +566,7 @@ import { EventPhotosComponent } from './event-photos.component';
                             shape="circle"
                             size="normal"
                             class="w-6 h-6 text-[10px] cursor-pointer"
+                            aria-hidden="true"
                             (click)="drawerService.open(organiser.userId)"
                           ></p-avatar>
                           <button
@@ -584,7 +581,7 @@ import { EventPhotosComponent } from './event-photos.component';
                     </ul>
                   </div>
                   <div class="flex justify-between">
-                    <span class="text-surface-500">Gemaakt op</span>
+                    <span class="text-surface-500">{{ ls.t().event_created_on }}</span>
                     <span class="font-medium">{{
                       $safeNavigationMigration(event()?.createdOn) | friendlyDate
                     }}</span>
@@ -640,6 +637,7 @@ export default class EventDetailComponent implements OnInit {
   private readonly activatedRoute = inject(ActivatedRoute);
   public readonly router = inject(Router);
   private readonly messageService = inject(MessageService);
+  private readonly confirmation = inject(ConfirmationService);
   private readonly titleService = inject(Title);
   private readonly document = inject(DOCUMENT);
   private readonly urlService = inject(UrlService);
@@ -1038,20 +1036,28 @@ export default class EventDetailComponent implements OnInit {
     const currentEvent = this.event();
     if (!currentEvent) return;
 
-    if (confirm(this.ls.t().confirm_delete_event)) {
-      this.eventService.deleteEvent(currentEvent.id).subscribe({
-        next: () => {
-          void this.router.navigate(['/events']);
-        },
-        error: () => {
-          this.messageService.add({
-            severity: 'error',
-            summary: 'Fout',
-            detail: 'Verwijderen mislukt',
-          });
-        },
-      });
-    }
+    this.confirmation.confirm({
+      header: this.ls.t().confirm_delete_title,
+      message: this.ls.t().confirm_delete_event,
+      icon: 'pi pi-exclamation-triangle',
+      acceptLabel: this.ls.t().delete,
+      rejectLabel: this.ls.t().cancel,
+      acceptButtonStyleClass: 'p-button-danger',
+      rejectButtonStyleClass: 'p-button-text p-button-secondary',
+      accept: () =>
+        this.eventService.deleteEvent(currentEvent.id).subscribe({
+          next: () => {
+            void this.router.navigate(['/events']);
+          },
+          error: () => {
+            this.messageService.add({
+              severity: 'error',
+              summary: this.ls.t().error,
+              detail: this.ls.t().event_delete_failed,
+            });
+          },
+        }),
+    });
   }
 
   private sanitizeCoordinate(coord: number | undefined): number | undefined {

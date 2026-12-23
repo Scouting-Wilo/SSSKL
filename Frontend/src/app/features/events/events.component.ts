@@ -26,6 +26,7 @@ import { EventPollsSectionComponent } from './polls/event-polls-section.componen
 import { UserProfileDrawerService } from '../../core/services/user-profile-drawer.service';
 import { FilterChipOption, FilterChipsComponent } from '../../shared/components/filter-chips/filter-chips.component';
 import { FriendlyDatePipe } from '../../shared/pipes/friendly-date.pipe';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 type EventPeriod = 'upcoming' | 'all';
 
@@ -46,6 +47,7 @@ type EventPeriod = 'upcoming' | 'all';
     EventPollsSectionComponent,
     FilterChipsComponent,
     FriendlyDatePipe,
+    LoadErrorComponent,
   ],
   template: `
     <div class="flex flex-col gap-6">
@@ -230,12 +232,16 @@ type EventPeriod = 'upcoming' | 'all';
         </ng-template>
 
         <ng-template #emptymessage>
-          <div
-            class="flex flex-col items-center justify-center p-12 text-surface-500 bg-surface-50 dark:bg-surface-800/50 rounded-xl border border-dashed border-surface-300 dark:border-surface-600 w-full"
-          >
-            <i class="pi pi-calendar-times text-6xl mb-4 opacity-20"></i>
-            <p class="text-lg font-medium">{{ ls.t().no_events }}</p>
-          </div>
+          @if (loadError()) {
+            <app-load-error [retrying]="loading()" (retry)="loadEvents()" />
+          } @else {
+            <div
+              class="flex flex-col items-center justify-center p-12 text-surface-500 bg-surface-50 dark:bg-surface-800/50 rounded-xl border border-dashed border-surface-300 dark:border-surface-600 w-full"
+            >
+              <i class="pi pi-calendar-times text-6xl mb-4 opacity-20"></i>
+              <p class="text-lg font-medium">{{ ls.t().no_events }}</p>
+            </div>
+          }
         </ng-template>
       </p-data-view>
     </div>
@@ -293,6 +299,8 @@ export default class EventsComponent {
   events = signal<EventDto[]>([]);
   totalRecords = signal<number>(0);
   loading = signal<boolean>(false);
+  /** The last load failed: the list shows an error with a retry instead of "no events". */
+  loadError = signal(false);
   canCreate = computed(() => {
     const user = this.authService.currentUser();
     if (!user) return false;
@@ -352,9 +360,14 @@ export default class EventsComponent {
       next: (response) => {
         this.events.set(response.items);
         this.totalRecords.set(response.totalCount);
+        this.loadError.set(false);
         this.loading.set(false);
       },
-      error: () => this.loading.set(false),
+      error: () => {
+        this.events.set([]);
+        this.loadError.set(true);
+        this.loading.set(false);
+      },
     });
   }
 }

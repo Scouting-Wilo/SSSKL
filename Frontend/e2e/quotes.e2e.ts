@@ -18,8 +18,8 @@ test('a member adds a quote and votes on it', async ({ page }) => {
   const card = page.locator('app-quote-card').filter({ hasText: text });
   await expect(card).toBeVisible();
 
-  // The vote control is the heart icon with the vote count next to it.
-  const votes = card.locator('div:has(> i.pi-heart), div:has(> i.pi-heart-fill)');
+  // The vote control is a button with the heart icon and the vote count.
+  const votes = card.locator('button:has(> i.pi-heart), button:has(> i.pi-heart-fill)');
   await expect(votes).toHaveText('0');
   await votes.click();
   await expect(votes).toHaveText('1');

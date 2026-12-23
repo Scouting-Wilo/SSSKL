@@ -5,7 +5,7 @@ import { ButtonModule } from '@openng/optimus-ui/button';
 import { DataViewModule, DataViewLazyLoadEvent } from '@openng/optimus-ui/dataview';
 import { ProgressSpinnerModule } from '@openng/optimus-ui/progressspinner';
 import { DialogService, DynamicDialogRef } from '@openng/optimus-ui/dynamicdialog';
-import { MessageService } from '@openng/optimus-ui/api';
+import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { Subscription } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { QuoteService } from './services/quote.service';
@@ -17,6 +17,7 @@ import { QuoteCardComponent } from './components/quote-card/quote-card.component
 import { QuoteFormDialogComponent } from './components/quote-form-dialog/quote-form-dialog.component';
 import { EmbeddedService } from '../../core/services/embedded.service';
 import { FROM_APP_STATE } from '../../core/services/native-bridge.service';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 @Component({
   selector: 'app-quotes',
@@ -27,7 +28,8 @@ import { FROM_APP_STATE } from '../../core/services/native-bridge.service';
     ButtonModule,
     DataViewModule,
     ProgressSpinnerModule,
-    QuoteCardComponent
+    QuoteCardComponent,
+    LoadErrorComponent
   ],
   providers: [DialogService],
   template: `
@@ -78,13 +80,17 @@ import { FROM_APP_STATE } from '../../core/services/native-bridge.service';
         </ng-template>
 
         <ng-template #emptymessage>
-          <div class="flex flex-col items-center justify-center p-12 text-surface-500 bg-surface-50 dark:bg-surface-800/50 rounded-xl border border-dashed border-surface-300 dark:border-surface-600 w-full">
-            <i class="pi pi-comment text-6xl mb-4 opacity-20"></i>
-            <p class="text-lg font-medium">{{ ls.t().no_quotes_found }}</p>
-            @if (canCreate()) {
-              <p-button [label]="ls.t().be_the_first_quote" [text]="true" (onClick)="openQuoteForm()" />
-            }
-          </div>
+          @if (loadError()) {
+            <app-load-error [retrying]="loading()" (retry)="loadQuotes()" />
+          } @else {
+            <div class="flex flex-col items-center justify-center p-12 text-surface-500 bg-surface-50 dark:bg-surface-800/50 rounded-xl border border-dashed border-surface-300 dark:border-surface-600 w-full">
+              <i class="pi pi-comment text-6xl mb-4 opacity-20"></i>
+              <p class="text-lg font-medium">{{ ls.t().no_quotes_found }}</p>
+              @if (canCreate()) {
+                <p-button [label]="ls.t().be_the_first_quote" [text]="true" (onClick)="openQuoteForm()" />
+              }
+            </div>
+          }
         </ng-template>
       </p-data-view>
     </div>
@@ -102,6 +108,7 @@ export default class QuotesComponent implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly dialogService = inject(DialogService);
   private readonly messageService = inject(MessageService);
+  private readonly confirmation = inject(ConfirmationService);
   private readonly settingsService = inject(GlobalSettingsService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -124,7 +131,9 @@ export default class QuotesComponent implements OnInit {
   quotes = signal<QuoteDto[]>([]);
   totalRecords = signal<number>(0);
   loading = signal<boolean>(false);
-  
+  /** The last load failed: the list shows an error with a retry instead of "no quotes". */
+  loadError = signal(false);
+
   allowedRoles = signal<string[]>([]);
   
   canCreate = computed(() => {
@@ -212,9 +221,14 @@ export default class QuotesComponent implements OnInit {
       next: (response) => {
         this.quotes.set(response.items);
         this.totalRecords.set(response.totalCount);
+        this.loadError.set(false);
         this.loading.set(false);
       },
-      error: () => this.loading.set(false)
+      error: () => {
+        this.quotes.set([]);
+        this.loadError.set(true);
+        this.loading.set(false);
+      }
     });
   }
 
@@ -280,15 +294,25 @@ export default class QuotesComponent implements OnInit {
   }
 
   confirmDelete(quote: QuoteDto): void {
-    // For simplicity, I'll just delete directly or use a confirm dialog if available
-    if (confirm(this.ls.t().confirm_delete_quote)) {
-      this.quoteService.deleteQuote(quote.id).subscribe({
-        next: () => {
-          this.messageService.add({ severity: 'success', summary: this.ls.t().success, detail: this.ls.t().quote_deleted_success });
-          this.loadQuotes();
-        },
-        error: () => this.messageService.add({ severity: 'error', summary: this.ls.t().error, detail: this.ls.t().delete_failed })
-      });
-    }
+    this.confirmation.confirm({
+      header: this.ls.t().confirm_delete_title,
+      message: this.ls.t().confirm_delete_quote,
+      icon: 'pi pi-exclamation-triangle',
+      acceptLabel: this.ls.t().delete,
+      rejectLabel: this.ls.t().cancel,
+      acceptButtonStyleClass: 'p-button-danger',
+      rejectButtonStyleClass: 'p-button-text p-button-secondary',
+      accept: () => this.deleteQuote(quote),
+    });
+  }
+
+  private deleteQuote(quote: QuoteDto): void {
+    this.quoteService.deleteQuote(quote.id).subscribe({
+      next: () => {
+        this.messageService.add({ severity: 'success', summary: this.ls.t().success, detail: this.ls.t().quote_deleted_success });
+        this.loadQuotes();
+      },
+      error: () => this.messageService.add({ severity: 'error', summary: this.ls.t().error, detail: this.ls.t().quote_delete_failed })
+    });
   }
 }

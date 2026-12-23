@@ -102,7 +102,7 @@ export const routes: Routes = [
         path: 'discover',
         loadComponent: () => import('./features/discover/discover.component'),
         canActivate: [authGuard, nativePageGuard],
-        title: 'Ontdek SSSKL - SSSKL'
+        title: 'Ontdek SSSKL'
       },
       {
         path: 'pos',
@@ -189,7 +189,7 @@ export const routes: Routes = [
         path: 'notifications',
         loadComponent: () => import('./features/notifications/notifications.component').then(m => m.NotificationsComponent),
         canActivate: [authGuard, nativePageGuard],
-        title: 'Notifications - SSSKL'
+        title: 'Notificaties - SSSKL'
       },
       {
         path: 'achievements/:id',
@@ -240,7 +240,7 @@ export const routes: Routes = [
             path: ':id',
             loadComponent: () => import('./features/events/event-detail/event-detail.component'),
             canActivate: [nativePageGuard],
-            title: 'Evenement Details - SSSKL'
+            title: 'Evenement - SSSKL'
           },
           {
             path: ':id/edit',
@@ -273,7 +273,7 @@ export const routes: Routes = [
             path: ':id',
             loadComponent: () => import('./features/quotes/pages/quote-detail/quote-detail.component').then(m => m.QuoteDetailComponent),
             canActivate: [authGuard, quotesGuard, nativePageGuard],
-            title: 'Quote Details - SSSKL'
+            title: 'Quote - SSSKL'
           }
         ]
       }

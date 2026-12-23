@@ -3,7 +3,7 @@ import { signal } from '@angular/core';
 import { ActivatedRoute, provideRouter } from '@angular/router';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { of, throwError } from 'rxjs';
-import { MessageService } from '@openng/optimus-ui/api';
+import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { vi } from 'vitest';
 import EventDetailComponent from './event-detail.component';
 import { EventService } from '../services/event.service';
@@ -61,6 +61,7 @@ describe('EventDetailComponent (rendered)', () => {
       imports: [EventDetailComponent, NoopAnimationsModule],
       providers: [
         provideRouter([]),
+        ConfirmationService,
         { provide: EventService, useValue: eventService },
         { provide: AuthService, useValue: { currentUser, isAuthenticated: () => !!currentUser() } },
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => 'e1' } } } },

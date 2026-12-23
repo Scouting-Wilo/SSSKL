@@ -2,7 +2,7 @@ import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
-import { MessageService } from '@openng/optimus-ui/api';
+import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { vi } from 'vitest';
 import EventDetailComponent from './event-detail.component';
 import { EventService } from '../services/event.service';
@@ -11,6 +11,9 @@ import { GoogleMapsService } from '../../../core/services/google-maps.service';
 import { ThemeService } from '../../../core/services/theme.service';
 import { UrlService } from '../../../core/services/url.service';
 import { EventDto } from '../../../core/models/event.model';
+
+let confirmAnswer = true;
+const confirmation = { confirm: vi.fn((c: { accept?: () => void; reject?: () => void }) => (confirmAnswer ? c.accept?.() : c.reject?.())) };
 
 describe('EventDetailComponent', () => {
   let fixture: ComponentFixture<EventDetailComponent>;
@@ -44,6 +47,7 @@ describe('EventDetailComponent', () => {
       imports: [EventDetailComponent],
       providers: [
         { provide: EventService, useValue: eventService },
+        { provide: ConfirmationService, useValue: confirmation },
         { provide: AuthService, useValue: { currentUser } },
         { provide: Router, useValue: router },
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => paramId } } } },
@@ -286,7 +290,7 @@ describe('EventDetailComponent', () => {
 
   it('deletes the event after confirmation', () => {
     create();
-    vi.stubGlobal('confirm', vi.fn(() => true));
+    confirmAnswer = true;
     component.deleteEvent();
     expect(eventService.deleteEvent).toHaveBeenCalledWith('e1');
     expect(router.navigate).toHaveBeenCalledWith(['/events']);
@@ -294,11 +298,11 @@ describe('EventDetailComponent', () => {
 
   it('keeps the event when deletion is cancelled or fails', () => {
     create();
-    vi.stubGlobal('confirm', vi.fn(() => false));
+    confirmAnswer = false;
     component.deleteEvent();
     expect(eventService.deleteEvent).not.toHaveBeenCalled();
 
-    vi.stubGlobal('confirm', vi.fn(() => true));
+    confirmAnswer = true;
     eventService.deleteEvent.mockReturnValue(throwError(() => new Error('x')));
     component.deleteEvent();
     expect(messageService.add).toHaveBeenCalledWith(expect.objectContaining({ detail: 'Verwijderen mislukt' }));

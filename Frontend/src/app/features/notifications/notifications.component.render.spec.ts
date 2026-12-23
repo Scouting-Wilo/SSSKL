@@ -1,7 +1,7 @@
 import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { NotificationsComponent } from './notifications.component';
 import { NotificationService } from '../../core/services/notification.service';
@@ -47,17 +47,30 @@ describe('NotificationsComponent (rendered)', () => {
     expect(el().querySelector('.pi-envelope')).toBeTruthy();
     expect(el().querySelector('.pi-bell')).toBeTruthy();
 
-    el().querySelector<HTMLElement>('.cursor-pointer')!.click();
+    const rows = el().querySelectorAll<HTMLButtonElement>('button.notification-row');
+    expect(rows.length).toBe(2);
+    expect(rows[0].getAttribute('aria-label')).toContain('Ongelezen:');
+    rows[0].click();
     expect(router.navigateByUrl).toHaveBeenCalledWith('/quotes/1');
   });
 
-  it('renders a paginator when there are more notifications than fit on a page', () => {
+  it('shows the older/newer buttons only when there is more than one page', () => {
     create(notifications, 0);
-    component.totalRecords.set(50);
-    fixture.detectChanges();
-
-    expect(el().querySelector('p-paginator')).toBeTruthy();
+    expect(el().textContent).not.toContain('Ouder');
     expect(el().textContent).not.toContain('Alles gelezen');
+
+    TestBed.resetTestingModule();
+    create(Array.from({ length: 20 }, (_, i) => ({ ...notifications[1], id: `n${i}` })), 0);
+    expect(el().textContent).toContain('Ouder');
+  });
+
+  it('shows a retry when loading fails', () => {
+    create([], 0);
+    notificationService.getNotifications.mockReturnValue(throwError(() => new Error('x')));
+    component.loadNotifications();
+    fixture.detectChanges();
+    expect(el().textContent).toContain('Laden is mislukt');
+    expect(el().textContent).not.toContain('Nog geen notificaties');
   });
 
   it('renders the empty state', () => {
