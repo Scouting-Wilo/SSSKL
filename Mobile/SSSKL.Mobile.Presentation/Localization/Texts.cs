@@ -220,6 +220,9 @@ public static class Texts
     public static string EventPhotoTooLarge => "Deze foto is te groot (maximaal 15 MB).";
     public static string EventPhotoDeleteFailed => "De foto kon niet worden verwijderd.";
     public static string EventPhotosFull(int max) => $"Dit evenement heeft al {max} foto's.";
+    public static string EventPhotosDownload => "Alle foto's downloaden";
+    public static string EventPhotosDownloadFailed => "De foto's konden niet worden gedownload.";
+    public static string EventPhotosArchiveName(string title) => string.IsNullOrWhiteSpace(title) ? "fotos.zip" : $"{title} - foto's.zip";
     public static string RsvpNoRole => "Je hebt niet de juiste rol om je aan te melden.";
     public static string RsvpNotPossible => "Aanmelden is niet meer mogelijk: het evenement zit vol of de deadline is verstreken.";
     public static string ResponsesClosed => "Aanmelden is gesloten";

@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -98,5 +99,30 @@ public class EventPhotoIntegrationTests : IntegrationTestBase
         (await organiser.DeleteAsync($"/api/v1/events/{id}", CT)).IsSuccessStatusCode.Should().BeTrue();
 
         (await AnonymousClient().GetAsync(imageUrl, CT)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [TestMethod]
+    public async Task Member_DownloadsEveryPhotoAsOneZip()
+    {
+        var (organiser, _) = await CreateAuthenticatedClientAsync(Roles.User);
+        var id = await CreateEventAsync(organiser);
+        var (member, _) = await CreateAuthenticatedClientAsync(Roles.User);
+
+        (await member.GetAsync($"/api/v1/events/{id}/photos/archive", CT)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        for (var i = 0; i < 2; i++)
+        {
+            (await organiser.PostAsJsonAsync($"/api/v1/events/{id}/photos",
+                new { fileName = "kamp.jpg", contentType = "image/jpeg", base64Content = JpegBase64(400, 300) }, CT)).EnsureSuccessStatusCode();
+        }
+
+        var response = await member.GetAsync($"/api/v1/events/{id}/photos/archive", CT);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await Describe(response));
+        response.Content.Headers.ContentType!.MediaType.Should().Be("application/zip");
+        response.Content.Headers.ContentDisposition!.FileNameStar.Should().Be("Bonte avond - foto's.zip");
+        await using var body = await response.Content.ReadAsStreamAsync(CT);
+        using var zip = new ZipArchive(body, ZipArchiveMode.Read);
+        zip.Entries.Should().HaveCount(2);
+        zip.Entries.Should().OnlyContain(e => e.FullName.EndsWith(".jpg") && e.Length > 0);
     }
 }

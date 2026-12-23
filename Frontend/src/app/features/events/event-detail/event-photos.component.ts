@@ -15,6 +15,26 @@ import { FriendlyDatePipe } from '../../../shared/pipes/friendly-date.pipe';
 /** The API re-encodes photos (at most 2048 px); this only keeps the upload itself reasonable. */
 export const MAX_PHOTO_BYTES = 15 * 1024 * 1024;
 
+/** The zip's file name: the event's title without characters file systems refuse, like the API's. */
+export function photoArchiveName(title: string): string {
+  const cleaned = [...title]
+    .map((c) => (c.charCodeAt(0) < 32 || '\\/:*?"<>|'.includes(c) ? ' ' : c))
+    .join('')
+    .split(' ')
+    .filter(Boolean)
+    .join(' ');
+  const name = trimDotsAndSpaces(trimDotsAndSpaces(cleaned).slice(0, 60));
+  return name ? `${name} - foto's.zip` : "foto's.zip";
+}
+
+function trimDotsAndSpaces(value: string): string {
+  let start = 0;
+  let end = value.length;
+  while (start < end && (value[start] === '.' || value[start] === ' ')) start++;
+  while (end > start && (value[end - 1] === '.' || value[end - 1] === ' ')) end--;
+  return value.slice(start, end);
+}
+
 /**
  * Photos members took at the event: a grid of thumbnails, a viewer with previous/next and delete.
  * Hidden when there are no photos and the user can't add any (kiosks, review accounts).
@@ -34,12 +54,18 @@ export const MAX_PHOTO_BYTES = 15 * 1024 * 1024;
                 </p>
               }
             </div>
+            <div class="flex flex-wrap gap-2">
+            @if (photos().length > 1) {
+              <p-button icon="pi pi-download" [label]="ls.t().event_photos_download" [outlined]="true" size="small" severity="secondary"
+                [loading]="downloading()" [disabled]="downloading()" (onClick)="downloadAll()" />
+            }
             @if (canUpload()) {
               <input #photoInput type="file" accept="image/jpeg,image/png,image/webp" multiple class="hidden"
                 [attr.aria-label]="ls.t().event_photos_add" (change)="onFilesSelected(photoInput.files); photoInput.value = ''" />
               <p-button icon="pi pi-camera" [label]="ls.t().event_photos_add" [outlined]="true" size="small"
                 [loading]="uploading()" [disabled]="uploading() || full()" (onClick)="photoInput.click()" />
             }
+            </div>
           </div>
         @if (photos().length === 0) {
           <p class="m-0 text-sm text-surface-500">{{ ls.t().event_photos_empty }}</p>
@@ -112,6 +138,8 @@ export class EventPhotosComponent {
   readonly ls = inject(LanguageService);
 
   readonly eventId = input.required<string>();
+  /** Names the downloaded zip. */
+  readonly eventTitle = input('');
 
   readonly photos = signal<EventPhotoDto[]>([]);
   readonly canUpload = signal(false);
@@ -119,6 +147,7 @@ export class EventPhotosComponent {
   readonly loaded = signal(false);
   readonly uploading = signal(false);
   readonly deleting = signal(false);
+  readonly downloading = signal(false);
   readonly index = signal<number | null>(null);
   readonly current = computed(() => {
     const i = this.index();
@@ -196,6 +225,26 @@ export class EventPhotosComponent {
       const detail = added === 1 ? this.ls.t().event_photos_added : this.ls.translate('event_photos_added_many', { count: added });
       this.messageService.add({ severity: 'success', summary: this.ls.t().success, detail });
     }
+  }
+
+  /** Saves every photo as one zip, named after the event. */
+  downloadAll(): void {
+    this.downloading.set(true);
+    this.eventService.downloadPhotos(this.eventId()).subscribe({
+      next: (zip) => {
+        this.downloading.set(false);
+        const url = URL.createObjectURL(zip);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = photoArchiveName(this.eventTitle());
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 0);
+      },
+      error: () => {
+        this.downloading.set(false);
+        this.warn(this.ls.t().event_photos_download_failed);
+      },
+    });
   }
 
   confirmDelete(photo: EventPhotoDto): void {

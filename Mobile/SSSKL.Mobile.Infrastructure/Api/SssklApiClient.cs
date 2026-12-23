@@ -314,6 +314,14 @@ public sealed class SssklApiClient(HttpClient httpClient) : ISssklApi
         await EnsureSuccessAsync(response, cancellationToken);
     }
 
+    public async Task DownloadEventPhotosAsync(Guid eventId, Stream destination, CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.GetAsync($"api/v1/Events/{eventId}/photos/archive", HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        await using var body = await response.Content.ReadAsStreamAsync(cancellationToken);
+        await body.CopyToAsync(destination, cancellationToken);
+    }
+
     public async Task UpdateEventImageAsync(Guid id, Base64FileUpload image, CancellationToken cancellationToken = default)
     {
         using var response = await httpClient.PostAsJsonAsync($"api/v1/Events/{id}/image", image, ApiJsonContext.Default.Base64FileUpload, cancellationToken);

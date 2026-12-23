@@ -133,6 +133,8 @@ public interface ISssklApi
     /// <summary>The API re-encodes the photo; 409 at the event's maximum.</summary>
     Task<EventPhoto> AddEventPhotoAsync(Guid eventId, Base64FileUpload photo, CancellationToken cancellationToken = default);
     Task DeleteEventPhotoAsync(Guid eventId, Guid photoId, CancellationToken cancellationToken = default);
+    /// <summary>Every photo of the event as one zip, copied into <paramref name="destination"/> (404 without photos).</summary>
+    Task DownloadEventPhotosAsync(Guid eventId, Stream destination, CancellationToken cancellationToken = default);
     Task UpdateEventImageAsync(Guid id, Base64FileUpload image, CancellationToken cancellationToken = default);
     Task DeleteEventAsync(Guid id, CancellationToken cancellationToken = default);
     /// <summary>Creates an event (members and admins) and returns it.</summary>

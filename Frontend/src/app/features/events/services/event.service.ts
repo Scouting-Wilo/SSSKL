@@ -136,6 +136,11 @@ export class EventService {
     );
   }
 
+  /** Every photo in one zip (the API streams it; 404 when there are none). */
+  downloadPhotos(id: string): Observable<Blob> {
+    return this.http.get(`${this.apiUrl}/${id}/photos/archive`, { responseType: 'blob' });
+  }
+
   deletePhoto(id: string, photoId: string): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/${id}/photos/${photoId}`);
   }

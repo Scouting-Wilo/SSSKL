@@ -854,4 +854,62 @@ public class EventViewModelTests
         sut.HasBringItems.Should().BeTrue();
         await _dialogs.Received(1).AlertAsync(Texts.Error, Texts.BringListFailed);
     }
+
+    [TestMethod]
+    public async Task Detail_Photos_DownloadsTheZipIntoTheShareSheet()
+    {
+        SignIn();
+        await _currentUser.RefreshAsync(TestContext.CancellationToken);
+        _api.GetEventAsync(EventId, Arg.Any<CancellationToken>()).Returns(Event() with { Title = "Kamp: zomer" });
+        _api.GetEventPhotosAsync(EventId, Arg.Any<CancellationToken>())
+            .Returns(new EventPhotoList { Items = [Photo(Guid.NewGuid()), Photo(Guid.NewGuid())], MaxPhotos = 100 });
+        Func<Stream, Task>? writer = null;
+        _share.ShareFileAsync(default!, default!, default!, default!).ReturnsForAnyArgs(ci =>
+        {
+            writer = ci.ArgAt<Func<Stream, Task>>(3);
+            return Task.CompletedTask;
+        });
+        var sut = Detail();
+
+        await sut.LoadCommand.ExecuteAsync(null);
+        sut.CanDownloadPhotos.Should().BeTrue();
+        await sut.DownloadPhotosCommand.ExecuteAsync(null);
+        using var destination = new MemoryStream();
+        await writer!(destination);
+
+        await _share.Received(1).ShareFileAsync(Texts.EventPhotosDownload, "Kamp zomer - foto's.zip", "application/zip", Arg.Any<Func<Stream, Task>>());
+        await _api.Received(1).DownloadEventPhotosAsync(EventId, destination, Arg.Any<CancellationToken>());
+        sut.IsDownloadingPhotos.Should().BeFalse();
+    }
+
+    [TestMethod]
+    public async Task Detail_Photos_DownloadNeedsTwoPhotos_AndAFailureAlerts()
+    {
+        SignIn();
+        await _currentUser.RefreshAsync(TestContext.CancellationToken);
+        _api.GetEventAsync(EventId, Arg.Any<CancellationToken>()).Returns(Event());
+        _api.GetEventPhotosAsync(EventId, Arg.Any<CancellationToken>())
+            .Returns(new EventPhotoList { Items = [Photo(Guid.NewGuid())], MaxPhotos = 100 });
+        _share.ShareFileAsync(default!, default!, default!, default!)
+            .ReturnsForAnyArgs(Task.FromException(new HttpRequestException("offline")));
+        var sut = Detail();
+
+        await sut.LoadCommand.ExecuteAsync(null);
+        sut.CanDownloadPhotos.Should().BeFalse();
+        sut.DownloadPhotosCommand.CanExecute(null).Should().BeFalse();
+        sut.Photos.Add(sut.Photos[0] with { Id = Guid.NewGuid() });
+        await sut.DownloadPhotosCommand.ExecuteAsync(null);
+
+        await _dialogs.Received(1).AlertAsync(Texts.Error, Texts.EventPhotosDownloadFailed);
+        sut.IsDownloadingPhotos.Should().BeFalse();
+    }
+
+    [TestMethod]
+    public void SafeFileName_DropsCharactersFileSystemsRefuse()
+    {
+        EventDetailViewModel.SafeFileName("  ..Bonte/avond?..  ").Should().Be("Bonte avond");
+        EventDetailViewModel.SafeFileName(null).Should().BeEmpty();
+        EventDetailViewModel.SafeFileName(new string('a', 80)).Should().HaveLength(60);
+        Texts.EventPhotosArchiveName("").Should().Be("fotos.zip");
+    }
 }

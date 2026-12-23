@@ -1,3 +1,4 @@
+using Microsoft.Net.Http.Headers;
 using SSSKL.Infrastructure.Hosting;
 using System.Net.Mime;
 using System.Text;
@@ -319,6 +320,27 @@ public class EventsController(ISender sender, ILogger<EventsController> logger, 
         if (string.IsNullOrEmpty(userId)) return Unauthorized();
 
         return Ok(await sender.Send(new GetEventPhotosQuery(id, userId)));
+    }
+
+    // GET v1/events/{id}/photos/archive - every photo in one zip, streamed (404 without photos)
+    [HttpGet("{id:guid}/photos/archive")]
+    public async Task GetPhotosArchive(Guid id)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(userId))
+        {
+            Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return;
+        }
+
+        var archive = await sender.Send(new GetEventPhotosArchiveQuery(id, userId), HttpContext.RequestAborted);
+        Response.ContentType = "application/zip";
+        Response.Headers.ContentDisposition = new ContentDispositionHeaderValue("attachment")
+        {
+            FileName = "fotos.zip",
+            FileNameStar = archive.FileName
+        }.ToString();
+        await archive.WriteToAsync(Response.Body, HttpContext.RequestAborted);
     }
 
     // POST v1/events/{id}/photos - one photo, JSON base64 (like the live display memes)

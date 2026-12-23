@@ -974,6 +974,29 @@ public class SssklApiClientTests
     }
 
     [TestMethod]
+    public async Task DownloadEventPhotos_CopiesTheZip_AndThrowsOnAnError()
+    {
+        // Arrange
+        var eventId = Guid.NewGuid();
+        var fail = false;
+        var handler = new StubHttpHandler((_, _) => fail
+            ? StubHttpHandler.Status(HttpStatusCode.NotFound)
+            : new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent([80, 75, 3, 4]) });
+        var sut = CreateSut(handler);
+        using var destination = new MemoryStream();
+
+        // Act
+        await sut.DownloadEventPhotosAsync(eventId, destination, TestContext.CancellationToken);
+        fail = true;
+        var act = () => sut.DownloadEventPhotosAsync(eventId, new MemoryStream(), TestContext.CancellationToken);
+
+        // Assert
+        destination.ToArray().Should().Equal(80, 75, 3, 4);
+        handler.Requests[0].Request.RequestUri!.PathAndQuery.Should().Be($"/api/v1/Events/{eventId}/photos/archive");
+        await act.Should().ThrowAsync<ApiException>();
+    }
+
+    [TestMethod]
     public async Task EventAnswersAndBringList_EmptyAnswers_Throw()
     {
         // Arrange

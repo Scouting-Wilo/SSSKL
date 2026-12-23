@@ -5,7 +5,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
-import { EventPhotosComponent, MAX_PHOTO_BYTES } from './event-photos.component';
+import { EventPhotosComponent, MAX_PHOTO_BYTES, photoArchiveName } from './event-photos.component';
 import { EventService } from '../services/event.service';
 import { EventPhotoDto } from '../../../core/models/event.model';
 
@@ -51,6 +51,7 @@ describe('EventPhotosComponent (render)', () => {
       getPhotos: vi.fn(),
       addPhoto: vi.fn(() => of(photo('new', true))),
       deletePhoto: vi.fn(() => of(void 0)),
+      downloadPhotos: vi.fn(() => of(new Blob(['zip']))),
     };
     messages = { add: vi.fn() };
   });
@@ -137,5 +138,41 @@ describe('EventPhotosComponent (render)', () => {
     expect(eventService['deletePhoto']).toHaveBeenCalledWith('e1', 'b');
     expect(component.photos().map((p) => p.id)).toEqual(['a']);
     expect(component.current()!.id).toBe('a');
+  });
+
+  it('offers all photos as one zip named after the event', () => {
+    const { fixture, root } = render({ items: [photo('a'), photo('b')], canUpload: false, maxPhotos: 100 });
+    fixture.componentRef.setInput('eventTitle', 'Kamp: zomer');
+    fixture.detectChanges();
+    const createUrl = vi.fn(() => 'blob:zip');
+    const revoke = vi.fn();
+    Object.assign(URL, { createObjectURL: createUrl, revokeObjectURL: revoke });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      expect(this.download).toBe("Kamp zomer - foto's.zip");
+    });
+
+    const button = Array.from(root.querySelectorAll('button')).find((b) => b.textContent?.includes("Alle foto's downloaden"));
+    button!.click();
+
+    expect(eventService['downloadPhotos']).toHaveBeenCalledWith('e1');
+    expect(click).toHaveBeenCalled();
+    click.mockRestore();
+  });
+
+  it('does not offer a download for a single photo, and warns when the download fails', () => {
+    const { component, root } = render({ items: [photo('a')], canUpload: false, maxPhotos: 100 });
+    expect(root.textContent).not.toContain("Alle foto's downloaden");
+
+    eventService['downloadPhotos'].mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    component.downloadAll();
+
+    expect(component.downloading()).toBe(false);
+    expect(messages.add).toHaveBeenCalledWith(expect.objectContaining({ detail: "De foto's konden niet worden gedownload." }));
+  });
+
+  it('names the zip safely', () => {
+    expect(photoArchiveName('  ..Bonte/avond..  ')).toBe("Bonte avond - foto's.zip");
+    expect(photoArchiveName('...')).toBe("foto's.zip");
+    expect(photoArchiveName('a'.repeat(80))).toBe(`${'a'.repeat(60)} - foto's.zip`);
   });
 });

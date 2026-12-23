@@ -289,6 +289,9 @@
                             <Button Text="{x:Static loc:Texts.EventPhotosAdd}" Command="{Binding AddPhotoCommand}"
                                     IsVisible="{Binding CanUploadPhotos}" Style="{StaticResource SecondaryButton}" HorizontalOptions="Start" Padding="14,0" />
                             <ActivityIndicator IsRunning="{Binding IsUploadingPhoto}" IsVisible="{Binding IsUploadingPhoto}" HorizontalOptions="Start" />
+                            <Button Text="{x:Static loc:Texts.EventPhotosDownload}" Command="{Binding DownloadPhotosCommand}"
+                                    IsVisible="{Binding CanDownloadPhotos}" Style="{StaticResource SecondaryButton}" HorizontalOptions="Start" Padding="14,0" />
+                            <ActivityIndicator IsRunning="{Binding IsDownloadingPhotos}" IsVisible="{Binding IsDownloadingPhotos}" HorizontalOptions="Start" />
                         </VerticalStackLayout>
 
                         <!-- Organisers and admins; deleting only the creator and admins -->

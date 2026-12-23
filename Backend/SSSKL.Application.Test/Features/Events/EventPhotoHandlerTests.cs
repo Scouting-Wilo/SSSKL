@@ -1,4 +1,7 @@
+using System.IO.Compression;
 using AwesomeAssertions;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using SSSKL.Application.Features.Events.Photos;
 using SSSKL.Application.Shared;
@@ -172,5 +175,59 @@ public class EventPhotoHandlerTests
             .Handle(new GetEventPhotosQuery(EventId, "kiosk"), CancellationToken.None);
 
         list.CanUpload.Should().BeFalse();
+    }
+
+    private Task<EventPhotosArchive> Archive(string userId) =>
+        new GetEventPhotosArchiveHandler(_events, _photos, _roles, _blobs, NullLogger<GetEventPhotosArchiveHandler>.Instance)
+            .Handle(new GetEventPhotosArchiveQuery(EventId, userId), CancellationToken.None).AsTask();
+
+    [TestMethod]
+    public async Task Archive_ZipsEveryPhotoInUploadOrder_AndSkipsAMissingFile()
+    {
+        _event.Title = "Kamp: zomer/2026";
+        var first = Photo("a");
+        first.FileName = "first.jpg";
+        first.CreatedOn = new DateTime(2026, 7, 1, 10, 0, 0, DateTimeKind.Utc);
+        var lost = Photo("b");
+        lost.FileName = "lost.jpg";
+        lost.CreatedOn = first.CreatedOn.AddMinutes(1);
+        var last = Photo("c");
+        last.FileName = "last.jpg";
+        last.CreatedOn = first.CreatedOn.AddMinutes(2);
+        last.UploadedBy = null!;
+        _photos.GetForEvent(EventId).Returns([last, lost, first]);
+        _blobs.OpenDownloadStreamAsync("first.jpg").Returns(_ => Task.FromResult<Stream>(new MemoryStream([1, 2, 3])));
+        _blobs.OpenDownloadStreamAsync("lost.jpg").Returns(Task.FromException<Stream>(new NotFoundException("gone")));
+        _blobs.OpenDownloadStreamAsync("last.jpg").Returns(_ => Task.FromResult<Stream>(new MemoryStream([4, 5])));
+
+        var archive = await Archive("member");
+        using var output = new MemoryStream();
+        await archive.WriteToAsync(output, CancellationToken.None);
+
+        archive.FileName.Should().Be("Kamp zomer 2026 - foto's.zip");
+        archive.Count.Should().Be(3);
+        output.Position = 0;
+        using var zip = new ZipArchive(output, ZipArchiveMode.Read);
+        zip.Entries.Select(e => e.FullName).Should().Equal("001 Bert V.jpg", "003.jpg");
+        zip.Entries[0].Length.Should().Be(3);
+    }
+
+    [TestMethod]
+    public async Task Archive_WithoutPhotos_IsNotFound()
+    {
+        var act = () => Archive("member");
+
+        await act.Should().ThrowAsync<NotFoundException>();
+    }
+
+    [TestMethod]
+    public async Task Archive_OfAnEventYouMayNotSee_IsRefused()
+    {
+        _event.RequiredRoles = [new IdentityRole("Bestuur")];
+        _photos.GetForEvent(EventId).Returns([Photo("a")]);
+
+        var act = () => Archive("member");
+
+        await act.Should().ThrowAsync<NotFoundException>();
     }
 }

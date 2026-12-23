@@ -15,3 +15,9 @@ public sealed record DeleteEventPhotoCommand(Guid EventId, Guid PhotoId, string 
 
 /// <summary>The photo itself or its thumbnail (served by id, like event images).</summary>
 public sealed record GetEventPhotoImageQuery(Guid PhotoId, bool Thumbnail) : IRequest<BlobImage>;
+
+/// <summary>All of the event's photos as one zip, for someone who may see the event.</summary>
+public sealed record GetEventPhotosArchiveQuery(Guid EventId, string UserId) : IRequest<EventPhotosArchive>;
+
+/// <summary>A zip to stream: its file name and a writer that adds the photos one at a time (never all in memory).</summary>
+public sealed record EventPhotosArchive(string FileName, int Count, Func<Stream, CancellationToken, Task> WriteToAsync);

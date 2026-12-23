@@ -1,4 +1,6 @@
+using System.IO.Compression;
 using Mediator;
+using Microsoft.Extensions.Logging;
 using SSSKL.Application.Features.Blobs.Queries.GetBlobImage;
 using SSSKL.Application.Features.Maintenance;
 using SSSKL.Application.Shared;
@@ -162,5 +164,76 @@ internal sealed class GetEventPhotoImageHandler(IEventPhotoRepository photos, IB
         var photo = await photos.GetById(request.PhotoId) ?? throw new NotFoundException("Photo not found");
         var stream = await blobs.OpenDownloadStreamAsync(request.Thumbnail ? photo.ThumbnailFileName : photo.FileName);
         return new BlobImage(stream, WebImage.ContentType);
+    }
+}
+
+internal sealed class GetEventPhotosArchiveHandler(
+    IEventRepository events,
+    IEventPhotoRepository photos,
+    IUserRoleProvider roleProvider,
+    IBlobStorageAgent blobs,
+    ILogger<GetEventPhotosArchiveHandler> logger) : IRequestHandler<GetEventPhotosArchiveQuery, EventPhotosArchive>
+{
+    public async ValueTask<EventPhotosArchive> Handle(GetEventPhotosArchiveQuery request, CancellationToken cancellationToken)
+    {
+        var (e, _, _) = await EventPhotoAccess.Get(events, roleProvider, request.EventId, request.UserId);
+        var list = (await photos.GetForEvent(request.EventId)).OrderBy(p => p.CreatedOn).ToList();
+        if (list.Count == 0)
+            throw new NotFoundException("This event has no photos.");
+
+        var names = list.Select((p, i) => EventPhotoArchiveNames.Entry(i + 1, EventPhotoAccess.NameOf(p.UploadedBy))).ToList();
+        return new EventPhotosArchive(EventPhotoArchiveNames.Archive(e.Title), list.Count, async (output, ct) =>
+        {
+            // JPEGs don't shrink, so store them; async all the way, because the response body refuses synchronous writes.
+            await using var zip = await ZipArchive.CreateAsync(output, ZipArchiveMode.Create, leaveOpen: true, entryNameEncoding: null, ct);
+            for (var i = 0; i < list.Count; i++)
+            {
+                Stream source;
+                try
+                {
+                    source = await blobs.OpenDownloadStreamAsync(list[i].FileName);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    // A lost file shouldn't cost everyone the other photos.
+                    logger.LogWarning(ex, "Event photo {PhotoId} is missing from the archive", list[i].Id);
+                    continue;
+                }
+                await using (source)
+                {
+                    var entry = zip.CreateEntry(names[i], CompressionLevel.NoCompression);
+                    entry.LastWriteTime = new DateTimeOffset(DateTime.SpecifyKind(list[i].CreatedOn, DateTimeKind.Utc));
+                    await using var target = await entry.OpenAsync(ct);
+                    await source.CopyToAsync(target, ct);
+                }
+            }
+        });
+    }
+}
+
+/// <summary>File names in the photo zip: safe on every OS, numbered in upload order.</summary>
+internal static class EventPhotoArchiveNames
+{
+    private const int MaxPartLength = 60;
+
+    public static string Archive(string eventTitle)
+    {
+        var title = Clean(eventTitle);
+        return string.IsNullOrEmpty(title) ? "Foto's.zip" : $"{title} - foto's.zip";
+    }
+
+    public static string Entry(int number, string uploader)
+    {
+        var name = Clean(uploader);
+        return string.IsNullOrEmpty(name) ? $"{number:000}.jpg" : $"{number:000} {name}.jpg";
+    }
+
+    private static string Clean(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return "";
+        var chars = value.Select(c => char.IsControl(c) || "\\/:*?\"<>|".Contains(c) ? ' ' : c).ToArray();
+        var cleaned = string.Join(' ', new string(chars).Split(' ', StringSplitOptions.RemoveEmptyEntries)).Trim('.', ' ');
+        return cleaned.Length > MaxPartLength ? cleaned[..MaxPartLength].TrimEnd('.', ' ') : cleaned;
     }
 }

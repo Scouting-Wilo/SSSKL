@@ -1205,6 +1205,8 @@ export class LanguageService {
     'event_photos_too_large': 'Deze foto is te groot (maximaal 15 MB).',
     'event_photos_full': "Dit evenement heeft al {max} foto's.",
     'event_photos_delete_failed': 'De foto kon niet worden verwijderd.',
+    'event_photos_download': "Alle foto's downloaden",
+    'event_photos_download_failed': "De foto's konden niet worden gedownload.",
     'rsvp_not_possible': 'Aanmelden is niet meer mogelijk: het evenement zit vol of de deadline is verstreken.',
     // Monthly spending
     'monthly_spending': 'Uitgaven per maand',

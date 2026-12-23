@@ -406,7 +406,7 @@ import { EventPhotosComponent } from './event-photos.component';
 
               @if (authService.isAuthenticated() && canRsvp()) {
                 <app-event-bring-list [eventId]="event()!.id" [canAct]="isMember()" />
-                <app-event-photos [eventId]="event()!.id" />
+                <app-event-photos [eventId]="event()!.id" [eventTitle]="event()!.title" />
               }
 
               <p-card [header]="ls.t().event_answers_header">

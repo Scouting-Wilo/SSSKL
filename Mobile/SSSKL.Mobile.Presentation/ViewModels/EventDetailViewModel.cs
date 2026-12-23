@@ -73,6 +73,14 @@ public sealed partial class EventDetailViewModel(
     [NotifyCanExecuteChangedFor(nameof(AddPhotoCommand))]
     public partial bool IsUploadingPhoto { get; set; }
 
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(DownloadPhotosCommand))]
+    public partial bool IsDownloadingPhotos { get; set; }
+
+    /// <summary>"Alle foto's downloaden": worth it from two photos on.</summary>
+    public bool CanDownloadPhotos => Photos.Count > 1;
+    private bool CanStartDownload() => CanDownloadPhotos && !IsDownloadingPhotos;
+
     public bool ShowsPhotos => HasPhotos || CanUploadPhotos;
     public bool ShowsPhotosHint => CanUploadPhotos && !HasPhotos;
     public bool PhotosFull => MaxPhotos > 0 && Photos.Count >= MaxPhotos;
@@ -466,6 +474,8 @@ public sealed partial class EventDetailViewModel(
         OnPropertyChanged(nameof(PhotosFull));
         OnPropertyChanged(nameof(PhotoCountText));
         AddPhotoCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(CanDownloadPhotos));
+        DownloadPhotosCommand.NotifyCanExecuteChanged();
     }
 
     /// <summary>Picks a photo and adds it to the event's photos.</summary>
@@ -521,6 +531,39 @@ public sealed partial class EventDetailViewModel(
         {
             IsUploadingPhoto = false;
         }
+    }
+
+    /// <summary>Every photo as one zip (the API streams it), offered in the share sheet to save or send on.</summary>
+    [RelayCommand(CanExecute = nameof(CanStartDownload))]
+    private async Task DownloadPhotosAsync()
+    {
+        IsDownloadingPhotos = true;
+        try
+        {
+            await share.ShareFileAsync(Texts.EventPhotosDownload, Texts.EventPhotosArchiveName(SafeFileName(Title)), "application/zip",
+                destination => api.DownloadEventPhotosAsync(_id, destination));
+        }
+        catch (Exception ex) when (IsExpected(ex) || ex is IOException)
+        {
+            logger.LogWarning(ex, "Downloading the photos of event {Id} failed", _id);
+            await dialogs.AlertAsync(Texts.Error, Texts.EventPhotosDownloadFailed);
+        }
+        finally
+        {
+            IsDownloadingPhotos = false;
+        }
+    }
+
+    /// <summary>The event's title without characters file systems refuse, at most 60 long (like the API's zip name).</summary>
+    internal static string SafeFileName(string? title)
+    {
+        if (string.IsNullOrWhiteSpace(title))
+        {
+            return "";
+        }
+        var chars = title.Select(c => char.IsControl(c) || "\\/:*?\"<>|".Contains(c) ? ' ' : c).ToArray();
+        var cleaned = string.Join(' ', new string(chars).Split(' ', StringSplitOptions.RemoveEmptyEntries)).Trim('.', ' ');
+        return cleaned.Length > 60 ? cleaned[..60].TrimEnd('.', ' ') : cleaned;
     }
 
     /// <summary>A tapped thumbnail: view it full size (the phone's browser), or remove it when allowed.</summary>
