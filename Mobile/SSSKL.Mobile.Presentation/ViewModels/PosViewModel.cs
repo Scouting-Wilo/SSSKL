@@ -173,8 +173,16 @@ public sealed partial class PosViewModel(
     public partial int SelectedUserCount { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Summary), nameof(SummaryText), nameof(CanSubmit))]
+    [NotifyPropertyChangedFor(nameof(Summary), nameof(SummaryText), nameof(CanSubmit), nameof(HasProductAmounts), nameof(ShowsSingleAmount))]
     public partial int SelectedProductCount { get; set; }
+
+    /// <summary>The selected products in the order they were picked; with more than one, each has its own amount.</summary>
+    public ObservableCollection<ProductItemViewModel> SelectedProducts { get; } = [];
+
+    /// <summary>More than one product: the pay panel shows an amount per product instead of the single stepper.</summary>
+    public bool HasProductAmounts => SelectedProductCount > 1;
+
+    public bool ShowsSingleAmount => !HasProductAmounts;
 
     public bool IsGuest => Me?.IsInRole(RoleNames.Guest) ?? false;
 
@@ -231,8 +239,9 @@ public sealed partial class PosViewModel(
 
     public bool CanSplit => SelectedUserCount > 1;
 
-    public OrderSummary? Summary => OrderPricing.Calculate(
-        Products.Where(p => p.IsSelected).Select(p => p.Price), SelectedUserCount, Amount, Split);
+    public OrderSummary? Summary => HasProductAmounts
+        ? OrderPricing.Calculate(SelectedProducts.Select(p => (p.Price, p.Quantity)), SelectedUserCount, Split)
+        : OrderPricing.Calculate(Products.Where(p => p.IsSelected).Select(p => p.Price), SelectedUserCount, Amount, Split);
 
     public string SummaryText
     {
@@ -268,7 +277,7 @@ public sealed partial class PosViewModel(
             IsMembershipPending = currentUser.IsMembershipPending;
             if (IsMembershipPending)
             {
-                Products.Clear();
+                ClearProducts();
                 Categories.Clear();
                 ShowCategories = false;
                 ApplyCategoryFilter();
@@ -328,12 +337,14 @@ public sealed partial class PosViewModel(
     {
         var me = Me?.Id;
         var categories = data.Categories.OrderBy(c => c.SortOrder).ToList();
-        Products.Clear();
+        ClearProducts();
         foreach (var product in FrequentFirst(OrderByCategory(data.Products, categories).ToList(), data.FrequentProductIds))
         {
-            Products.Add(new ProductItemViewModel(product, data.FrequentProductIds.Contains(product.Id),
+            var item = new ProductItemViewModel(product, data.FrequentProductIds.Contains(product.Id),
                 string.IsNullOrEmpty(product.ImageUrl) ? null : endpoints.ResolveApiUrl(product.ImageUrl),
-                CategoryKeyOf(product, categories)));
+                CategoryKeyOf(product, categories));
+            item.PropertyChanged += OnProductQuantityChanged;
+            Products.Add(item);
         }
         BuildCategories(categories);
 
@@ -398,6 +409,25 @@ public sealed partial class PosViewModel(
         haptics.Selection();
         DismissOrderPlaced();
         product.IsSelected = !product.IsSelected;
+        if (product.IsSelected)
+        {
+            // A product joins with the amount of the single stepper; from the second one on each has its own.
+            product.Quantity = Amount;
+            if (SelectedProducts.Count == 1)
+            {
+                SelectedProducts[0].Quantity = Amount;
+            }
+            SelectedProducts.Add(product);
+        }
+        else
+        {
+            SelectedProducts.Remove(product);
+            if (SelectedProducts.Count == 1)
+            {
+                // Back to one product: the single stepper takes over its amount.
+                Amount = SelectedProducts[0].Quantity;
+            }
+        }
         SelectedProductCount = Products.Count(p => p.IsSelected);
         UpdateCategoryCounts();
     }
@@ -485,28 +515,34 @@ public sealed partial class PosViewModel(
         IsSubmitting = true;
         try
         {
+            var lines = OrderLines();
+            var sameAmount = lines.All(l => l.Amount == lines[0].Amount);
             var order = new OrderSubmit(
-                Products.Where(p => p.IsSelected).Select(p => p.Id).ToList(),
+                lines.Select(l => l.Product.Id).ToList(),
                 _allUsers.Where(u => u.IsSelected).Select(u => Guid.Parse(u.Id)).ToList(),
-                Amount,
-                Split && SelectedUserCount > 1);
+                sameAmount ? lines[0].Amount : Amount,
+                Split && SelectedUserCount > 1,
+                // Only when the amounts differ, so the request stays the same as before otherwise.
+                sameAmount ? null : lines.ToDictionary(l => l.Product.Id, l => l.Amount));
             var fingerprint = string.Join('|',
                 string.Join(',', order.Products.Order()),
                 string.Join(',', order.Users.Order()),
                 order.Amount,
-                order.Split);
+                order.Split,
+                string.Join(',', lines.Select(l => $"{l.Product.Id}={l.Amount}").Order()));
             var pending = _pendingRequest is { } previous && previous.Fingerprint == fingerprint
                 ? previous
                 : (Fingerprint: fingerprint, Key: Guid.NewGuid().ToString());
             _pendingRequest = pending;
-            var products = string.Join(", ", Products.Where(p => p.IsSelected).Select(p => p.Name));
             var total = Summary?.Total ?? 0;
-            var detail = Texts.OrderPlacedDetail(products, Amount, total.ToString("C", Dutch));
+            var description = DescribeOrder(lines);
+            var detail = Texts.OrderPlacedDetail(sameAmount ? $"{lines[0].Amount}× {string.Join(", ", lines.Select(l => l.Product.Name))}" : description,
+                total.ToString("C", Dutch));
             var queued = new QueuedOrder
             {
                 Key = pending.Key,
                 Order = order,
-                Description = Amount > 1 ? $"{Amount}× {products}" : products,
+                Description = description,
                 People = _allUsers.Where(u => u.IsSelected).Select(u => u.DisplayName).ToList(),
                 Total = total,
                 CreatedAt = time.GetUtcNow(),
@@ -571,13 +607,54 @@ public sealed partial class PosViewModel(
         }
     }
 
+    /// <summary>Removes the products (new data, or none for a pending account) and their selection.</summary>
+    private void ClearProducts()
+    {
+        foreach (var product in Products)
+        {
+            product.PropertyChanged -= OnProductQuantityChanged;
+        }
+        Products.Clear();
+        SelectedProducts.Clear();
+        SelectedProductCount = 0;
+    }
+
+    private void OnProductQuantityChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(ProductItemViewModel.Quantity) || sender is not ProductItemViewModel { IsSelected: true })
+        {
+            return;
+        }
+        NoteActivity();
+        OnPropertyChanged(nameof(Summary));
+        OnPropertyChanged(nameof(SummaryText));
+    }
+
+    /// <summary>The selected products with their amounts, in the order they were picked.</summary>
+    private List<(ProductItemViewModel Product, int Amount)> OrderLines() => HasProductAmounts
+        ? SelectedProducts.Select(p => (p, p.Quantity)).ToList()
+        : Products.Where(p => p.IsSelected).Select(p => (p, Amount)).ToList();
+
+    /// <summary>"3× Bier, Fris" (the same amount) or "2× Bier, Cola" (an amount per product).</summary>
+    internal static string DescribeOrder(IReadOnlyList<(ProductItemViewModel Product, int Amount)> lines)
+    {
+        if (lines.Count > 0 && lines.All(l => l.Amount == lines[0].Amount))
+        {
+            var names = string.Join(", ", lines.Select(l => l.Product.Name));
+            return lines[0].Amount > 1 ? $"{lines[0].Amount}× {names}" : names;
+        }
+        return string.Join(", ", lines.Select(l => l.Amount > 1 ? $"{l.Amount}× {l.Product.Name}" : l.Product.Name));
+    }
+
     /// <summary>Empties the form after an order, for the next one.</summary>
     private void ClearAfterOrder()
     {
         foreach (var product in Products)
         {
             product.IsSelected = false;
+            product.Quantity = MinAmount;
         }
+        SelectedProducts.Clear();
         SelectedProductCount = 0;
         UpdateCategoryCounts();
         Amount = MinAmount;

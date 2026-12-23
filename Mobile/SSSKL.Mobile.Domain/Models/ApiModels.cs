@@ -99,7 +99,12 @@ public sealed record OnboardingState(bool HasPasskey, bool HasPush, bool HasProf
 
 public sealed record OrderUser(string Id, string FullName, string? ProfilePictureUrl);
 
-public sealed record OrderSubmit(IReadOnlyList<Guid> Products, IReadOnlyList<Guid> Users, int Amount, bool Split);
+/// <summary><c>POST order</c> (OrderSubmitDto): the products, who they are for, and how many of each.</summary>
+/// <param name="ProductAmounts">Optional: a different amount per product (product id → amount); the others use
+/// <paramref name="Amount"/>. Only sent when the amounts differ.</param>
+public sealed record OrderSubmit(
+    IReadOnlyList<Guid> Products, IReadOnlyList<Guid> Users, int Amount, bool Split,
+    IReadOnlyDictionary<Guid, int>? ProductAmounts = null);
 
 /// <summary><c>GET applicationuser/{id}/stats</c> (UserStatDto). Only for yourself, or any user for admins.</summary>
 public sealed record UserStats
@@ -445,6 +450,30 @@ public sealed record QuoteItem
     public int VoteCount { get; init; }
     public int CommentsCount { get; init; }
     public bool HasVoted { get; init; }
+    /// <summary>The roles that may see it; empty: everyone who may see quotes.</summary>
+    public IReadOnlyList<string> VisibleToRoles { get; init; } = [];
+}
+
+/// <summary>A quote as the form saves it (PUT api/v1/quote/{id}, QuoteUpdateDto).</summary>
+public record QuoteSave
+{
+    public string Text { get; init; } = "";
+    public DateTime DateSaid { get; init; }
+    public IReadOnlyList<QuoteAuthorSave> Authors { get; init; } = [];
+    public IReadOnlyList<string> VisibleToRoles { get; init; } = [];
+}
+
+/// <summary>A new quote (POST api/v1/quote, QuoteCreateDto): also whether to notify everyone who may see it.</summary>
+public sealed record QuoteCreate : QuoteSave
+{
+    public bool SendNotification { get; init; }
+}
+
+/// <summary>Who said it: a member's id, or a free-text name.</summary>
+public sealed record QuoteAuthorSave
+{
+    public string? ApplicationUserId { get; init; }
+    public string? CustomName { get; init; }
 }
 
 /// <summary>Who said it: a member (<see cref="ApplicationUser"/>) or a free-text name.</summary>

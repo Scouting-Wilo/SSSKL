@@ -5,6 +5,7 @@ using SSSKL.Mobile.Core.Navigation;
 using SSSKL.Mobile.Core.Orders;
 using SSSKL.Mobile.Core.Popups;
 using SSSKL.Mobile.Core.Push;
+using SSSKL.Mobile.Core.Security;
 using SSSKL.Mobile.Core.Services;
 using SSSKL.Mobile.Core.Widgets;
 using SSSKL.Mobile.Domain.Auth;
@@ -37,6 +38,7 @@ public sealed class AppNavigator(
     LaunchActions launchActions,
     IQuickActionPlatform quickActions,
     HomeWidgetUpdater homeWidget,
+    AppLock appLock,
     IUserDialogs dialogs,
     ILogger<AppNavigator> logger) : IAppNavigator
 {
@@ -83,6 +85,8 @@ public sealed class AppNavigator(
         }
         else
         {
+            // The app lock (when it is on) shows over the tabs before anything else.
+            appLock.LockOnStart();
             ShowMain();
         }
     }
@@ -109,6 +113,43 @@ public sealed class AppNavigator(
     public async Task SignOutAsync()
     {
         await ResetAsync();
+    }
+
+    /// <summary>The app lock's screen while it shows; completes when it is gone.</summary>
+    private AppLockPage? _lockPage;
+    /// <summary>Set while the app is locked: the start-up popups and the push permission wait for it.</summary>
+    private TaskCompletionSource? _unlockGate;
+
+    /// <summary>
+    /// Shows the app lock's screen over everything (also over popups and sheets) while <see cref="AppLock.IsLocked"/>;
+    /// signed out there is nothing to lock.
+    /// </summary>
+    public Task ShowAppLockAsync() => MainThread.InvokeOnMainThreadAsync(async () =>
+    {
+        if (_lockPage is not null)
+        {
+            return;
+        }
+        if (!appLock.IsLocked || _showingLogin || _window?.Page is not { } root)
+        {
+            OpenUnlockGate();
+            return;
+        }
+        _unlockGate ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var page = _lockPage = new AppLockPage(appLock, SignOutAsync);
+        _ = page.Closed.ContinueWith(_ =>
+        {
+            _lockPage = null;
+            OpenUnlockGate();
+        }, TaskScheduler.Default);
+        await root.Navigation.PushModalAsync(page, animated: false);
+    });
+
+    private void OpenUnlockGate()
+    {
+        var gate = _unlockGate;
+        _unlockGate = null;
+        gate?.TrySetResult();
     }
 
     /// <summary>The kiosk screensaver while it shows (one at a time).</summary>
@@ -223,6 +264,7 @@ public sealed class AppNavigator(
         { Page: NativePage.EventEdit } route => PushAsync<EventEditPage>(route),
         { Page: NativePage.Quotes } route => PushAsync<QuotesPage>(route),
         { Page: NativePage.QuoteDetail } route => PushAsync<QuoteDetailPage>(route),
+        { Page: NativePage.QuoteEdit } route => PushAsync<QuoteEditPage>(route),
         { Page: NativePage.Chooser } route => PushAsync<ChooserPage>(route),
         { Page: NativePage.EventPollDetail } route => PushAsync<EventPollDetailPage>(route),
         { Page: NativePage.Discover } route => PushAsync<DiscoverPage>(route),
@@ -375,6 +417,8 @@ public sealed class AppNavigator(
 
     private async Task ResetAsync()
     {
+        appLock.Reset();
+        OpenUnlockGate();
         // While the session's tokens still work: stop pushes for this user to this device.
         await push.UnregisterAsync();
         await session.SignOutAsync();
@@ -434,6 +478,12 @@ public sealed class AppNavigator(
         _showingLogin = false;
         _shell = services.GetRequiredService<AppShell>();
         SetRoot(_shell);
+        if (appLock.IsLocked)
+        {
+            _unlockGate ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            // Queued after SetRoot, so it goes over the new shell.
+            MainThread.BeginInvokeOnMainThread(() => _ = ShowAppLockAsync());
+        }
         SetQuickActions(QuickActionMenu.For(currentUser.User));
         // After SetRoot (queued on the main thread), so the link (or quick action) is pushed on the new shell.
         MainThread.BeginInvokeOnMainThread(() => _ = OpenPendingLinkAsync());
@@ -481,6 +531,11 @@ public sealed class AppNavigator(
         await notifications.RefreshAsync();
         // The app was opened by tapping a push.
         await MainThread.InvokeOnMainThreadAsync(OpenPendingPushAsync);
+        // Nothing asks or pops up over the app lock: wait until it is unlocked.
+        if (_unlockGate is { } gate)
+        {
+            await gate.Task;
+        }
         // Asks for notification permission as soon as the tabs show (the system asks only once) and registers on
         // every start: tokens rotate. Runs next to the popups, so neither waits for the other. Logs its own failures.
         var pushRegistration = push.RegisterAsync();

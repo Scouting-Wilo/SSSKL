@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using SSSKL.Mobile.Domain.Models;
 
 namespace SSSKL.Mobile.Presentation.ViewModels;
@@ -37,4 +38,22 @@ public sealed partial class ProductItemViewModel(
 
     [ObservableProperty]
     public partial bool IsSelected { get; set; }
+
+    /// <summary>How many of it, when more than one product is selected (each then has its own amount).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DecreaseQuantityDescription), nameof(IncreaseQuantityDescription))]
+    [NotifyCanExecuteChangedFor(nameof(DecreaseQuantityCommand), nameof(IncreaseQuantityCommand))]
+    public partial int Quantity { get; set; } = PosViewModel.MinAmount;
+
+    public string DecreaseQuantityDescription => Localization.Texts.FewerOf(product.Name);
+    public string IncreaseQuantityDescription => Localization.Texts.MoreOf(product.Name);
+
+    [RelayCommand(CanExecute = nameof(CanDecreaseQuantity))]
+    private void DecreaseQuantity() => Quantity = Math.Max(PosViewModel.MinAmount, Quantity - 1);
+
+    [RelayCommand(CanExecute = nameof(CanIncreaseQuantity))]
+    private void IncreaseQuantity() => Quantity = Math.Min(PosViewModel.MaxAmount, Quantity + 1);
+
+    private bool CanDecreaseQuantity() => Quantity > PosViewModel.MinAmount;
+    private bool CanIncreaseQuantity() => Quantity < PosViewModel.MaxAmount;
 }

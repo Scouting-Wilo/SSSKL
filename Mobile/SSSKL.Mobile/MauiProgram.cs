@@ -8,6 +8,7 @@ using SSSKL.Mobile.Core.Configuration;
 using SSSKL.Mobile.Core.Orders;
 using SSSKL.Mobile.Core.Navigation;
 using SSSKL.Mobile.Core.Push;
+using SSSKL.Mobile.Core.Security;
 using SSSKL.Mobile.Core.Services;
 using SSSKL.Mobile.Core.Widgets;
 using SSSKL.Mobile.Core;
@@ -156,6 +157,7 @@ public static class MauiProgram
         services.AddSingleton<IExternalLauncher, ExternalLauncher>();
         services.AddSingleton<IClipboardService, ClipboardService>();
         services.AddSingleton<IMapsApp, MapsApp>();
+        services.AddSingleton<IDeviceAuthenticator, DeviceAuthenticator>();
         services.AddSingleton<IQuickActionPlatform, QuickActionPlatform>();
         services.AddSingleton<IHomeWidget, HomeWidget>();
         services.AddSingleton<IWebDataCleaner, WebDataCleaner>();
@@ -189,6 +191,7 @@ public static class MauiProgram
         services.AddTransient<EventsPage>();
         services.AddTransient<EventDetailPage>();
         services.AddTransient<EventEditPage>();
+        services.AddTransient<QuoteEditPage>();
         services.AddTransient<QuotesPage>();
         services.AddTransient<QuoteDetailPage>();
         services.AddTransient<EventPollDetailPage>();

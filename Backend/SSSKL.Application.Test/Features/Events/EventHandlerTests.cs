@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using NSubstitute;
@@ -33,6 +35,7 @@ public class EventHandlerTests
     private IBlobStorageAgent _blobStorageAgent = null!;
     private IUserRoleProvider _roleProvider = null!;
     private IEventNotifier _eventNotifier = null!;
+    private IUserNotifier _userNotifier = null!;
     private IRoleRepository _roleRepository = null!;
     private IApplicationUserRepository _userRepository = null!;
     private FakeTimeProvider _timeProvider = null!;
@@ -50,6 +53,7 @@ public class EventHandlerTests
         _blobStorageAgent = Substitute.For<IBlobStorageAgent>();
         _roleProvider = Substitute.For<IUserRoleProvider>();
         _eventNotifier = Substitute.For<IEventNotifier>();
+        _userNotifier = Substitute.For<IUserNotifier>();
         _timeProvider = new FakeTimeProvider(new DateTimeOffset(2026, 6, 1, 12, 0, 0, TimeSpan.Zero));
 
 
@@ -71,16 +75,16 @@ public class EventHandlerTests
         await new GetEventByIdHandler(_eventRepository, _roleProvider).Handle(new GetEventByIdQuery(id, null), CancellationToken.None);
 
     private async Task<Guid> CreateEvent(EventCreateDto dto, string creatorId) =>
-        (await new CreateEventHandler(_eventRepository, _roleRepository, _userRepository, _blobStorageAgent, _eventNotifier, Substitute.For<IEventPollRepository>(), _roleProvider).Handle(new CreateEventCommand(dto, creatorId), CancellationToken.None)).Id;
+        (await new CreateEventHandler(_eventRepository, _roleRepository, _userRepository, _blobStorageAgent, _eventNotifier, Substitute.For<IEventPollRepository>(), _roleProvider, _userNotifier, _timeProvider, NullLogger<CreateEventHandler>.Instance).Handle(new CreateEventCommand(dto, creatorId), CancellationToken.None)).Id;
 
     private async Task UpdateEvent(Guid id, EventCreateDto dto, string userId, bool isAdmin) =>
-        await new UpdateEventHandler(_eventRepository, _roleRepository, _userRepository, _eventNotifier).Handle(new UpdateEventCommand(id, dto, userId, isAdmin), CancellationToken.None);
+        await new UpdateEventHandler(_eventRepository, _roleRepository, _userRepository, _eventNotifier, _userNotifier, _timeProvider, NullLogger<UpdateEventHandler>.Instance).Handle(new UpdateEventCommand(id, dto, userId, isAdmin), CancellationToken.None);
 
     private async Task UpdateEventImage(Guid id, string userId, bool isAdmin, Stream imageContent, string contentType) =>
         await new UpdateEventImageHandler(_eventRepository, _blobStorageAgent, _eventNotifier).Handle(new UpdateEventImageCommand(id, userId, isAdmin, imageContent, contentType), CancellationToken.None);
 
     private async Task DeleteEvent(Guid id, string userId, bool isAdmin) =>
-        await new DeleteEventHandler(_eventRepository, _eventNotifier).Handle(new DeleteEventCommand(id, userId, isAdmin), CancellationToken.None);
+        await new DeleteEventHandler(_eventRepository, _eventNotifier, _userNotifier, _timeProvider, NullLogger<DeleteEventHandler>.Instance).Handle(new DeleteEventCommand(id, userId, isAdmin), CancellationToken.None);
 
     private async Task RespondToEvent(Guid id, string userId, EventResponseStatus status) =>
         await new RespondToEventHandler(_eventRepository, _roleProvider, _timeProvider).Handle(new RespondToEventCommand(id, userId, status), CancellationToken.None);
@@ -166,6 +170,94 @@ public class EventHandlerTests
     }
 
     [TestMethod]
+    public async Task CreateEvent_NotifiesEveryMemberButTheCreator()
+    {
+        var start = new DateTime(2026, 6, 6, 18, 0, 0, DateTimeKind.Utc);
+        _userRepository.GetConsumerIds().Returns(["creator-id", "anna", "bert"]);
+
+        await CreateEvent(new EventCreateDto { Title = "BBQ", Description = "x", StartDateTime = start, EndDateTime = start.AddHours(3) }, "creator-id");
+
+        await _userNotifier.Received(1).NotifyManyAsync(
+            Arg.Is<IEnumerable<string>>(ids => ids.SequenceEqual(new[] { "anna", "bert" })),
+            "Nieuw evenement: BBQ", "Zaterdag 6 juni om 20:00. Ga je mee?", Arg.Is<string>(l => l.StartsWith("/events/")),
+            true, NotificationType.NewEvents);
+    }
+
+    [TestMethod]
+    public async Task CreateEvent_WithRoles_NotifiesOnlyThoseRoles_AndAFailureDoesNotFailTheCreate()
+    {
+        var start = new DateTime(2026, 6, 2, 18, 0, 0, DateTimeKind.Utc);
+        _roleRepository.GetByNames(Arg.Any<IEnumerable<string>>()).Returns([new IdentityRole { Name = "Leiding" }]);
+        _roleRepository.GetUserIdsInRoles(Arg.Any<IEnumerable<string>>()).Returns(["leider"]);
+        _userNotifier.NotifyManyAsync(default!, default!, default!, default, default, default).ReturnsForAnyArgs(Task.FromException(new InvalidOperationException("push")));
+
+        var id = await CreateEvent(new EventCreateDto
+        {
+            Title = "Leidingavond", Description = "x", StartDateTime = start, EndDateTime = start.AddHours(3), RequiredRoles = ["Leiding"]
+        }, "creator-id");
+
+        id.Should().NotBeEmpty();
+        await _userNotifier.Received(1).NotifyManyAsync(Arg.Is<IEnumerable<string>>(ids => ids.SequenceEqual(new[] { "leider" })),
+            Arg.Any<string>(), "Morgen om 20:00. Ga je mee?", Arg.Any<string>(), true, NotificationType.NewEvents);
+        await _userRepository.DidNotReceive().GetConsumerIds();
+    }
+
+    [TestMethod]
+    public async Task UpdateEvent_MovedStart_TellsThoseComing()
+    {
+        var id = Guid.NewGuid();
+        var start = new DateTime(2026, 6, 10, 18, 0, 0, DateTimeKind.Utc);
+        var e = new Event { Id = id, CreatorId = "creator-id", Title = "Kamp", StartDateTime = start, EndDateTime = start.AddHours(2), LocationName = "Clubhuis" };
+        e.Responses.Add(new EventResponse { UserId = "yes", Status = EventResponseStatus.Accepted });
+        e.Responses.Add(new EventResponse { UserId = "maybe", Status = EventResponseStatus.Maybe });
+        e.Responses.Add(new EventResponse { UserId = "no", Status = EventResponseStatus.Declined });
+        e.Responses.Add(new EventResponse { UserId = "creator-id", Status = EventResponseStatus.Accepted });
+        _eventRepository.GetById(id).Returns(e);
+
+        await UpdateEvent(id, new EventCreateDto
+        {
+            Title = "Kamp", Description = "x", StartDateTime = start.AddHours(1), EndDateTime = start.AddHours(3), LocationName = "Clubhuis"
+        }, "creator-id", false);
+
+        await _userNotifier.Received(1).NotifyManyAsync(Arg.Is<IEnumerable<string>>(ids => ids.SequenceEqual(new[] { "yes", "maybe" })),
+            "Gewijzigd: Kamp", "Kamp is nu woensdag 10 juni om 21:00 in Clubhuis.", $"/events/{id}", true, NotificationType.EventReminders);
+    }
+
+    [TestMethod]
+    public async Task UpdateEvent_OnlyTitleChanged_TellsNobody()
+    {
+        var id = Guid.NewGuid();
+        var start = new DateTime(2026, 6, 10, 18, 0, 0, DateTimeKind.Utc);
+        var e = new Event { Id = id, CreatorId = "creator-id", Title = "Kamp", StartDateTime = start, EndDateTime = start.AddHours(2) };
+        e.Responses.Add(new EventResponse { UserId = "yes", Status = EventResponseStatus.Accepted });
+        _eventRepository.GetById(id).Returns(e);
+
+        await UpdateEvent(id, new EventCreateDto { Title = "Zomerkamp", Description = "x", StartDateTime = start, EndDateTime = start.AddHours(2) }, "creator-id", false);
+
+        await _userNotifier.DidNotReceiveWithAnyArgs().NotifyManyAsync(default!, default!, default!, default, default, default);
+    }
+
+    [TestMethod]
+    public async Task DeleteEvent_Upcoming_TellsThoseComingItIsCalledOff_ButNotAPastOne()
+    {
+        var upcoming = new Event { Id = Guid.NewGuid(), CreatorId = "creator-id", Title = "Kamp",
+            StartDateTime = new DateTime(2026, 6, 10, 18, 0, 0, DateTimeKind.Utc), EndDateTime = new DateTime(2026, 6, 10, 20, 0, 0, DateTimeKind.Utc) };
+        upcoming.Responses.Add(new EventResponse { UserId = "yes", Status = EventResponseStatus.Accepted });
+        var past = new Event { Id = Guid.NewGuid(), CreatorId = "creator-id", Title = "Oud",
+            StartDateTime = new DateTime(2026, 5, 1, 18, 0, 0, DateTimeKind.Utc), EndDateTime = new DateTime(2026, 5, 1, 20, 0, 0, DateTimeKind.Utc) };
+        past.Responses.Add(new EventResponse { UserId = "yes", Status = EventResponseStatus.Accepted });
+        _eventRepository.GetById(upcoming.Id).Returns(upcoming);
+        _eventRepository.GetById(past.Id).Returns(past);
+
+        await DeleteEvent(upcoming.Id, "creator-id", false);
+        await DeleteEvent(past.Id, "creator-id", false);
+
+        await _userNotifier.Received(1).NotifyManyAsync(Arg.Is<IEnumerable<string>>(ids => ids.SequenceEqual(new[] { "yes" })),
+            "Afgelast: Kamp", "Kamp van woensdag 10 juni om 20:00 gaat niet door.", "/events", true, NotificationType.EventReminders);
+        await _userNotifier.ReceivedWithAnyArgs(1).NotifyManyAsync(default!, default!, default!, default, default, default);
+    }
+
+    [TestMethod]
     public async Task CreateEvent_Weekly_CreatesAnEventPerWeekWithShiftedTimes()
     {
         var added = new List<Event>();
@@ -184,7 +276,7 @@ public class EventHandlerTests
         };
 
         var result = await new CreateEventHandler(_eventRepository, _roleRepository, _userRepository, _blobStorageAgent,
-            _eventNotifier, Substitute.For<IEventPollRepository>(), _roleProvider).Handle(new CreateEventCommand(dto, "creator-id"), CancellationToken.None);
+            _eventNotifier, Substitute.For<IEventPollRepository>(), _roleProvider, _userNotifier, _timeProvider, NullLogger<CreateEventHandler>.Instance).Handle(new CreateEventCommand(dto, "creator-id"), CancellationToken.None);
 
         added.Select(e => e.StartDateTime).Should().Equal(start, start.AddDays(7), start.AddDays(14), start.AddDays(21));
         added.Should().AllSatisfy(e => (e.EndDateTime - e.StartDateTime).Should().Be(TimeSpan.FromHours(2)));
@@ -222,7 +314,7 @@ public class EventHandlerTests
         };
 
         await new CreateEventHandler(_eventRepository, _roleRepository, _userRepository, _blobStorageAgent,
-            _eventNotifier, Substitute.For<IEventPollRepository>(), _roleProvider).Handle(new CreateEventCommand(dto, "creator-id"), CancellationToken.None);
+            _eventNotifier, Substitute.For<IEventPollRepository>(), _roleProvider, _userNotifier, _timeProvider, NullLogger<CreateEventHandler>.Instance).Handle(new CreateEventCommand(dto, "creator-id"), CancellationToken.None);
 
         added.Should().HaveCount(2);
         uploaded.Should().HaveCount(2).And.AllSatisfy(length => length.Should().BeGreaterThan(0));

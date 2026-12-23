@@ -6,6 +6,7 @@ using NSubstitute;
 using SSSKL.Mobile.Core.Api;
 using SSSKL.Mobile.Core.Auth;
 using SSSKL.Mobile.Core.Push;
+using SSSKL.Mobile.Core.Security;
 using SSSKL.Mobile.Core.Services;
 using SSSKL.Mobile.Domain.Models;
 using SSSKL.Mobile.Presentation.Localization;
@@ -24,6 +25,7 @@ public class SettingsViewModelTests
     private readonly IThemeApplier _applier = Substitute.For<IThemeApplier>();
     private readonly IPushPlatform _pushPlatform = Substitute.For<IPushPlatform>();
     private readonly InMemorySettingsStore _settings = new();
+    private readonly IDeviceAuthenticator _device = Substitute.For<IDeviceAuthenticator>();
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero));
 
     public SettingsViewModelTests() => _time.SetLocalTimeZone(TimeZoneInfo.Utc);
@@ -52,7 +54,48 @@ public class SettingsViewModelTests
         new PushRegistration(_pushPlatform, _api,
             new AuthSession(new InMemoryTokenStore(), Substitute.For<ITokenRefresher>(), NullLogger<AuthSession>.Instance),
             _settings, NullLogger<PushRegistration>.Instance),
+        new AppLock(_settings, _device, _time),
         NullLogger<SettingsViewModel>.Instance);
+
+    [TestMethod]
+    public async Task AppLock_ShowsOnlyWhenThePhoneHasAScreenLock()
+    {
+        _device.IsAvailableAsync().Returns(false);
+        var sut = CreateSut();
+        await sut.LoadAsync();
+        sut.ShowAppLock.Should().BeFalse();
+
+        _device.IsAvailableAsync().Returns(true);
+        sut = CreateSut();
+        await sut.LoadAsync();
+        sut.ShowAppLock.Should().BeTrue();
+    }
+
+    [TestMethod]
+    public async Task AppLock_FailedCheck_TurnsTheSwitchBack()
+    {
+        _device.IsAvailableAsync().Returns(true);
+        _device.AuthenticateAsync(Arg.Any<string>()).Returns(false);
+        var sut = CreateSut();
+
+        await sut.SetAppLockAsync(true);
+
+        sut.AppLockEnabled.Should().BeFalse();
+        await _dialogs.Received(1).AlertAsync(Texts.AppLockTitle, Texts.AppLockNotTurnedOn);
+    }
+
+    [TestMethod]
+    public async Task AppLock_SuccessfulCheck_TurnsItOn()
+    {
+        _device.IsAvailableAsync().Returns(true);
+        _device.AuthenticateAsync(Texts.AppLockConfirmReason).Returns(true);
+        var sut = CreateSut();
+
+        await sut.SetAppLockAsync(true);
+
+        _settings.Get(AppLock.EnabledStoreKey).Should().Be("on");
+        await _dialogs.DidNotReceiveWithAnyArgs().AlertAsync(default!, default!);
+    }
 
     [TestMethod]
     public async Task LoadAsync_ShowsASwitchPerNotificationType()

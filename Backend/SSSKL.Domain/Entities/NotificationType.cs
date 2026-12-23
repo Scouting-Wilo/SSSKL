@@ -17,7 +17,10 @@ public enum NotificationType
     /// <summary>Comments on your event and replies to your comments.</summary>
     Reactions = 3,
     Quotes = 4,
-    /// <summary>A day before an event you said yes to or haven't answered.</summary>
+    /// <summary>
+    /// A day before an event you said yes to or haven't answered, and when an event you said yes or maybe to
+    /// moves, changes place or is called off.
+    /// </summary>
     EventReminders = 5,
     /// <summary>Your saldo dropped below the threshold, and a weekly reminder while it is negative.</summary>
     LowBalance = 6,
@@ -28,5 +31,9 @@ public enum NotificationType
     /// <summary>A date poll you may answer opened, and a reminder a day before its deadline while you haven't answered.</summary>
     EventPolls = 9,
     /// <summary>Another member sent you saldo.</summary>
-    SaldoTransfers = 10
+    SaldoTransfers = 10,
+    /// <summary>A new event you may join was added.</summary>
+    NewEvents = 11,
+    /// <summary>On the 1st: last month's spending, top-ups and transfers, and your saldo.</summary>
+    MonthlyStatement = 12
 }

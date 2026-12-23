@@ -106,4 +106,31 @@ public class SaldoHistoryRepositoryTests : RepositoryTest
         (await _sut.Count(TestUser.Id, [SaldoHistorySource.Order])).Should().Be(3);
         (await _sut.Count(TestUser.Id, [SaldoHistorySource.Refund])).Should().Be(1);
     }
+
+    [TestMethod]
+    public async Task GetTotals_SumsThePeriodPerMember()
+    {
+        var totals = await _sut.GetTotals(Start.AddHours(-2), Start.AddHours(2));
+
+        totals.Should().HaveCount(2);
+        totals.Should().ContainSingle(t => t.UserId == TestUser.Id).Which.Should().Match<SaldoPeriodTotals>(t =>
+            t.Items == 3 && t.Spent == 2.20m && t.ToppedUp == 20m && t.Charged == 5m && t.Received == 1.5m && t.Sent == 3m && t.Refunded == 0m);
+        totals.Should().ContainSingle(t => t.UserId == _other.Id).Which.Should().Match<SaldoPeriodTotals>(t =>
+            t.Items == 1 && t.Spent == 0.6m && t.Received == 3m && t.Sent == 1.5m);
+    }
+
+    [TestMethod]
+    public async Task GetTotals_LeavesOutOtherPeriodsAndArchivedMembers()
+    {
+        await using (var context = new ApplicationDbContext(GetOptions()))
+        {
+            var other = await context.Users.FindAsync(_other.Id);
+            other!.ArchivedOn = Start;
+            await context.SaveChangesAsync();
+        }
+
+        (await _sut.GetTotals(Start.AddDays(1), Start.AddDays(2))).Should().BeEmpty();
+        var totals = await _sut.GetTotals(Start.AddMinutes(-90), Start.AddMinutes(-30));
+        totals.Should().ContainSingle().Which.Should().Match<SaldoPeriodTotals>(t => t.UserId == TestUser.Id && t.ToppedUp == 20m && t.Items == 0);
+    }
 }

@@ -129,7 +129,7 @@ public class QuoteAndCommentViewModelTests
         // Assert
         sut.CanCreate.Should().Be(expected);
         await sut.NewQuoteCommand.ExecuteAsync(null);
-        await _navigator.Received(1).OpenWebAsync("quotes?new=1");
+        await _navigator.Received(1).OpenAsync("quotes?new=1");
     }
 
     [TestMethod]
@@ -152,7 +152,7 @@ public class QuoteAndCommentViewModelTests
         // Assert
         sut.CanEdit.Should().BeTrue();
         sut.Comments.QuickReactions.Should().NotContain(CommentsViewModel.Heart, "quotes have their own ❤️ vote");
-        await _navigator.Received(1).OpenWebAsync($"quotes?edit={QuoteId}");
+        await _navigator.Received(1).OpenAsync($"quotes?edit={QuoteId}");
         await _navigator.Received(1).OpenAsync("users/anna");
         await _api.Received(1).DeleteQuoteAsync(QuoteId, Arg.Any<CancellationToken>());
         await _navigator.Received(1).CloseAsync();

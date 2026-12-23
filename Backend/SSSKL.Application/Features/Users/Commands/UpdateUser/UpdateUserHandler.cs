@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity;
 using SSSKL.Application.Shared;
 using SSSKL.Contracts.Dto.Api.v1;
 using SSSKL.Contracts.Repositories;
+using SSSKL.Contracts.Services;
 using SSSKL.Domain.Constants;
 using SSSKL.Domain.Entities;
 using SSSKL.Domain.Exceptions;
@@ -13,8 +14,14 @@ internal sealed class UpdateUserHandler(
     IApplicationUserRepository applicationUserRepository,
     UserManager<ApplicationUser> userManager,
     IAuditLog auditLog,
-    IAdminAlerts adminAlerts) : IRequestHandler<UpdateUserCommand, ApplicationUserDetailedDto>
+    IAdminAlerts adminAlerts,
+    IUserNotifier userNotifier,
+    IMemberEmailSender memberEmail,
+    ILogger<UpdateUserHandler> logger) : IRequestHandler<UpdateUserCommand, ApplicationUserDetailedDto>
 {
+    internal const string ApprovedTitle = "Je account is goedgekeurd";
+    internal const string ApprovedMessage = "Welkom bij SSSKL! Je kunt nu bestellen, je saldo bekijken en meedoen met evenementen.";
+
     public async ValueTask<ApplicationUserDetailedDto> Handle(UpdateUserCommand request, CancellationToken cancellationToken)
     {
         var existing = await request.User.Resolve(applicationUserRepository);
@@ -59,7 +66,28 @@ internal sealed class UpdateUserHandler(
         if (!wasAdmin && IsAdmin(roles))
             await adminAlerts.AdminRoleGrantedAsync(updated.Id, updated.UserName, cancellationToken);
 
+        if (Roles.IsMembershipPending(rolesBefore) && !Roles.IsMembershipPending(roles) && updated.ArchivedOn is null)
+            await NotifyApprovedAsync(updated);
+
         return updated.ToDetailedDto(roles);
+    }
+
+    /// <summary>
+    /// An admin approved a pending account: tell the member in the app (push) and by email, so they don't have to
+    /// keep checking. Best effort: the approval itself is saved.
+    /// </summary>
+    private async Task NotifyApprovedAsync(ApplicationUser user)
+    {
+        try
+        {
+            await userNotifier.NotifyAsync(user.Id, ApprovedTitle, ApprovedMessage, "/pos", sendPush: true);
+            if (!string.IsNullOrWhiteSpace(user.Email) && user.EmailConfirmed)
+                await memberEmail.SendMemberEmailAsync(user.Email, ApprovedTitle, ApprovedMessage, "/pos", "Naar SSSKL");
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogError(ex, "Telling user {UserId} about their approval failed", user.Id);
+        }
     }
 
     private static bool IsAdmin(IEnumerable<string> roles) => roles.Contains(Roles.Admin, StringComparer.OrdinalIgnoreCase);

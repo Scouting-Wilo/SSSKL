@@ -409,7 +409,7 @@ export default class AdminGlobalSettingsComponent implements OnInit, HasUnsavedC
 
   private static readonly featureIcons: Record<AppFeature, string> = {
     quotes: 'pi-comment', events: 'pi-calendar', eventPolls: 'pi-check-square', saldoTransfers: 'pi-send',
-    achievements: 'pi-verified', yearInReview: 'pi-star', chooser: 'pi-bullseye', productWishes: 'pi-lightbulb'
+    achievements: 'pi-verified', yearInReview: 'pi-star', chooser: 'pi-bullseye', productWishes: 'pi-lightbulb', giftDraws: 'pi-gift'
   };
 
   readonly retentionFields = [

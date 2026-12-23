@@ -108,9 +108,17 @@ public class NativeRoutesTests
 
     [TestMethod]
     [DataRow("/events/not-a-guid/edit")]
-    [DataRow("/quotes?new=1")]
-    [DataRow("/quotes?new")]
-    [DataRow("/quotes?edit=6f9619ff-8b86-d011-b42d-00cf4fc964ff")]
+    [DataRow("/quotes?edit=nope")]
     public void Resolve_Forms_StayInTheSpa(string path) =>
         NativeRoutes.Resolve(path).Should().BeNull();
+
+    [TestMethod]
+    public void Resolve_QuoteForm_IsNative()
+    {
+        const string id = "6f9619ff-8b86-d011-b42d-00cf4fc964ff";
+        NativeRoutes.Resolve("/quotes?new=1").Should().Be(new NativeRoute(NativePage.QuoteEdit));
+        NativeRoutes.Resolve("/quotes?new").Should().Be(new NativeRoute(NativePage.QuoteEdit));
+        NativeRoutes.Resolve($"/quotes?edit={id}").Should().Be(new NativeRoute(NativePage.QuoteEdit, id));
+        NativeRoutes.Resolve("/quotes").Should().Be(new NativeRoute(NativePage.Quotes));
+    }
 }

@@ -1,6 +1,7 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
+using NSubstitute.ReturnsExtensions;
 using NSubstitute.ExceptionExtensions;
 using SSSKL.Application.Features.Notifications.Commands.RegisterDevice;
 using SSSKL.Application.Features.Notifications.Commands.SendScheduledNotifications;
@@ -85,7 +86,7 @@ public class NotificationPushHandlerTests
         events.GetDueForReminder(Arg.Any<DateTime>(), Arg.Any<DateTime>()).ThrowsAsync(new InvalidOperationException("db"));
         var warnings = Substitute.For<IPushWarnings>();
         var sut = new SendScheduledNotificationsHandler(events, Substitute.For<IApplicationUserRepository>(), Substitute.For<IRoleRepository>(),
-            Substitute.For<IUserNotifier>(), warnings, Substitute.For<IEventPollRepository>(), new TestFeatureSwitches(), NullLogger<SendScheduledNotificationsHandler>.Instance);
+            Substitute.For<IUserNotifier>(), warnings, Substitute.For<IEventPollRepository>(), new TestFeatureSwitches(), Substitute.For<ISaldoHistoryRepository>(), Substitute.For<IGlobalSettingRepository>(), NullLogger<SendScheduledNotificationsHandler>.Instance);
         var now = DateTime.UtcNow;
 
         await sut.Handle(new SendScheduledNotificationsCommand(now), CancellationToken.None);
@@ -101,7 +102,7 @@ public class NotificationPushHandlerTests
         var warnings = Substitute.For<IPushWarnings>();
         var sut = new SendScheduledNotificationsHandler(events, Substitute.For<IApplicationUserRepository>(), Substitute.For<IRoleRepository>(),
             Substitute.For<IUserNotifier>(), warnings, polls, new TestFeatureSwitches(AppFeatures.Events, AppFeatures.EventPolls),
-            NullLogger<SendScheduledNotificationsHandler>.Instance);
+            Substitute.For<ISaldoHistoryRepository>(), Substitute.For<IGlobalSettingRepository>(), NullLogger<SendScheduledNotificationsHandler>.Instance);
         var now = DateTime.UtcNow;
 
         await sut.Handle(new SendScheduledNotificationsCommand(now), CancellationToken.None);
@@ -124,7 +125,7 @@ public class NotificationPushHandlerTests
         users.GetConsumerIds().Returns(["yes", "no", "maybe"]);
         var notifier = Substitute.For<IUserNotifier>();
         var sut = new SendScheduledNotificationsHandler(events, users, Substitute.For<IRoleRepository>(), notifier,
-            Substitute.For<IPushWarnings>(), Substitute.For<IEventPollRepository>(), new TestFeatureSwitches(), NullLogger<SendScheduledNotificationsHandler>.Instance);
+            Substitute.For<IPushWarnings>(), Substitute.For<IEventPollRepository>(), new TestFeatureSwitches(), Substitute.For<ISaldoHistoryRepository>(), Substitute.For<IGlobalSettingRepository>(), NullLogger<SendScheduledNotificationsHandler>.Instance);
 
         await sut.Handle(new SendScheduledNotificationsCommand(now), CancellationToken.None);
 
@@ -145,5 +146,60 @@ public class NotificationPushHandlerTests
                 DateTime.Parse(start, null, System.Globalization.DateTimeStyles.AdjustToUniversal),
                 DateTime.Parse(now, null, System.Globalization.DateTimeStyles.AdjustToUniversal))
             .Should().Be(expected);
+    }
+
+    private static SendScheduledNotificationsHandler StatementSut(IApplicationUserRepository users, IUserNotifier notifier,
+        ISaldoHistoryRepository history, IGlobalSettingRepository settings) =>
+        new(Substitute.For<IEventRepository>(), users, Substitute.For<IRoleRepository>(), notifier, Substitute.For<IPushWarnings>(),
+            Substitute.For<IEventPollRepository>(), new TestFeatureSwitches(), history, settings, NullLogger<SendScheduledNotificationsHandler>.Instance);
+
+    [TestMethod]
+    public async Task Scheduled_MonthlyStatement_OnTheFirstAfterNine_SendsLastMonthOnce()
+    {
+        // 1 December 2026, 09:10 in Amsterdam (UTC+1).
+        var now = new DateTime(2026, 12, 1, 8, 10, 0, DateTimeKind.Utc);
+        var users = Substitute.For<IApplicationUserRepository>();
+        users.GetConsumerIds().Returns(["anna", "bert"]);
+        var notifier = Substitute.For<IUserNotifier>();
+        var history = Substitute.For<ISaldoHistoryRepository>();
+        history.GetTotals(new DateTime(2026, 10, 31, 23, 0, 0), new DateTime(2026, 11, 30, 23, 0, 0)).Returns(
+        [
+            new SaldoPeriodTotals("anna", 8, 12.5m, 20m, 0m, 0m, 0m, 0m, 7.5m),
+            new SaldoPeriodTotals("kiosk", 3, 3m, 0m, 0m, 0m, 0m, 0m, 0m)
+        ]);
+        var settings = Substitute.For<IGlobalSettingRepository>();
+
+        await StatementSut(users, notifier, history, settings).Handle(new SendScheduledNotificationsCommand(now), CancellationToken.None);
+
+        await settings.Received(1).Upsert(GlobalSettingsKeys.MonthlyStatementSentFor, "2026-11");
+        await notifier.Received(1).NotifyAsync("anna", "Je overzicht van november", Arg.Is<string>(m => m.Contains("8 dingen besteld") && m.EndsWith("Je saldo is nu € 7,50.")),
+            "/orders/saldo", true, NotificationType.MonthlyStatement);
+        await notifier.DidNotReceive().NotifyAsync("kiosk", Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<bool>(), Arg.Any<NotificationType>());
+    }
+
+    [TestMethod]
+    public async Task Scheduled_MonthlyStatement_AlreadySent_TooEarlyOrTooLate_SendsNothing()
+    {
+        var history = Substitute.For<ISaldoHistoryRepository>();
+        var settings = Substitute.For<IGlobalSettingRepository>();
+        settings.GetByKey(GlobalSettingsKeys.MonthlyStatementSentFor).Returns(new GlobalSetting { Key = GlobalSettingsKeys.MonthlyStatementSentFor, Value = "2026-11" });
+        var sut = StatementSut(Substitute.For<IApplicationUserRepository>(), Substitute.For<IUserNotifier>(), history, settings);
+
+        await sut.Handle(new SendScheduledNotificationsCommand(new DateTime(2026, 12, 2, 12, 0, 0, DateTimeKind.Utc)), CancellationToken.None);
+        settings.GetByKey(GlobalSettingsKeys.MonthlyStatementSentFor).ReturnsNull();
+        await sut.Handle(new SendScheduledNotificationsCommand(new DateTime(2026, 12, 1, 6, 0, 0, DateTimeKind.Utc)), CancellationToken.None);
+        await sut.Handle(new SendScheduledNotificationsCommand(new DateTime(2026, 12, 23, 12, 0, 0, DateTimeKind.Utc)), CancellationToken.None);
+
+        await history.DidNotReceiveWithAnyArgs().GetTotals(default, default);
+        await settings.DidNotReceiveWithAnyArgs().Upsert(default!, default!);
+    }
+
+    [TestMethod]
+    public void DescribeStatement_ListsOnlyWhatHappened()
+    {
+        SendScheduledNotificationsHandler.DescribeStatement(new SaldoPeriodTotals("a", 1, 1.5m, 0m, 5m, 2m, 3m, 1.5m, -4m))
+            .Should().Be("1 ding besteld voor € 1,50 · € 5,00 in rekening gebracht · € 2,00 ontvangen · € 3,00 overgemaakt · € 1,50 terugbetaald. Je saldo is nu € -4,00.");
+        SendScheduledNotificationsHandler.DescribeStatement(new SaldoPeriodTotals("a", 0, 0m, 10m, 0m, 0m, 0m, 0m, 10m))
+            .Should().Be("€ 10,00 opgewaardeerd. Je saldo is nu € 10,00.");
     }
 }
