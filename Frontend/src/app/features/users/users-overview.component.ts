@@ -10,11 +10,12 @@ import { AvatarModule } from '@openng/optimus-ui/avatar';
 import { ResolveApiUrlPipe } from '../../shared/pipes/resolve-api-url.pipe';
 import { UserProfileDrawerService } from '../../core/services/user-profile-drawer.service';
 import { AuthService } from '../../core/auth/auth.service';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 @Component({
   selector: 'app-users-overview',
   standalone: true,
-  imports: [CurrencyPipe, TableModule, CardModule, ButtonModule, AvatarModule, ResolveApiUrlPipe],
+  imports: [CurrencyPipe, TableModule, CardModule, ButtonModule, AvatarModule, ResolveApiUrlPipe, LoadErrorComponent],
   template: `
     <div class="flex justify-between items-center mb-4">
       <h1 class="text-2xl font-bold m-0 text-surface-900 dark:text-surface-0">
@@ -43,12 +44,8 @@ import { AuthService } from '../../core/auth/auth.service';
         <ng-template #body let-user>
           <tr>
             <td>
-              <div
-                class="flex items-center gap-3"
-                [class.cursor-pointer]="authService.isAuthenticated()"
-                [class.hover:opacity-70]="authService.isAuthenticated()"
-                (click)="authService.isAuthenticated() && drawerService.open(user.id)"
-              >
+              <button type="button" class="member-link" (click)="drawerService.open(user.id)"
+                [attr.aria-label]="ls.translate('open_profile_of', { name: user.fullName })">
                 <p-avatar
                   [image]="(user.profilePictureUrl | resolveApiUrl) || undefined"
                   [label]="
@@ -60,7 +57,7 @@ import { AuthService } from '../../core/auth/auth.service';
                   size="normal"
                 ></p-avatar>
                 <span class="font-medium">{{ user.fullName }}</span>
-              </div>
+              </button>
             </td>
             <td>{{ user.saldo | currency: 'EUR' }}</td>
           </tr>
@@ -75,7 +72,13 @@ import { AuthService } from '../../core/auth/auth.service';
         }
         <ng-template #emptymessage>
           <tr>
-            <td colspan="2" class="text-center p-4 text-surface-500">{{ ls.t().no_users }}</td>
+            <td colspan="2" class="text-center p-4 text-surface-500">
+              @if (loadError()) {
+                <app-load-error [retrying]="loading()" (retry)="loadUsers()" />
+              } @else {
+                {{ ls.t().no_users }}
+              }
+            </td>
           </tr>
         </ng-template>
       </p-table>
@@ -91,6 +94,7 @@ export default class UsersOverviewComponent implements OnInit {
 
   users = signal<ApplicationUserDto[]>([]);
   loading = signal<boolean>(false);
+  loadError = signal(false);
 
   /** Admins see the sum of everyone's saldo below the list (what the club owes its members, or is owed). */
   readonly isAdmin = computed(() => this.authService.currentUser()?.roles?.includes('Admin') ?? false);
@@ -107,9 +111,12 @@ export default class UsersOverviewComponent implements OnInit {
         // Sort by saldo ascending as requested
         const sortedData = [...data.items].sort((a, b) => a.saldo - b.saldo);
         this.users.set(sortedData);
+        this.loadError.set(false);
         this.loading.set(false);
       },
       error: () => {
+        this.users.set([]);
+        this.loadError.set(true);
         this.loading.set(false);
       },
     });

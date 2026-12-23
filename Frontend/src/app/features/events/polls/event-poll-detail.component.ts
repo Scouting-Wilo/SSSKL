@@ -9,7 +9,8 @@ import { DialogModule } from '@openng/optimus-ui/dialog';
 import { RadioButtonModule } from '@openng/optimus-ui/radiobutton';
 import { TagModule } from '@openng/optimus-ui/tag';
 import { ProgressSpinnerModule } from '@openng/optimus-ui/progressspinner';
-import { MessageService } from '@openng/optimus-ui/api';
+import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
+import { Title } from '@angular/platform-browser';
 import { LanguageService } from '../../../core/services/language.service';
 import { EventPollAnswer, EventPollDto, EventPollOptionDto } from '../../../core/models/event-poll.model';
 import { EventPollService } from '../services/event-poll.service';
@@ -228,6 +229,8 @@ export default class EventPollDetailComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly messages = inject(MessageService);
+  private readonly confirmation = inject(ConfirmationService);
+  private readonly title = inject(Title);
   private readonly datePipe = new DatePipe(inject(LOCALE_ID));
   readonly ls = inject(LanguageService);
 
@@ -267,7 +270,10 @@ export default class EventPollDetailComponent implements OnInit {
 
   load(): void {
     this.pollService.getPoll(this.id).subscribe({
-      next: (poll) => this.poll.set(poll),
+      next: (poll) => {
+        this.poll.set(poll);
+        this.title.setTitle(`${poll.title} - SSSKL`);
+      },
       error: (err: HttpErrorResponse) => {
         if (err.status === 404) {
           this.notFound.set(true);
@@ -349,13 +355,22 @@ export default class EventPollDetailComponent implements OnInit {
   }
 
   deletePoll(): void {
-    if (!confirm(this.ls.t().poll_delete_confirm)) return;
-    this.pollService.deletePoll(this.id).subscribe({
-      next: () => {
-        this.messages.add({ severity: 'success', summary: this.ls.t().success, detail: this.ls.t().poll_deleted });
-        void this.router.navigate(['/events']);
-      },
-      error: () => this.messages.add({ severity: 'error', summary: this.ls.t().error, detail: this.ls.t().poll_delete_failed }),
+    this.confirmation.confirm({
+      header: this.ls.t().confirm_delete_title,
+      message: this.ls.t().poll_delete_confirm,
+      icon: 'pi pi-exclamation-triangle',
+      acceptLabel: this.ls.t().delete,
+      rejectLabel: this.ls.t().cancel,
+      acceptButtonStyleClass: 'p-button-danger',
+      rejectButtonStyleClass: 'p-button-text p-button-secondary',
+      accept: () =>
+        this.pollService.deletePoll(this.id).subscribe({
+          next: () => {
+            this.messages.add({ severity: 'success', summary: this.ls.t().success, detail: this.ls.t().poll_deleted });
+            void this.router.navigate(['/events']);
+          },
+          error: () => this.messages.add({ severity: 'error', summary: this.ls.t().error, detail: this.ls.t().poll_delete_failed }),
+        }),
     });
   }
 }

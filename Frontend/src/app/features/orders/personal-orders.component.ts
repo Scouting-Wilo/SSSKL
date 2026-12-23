@@ -16,13 +16,14 @@ import { finalize } from 'rxjs';
 
 import { CardModule } from '@openng/optimus-ui/card';
 import { MonthlySpendingComponent } from './monthly-spending/monthly-spending.component';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 import { FriendlyDatePipe } from '../../shared/pipes/friendly-date.pipe';
 
 @Component({
   selector: 'app-personal-orders',
   standalone: true,
   imports: [FriendlyDatePipe, CommonModule, TableModule, ButtonModule, CurrencyPipe, ConfirmDialogModule, CardModule, MonthlySpendingComponent,
-    DialogModule, TagModule, TextareaModule, ReactiveFormsModule],
+    DialogModule, TagModule, TextareaModule, ReactiveFormsModule, LoadErrorComponent],
   providers: [ConfirmationService],
   template: `
     <p-confirm-dialog />
@@ -98,7 +99,13 @@ import { FriendlyDatePipe } from '../../shared/pipes/friendly-date.pipe';
         </ng-template>
         <ng-template #emptymessage>
           <tr>
-            <td colspan="5" class="text-center p-8 text-surface-400">{{ ls.t().no_orders }}</td>
+            <td colspan="5" class="text-center p-8 text-surface-400">
+              @if (loadError()) {
+                <app-load-error [retrying]="loading()" (retry)="refreshTable()" />
+              } @else {
+                {{ ls.t().no_orders }}
+              }
+            </td>
           </tr>
         </ng-template>
       </p-table>
@@ -139,6 +146,8 @@ export default class PersonalOrdersComponent {
   orders = signal<OrderDto[]>([]);
   totalRecords = signal<number>(0);
   loading = signal<boolean>(false);
+  /** The last load failed: the table shows an error with a retry instead of "no orders". */
+  loadError = signal(false);
   deletingOrderId = signal<string | null>(null);
 
   /** The order the "Klopt niet" dialog is open for. */
@@ -194,10 +203,12 @@ export default class PersonalOrdersComponent {
         next: (response) => {
           this.orders.set(response.items);
           this.totalRecords.set(response.totalCount);
+          this.loadError.set(false);
         },
         error: (err) => {
           console.error('Failed to load personal orders', err);
-          this.messageService.add({ severity: 'error', summary: this.ls.t().error, detail: this.ls.t().load_failed });
+          this.orders.set([]);
+          this.loadError.set(true);
         }
       });
   }
