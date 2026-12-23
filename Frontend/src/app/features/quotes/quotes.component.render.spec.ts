@@ -3,7 +3,7 @@ import { signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { By } from '@angular/platform-browser';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
-import { MessageService } from '@openng/optimus-ui/api';
+import { MessageService, ConfirmationService } from '@openng/optimus-ui/api';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
 import QuotesComponent from './quotes.component';
@@ -32,6 +32,7 @@ describe('QuotesComponent (render)', () => {
       imports: [QuotesComponent, NoopAnimationsModule],
       providers: [
         provideRouter([]),
+        ConfirmationService,
         MessageService,
         { provide: QuoteService, useValue: { getQuotes, toggleVote: vi.fn(() => of(true)) } },
         { provide: AuthService, useValue: { currentUser: signal({ id: 'u1', roles: ['Admin'] }) } },

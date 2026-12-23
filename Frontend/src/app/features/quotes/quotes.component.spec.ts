@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
-import { MessageService } from '@openng/optimus-ui/api';
+import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { DialogService } from '@openng/optimus-ui/dynamicdialog';
 import { vi } from 'vitest';
 import QuotesComponent from './quotes.component';
@@ -12,6 +12,9 @@ import { GlobalSettingsService } from '../admin/services/global-settings.service
 import { QuoteDto } from '../../core/models/quote.model';
 import { EmbeddedService } from '../../core/services/embedded.service';
 import { FROM_APP_STATE } from '../../core/services/native-bridge.service';
+
+let confirmAnswer = true;
+const confirmation = { confirm: vi.fn((c: { accept?: () => void; reject?: () => void }) => (confirmAnswer ? c.accept?.() : c.reject?.())) };
 
 describe('QuotesComponent', () => {
   let component: QuotesComponent;
@@ -46,6 +49,7 @@ describe('QuotesComponent', () => {
         { provide: AuthService, useValue: { currentUser } },
         { provide: GlobalSettingsService, useValue: settingsService },
         { provide: MessageService, useValue: messageService },
+        { provide: ConfirmationService, useValue: confirmation },
       ],
     });
     TestBed.overrideComponent(QuotesComponent, {
@@ -181,11 +185,11 @@ describe('QuotesComponent', () => {
 
   it('deletes a quote after confirmation', () => {
     create();
-    vi.stubGlobal('confirm', vi.fn(() => false));
+    confirmAnswer = false;
     component.confirmDelete(quote);
     expect(quoteService.deleteQuote).not.toHaveBeenCalled();
 
-    vi.stubGlobal('confirm', vi.fn(() => true));
+    confirmAnswer = true;
     component.confirmDelete(quote);
     expect(quoteService.deleteQuote).toHaveBeenCalledWith('q1');
     expect(messageService.add).toHaveBeenCalledWith(expect.objectContaining({ severity: 'success' }));

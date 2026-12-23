@@ -2,7 +2,7 @@ import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { NotificationDrawerComponent } from './notification-drawer.component';
 import { NotificationService } from '../../../core/services/notification.service';
@@ -66,11 +66,11 @@ describe('NotificationDrawerComponent (rendered)', () => {
   it('opens a notification and marks one as read from its button', () => {
     open(notifications, 2);
 
-    drawer().querySelector<HTMLElement>('.group')!.click();
+    drawer().querySelector<HTMLButtonElement>('button.drawer-row')!.click();
     expect(notificationService.markAsRead).toHaveBeenCalledWith('n1');
     expect(router.navigateByUrl).toHaveBeenCalledWith('/quotes/1');
 
-    drawer().querySelector<HTMLButtonElement>('p-button[title="Gelezen markeren"] button')!.click();
+    drawer().querySelector<HTMLButtonElement>('button[aria-label^="Gelezen markeren"]')!.click();
     expect(notificationService.markAsRead).toHaveBeenCalledTimes(2);
   });
 
@@ -88,5 +88,14 @@ describe('NotificationDrawerComponent (rendered)', () => {
     fixture.detectChanges();
 
     expect(drawer().querySelector('p-progress-spinner')).toBeTruthy();
+  });
+
+  it('shows a retry instead of the empty state when loading fails', () => {
+    notificationService.getNotifications.mockReturnValue(throwError(() => new Error('x')));
+    drawerService.drawerVisible.set(true);
+    fixture.detectChanges();
+
+    expect(drawer().textContent).toContain('Laden is mislukt');
+    expect(drawer().textContent).not.toContain('Geen nieuwe notificaties');
   });
 });
