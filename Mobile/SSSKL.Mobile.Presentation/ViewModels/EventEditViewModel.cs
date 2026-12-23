@@ -61,6 +61,9 @@ public sealed partial class EventEditViewModel(
     private IReadOnlyList<OrganiserChoice> _members = [];
     private CancellationTokenSource? _placeSearch;
     private bool _applying;
+    // The form as loaded (see Snapshot), to tell whether going back loses anything; null until loaded.
+    private string? _baseline;
+    private bool _saved;
 
     public ObservableCollection<PlaceResult> PlaceSuggestions { get; } = [];
     public ObservableCollection<RoleChoice> Roles { get; } = [];
@@ -253,6 +256,7 @@ public sealed partial class EventEditViewModel(
                 Roles.Add(new RoleChoice(name) { IsSelected = selected.Contains(name, StringComparer.Ordinal) });
             }
             OnPropertyChanged(nameof(HasRoles));
+            _baseline = Snapshot();
             HasLoaded = true;
         }
         catch (Exception ex) when (IsExpected(ex))
@@ -499,6 +503,35 @@ public sealed partial class EventEditViewModel(
         OnPropertyChanged(nameof(HasOrganisers));
     }
 
+    /// <summary>The form holds changes that weren't saved (false before it loaded and after a save).</summary>
+    public bool HasUnsavedChanges => _baseline is not null && !_saved && Snapshot() != _baseline;
+
+    /// <summary>
+    /// The back button (nav bar and Android): closes the form, after "Wijzigingen weggooien?" when something
+    /// changed, like the website's forms.
+    /// </summary>
+    [RelayCommand]
+    private async Task CloseAsync()
+    {
+        if (HasUnsavedChanges &&
+            !await dialogs.ConfirmAsync(Texts.UnsavedChangesTitle, Texts.UnsavedChangesMessage, Texts.Discard, Texts.Stay))
+        {
+            return;
+        }
+        await navigator.CloseAsync();
+    }
+
+    /// <summary>Everything the form sends, as one string to compare with what was loaded.</summary>
+    private string Snapshot() => string.Join('\u001f',
+    [
+        Title, Description, StartDate.Date.ToString("O"), StartTime.ToString(), EndDate.Date.ToString("O"), EndTime.ToString(),
+        HasDeadline ? $"{DeadlineDate.Date:O} {DeadlineTime}" : "", MaxAttendees, Repeat, Repeats ? RepeatUntil.Date.ToString("O") : "",
+        LocationName ?? "", Latitude?.ToString("R", System.Globalization.CultureInfo.InvariantCulture) ?? "",
+        Longitude?.ToString("R", System.Globalization.CultureInfo.InvariantCulture) ?? "",
+        string.Join(',', Roles.Where(r => r.IsSelected).Select(r => r.Name)),
+        string.Join(',', Organisers.Select(o => o.UserId)),
+    ]);
+
     private bool CanSave() => !IsSaving;
 
     [RelayCommand(CanExecute = nameof(CanSave))]
@@ -541,12 +574,14 @@ public sealed partial class EventEditViewModel(
             if (_id is { } id)
             {
                 await api.UpdateEventAsync(id, save, CancellationToken.None);
+                _saved = true;
                 await dialogs.ToastAsync(Texts.EventSaved);
                 await navigator.CloseAsync();
             }
             else
             {
                 var created = await api.CreateEventAsync(save, CancellationToken.None);
+                _saved = true;
                 await dialogs.ToastAsync(created.CreatedCount is > 1 and var count ? Texts.EventsCreated(count) : Texts.EventSaved);
                 await navigator.CloseAsync();
                 await navigator.OpenAsync($"events/{created.Id}");
