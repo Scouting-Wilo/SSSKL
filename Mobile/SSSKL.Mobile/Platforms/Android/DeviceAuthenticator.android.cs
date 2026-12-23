@@ -7,10 +7,10 @@ namespace SSSKL.Mobile.Services;
 
 public sealed partial class DeviceAuthenticator
 {
-    // BiometricPrompt with the screen lock as the fallback (Android 9+); the phone must have a screen lock.
+    // BiometricPrompt with the screen lock as the fallback (Android 10+, where the screen lock can be the fallback); the phone must have a screen lock.
     private static partial bool IsAvailablePlatform()
     {
-        if (!OperatingSystem.IsAndroidVersionAtLeast(28))
+        if (!OperatingSystem.IsAndroidVersionAtLeast(29))
         {
             return false;
         }
@@ -20,7 +20,7 @@ public sealed partial class DeviceAuthenticator
 
     private static partial Task<bool> AuthenticatePlatformAsync(string reason)
     {
-        if (!OperatingSystem.IsAndroidVersionAtLeast(28) || Platform.CurrentActivity is not { } activity)
+        if (!OperatingSystem.IsAndroidVersionAtLeast(29) || Platform.CurrentActivity is not { } activity)
         {
             return Task.FromResult(false);
         }
