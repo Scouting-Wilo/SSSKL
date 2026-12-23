@@ -15,4 +15,5 @@ public static class AppFeatures
     /// <summary>Vingeren: app only, the API has nothing for it.</summary>
     public const string Chooser = "chooser";
     public const string ProductWishes = "productWishes";
+    public const string GiftDraws = "giftDraws";
 }

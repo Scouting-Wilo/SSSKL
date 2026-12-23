@@ -259,6 +259,20 @@ export const routes: Routes = [
         title: 'Productwensen - SSSKL'
       },
       {
+        path: 'lootjes',
+        loadComponent: () => import('./features/gift-draws/gift-draws.component'),
+        canActivate: [authGuard, roleGuard, featureGuard('giftDraws')],
+        data: { roles: ['Admin', 'User', 'Reviewer'] },
+        title: 'Lootjes trekken - SSSKL'
+      },
+      {
+        path: 'lootjes/:id',
+        loadComponent: () => import('./features/gift-draws/gift-draw-detail.component'),
+        canActivate: [authGuard, roleGuard, featureGuard('giftDraws')],
+        data: { roles: ['Admin', 'User', 'Reviewer'] },
+        title: 'Lootjes trekken - SSSKL'
+      },
+      {
         path: 'quotes',
         canActivateChild: [featureGuard('quotes')],
         children: [

@@ -222,6 +222,7 @@ public static class InfrastructureServiceCollectionExtensions
             .AddTransient<IProductRepository, ProductRepository>()
             .AddTransient<IProductCategoryRepository, ProductCategoryRepository>()
             .AddTransient<IProductWishRepository, ProductWishRepository>()
+            .AddTransient<IGiftDrawRepository, GiftDrawRepository>()
             .AddTransient<ILiveDisplayMemeRepository, LiveDisplayMemeRepository>()
             .AddTransient<ITopUpRepository, TopUpRepository>()
             .AddTransient<ISaldoTransferRepository, SaldoTransferRepository>()

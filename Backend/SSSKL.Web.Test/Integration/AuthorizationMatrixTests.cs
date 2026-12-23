@@ -49,6 +49,11 @@ public class AuthorizationMatrixTests : IntegrationTestBase
         yield return ["GET", "/api/v1/productwish", Roles.Kiosk, HttpStatusCode.Forbidden];
         yield return ["POST", "/api/v1/productwish", Roles.Kiosk, HttpStatusCode.Forbidden];
         yield return ["PUT", $"/api/v1/productwish/{id}/status", Roles.User, HttpStatusCode.Forbidden];
+        // Gift draws (lootjes): members and admins; review accounts only read.
+        yield return ["GET", "/api/v1/giftdraw", Anonymous, HttpStatusCode.Unauthorized];
+        yield return ["GET", "/api/v1/giftdraw", Roles.Kiosk, HttpStatusCode.Forbidden];
+        yield return ["POST", "/api/v1/giftdraw", Roles.Kiosk, HttpStatusCode.Forbidden];
+        yield return ["POST", $"/api/v1/giftdraw/{id}/join", Roles.Reviewer, HttpStatusCode.Forbidden];
         // Admin-only endpoints reject regular users.
         yield return ["GET", "/api/v1/order", Roles.User, HttpStatusCode.Forbidden];
         yield return ["POST", "/api/v1/order/export/csv", Roles.User, HttpStatusCode.Forbidden];

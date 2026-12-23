@@ -710,6 +710,7 @@ public static class Texts
 
     // Productwensen
     public static string ProductWishes => "Productwensen";
+    public static string GiftDraws => "Lootjes trekken";
     public static string ProductWishesHint => "Mis je iets in de bar? Doe een wens en stem op die van anderen.";
     public static string ProductWishesOpen => "Open";
     public static string ProductWishesAdded => "Toegevoegd";

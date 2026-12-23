@@ -32,8 +32,11 @@ public static class AppFeatures
     /// <summary>Product wishes (v1/productwish): members suggest products for the bar and vote on them.</summary>
     public const string ProductWishes = "productWishes";
 
+    /// <summary>Lootjes trekken (v1/giftdraw): members draw each other's names for presents.</summary>
+    public const string GiftDraws = "giftDraws";
+
     public static readonly IReadOnlyList<string> All =
-        [Quotes, Events, EventPolls, SaldoTransfers, Achievements, YearInReview, Chooser, ProductWishes];
+        [Quotes, Events, EventPolls, SaldoTransfers, Achievements, YearInReview, Chooser, ProductWishes, GiftDraws];
 
     /// <summary>
     /// The known features in a stored <see cref="GlobalSettingsKeys.DisabledFeatures"/> value, spelled as above.
