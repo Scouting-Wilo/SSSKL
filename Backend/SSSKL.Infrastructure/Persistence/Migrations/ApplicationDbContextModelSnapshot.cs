@@ -17,7 +17,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223162835_InviteLinksAndBirthdays";
+    public override string LastMigrationId => "20261223234126_InviteLinksAndBirthdays";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -893,6 +893,85 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("UserId");
 
                 b.ToTable("EventResponse");
+            });
+
+        modelBuilder.Entity("SSSKL.Domain.Entities.GiftDraw", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<decimal?>("Budget")
+                    .HasColumnType("decimal(18,2)");
+
+                b.Property<string>("CreatedById")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(450)");
+
+                b.Property<DateTime>("CreatedOn")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("datetime2")
+                    .HasDefaultValueSql("GETUTCDATE()");
+
+                b.Property<string>("Description")
+                    .HasMaxLength(1000)
+                    .HasColumnType("nvarchar(1000)");
+
+                b.Property<DateTime?>("DrawnOn")
+                    .HasColumnType("datetime2");
+
+                b.Property<DateOnly?>("ExchangeOn")
+                    .HasColumnType("date");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CreatedById");
+
+                b.HasIndex("CreatedOn");
+
+                b.ToTable("GiftDraw");
+            });
+
+        modelBuilder.Entity("SSSKL.Domain.Entities.GiftDrawParticipant", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTime>("CreatedOn")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("datetime2")
+                    .HasDefaultValueSql("GETUTCDATE()");
+
+                b.Property<Guid>("GiftDrawId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("RecipientId")
+                    .HasColumnType("nvarchar(450)");
+
+                b.Property<string>("UserId")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(450)");
+
+                b.Property<string>("Wishlist")
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("RecipientId");
+
+                b.HasIndex("UserId");
+
+                b.HasIndex("GiftDrawId", "UserId")
+                    .IsUnique();
+
+                b.ToTable("GiftDrawParticipant");
             });
 
         modelBuilder.Entity("SSSKL.Domain.Entities.GlobalSetting", b =>
@@ -2004,6 +2083,43 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
 
                 b.Navigation("Event");
+
+                b.Navigation("User");
+            });
+
+        modelBuilder.Entity("SSSKL.Domain.Entities.GiftDraw", b =>
+            {
+                b.HasOne("SSSKL.Domain.Entities.ApplicationUser", "CreatedBy")
+                    .WithMany()
+                    .HasForeignKey("CreatedById")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("CreatedBy");
+            });
+
+        modelBuilder.Entity("SSSKL.Domain.Entities.GiftDrawParticipant", b =>
+            {
+                b.HasOne("SSSKL.Domain.Entities.GiftDraw", "GiftDraw")
+                    .WithMany()
+                    .HasForeignKey("GiftDrawId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("SSSKL.Domain.Entities.ApplicationUser", "Recipient")
+                    .WithMany()
+                    .HasForeignKey("RecipientId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("SSSKL.Domain.Entities.ApplicationUser", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("GiftDraw");
+
+                b.Navigation("Recipient");
 
                 b.Navigation("User");
             });

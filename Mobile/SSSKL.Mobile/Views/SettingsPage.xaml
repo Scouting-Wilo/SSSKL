@@ -139,6 +139,21 @@
                     </VerticalStackLayout>
                 </Border>
 
+                <!-- App lock: per phone, only where the phone can check who holds it -->
+                <Border Style="{StaticResource Group}" Padding="16" Margin="0,8,0,0" IsVisible="{Binding ShowAppLock}">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <VerticalStackLayout Spacing="2">
+                            <Label Text="{x:Static loc:Texts.AppLockTitle}" FontSize="{StaticResource FontSizeCallout}"
+                                   TextColor="{AppThemeBinding Light={StaticResource HeadingLight}, Dark={StaticResource HeadingDark}}" />
+                            <Label Text="{x:Static loc:Texts.AppLockHint}" Style="{StaticResource Muted}" />
+                        </VerticalStackLayout>
+                        <Switch Grid.Column="1" VerticalOptions="Center" OnColor="{StaticResource Primary500}"
+                                IsToggled="{Binding AppLockEnabled}"
+                                SemanticProperties.Description="{x:Static loc:Texts.AppLockTitle}"
+                                SemanticProperties.Hint="{x:Static loc:Texts.AppLockHint}" />
+                    </Grid>
+                </Border>
+
                 <!-- About -->
                 <Label Text="{x:Static loc:Texts.SectionAbout}" Style="{StaticResource GroupCaption}" SemanticProperties.HeadingLevel="Level2" />
                 <Border Style="{StaticResource Group}">

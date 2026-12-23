@@ -236,8 +236,26 @@
                     </Grid>
                 </Border>
             </controls:Pressable>
-            <Grid x:Name="PayContent" RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="*,Auto" RowSpacing="10">
-                <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
+            <Grid x:Name="PayContent" RowDefinitions="Auto,Auto,Auto,Auto" ColumnDefinitions="*,Auto" RowSpacing="10">
+                <!-- More than one product: an amount per product (2 beers and a cola) instead of the single stepper -->
+                <VerticalStackLayout Grid.ColumnSpan="2" Spacing="4" IsVisible="{Binding HasProductAmounts}"
+                                     BindableLayout.ItemsSource="{Binding SelectedProducts}"
+                                     SemanticProperties.Description="{x:Static loc:Texts.AmountPerProduct}">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ProductItemViewModel">
+                            <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
+                                <Label Text="{Binding Name}" FontAttributes="Bold" VerticalOptions="Center" LineBreakMode="TailTruncation" />
+                                <Button Grid.Column="1" Text="−" Command="{Binding DecreaseQuantityCommand}" Style="{StaticResource StepperButton}"
+                                        SemanticProperties.Description="{Binding DecreaseQuantityDescription}" />
+                                <Label Grid.Column="2" Text="{Binding Quantity}" FontAttributes="Bold" FontSize="{StaticResource FontSizeTitle}"
+                                       VerticalOptions="Center" MinimumWidthRequest="28" HorizontalTextAlignment="Center" />
+                                <Button Grid.Column="3" Text="+" Command="{Binding IncreaseQuantityCommand}" Style="{StaticResource StepperButton}"
+                                        SemanticProperties.Description="{Binding IncreaseQuantityDescription}" />
+                            </Grid>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+                <HorizontalStackLayout Grid.Row="1" Spacing="8" VerticalOptions="Center" IsVisible="{Binding ShowsSingleAmount}">
                     <Label Text="{x:Static loc:Texts.Amount}" VerticalOptions="Center" />
                     <Button Text="−" Command="{Binding DecreaseAmountCommand}" Style="{StaticResource StepperButton}"
                             SemanticProperties.Description="Minder">
@@ -256,28 +274,28 @@
                 </HorizontalStackLayout>
                 <!-- Always in the layout, so the bar keeps its height; the code-behind fades it in and out
                      (Opacity, input and screen readers follow CanSplit). -->
-                <HorizontalStackLayout x:Name="SplitPanel" Grid.Column="1" Spacing="6" VerticalOptions="Center" Opacity="0"
+                <HorizontalStackLayout x:Name="SplitPanel" Grid.Row="1" Grid.Column="1" Spacing="6" VerticalOptions="Center" Opacity="0"
                                        InputTransparent="True" AutomationProperties.IsInAccessibleTree="False">
                     <Label Text="{x:Static loc:Texts.Split}" VerticalOptions="Center" />
                     <Switch IsToggled="{Binding Split}" IsEnabled="{Binding CanSplit}" OnColor="{StaticResource Primary500}"
                             SemanticProperties.Description="{x:Static loc:Texts.Split}" />
                 </HorizontalStackLayout>
 
-                <Label Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding SummaryText}" FontAttributes="Bold"
+                <Label Grid.Row="2" Grid.ColumnSpan="2" Text="{Binding SummaryText}" FontAttributes="Bold"
                        SemanticProperties.Description="{Binding SummaryText}" />
 
-                <Button Grid.Row="2" Grid.ColumnSpan="2" Text="{x:Static loc:Texts.Order}"
+                <Button Grid.Row="3" Grid.ColumnSpan="2" Text="{x:Static loc:Texts.Order}"
                         Command="{Binding SubmitCommand}" IsEnabled="{Binding CanSubmit}" Style="{StaticResource PrimaryButton}">
                     <Button.Behaviors>
                         <controls:PressScaleBehavior PressedScale="0.97" />
                     </Button.Behaviors>
                 </Button>
-                <ActivityIndicator Grid.Row="2" Grid.ColumnSpan="2" IsRunning="{Binding IsSubmitting}" IsVisible="{Binding IsSubmitting}"
+                <ActivityIndicator Grid.Row="3" Grid.ColumnSpan="2" IsRunning="{Binding IsSubmitting}" IsVisible="{Binding IsSubmitting}"
                                    Color="White" HorizontalOptions="End" Margin="0,0,16,0" />
 
                 <!-- Confirmation of the order just placed: covers the panel for a few seconds (tap to close). Faded in
                      and out from code; always in the layout, so the panel keeps its height. -->
-                <Grid x:Name="OrderPlacedPanel" Grid.RowSpan="3" Grid.ColumnSpan="2" Opacity="0" InputTransparent="True"
+                <Grid x:Name="OrderPlacedPanel" Grid.RowSpan="4" Grid.ColumnSpan="2" Opacity="0" InputTransparent="True"
                       AutomationProperties.IsInAccessibleTree="False"
                       BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceLight}, Dark={StaticResource SurfaceDark}}">
                     <Grid.GestureRecognizers>

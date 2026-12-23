@@ -7,6 +7,8 @@ export type NotificationType =
   | 'Orders'
   | 'LowBalance'
   | 'SaldoTransfers'
+  | 'MonthlyStatement'
+  | 'NewEvents'
   | 'EventReminders'
   | 'EventPolls'
   | 'Reactions'

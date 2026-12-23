@@ -46,6 +46,8 @@ namespace SSSKL.Infrastructure.Persistence
         public DbSet<ProductWish> ProductWish { get; set; } = default!;
         public DbSet<InviteLink> InviteLink { get; set; } = default!;
         public DbSet<ProductWishVote> ProductWishVote { get; set; } = default!;
+        public DbSet<GiftDraw> GiftDraw { get; set; } = default!;
+        public DbSet<GiftDrawParticipant> GiftDrawParticipant { get; set; } = default!;
 
         protected override void OnModelCreating(ModelBuilder builder)
         {
@@ -325,6 +327,7 @@ namespace SSSKL.Infrastructure.Persistence
             ConfigureEventPolls(builder, utcNow);
             ConfigureProductWishes(builder, utcNow);
             ConfigureInviteLinks(builder, utcNow);
+            ConfigureGiftDraws(builder, utcNow);
 
             builder.Entity<EventImage>()
                 .Property(s => s.CreatedOn)
@@ -580,6 +583,48 @@ namespace SSSKL.Infrastructure.Persistence
                     .HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
                 link.Property(l => l.RevokedOn)
                     .HasConversion(v => v, v => v.HasValue ? DateTime.SpecifyKind(v.Value, DateTimeKind.Utc) : v);
+            });
+        }
+
+        private static void ConfigureGiftDraws(ModelBuilder builder, string utcNow)
+        {
+            builder.Entity<GiftDraw>(draw =>
+            {
+                draw.Property(d => d.Name).IsRequired().HasMaxLength(Domain.Entities.GiftDraw.MaxNameLength);
+                draw.Property(d => d.Description).HasMaxLength(Domain.Entities.GiftDraw.MaxDescriptionLength);
+                draw.Property(d => d.Budget).HasColumnType("decimal(18,2)");
+                draw.Property(d => d.CreatedOn)
+                    .HasDefaultValueSql(utcNow)
+                    .HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+                draw.Property(d => d.DrawnOn)
+                    .HasConversion(v => v, v => v.HasValue ? DateTime.SpecifyKind(v.Value, DateTimeKind.Utc) : v);
+                // Members are archived, never deleted (Restrict also avoids a second cascade path to the participants).
+                draw.HasOne(d => d.CreatedBy)
+                    .WithMany()
+                    .HasForeignKey(d => d.CreatedById)
+                    .OnDelete(DeleteBehavior.Restrict);
+                draw.HasIndex(d => d.CreatedOn);
+            });
+
+            builder.Entity<GiftDrawParticipant>(participant =>
+            {
+                participant.Property(p => p.Wishlist).HasMaxLength(Domain.Entities.GiftDrawParticipant.MaxWishlistLength);
+                participant.Property(p => p.CreatedOn)
+                    .HasDefaultValueSql(utcNow)
+                    .HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+                participant.HasOne(p => p.GiftDraw)
+                    .WithMany()
+                    .HasForeignKey(p => p.GiftDrawId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                participant.HasOne(p => p.User)
+                    .WithMany()
+                    .HasForeignKey(p => p.UserId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                participant.HasOne(p => p.Recipient)
+                    .WithMany()
+                    .HasForeignKey(p => p.RecipientId)
+                    .OnDelete(DeleteBehavior.Restrict);
+                participant.HasIndex(p => new { p.GiftDrawId, p.UserId }).IsUnique();
             });
         }
 

@@ -21,6 +21,7 @@ using SSSKL.Contracts.Agents;
 using SSSKL.Contracts.Dto;
 using SSSKL.Contracts.Dto.Api.v1;
 using SSSKL.Contracts.Repositories;
+using SSSKL.Contracts.Services;
 using SSSKL.Domain.Constants;
 using SSSKL.Domain.Entities;
 using SSSKL.Domain.Exceptions;
@@ -39,6 +40,8 @@ public class UserHandlerTests
     private IBlobStorageAgent _mockBlobAgent = null!;
     private IUserImageRepository _mockUserImageRepository = null!;
     private IAdminAlerts _adminAlerts = null!;
+    private IUserNotifier _userNotifier = null!;
+    private IMemberEmailSender _memberEmail = null!;
     private IRoleRepository _mockRoleRepository = null!;
 
     [TestInitialize]
@@ -66,6 +69,8 @@ public class UserHandlerTests
         
         _mockUserImageRepository = Substitute.For<IUserImageRepository>();
         _adminAlerts = Substitute.For<IAdminAlerts>();
+        _userNotifier = Substitute.For<IUserNotifier>();
+        _memberEmail = Substitute.For<IMemberEmailSender>();
         _mockRoleRepository = Substitute.For<IRoleRepository>();
         _mockRoleRepository.GetUserIdsInRoles(Arg.Any<IEnumerable<string>>()).Returns(new List<string>());
         _mockRoleRepository.GetRoleNamesByUserIds(Arg.Any<IEnumerable<string>>()).Returns(new Dictionary<string, IReadOnlyList<string>>());
@@ -90,7 +95,7 @@ public class UserHandlerTests
     private Task<IReadOnlyList<LeaderboardEntryDto>> Get12HourlyLiveLeaderboard(Guid productId) => Leaderboard(productId, LeaderboardPeriod.TwelveHoursLive);
 
     private async Task<ApplicationUserDetailedDto> UpdateUser(string id, ApplicationUserUpdateDto dto) =>
-        await new UpdateUserHandler(_mockUserRepository, _fakeUserManager, Substitute.For<IAuditLog>(), _adminAlerts)
+        await new UpdateUserHandler(_mockUserRepository, _fakeUserManager, Substitute.For<IAuditLog>(), _adminAlerts, _userNotifier, _memberEmail, NullLogger<UpdateUserHandler>.Instance)
             .Handle(new UpdateUserCommand(UserReference.ById(id), dto, null, IsAdmin: true), CancellationToken.None);
 
     private async Task DeleteUser(string id, bool selfService = false) =>
@@ -186,7 +191,7 @@ public class UserHandlerTests
         // Arrange
         var existing = CreateApplicationUser("user1", "owner");
         ((FakeUserManager)_fakeUserManager).FindByIdFunc = _ => Task.FromResult<ApplicationUser?>(existing);
-        var sut = new UpdateUserHandler(_mockUserRepository, _fakeUserManager, Substitute.For<IAuditLog>(), _adminAlerts);
+        var sut = new UpdateUserHandler(_mockUserRepository, _fakeUserManager, Substitute.For<IAuditLog>(), _adminAlerts, _userNotifier, _memberEmail, NullLogger<UpdateUserHandler>.Instance);
 
         // Act
         Func<Task> act = async () => await sut.Handle(new UpdateUserCommand(UserReference.ById("user1"), new ApplicationUserUpdateDto { Name = "x" }, "someone-else", IsAdmin: false), CancellationToken.None);
@@ -201,7 +206,7 @@ public class UserHandlerTests
         // Arrange
         var existing = CreateApplicationUser("user1", "owner");
         ((FakeUserManager)_fakeUserManager).FindByIdFunc = _ => Task.FromResult<ApplicationUser?>(existing);
-        var sut = new UpdateUserHandler(_mockUserRepository, _fakeUserManager, Substitute.For<IAuditLog>(), _adminAlerts);
+        var sut = new UpdateUserHandler(_mockUserRepository, _fakeUserManager, Substitute.For<IAuditLog>(), _adminAlerts, _userNotifier, _memberEmail, NullLogger<UpdateUserHandler>.Instance);
 
         // Act
         var result = await sut.Handle(new UpdateUserCommand(UserReference.ById("user1"), new ApplicationUserUpdateDto { Name = "Nieuw" }, "OWNER", IsAdmin: false), CancellationToken.None);
@@ -973,6 +978,69 @@ public class UserHandlerTests
         await UpdateUser("user1", new ApplicationUserUpdateDto { Roles = [Roles.User] });
 
         await _adminAlerts.DidNotReceiveWithAnyArgs().AdminRoleGrantedAsync(default!, default);
+    }
+
+    [TestMethod]
+    public async Task UpdateUser_ApprovingAPendingAccount_TellsTheMember()
+    {
+        var existing = CreateApplicationUser("user1", "user1");
+        existing.Email = "lid@example.com";
+        existing.EmailConfirmed = true;
+        var roles = new List<string> { Roles.Guest };
+        var fake = (FakeUserManager)_fakeUserManager;
+        fake.FindByIdFunc = _ => Task.FromResult<ApplicationUser?>(existing);
+        fake.GetRolesFunc = _ => Task.FromResult<IList<string>>(roles.ToList());
+        fake.AddToRolesFunc = (_, added) =>
+        {
+            roles = added.ToList();
+            return Task.FromResult(IdentityResult.Success);
+        };
+
+        await UpdateUser("user1", new ApplicationUserUpdateDto { Roles = [Roles.Guest, Roles.User] });
+
+        await _userNotifier.Received(1).NotifyAsync("user1", UpdateUserHandler.ApprovedTitle, UpdateUserHandler.ApprovedMessage, "/pos", true, NotificationType.General);
+        await _memberEmail.Received(1).SendMemberEmailAsync("lid@example.com", UpdateUserHandler.ApprovedTitle, UpdateUserHandler.ApprovedMessage, "/pos", "Naar SSSKL");
+    }
+
+    [TestMethod]
+    public async Task UpdateUser_MemberAlreadyApproved_TellsNobody()
+    {
+        var existing = CreateApplicationUser("user1", "user1");
+        var roles = new List<string> { Roles.User };
+        var fake = (FakeUserManager)_fakeUserManager;
+        fake.FindByIdFunc = _ => Task.FromResult<ApplicationUser?>(existing);
+        fake.GetRolesFunc = _ => Task.FromResult<IList<string>>(roles.ToList());
+        fake.AddToRolesFunc = (_, added) =>
+        {
+            roles = added.ToList();
+            return Task.FromResult(IdentityResult.Success);
+        };
+
+        await UpdateUser("user1", new ApplicationUserUpdateDto { Roles = [Roles.User, "Leiding"] });
+
+        await _userNotifier.DidNotReceiveWithAnyArgs().NotifyAsync(default!, default!, default!, default, default, default);
+        await _memberEmail.DidNotReceiveWithAnyArgs().SendMemberEmailAsync(default!, default!, default!, default, default);
+    }
+
+    [TestMethod]
+    public async Task UpdateUser_ApprovalNoticeFails_StillApproves()
+    {
+        var existing = CreateApplicationUser("user1", "user1");
+        var roles = new List<string> { Roles.Guest };
+        var fake = (FakeUserManager)_fakeUserManager;
+        fake.FindByIdFunc = _ => Task.FromResult<ApplicationUser?>(existing);
+        fake.GetRolesFunc = _ => Task.FromResult<IList<string>>(roles.ToList());
+        fake.AddToRolesFunc = (_, added) =>
+        {
+            roles = added.ToList();
+            return Task.FromResult(IdentityResult.Success);
+        };
+        _userNotifier.NotifyAsync(default!, default!, default!, default, default, default).ReturnsForAnyArgs(Task.FromException(new InvalidOperationException("push")));
+
+        var result = await UpdateUser("user1", new ApplicationUserUpdateDto { Roles = [Roles.User] });
+
+        result.Should().NotBeNull();
+        await _memberEmail.DidNotReceiveWithAnyArgs().SendMemberEmailAsync(default!, default!, default!, default, default);
     }
 
     [TestMethod]

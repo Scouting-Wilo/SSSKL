@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using SSSKL.Mobile.Core.Api;
 using SSSKL.Mobile.Core.Push;
+using SSSKL.Mobile.Core.Security;
 using SSSKL.Mobile.Core.Services;
 using SSSKL.Mobile.Domain.Models;
 using SSSKL.Mobile.Presentation.Localization;
@@ -22,6 +23,7 @@ public sealed partial class SettingsViewModel(
     ThemePreference theme,
     FestivePreference festive,
     PushRegistration push,
+    AppLock appLock,
     ILogger<SettingsViewModel> logger) : ObservableObject
 {
     public const string SecurityPath = "settings?tab=security";
@@ -90,6 +92,42 @@ public sealed partial class SettingsViewModel(
 
     partial void OnFestiveEnabledChanged(bool value) => festive.SetEnabled(value);
 
+    /// <summary>The app lock switch only shows on a phone with a screen lock (or while the lock is on).</summary>
+    [ObservableProperty]
+    public partial bool ShowAppLock { get; set; } = appLock.IsEnabled;
+
+    /// <summary>"App vergrendelen": Face ID, a fingerprint or the phone's code on start and after 5 minutes away.</summary>
+    [ObservableProperty]
+    public partial bool AppLockEnabled { get; set; } = appLock.IsEnabled;
+
+    private bool _applyingAppLock;
+
+    partial void OnAppLockEnabledChanged(bool value)
+    {
+        if (!_applyingAppLock)
+        {
+            _ = SetAppLockAsync(value);
+        }
+    }
+
+    /// <summary>Turning it on checks the phone first; when that fails the switch goes back.</summary>
+    public async Task SetAppLockAsync(bool enabled)
+    {
+        if (await appLock.SetEnabledAsync(enabled, Texts.AppLockConfirmReason))
+        {
+            return;
+        }
+        _applyingAppLock = true;
+        AppLockEnabled = appLock.IsEnabled;
+        _applyingAppLock = false;
+        await dialogs.AlertAsync(Texts.AppLockTitle, Texts.AppLockNotTurnedOn);
+    }
+
+    private async Task LoadAppLockAsync()
+    {
+        ShowAppLock = appLock.IsEnabled || await appLock.IsAvailableAsync();
+    }
+
     public bool IsAuto => Theme == ThemeMode.Auto;
     public bool IsLight => Theme == ThemeMode.Light;
     public bool IsDark => Theme == ThemeMode.Dark;
@@ -138,8 +176,9 @@ public sealed partial class SettingsViewModel(
             }
             var twoFactorTask = LoadTwoFactorAsync();
             var pushTask = LoadPushAsync();
+            var appLockTask = LoadAppLockAsync();
             Apply(await currentUser.RefreshAsync());
-            await Task.WhenAll(twoFactorTask, pushTask);
+            await Task.WhenAll(twoFactorTask, pushTask, appLockTask);
         }
         catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
         {

@@ -8,7 +8,7 @@ import { AuthService } from '../auth/auth.service';
  * The main features admins can switch off (Globale instellingen → Functies, global setting `DisabledFeatures`).
  * Same names as the API's `AppFeatures`; `disabledFeatures` on GET /me lists the ones that are off.
  */
-export const APP_FEATURES = ['quotes', 'events', 'eventPolls', 'saldoTransfers', 'achievements', 'yearInReview', 'chooser', 'productWishes'] as const;
+export const APP_FEATURES = ['quotes', 'events', 'eventPolls', 'saldoTransfers', 'achievements', 'yearInReview', 'chooser', 'productWishes', 'giftDraws'] as const;
 export type AppFeature = (typeof APP_FEATURES)[number];
 
 /** The global setting that holds the switched-off features, comma-separated. */

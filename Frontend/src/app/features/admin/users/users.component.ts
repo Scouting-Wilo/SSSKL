@@ -7,6 +7,7 @@ import {
   OnInit,
   OnDestroy,
 } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { catchError, finalize, interval, of, Subscription, switchMap, takeWhile } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -344,6 +345,7 @@ export default class UsersComponent implements OnInit, OnDestroy {
   users = signal<ApplicationUserDto[]>([]);
   /** Only accounts waiting for approval (they get the User role with "Goedkeuren"). */
   onlyPending = signal<boolean>(false);
+  private readonly route = inject(ActivatedRoute, { optional: true });
   /** Archived (anonymised) accounts stay listed for their saldo, but are hidden by default. */
   showArchived = signal<boolean>(false);
   approvingUserId = signal<string | null>(null);
@@ -413,6 +415,8 @@ export default class UsersComponent implements OnInit, OnDestroy {
   });
 
   ngOnInit(): void {
+    // "Te doen" links here with ?pending=1 to show the accounts waiting for approval.
+    if (this.route?.snapshot.queryParamMap.get('pending') === '1') this.onlyPending.set(true);
     this.loadUsers();
     this.loadRoles();
     this.checkForRunningRecalculateAllJob();

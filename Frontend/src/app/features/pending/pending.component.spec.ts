@@ -78,4 +78,28 @@ describe('PendingComponent', () => {
     expect(auth.refreshTokens).not.toHaveBeenCalled();
     expect(router.navigate).toHaveBeenCalledWith(['/pos']);
   });
+
+  it('checks again quietly on coming back, at most every 15 seconds, and continues once approved', () => {
+    const { auth, router, messages } = create(true);
+    window.dispatchEvent(new Event('focus'));
+    window.dispatchEvent(new Event('focus'));
+    expect(auth.reloadCurrentUser).toHaveBeenCalledTimes(1);
+    expect(messages.add).not.toHaveBeenCalled();
+    expect(router.navigate).not.toHaveBeenCalled();
+  });
+
+  it('opens the POS when the quiet check finds the account approved', () => {
+    const { auth, router } = create(false);
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(auth.reloadCurrentUser).toHaveBeenCalledTimes(1);
+    expect(auth.refreshTokens).toHaveBeenCalled();
+    expect(router.navigate).toHaveBeenCalledWith(['/pos']);
+  });
+
+  it('keeps quiet when the quiet check fails', () => {
+    const { component, auth, messages } = create(true);
+    auth.reloadCurrentUser.mockReturnValue(throwError(() => new Error('offline')));
+    component.checkQuietly();
+    expect(messages.add).not.toHaveBeenCalled();
+  });
 });

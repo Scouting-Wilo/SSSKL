@@ -1,3 +1,4 @@
+using AwesomeAssertions;
 using FluentValidation.TestHelper;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using SSSKL.Application.Validators.Order;
@@ -86,5 +87,28 @@ public class OrderSubmitDtoValidatorTests
         };
         var result = _validator.TestValidate(model);
         result.ShouldNotHaveAnyValidationErrors();
+    }
+
+    [TestMethod]
+    public void Should_Have_Error_When_ProductAmount_OutOfRange()
+    {
+        var product = Guid.NewGuid();
+        var model = new OrderSubmitDto { Products = [product], Users = [Guid.NewGuid()], ProductAmounts = new Dictionary<Guid, int> { [product] = 0 } };
+        _validator.TestValidate(model).IsValid.Should().BeFalse();
+    }
+
+    [TestMethod]
+    public void Should_Have_Error_When_ProductAmounts_NameAnUnselectedProduct()
+    {
+        var model = new OrderSubmitDto { Products = [Guid.NewGuid()], Users = [Guid.NewGuid()], ProductAmounts = new Dictionary<Guid, int> { [Guid.NewGuid()] = 2 } };
+        _validator.TestValidate(model).ShouldHaveValidationErrorFor(x => x.ProductAmounts);
+    }
+
+    [TestMethod]
+    public void Should_Not_Have_Error_For_Valid_ProductAmounts()
+    {
+        var product = Guid.NewGuid();
+        var model = new OrderSubmitDto { Products = [product], Users = [Guid.NewGuid()], ProductAmounts = new Dictionary<Guid, int> { [product] = 3 } };
+        _validator.TestValidate(model).IsValid.Should().BeTrue();
     }
 }

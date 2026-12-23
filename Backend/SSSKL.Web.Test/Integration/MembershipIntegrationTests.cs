@@ -83,6 +83,22 @@ public class MembershipIntegrationTests : IntegrationTestBase
     }
 
     [TestMethod]
+    public async Task AdminApprovingAGuest_TellsThemInTheAppAndByEmail()
+    {
+        var (admin, _) = await CreateAuthenticatedClientAsync(Roles.Admin);
+        var guest = await CreateUserAsync(Roles.Guest);
+
+        var response = await admin.PutAsJsonAsync($"/api/v1/applicationuser/{guest.Id}",
+            new { roles = new[] { Roles.Guest, Roles.User }, emailConfirmed = true, phoneNumberConfirmed = false }, CT);
+        response.IsSuccessStatusCode.Should().BeTrue(await Describe(response));
+
+        var notifications = await WithDbAsync(db => Task.FromResult(db.Notification.Where(n => n.UserId == guest.Id).ToList()));
+        notifications.Should().ContainSingle(n => n.Title == "Je account is goedgekeurd" && n.LinkUri == "/pos");
+        Factory.Push.Sent.Should().Contain(p => p.UserId == guest.Id && p.Title == "Je account is goedgekeurd");
+        Factory.Emails.Sent.Should().Contain(e => e.Kind == FakeEmailSender.Member && e.To == guest.Email && e.Content.Contains("/pos"));
+    }
+
+    [TestMethod]
     public async Task Member_IsUnaffected()
     {
         var (member, _) = await CreateAuthenticatedClientAsync(Roles.User);

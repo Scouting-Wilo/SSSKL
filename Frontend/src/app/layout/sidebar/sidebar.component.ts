@@ -1,4 +1,5 @@
 import {
+  untracked,
   Component,
   ChangeDetectionStrategy,
   input,
@@ -12,7 +13,10 @@ import { MenuModule } from '@openng/optimus-ui/menu';
 import { MenuItem } from '@openng/optimus-ui/api';
 import { CommonModule } from '@angular/common';
 import { AvatarModule } from '@openng/optimus-ui/avatar';
-import { RouterModule, Router } from '@angular/router';
+import { RouterModule, Router, NavigationEnd } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { filter } from 'rxjs';
+import { AdminOverviewService } from '../../features/admin/services/admin-overview.service';
 import { HttpClient } from '@angular/common/http';
 import { AuthService } from '../../core/auth/auth.service';
 import { LanguageService } from '../../core/services/language.service';
@@ -158,6 +162,9 @@ import { YearInReviewService, hasYearInReview } from '../../features/year-in-rev
       background: var(--p-surface-700, #334155) !important;
       color: white !important;
     }
+    :host ::ng-deep .p-menu .menu-count {
+      margin-left: auto;
+    }
     :host ::ng-deep .p-menu .p-menu-item-icon {
       color: var(--p-surface-200, #cbd5e1) !important;
     }
@@ -220,6 +227,7 @@ export class SidebarComponent {
   closed = output<void>();
 
   canAccessQuotes = signal<boolean>(false);
+  private readonly adminOverview = inject(AdminOverviewService);
 
   constructor() {
     effect(() => {
@@ -233,6 +241,12 @@ export class SidebarComponent {
         return;
       }
 
+      if (isInitialized && currentUser?.roles.includes('Admin')) {
+        untracked(() => this.adminOverview.refreshTodo(true).subscribe());
+      } else {
+        untracked(() => this.adminOverview.clear());
+      }
+
       if (isInitialized && currentUser) {
         this.checkQuotesAccess();
         if (hasYearInReview(currentUser.roles) && !currentUser.membershipPending) this.yearInReview.refreshStatus();
@@ -240,6 +254,13 @@ export class SidebarComponent {
       }
     });
   }
+
+  /** Admins: the menu counts follow along as they move around (at most once a minute). */
+  private readonly refreshTodoOnNavigation = this.router.events
+    .pipe(filter((e) => e instanceof NavigationEnd), takeUntilDestroyed())
+    .subscribe(() => {
+      if (this.authService.currentUser()?.roles.includes('Admin')) this.adminOverview.refreshTodo().subscribe();
+    });
 
   private checkQuotesAccess() {
     probeQuotesAccess(this.http).subscribe((canAccess) => this.canAccessQuotes.set(canAccess));
@@ -267,6 +288,7 @@ export class SidebarComponent {
       membershipPending: this.authService.currentUser()?.membershipPending ?? false,
       yearInReviewYear: this.yearInReviewYear(),
       disabledFeatures: this.authService.currentUser()?.disabledFeatures ?? [],
+      adminTodo: this.adminOverview.todo(),
     }),
   );
 }

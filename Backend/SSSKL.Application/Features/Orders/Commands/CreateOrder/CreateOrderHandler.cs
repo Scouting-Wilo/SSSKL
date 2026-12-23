@@ -49,7 +49,7 @@ internal sealed class CreateOrderHandler(
             logger.LogInformation("Create order for {ProductsCount} products and {UsersCount} users", products.Count, users.Count);
 
         var orders = products
-            .SelectMany(p => GenerateUserOrders(users, p, order.Amount, order.Split))
+            .SelectMany(p => GenerateUserOrders(users, p, order.AmountFor(p.Id), order.Split))
             .ToList();
         var placedById = request.PlacedById ?? request.ActingUserId;
         foreach (var o in orders) o.PlacedById = placedById;
@@ -141,11 +141,20 @@ internal sealed class CreateOrderHandler(
         if (string.IsNullOrWhiteSpace(request.IdempotencyKey)) return null;
 
         var order = request.Order;
-        var fingerprint = string.Join('|',
+        var parts = new List<string>
+        {
             string.Join(',', order.Products.Order()),
             string.Join(',', order.Users.Order()),
             order.Amount.ToString(CultureInfo.InvariantCulture),
-            order.Split ? "split" : "full");
+            order.Split ? "split" : "full"
+        };
+        // Only when set, so keys stored before per-product amounts existed still match.
+        if (order.ProductAmounts is { Count: > 0 } amounts)
+        {
+            parts.Add(string.Join(',', amounts.OrderBy(a => a.Key)
+                .Select(a => $"{a.Key}={a.Value.ToString(CultureInfo.InvariantCulture)}")));
+        }
+        var fingerprint = string.Join('|', parts);
         return new OrderRequestKey
         {
             Key = $"{request.PlacedById ?? request.ActingUserId}:{request.IdempotencyKey.Trim()}",

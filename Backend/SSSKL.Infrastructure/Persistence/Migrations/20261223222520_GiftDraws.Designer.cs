@@ -13,8 +13,8 @@ using SSSKL.Infrastructure.Persistence;
 namespace SSSKL.Infrastructure.Persistence.Migrations;
 
 [DbContext(typeof(ApplicationDbContext))]
-[Migration("20261223162835_InviteLinksAndBirthdays")]
-partial class _20261223162835_InviteLinksAndBirthdays
+[Migration("20261223222520_GiftDraws")]
+partial class _20261223222520_GiftDraws
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -399,12 +399,6 @@ partial class _20261223162835_InviteLinksAndBirthdays
 
                 b.Property<DateTime?>("ArchivedOn")
                     .HasColumnType("datetime2");
-
-                b.Property<int?>("BirthdayDay")
-                    .HasColumnType("int");
-
-                b.Property<int?>("BirthdayMonth")
-                    .HasColumnType("int");
 
                 b.Property<string>("CalendarFeedToken")
                     .HasMaxLength(64)
@@ -893,6 +887,85 @@ partial class _20261223162835_InviteLinksAndBirthdays
                 b.ToTable("EventResponse");
             });
 
+        modelBuilder.Entity("SSSKL.Domain.Entities.GiftDraw", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<decimal?>("Budget")
+                    .HasColumnType("decimal(18,2)");
+
+                b.Property<string>("CreatedById")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(450)");
+
+                b.Property<DateTime>("CreatedOn")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("datetime2")
+                    .HasDefaultValueSql("GETUTCDATE()");
+
+                b.Property<string>("Description")
+                    .HasMaxLength(1000)
+                    .HasColumnType("nvarchar(1000)");
+
+                b.Property<DateTime?>("DrawnOn")
+                    .HasColumnType("datetime2");
+
+                b.Property<DateOnly?>("ExchangeOn")
+                    .HasColumnType("date");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CreatedById");
+
+                b.HasIndex("CreatedOn");
+
+                b.ToTable("GiftDraw");
+            });
+
+        modelBuilder.Entity("SSSKL.Domain.Entities.GiftDrawParticipant", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTime>("CreatedOn")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("datetime2")
+                    .HasDefaultValueSql("GETUTCDATE()");
+
+                b.Property<Guid>("GiftDrawId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("RecipientId")
+                    .HasColumnType("nvarchar(450)");
+
+                b.Property<string>("UserId")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(450)");
+
+                b.Property<string>("Wishlist")
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("RecipientId");
+
+                b.HasIndex("UserId");
+
+                b.HasIndex("GiftDrawId", "UserId")
+                    .IsUnique();
+
+                b.ToTable("GiftDrawParticipant");
+            });
+
         modelBuilder.Entity("SSSKL.Domain.Entities.GlobalSetting", b =>
             {
                 b.Property<Guid>("Id")
@@ -924,56 +997,6 @@ partial class _20261223162835_InviteLinksAndBirthdays
                     .IsUnique();
 
                 b.ToTable("GlobalSetting");
-            });
-
-        modelBuilder.Entity("SSSKL.Domain.Entities.InviteLink", b =>
-            {
-                b.Property<Guid>("Id")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("uniqueidentifier");
-
-                b.Property<string>("Code")
-                    .IsRequired()
-                    .HasMaxLength(32)
-                    .HasColumnType("nvarchar(32)");
-
-                b.Property<string>("CreatedById")
-                    .IsRequired()
-                    .HasMaxLength(450)
-                    .HasColumnType("nvarchar(450)");
-
-                b.Property<string>("CreatedByName")
-                    .IsRequired()
-                    .HasMaxLength(200)
-                    .HasColumnType("nvarchar(200)");
-
-                b.Property<DateTime>("CreatedOn")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("datetime2")
-                    .HasDefaultValueSql("GETUTCDATE()");
-
-                b.Property<DateTime>("ExpiresOn")
-                    .HasColumnType("datetime2");
-
-                b.Property<int?>("MaxUses")
-                    .HasColumnType("int");
-
-                b.Property<string>("Note")
-                    .HasMaxLength(100)
-                    .HasColumnType("nvarchar(100)");
-
-                b.Property<DateTime?>("RevokedOn")
-                    .HasColumnType("datetime2");
-
-                b.Property<int>("UseCount")
-                    .HasColumnType("int");
-
-                b.HasKey("Id");
-
-                b.HasIndex("Code")
-                    .IsUnique();
-
-                b.ToTable("InviteLink");
             });
 
         modelBuilder.Entity("SSSKL.Domain.Entities.Notification", b =>
@@ -2002,6 +2025,43 @@ partial class _20261223162835_InviteLinksAndBirthdays
                     .IsRequired();
 
                 b.Navigation("Event");
+
+                b.Navigation("User");
+            });
+
+        modelBuilder.Entity("SSSKL.Domain.Entities.GiftDraw", b =>
+            {
+                b.HasOne("SSSKL.Domain.Entities.ApplicationUser", "CreatedBy")
+                    .WithMany()
+                    .HasForeignKey("CreatedById")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("CreatedBy");
+            });
+
+        modelBuilder.Entity("SSSKL.Domain.Entities.GiftDrawParticipant", b =>
+            {
+                b.HasOne("SSSKL.Domain.Entities.GiftDraw", "GiftDraw")
+                    .WithMany()
+                    .HasForeignKey("GiftDrawId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("SSSKL.Domain.Entities.ApplicationUser", "Recipient")
+                    .WithMany()
+                    .HasForeignKey("RecipientId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("SSSKL.Domain.Entities.ApplicationUser", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("GiftDraw");
+
+                b.Navigation("Recipient");
 
                 b.Navigation("User");
             });

@@ -53,8 +53,16 @@ import { LanguageService } from '../../core/services/language.service';
     </div>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '(window:focus)': 'checkQuietly()',
+    '(document:visibilitychange)': 'checkQuietly()',
+  },
 })
 export default class PendingComponent {
+  /** Coming back to the page checks again by itself, at most this often. */
+  static readonly QUIET_CHECK_INTERVAL_MS = 15_000;
+  private lastQuietCheck = 0;
+
   protected readonly auth = inject(AuthService);
   protected readonly ls = inject(LanguageService);
   private readonly router = inject(Router);
@@ -78,6 +86,23 @@ export default class PendingComponent {
         error: () =>
           this.messages.add({ severity: 'error', summary: this.ls.t().error, detail: this.ls.t().load_failed }),
       });
+  }
+
+  /**
+   * Coming back to the tab or the app (an admin may have approved the account meanwhile, which also sends a push and an
+   * email): checks without a message, and continues as a member once approved.
+   */
+  checkQuietly(): void {
+    if (document.visibilityState === 'hidden' || this.checking()) return;
+    const now = Date.now();
+    if (now - this.lastQuietCheck < PendingComponent.QUIET_CHECK_INTERVAL_MS) return;
+    this.lastQuietCheck = now;
+    this.auth.reloadCurrentUser().subscribe({
+      next: (user) => {
+        if (!user.membershipPending) this.continueAsMember();
+      },
+      error: () => undefined,
+    });
   }
 
   /**

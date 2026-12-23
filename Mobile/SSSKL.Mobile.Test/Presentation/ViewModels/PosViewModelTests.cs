@@ -212,6 +212,93 @@ public class PosViewModelTests
     }
 
     [TestMethod]
+    public async Task ProductAmounts_SecondProduct_GivesEachProductItsOwnAmount()
+    {
+        // Arrange
+        var sut = await CreateLoadedSutAsync();
+        var beer = sut.Products.Single(p => p.Id == Beer.Id);
+        var cola = sut.Products.Single(p => p.Id == Cola.Id);
+        sut.Amount = 2;
+
+        // Act
+        sut.ToggleProductCommand.Execute(beer);
+        sut.ShowsSingleAmount.Should().BeTrue();
+        sut.ToggleProductCommand.Execute(cola);
+        cola.DecreaseQuantityCommand.Execute(null);
+
+        // Assert
+        sut.HasProductAmounts.Should().BeTrue();
+        sut.ShowsSingleAmount.Should().BeFalse();
+        sut.SelectedProducts.Should().Equal(beer, cola);
+        beer.Quantity.Should().Be(2);
+        cola.Quantity.Should().Be(1);
+        // 2 × € 1,00 + 1 × € 0,80
+        sut.Summary.Should().Be(new OrderSummary(2.80m, 2.80m));
+    }
+
+    [TestMethod]
+    public async Task ProductAmounts_BackToOneProduct_SingleStepperTakesItsAmount()
+    {
+        // Arrange
+        var sut = await CreateLoadedSutAsync();
+        var beer = sut.Products.Single(p => p.Id == Beer.Id);
+        var cola = sut.Products.Single(p => p.Id == Cola.Id);
+        sut.ToggleProductCommand.Execute(beer);
+        sut.ToggleProductCommand.Execute(cola);
+        cola.IncreaseQuantityCommand.Execute(null);
+        cola.IncreaseQuantityCommand.Execute(null);
+
+        // Act
+        sut.ToggleProductCommand.Execute(beer);
+
+        // Assert
+        sut.HasProductAmounts.Should().BeFalse();
+        sut.Amount.Should().Be(3);
+        sut.Summary.Should().Be(new OrderSummary(2.40m, 2.40m));
+    }
+
+    [TestMethod]
+    public async Task SubmitAsync_DifferentAmounts_SendsProductAmounts()
+    {
+        // Arrange
+        var sut = await CreateLoadedSutAsync();
+        var beer = sut.Products.Single(p => p.Id == Beer.Id);
+        var cola = sut.Products.Single(p => p.Id == Cola.Id);
+        sut.ToggleProductCommand.Execute(beer);
+        sut.ToggleProductCommand.Execute(cola);
+        beer.IncreaseQuantityCommand.Execute(null);
+
+        // Act
+        await sut.SubmitCommand.ExecuteAsync(null);
+
+        // Assert
+        await _api.Received(1).SubmitOrderAsync(Arg.Is<OrderSubmit>(o =>
+            o.ProductAmounts != null && o.ProductAmounts[Beer.Id] == 2 && o.ProductAmounts[Cola.Id] == 1),
+            Arg.Any<string?>(), Arg.Any<CancellationToken>());
+        sut.OrderPlacedDetail.Should().Be("2× Bier, Cola · € 2,80");
+        sut.SelectedProducts.Should().BeEmpty();
+        beer.Quantity.Should().Be(1);
+    }
+
+    [TestMethod]
+    public async Task SubmitAsync_SameAmounts_SendsNoProductAmounts()
+    {
+        // Arrange
+        var sut = await CreateLoadedSutAsync();
+        sut.ToggleProductCommand.Execute(sut.Products[0]);
+        sut.ToggleProductCommand.Execute(sut.Products[1]);
+        sut.Products[0].IncreaseQuantityCommand.Execute(null);
+        sut.Products[1].IncreaseQuantityCommand.Execute(null);
+
+        // Act
+        await sut.SubmitCommand.ExecuteAsync(null);
+
+        // Assert
+        await _api.Received(1).SubmitOrderAsync(Arg.Is<OrderSubmit>(o => o.ProductAmounts == null && o.Amount == 2),
+            Arg.Any<string?>(), Arg.Any<CancellationToken>());
+    }
+
+    [TestMethod]
     public async Task SubmitAsync_Guest_DoesNotOrder()
     {
         // Arrange
