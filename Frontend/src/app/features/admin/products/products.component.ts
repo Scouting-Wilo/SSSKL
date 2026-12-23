@@ -158,9 +158,9 @@ const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 
     <!-- Not closable by itself: the close button and Escape ask first when there are unsaved changes. -->
     <p-dialog [header]="isEdit() ? ls.t().edit_product : ls.t().add_product" [visible]="dialogVisible()" [closable]="false" [closeOnEscape]="false"
-      [modal]="true" [style]="{width: '500px'}" [breakpoints]="{'768px': '90vw'}">
+      ariaLabelledBy="product-dialog-title" [modal]="true" [style]="{width: '500px'}" [breakpoints]="{'768px': '90vw'}">
       <ng-template #header>
-        <span class="p-dialog-title">{{ isEdit() ? ls.t().edit_product : ls.t().add_product }}</span>
+        <span id="product-dialog-title" class="p-dialog-title">{{ isEdit() ? ls.t().edit_product : ls.t().add_product }}</span>
         <p-button icon="pi pi-times" [rounded]="true" [text]="true" severity="secondary" [ariaLabel]="ls.t().close" (onClick)="requestCloseDialog()"></p-button>
       </ng-template>
       <form [formGroup]="productForm" (ngSubmit)="saveProduct()" class="flex flex-col gap-4 mt-2">

@@ -11,8 +11,11 @@ describe('unsavedChangesGuard', () => {
     TestBed.configureTestingModule({ providers: [{ provide: ConfirmationService, useValue: { confirm } }] });
   }
 
+  // The guard only reads the component, so the route arguments are left out.
+  const guard = unsavedChangesGuard as unknown as (component: HasUnsavedChanges) => ReturnType<typeof unsavedChangesGuard>;
+
   function run(component: HasUnsavedChanges | null) {
-    return TestBed.runInInjectionContext(() => unsavedChangesGuard(component as HasUnsavedChanges, {} as any, {} as any, {} as any));
+    return TestBed.runInInjectionContext(() => guard(component as HasUnsavedChanges));
   }
 
   it('lets a page without changes go without asking', () => {
