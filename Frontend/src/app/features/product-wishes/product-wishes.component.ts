@@ -13,6 +13,7 @@ import { LanguageService } from '../../core/services/language.service';
 import { FilterChipOption, FilterChipsComponent } from '../../shared/components/filter-chips/filter-chips.component';
 import { FriendlyDatePipe } from '../../shared/pipes/friendly-date.pipe';
 import { ProductWishService } from './services/product-wish.service';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 /** Limits the API enforces too (ProductWish). */
 export const MAX_WISH_NAME = 100;
@@ -29,7 +30,7 @@ export function rankWishes(wishes: ProductWishDto[]): ProductWishDto[] {
  */
 @Component({
   selector: 'app-product-wishes',
-  imports: [ReactiveFormsModule, ButtonModule, CardModule, InputTextModule, TextareaModule, FilterChipsComponent, FriendlyDatePipe],
+  imports: [ReactiveFormsModule, ButtonModule, CardModule, InputTextModule, TextareaModule, FilterChipsComponent, FriendlyDatePipe, LoadErrorComponent],
   template: `
     <h1 class="text-2xl font-bold m-0 mb-2 text-surface-900 dark:text-surface-0">{{ ls.t().product_wishes }}</h1>
     <p class="mt-0 mb-4 text-surface-600 dark:text-surface-300">{{ ls.t().product_wishes_hint }}</p>
@@ -41,6 +42,8 @@ export function rankWishes(wishes: ProductWishDto[]): ProductWishDto[] {
 
         @if (loading() && wishes().length === 0) {
           <p class="m-0 text-surface-500" role="status">{{ ls.t().loading }}</p>
+        } @else if (loadError() && wishes().length === 0) {
+          <app-load-error [retrying]="loading()" (retry)="load()" />
         } @else if (wishes().length === 0) {
           <div class="rounded-xl p-6 text-center bg-surface-0 dark:bg-surface-900 border border-surface-200 dark:border-surface-700">
             <i class="pi pi-lightbulb text-3xl text-surface-400" aria-hidden="true"></i>
@@ -166,6 +169,7 @@ export default class ProductWishesComponent {
   readonly wishes = signal<ProductWishDto[]>([]);
   readonly canManage = signal(false);
   readonly loading = signal(false);
+  readonly loadError = signal(false);
   readonly creating = signal(false);
   /** The wish a vote, status change or delete is running for. */
   readonly busy = signal<string | null>(null);
@@ -199,8 +203,13 @@ export default class ProductWishesComponent {
           if (status !== this.status()) return;
           this.wishes.set(list.items ?? []);
           this.canManage.set(!!list.canManage);
+          this.loadError.set(false);
         },
-        error: () => this.toastError(this.ls.t().load_failed),
+        error: () => {
+          if (status !== this.status()) return;
+          this.wishes.set([]);
+          this.loadError.set(true);
+        },
       });
   }
 

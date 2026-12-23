@@ -14,6 +14,7 @@ import { ButtonModule } from '@openng/optimus-ui/button';
 import { TooltipModule } from '@openng/optimus-ui/tooltip';
 import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { ResolveApiUrlPipe } from '../../pipes/resolve-api-url.pipe';
+import { LanguageService } from '../../../core/services/language.service';
 import { UserProfileDrawerService } from '../../../core/services/user-profile-drawer.service';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ReactionService } from '../../../core/services/reaction.service';
@@ -45,17 +46,18 @@ import { FriendlyDatePipe } from '../../pipes/friendly-date.pipe';
         shape="circle"
         size="normal"
         class="cursor-pointer shrink-0"
+        aria-hidden="true"
         (click)="drawerService.open(reaction.userId)"
       />
 
       <div class="flex flex-col flex-1 gap-1">
         <div class="flex items-center gap-2">
-          <span
-            class="font-bold text-sm cursor-pointer hover:underline"
+          <button type="button"
+            class="member-link font-bold text-sm hover:underline"
             (click)="drawerService.open(reaction.userId)"
           >
             @{{ reaction.userName }}
-          </span>
+          </button>
           <span class="text-xs text-muted-color">
             {{ reaction.createdOn | friendlyDate }}
           </span>
@@ -74,6 +76,7 @@ import { FriendlyDatePipe } from '../../pipes/friendly-date.pipe';
               [severity]="hasDone('👍') ? 'primary' : 'secondary'"
               styleClass="w-7 h-7"
               (onClick)="react.emit('👍')"
+              [ariaLabel]="ls.t().reaction_like"
               [pTooltip]="getUsersFor('👍')"
               tooltipPosition="top"
             />
@@ -90,6 +93,7 @@ import { FriendlyDatePipe } from '../../pipes/friendly-date.pipe';
               [severity]="hasDone('❤️') ? 'danger' : 'secondary'"
               styleClass="w-7 h-7"
               (onClick)="react.emit('❤️')"
+              [ariaLabel]="ls.t().reaction_love"
               [pTooltip]="getUsersFor('❤️')"
               tooltipPosition="top"
             />
@@ -100,7 +104,7 @@ import { FriendlyDatePipe } from '../../pipes/friendly-date.pipe';
 
           @if (authService.isAuthenticated()) {
             <p-button
-              [label]="activeReplyTarget()?.id === reaction.id ? 'Annuleren' : 'Reageren'"
+              [label]="activeReplyTarget()?.id === reaction.id ? ls.t().cancel : ls.t().reaction_reply"
               [text]="true"
               severity="secondary"
               size="small"
@@ -117,7 +121,8 @@ import { FriendlyDatePipe } from '../../pipes/friendly-date.pipe';
               size="small"
               styleClass="text-xs p-1 h-auto opacity-50 hover:opacity-100"
               (onClick)="confirmAndRemove(reaction)"
-              pTooltip="Verwijderen"
+              [pTooltip]="ls.t().delete"
+              [ariaLabel]="ls.t().delete"
               tooltipPosition="top"
             />
           }
@@ -160,20 +165,21 @@ import { FriendlyDatePipe } from '../../pipes/friendly-date.pipe';
                 [autoResize]="true"
                 rows="1"
                 [(ngModel)]="replyContent"
-                [placeholder]="'Schrijf een reactie...'"
+                [placeholder]="ls.t().reaction_placeholder"
+                [attr.aria-label]="ls.t().reaction_placeholder"
                 class="w-full border-b border-surface-200 dark:border-surface-700 bg-transparent focus:border-primary-500 p-0 text-sm transition-colors mt-1"
                 (keydown.enter)="$event.preventDefault(); submitReply()"
               ></textarea>
               <div class="flex justify-end gap-2">
                 <p-button
-                  label="Annuleren"
+                  [label]="ls.t().cancel"
                   [text]="true"
                   severity="secondary"
                   styleClass="p-button-sm"
                   (onClick)="activeReplyTarget.set(null)"
                 />
                 <p-button
-                  label="Reageren"
+                  [label]="ls.t().reaction_reply"
                   [disabled]="!replyContent.trim()"
                   styleClass="p-button-sm rounded-full"
                   (onClick)="submitReply()"
@@ -196,16 +202,17 @@ import { FriendlyDatePipe } from '../../pipes/friendly-date.pipe';
                     [label]="!child.profilePictureUrl ? child.userName[0] : ''"
                     shape="circle"
                     class="cursor-pointer shrink-0 w-6 h-6 mt-0.5"
+                    aria-hidden="true"
                     (click)="drawerService.open(child.userId)"
                   />
                   <div class="flex flex-col flex-1 gap-0.5">
                     <div class="flex items-center gap-2">
-                      <span
-                        class="text-xs font-bold leading-none cursor-pointer hover:underline"
+                      <button type="button"
+                        class="member-link text-xs font-bold leading-none hover:underline"
                         (click)="drawerService.open(child.userId)"
                       >
                         @{{ child.userName }}
-                      </span>
+                      </button>
                       @if (child.targetUserName) {
                         <span class="text-[10px] opacity-50 flex items-center gap-1">
                           <i class="pi pi-arrow-right" style="font-size: 6px; opacity: 0.6;"></i>
@@ -243,7 +250,8 @@ import { FriendlyDatePipe } from '../../pipes/friendly-date.pipe';
                           size="small"
                           styleClass="text-xs p-1 h-auto opacity-50 hover:opacity-100 mt-1 w-fit"
                           (onClick)="confirmAndRemove(child)"
-                          pTooltip="Verwijderen"
+                          [pTooltip]="ls.t().delete"
+                          [ariaLabel]="ls.t().delete"
                           tooltipPosition="top"
                         />
                       }
@@ -274,6 +282,7 @@ export class ReactionItemComponent {
   private readonly confirmationService = inject(ConfirmationService);
   private readonly messageService = inject(MessageService);
   public readonly drawerService = inject(UserProfileDrawerService);
+  protected readonly ls = inject(LanguageService);
   public readonly authService = inject(AuthService);
 
   activeReplyTarget = signal<ReactionDto | null>(null);
@@ -309,20 +318,19 @@ export class ReactionItemComponent {
 
   confirmAndRemove(reaction: ReactionDto): void {
     this.confirmationService.confirm({
-      header: 'Bevestig verwijdering',
-      message:
-        'Weet je zeker dat je deze reactie wilt verwijderen? Alle onderliggende reacties worden ook verwijderd.',
+      header: this.ls.t().confirm_delete_title,
+      message: this.ls.t().reaction_delete_confirm,
       icon: 'pi pi-exclamation-triangle',
-      acceptLabel: 'Verwijderen',
-      rejectLabel: 'Annuleren',
+      acceptLabel: this.ls.t().delete,
+      rejectLabel: this.ls.t().cancel,
       acceptButtonStyleClass: 'p-button-danger p-button-sm',
       rejectButtonStyleClass: 'p-button-text p-button-secondary p-button-sm',
       accept: () => {
         this.reactionService.deleteReaction(reaction.id).subscribe(() => {
           this.messageService.add({
             severity: 'success',
-            summary: 'Verwijderd',
-            detail: 'Reactie succesvol verwijderd',
+            summary: this.ls.t().reaction_deleted_title,
+            detail: this.ls.t().reaction_deleted,
           });
           this.replied.emit(); // Trigger refresh
         });

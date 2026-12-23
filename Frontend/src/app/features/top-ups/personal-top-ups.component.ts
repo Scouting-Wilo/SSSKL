@@ -13,6 +13,7 @@ import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { finalize, map } from 'rxjs';
 import { OrderService } from '../orders/services/order.service';
 import { TopUpInstructionsComponent } from './top-up-instructions.component';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 import { SaldoHistoryService } from './services/saldo-history.service';
 import { SaldoHistoryEntryDto, SaldoHistoryFilter } from '../../core/models/saldo-history.model';
 import { LanguageService } from '../../core/services/language.service';
@@ -45,7 +46,7 @@ interface HistoryDay {
 @Component({
   selector: 'app-personal-top-ups',
   imports: [RouterLink, ReactiveFormsModule, ButtonModule, SkeletonModule, DialogModule, TagModule, TextareaModule, ConfirmDialogModule,
-    CurrencyPipe, NgTemplateOutlet, FilterChipsComponent, TopUpInstructionsComponent],
+    CurrencyPipe, NgTemplateOutlet, FilterChipsComponent, TopUpInstructionsComponent, LoadErrorComponent],
   providers: [ConfirmationService],
   template: `
     <div class="max-w-3xl mx-auto flex flex-col gap-5">
@@ -78,6 +79,8 @@ interface HistoryDay {
         <div class="flex flex-col gap-3" aria-busy="true" [attr.aria-label]="ls.t().loading">
           @for (i of [1, 2, 3, 4, 5]; track i) { <p-skeleton height="3.75rem" borderRadius="0.875rem" /> }
         </div>
+      } @else if (loadError() && entries().length === 0) {
+        <app-load-error [retrying]="loading()" (retry)="reload()" />
       } @else if (days().length === 0) {
         <div class="flex flex-col items-center text-center gap-2 p-10 rounded-2xl border border-dashed border-surface-300 dark:border-surface-600 text-surface-600 dark:text-surface-300">
           <i class="pi pi-inbox text-4xl opacity-50" aria-hidden="true"></i>
@@ -213,6 +216,8 @@ export default class PersonalTopUpsComponent {
   readonly totalCount = signal(0);
   readonly currentSaldo = signal(0);
   readonly loading = signal(false);
+  /** The last load failed: shown instead of "no history" while nothing is loaded. */
+  readonly loadError = signal(false);
   readonly filter = signal<SaldoHistoryFilter>('all');
 
   readonly filterOptions = computed<FilterChipOption<SaldoHistoryFilter>[]>(() => {
@@ -344,10 +349,14 @@ export default class PersonalTopUpsComponent {
           this.entries.set(reset ? page.items : [...this.entries(), ...page.items]);
           this.totalCount.set(page.totalCount);
           this.currentSaldo.set(page.currentSaldo);
+          this.loadError.set(false);
         },
         error: (err) => {
           console.error('Failed to load the saldo history', err);
-          this.messageService.add({ severity: 'error', summary: this.ls.t().error, detail: this.ls.t().load_failed });
+          if (reset) this.entries.set([]);
+          this.loadError.set(true);
+          // With lines already shown (load more), a toast is enough; an empty list shows the error itself.
+          if (!reset) this.messageService.add({ severity: 'error', summary: this.ls.t().error, detail: this.ls.t().load_failed });
         }
       });
   }
