@@ -1,3 +1,4 @@
+using SSSKL.Infrastructure.Hosting;
 using AwesomeAssertions;
 using Microsoft.Extensions.Configuration;
 using SSSKL.Web.Services;

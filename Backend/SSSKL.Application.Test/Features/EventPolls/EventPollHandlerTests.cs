@@ -309,7 +309,8 @@ public class EventPollHandlerTests
     }
 
     private CreateEventHandler CreateEventHandler(IEventRepository events) =>
-        new(events, _roles, _users, Substitute.For<IBlobStorageAgent>(), Substitute.For<IEventNotifier>(), _polls, _roleProvider);
+        new(events, _roles, _users, Substitute.For<IBlobStorageAgent>(), Substitute.For<IEventNotifier>(), _polls, _roleProvider,
+            Substitute.For<IUserNotifier>(), TimeProvider.System, NullLogger<CreateEventHandler>.Instance);
 
     private static EventCreateDto EventDto(Guid pollId) => new()
     {
@@ -365,7 +366,7 @@ public class EventPollHandlerTests
         _polls.GetDueForReminder(Now, Now.AddHours(24)).Returns([poll]);
         _users.GetConsumerIds().Returns(["answered", "quiet"]);
         var sut = new SendScheduledNotificationsHandler(Substitute.For<IEventRepository>(), _users, _roles, _notifier,
-            Substitute.For<IPushWarnings>(), _polls, new TestFeatureSwitches(), NullLogger<SendScheduledNotificationsHandler>.Instance);
+            Substitute.For<IPushWarnings>(), _polls, new TestFeatureSwitches(), Substitute.For<ISaldoHistoryRepository>(), Substitute.For<IGlobalSettingRepository>(), NullLogger<SendScheduledNotificationsHandler>.Instance);
 
         await sut.Handle(new SendScheduledNotificationsCommand(Now), CancellationToken.None);
 

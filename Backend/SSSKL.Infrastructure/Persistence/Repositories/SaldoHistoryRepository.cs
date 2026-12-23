@@ -122,6 +122,54 @@ public class SaldoHistoryRepository(IDbContextFactory<ApplicationDbContext> dbCo
         return total;
     }
 
+    public async Task<IList<SaldoPeriodTotals>> GetTotals(DateTime fromUtc, DateTime toUtc)
+    {
+        await using var context = await dbContextFactory.CreateDbContextAsync();
+        // Summed in memory: a month's rows are few, and SQLite can't sum decimals in SQL.
+        var orders = await context.Order.AsNoTracking()
+            .Where(o => o.CreatedOn >= fromUtc && o.CreatedOn < toUtc)
+            .Select(o => new { UserId = o.User.Id, o.Paid, o.Amount })
+            .ToListAsync();
+        var topUps = await context.TopUp.AsNoTracking()
+            .Where(t => t.CreatedOn >= fromUtc && t.CreatedOn < toUtc)
+            .Select(t => new { UserId = t.User.Id, t.Saldo })
+            .ToListAsync();
+        var transfers = await context.SaldoTransfer.AsNoTracking()
+            .Where(t => t.CreatedOn >= fromUtc && t.CreatedOn < toUtc)
+            .Select(t => new { t.SenderId, t.RecipientId, t.Amount })
+            .ToListAsync();
+        var refunds = await context.OrderCorrection.AsNoTracking()
+            .Where(c => c.Status == OrderCorrectionStatus.Approved && c.OrderId == null && c.HandledOn >= fromUtc && c.HandledOn < toUtc)
+            .Select(c => new { c.UserId, c.Paid })
+            .ToListAsync();
+
+        var userIds = orders.Select(o => o.UserId)
+            .Concat(topUps.Select(t => t.UserId))
+            .Concat(transfers.SelectMany(t => new[] { t.SenderId, t.RecipientId }))
+            .Concat(refunds.Select(r => r.UserId))
+            .ToHashSet(StringComparer.Ordinal);
+        if (userIds.Count == 0)
+            return [];
+
+        var saldos = await context.Users.AsNoTracking()
+            .Where(u => userIds.Contains(u.Id) && u.ArchivedOn == null)
+            .Select(u => new { u.Id, u.Saldo })
+            .ToDictionaryAsync(u => u.Id, u => u.Saldo, StringComparer.Ordinal);
+
+        return saldos.Select(user => new SaldoPeriodTotals(
+                user.Key,
+                orders.Where(o => o.UserId == user.Key).Sum(o => o.Amount),
+                orders.Where(o => o.UserId == user.Key).Sum(o => o.Paid),
+                topUps.Where(t => t.UserId == user.Key && t.Saldo > 0).Sum(t => t.Saldo),
+                -topUps.Where(t => t.UserId == user.Key && t.Saldo < 0).Sum(t => t.Saldo),
+                transfers.Where(t => t.RecipientId == user.Key).Sum(t => t.Amount),
+                transfers.Where(t => t.SenderId == user.Key).Sum(t => t.Amount),
+                refunds.Where(r => r.UserId == user.Key).Sum(r => r.Paid),
+                user.Value))
+            .OrderBy(t => t.UserId, StringComparer.Ordinal)
+            .ToList();
+    }
+
     /// <summary>
     /// The user's approved corrections whose order is gone: approving deletes the order and refunds it. One that still
     /// points at its order (an approval whose delete didn't happen) is left out, because the order itself still shows.

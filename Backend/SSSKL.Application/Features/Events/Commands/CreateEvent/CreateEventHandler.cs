@@ -18,7 +18,10 @@ internal sealed class CreateEventHandler(
     IBlobStorageAgent blobStorageAgent,
     IEventNotifier eventNotifier,
     IEventPollRepository pollRepository,
-    IUserRoleProvider roleProvider) : IRequestHandler<CreateEventCommand, EventDto>
+    IUserRoleProvider roleProvider,
+    IUserNotifier userNotifier,
+    TimeProvider timeProvider,
+    ILogger<CreateEventHandler> logger) : IRequestHandler<CreateEventCommand, EventDto>
 {
     public async ValueTask<EventDto> Handle(CreateEventCommand request, CancellationToken cancellationToken)
     {
@@ -58,6 +61,16 @@ internal sealed class CreateEventHandler(
         await eventNotifier.NotifyEventChangedAsync();
 
         var created = await eventRepository.GetExisting(firstId!.Value);
+        try
+        {
+            // One notification for a series, about its first date.
+            await EventNotifications.NotifyNewAsync(created, offsets.Count, request.CreatorId, userRepository, roleRepository,
+                userNotifier, timeProvider.GetUtcNow().UtcDateTime);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogError(ex, "Notifying members about new event {EventId} failed", created.Id);
+        }
         var result = created.ToDto(request.CreatorId);
         result.CreatedCount = offsets.Count;
         return result;
