@@ -7,18 +7,21 @@ using MimeKit;
 using SSSKL.Contracts.Services;
 using SSSKL.Domain.Constants;
 using SSSKL.Domain.Entities;
+using SSSKL.Infrastructure.Hosting;
 
 namespace SSSKL.Infrastructure.Services;
 
-public partial class SmtpEmailSender : IEmailSender<ApplicationUser>, ISecurityAlertSender, IAdminAlertSender
+public partial class SmtpEmailSender : IEmailSender<ApplicationUser>, ISecurityAlertSender, IAdminAlertSender, IMemberEmailSender
 {
     private readonly IGlobalSettingsCache _globalSettings;
     private readonly ILogger<SmtpEmailSender> _logger;
+    private readonly IConfiguration _configuration;
 
-    public SmtpEmailSender(IGlobalSettingsCache globalSettings, ILogger<SmtpEmailSender> logger)
+    public SmtpEmailSender(IGlobalSettingsCache globalSettings, ILogger<SmtpEmailSender> logger, IConfiguration configuration)
     {
         _globalSettings = globalSettings;
         _logger = logger;
+        _configuration = configuration;
     }
 
     public async Task SendConfirmationLinkAsync(ApplicationUser user, string email, string confirmationLink) =>
@@ -55,6 +58,14 @@ public partial class SmtpEmailSender : IEmailSender<ApplicationUser>, ISecurityA
                    "Je krijgt deze melding omdat je beheerder bent van SSSKL. Klopt dit niet? Kijk dan in het auditlog " +
                    "(Beheer, Auditlog) wat er is gebeurd en neem contact op met de andere beheerders.";
         await SendEmailAsync(email, subject, GetHtmlTemplate(WebUtility.HtmlEncode(subject), body));
+    }
+
+    public async Task SendMemberEmailAsync(string email, string subject, string message, string? path = null, string? buttonText = null)
+    {
+        // The message can name members, so it is encoded like the admin alerts.
+        var url = path is null ? null : SiteUrl.From(_configuration) + "/" + path.TrimStart('/');
+        await SendEmailAsync(email, subject,
+            GetHtmlTemplate(WebUtility.HtmlEncode(subject), WebUtility.HtmlEncode(message), url, buttonText is null ? null : WebUtility.HtmlEncode(buttonText)));
     }
 
     internal static (string Subject, string What) DescribeAlert(SecurityAlert alert) => alert switch

@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace SSSKL.Infrastructure.Persistence.Migrations;
 
 /// <inheritdoc />
-public partial class _20261223165236_EventPhotos : Migration
+public partial class _20261223234342_EventPhotos : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)

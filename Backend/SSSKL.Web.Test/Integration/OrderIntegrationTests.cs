@@ -44,6 +44,46 @@ public class OrderIntegrationTests : IntegrationTestBase
     }
 
     [TestMethod]
+    public async Task Create_WithProductAmounts_ChargesEachProductItsOwnAmount()
+    {
+        var beer = await SeedProductAsync(price: 1.50m, stock: 10);
+        var cola = await SeedProductAsync(price: 1.00m, stock: 10);
+        var (client, user) = await CreateAuthenticatedClientAsync(Roles.User, saldo: 10m);
+
+        var response = await client.PostAsJsonAsync("/api/v1/order", new
+        {
+            products = new[] { beer.Id, cola.Id },
+            users = new[] { user.Id },
+            amount = 1,
+            split = false,
+            productAmounts = new Dictionary<string, int> { [beer.Id.ToString()] = 3 }
+        }, CT);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await Describe(response));
+        (await GetSaldoAsync(user.Id)).Should().Be(4.50m);
+        (await GetStockAsync(beer.Id)).Should().Be(7);
+        (await GetStockAsync(cola.Id)).Should().Be(9);
+    }
+
+    [TestMethod]
+    public async Task Create_WithProductAmountsForAnotherProduct_IsBadRequest()
+    {
+        var beer = await SeedProductAsync(price: 1.50m, stock: 10);
+        var (client, user) = await CreateAuthenticatedClientAsync(Roles.User, saldo: 10m);
+
+        var response = await client.PostAsJsonAsync("/api/v1/order", new
+        {
+            products = new[] { beer.Id },
+            users = new[] { user.Id },
+            amount = 1,
+            productAmounts = new Dictionary<string, int> { [Guid.NewGuid().ToString()] = 3 }
+        }, CT);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await GetSaldoAsync(user.Id)).Should().Be(10m);
+    }
+
+    [TestMethod]
     public async Task Create_SplitAcrossTwoUsers_ChargesEachUserHalf()
     {
         var product = await SeedProductAsync(price: 3.00m, stock: 10);

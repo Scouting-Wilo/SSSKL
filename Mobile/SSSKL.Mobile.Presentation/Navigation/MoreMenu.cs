@@ -39,6 +39,9 @@ public static class MoreMenu
     /// <summary>The SPA's Jaaroverzicht (story cards and a picture to share); opens in the WebView.</summary>
     public const string YearInReviewPath = "jaaroverzicht";
 
+    /// <summary>Lootjes trekken: the SPA's page in the WebView (no native page).</summary>
+    public const string GiftDrawsPath = "lootjes";
+
     /// <summary>
     /// What the search bar finds besides the menu: the pages with a tab of their own (Mijn saldo, Evenementen, your
     /// profile) and Notificaties (on the Profiel tab), which the menu leaves out.
@@ -95,6 +98,12 @@ public static class MoreMenu
         {
             general.Add(new(Texts.ProductWishes, Icons.Bulb, NativeRoutes.ProductWishesPath));
         }
+        // Lootjes trekken: the SPA's page in the WebView, for the same accounts as product wishes.
+        if ((user.IsInRole(RoleNames.User) || user.IsInRole(RoleNames.Admin) || user.IsInRole(RoleNames.Reviewer))
+            && user.IsFeatureEnabled(AppFeatures.GiftDraws))
+        {
+            general.Add(new(Texts.GiftDraws, Icons.Gift, GiftDrawsPath));
+        }
         if (user.IsFeatureEnabled(AppFeatures.Achievements))
         {
             general.Add(new(Texts.Achievements, Icons.Rosette, "achievements"));
@@ -115,6 +124,11 @@ public static class MoreMenu
 
         var isAdmin = user.IsInRole(RoleNames.Admin);
         var admin = new List<MenuEntry>();
+        if (isAdmin)
+        {
+            // The website's admin overviews, shown in the WebView.
+            admin.Add(new(Texts.AdminTodo, Icons.CircleCheck, "admin/todo"));
+        }
         if (isAdmin || user.IsInRole(RoleNames.Kiosk))
         {
             admin.Add(new(Texts.AdminOrders, Icons.List, "admin/orders"));
@@ -123,6 +137,7 @@ public static class MoreMenu
         {
             admin.AddRange(
             [
+                new(Texts.AdminTreasury, Icons.ChartLine, "admin/treasury"),
                 new(Texts.AdminProducts, Icons.Box, "admin/products"),
                 new(Texts.AdminTopUps, Icons.Wallet, "admin/topups"),
                 new(Texts.AdminUsers, Icons.Users, "admin/users"),

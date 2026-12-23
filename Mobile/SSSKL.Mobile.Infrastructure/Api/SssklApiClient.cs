@@ -414,6 +414,25 @@ public sealed class SssklApiClient(HttpClient httpClient) : ISssklApi
         await EnsureSuccessAsync(response, cancellationToken);
     }
 
+    public async Task<QuoteItem> CreateQuoteAsync(QuoteCreate quote, CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.PostAsJsonAsync("api/v1/Quote", quote, ApiJsonContext.Default.QuoteCreate, cancellationToken);
+        return await ReadQuoteAsync(response, cancellationToken);
+    }
+
+    public async Task<QuoteItem> UpdateQuoteAsync(Guid id, QuoteSave quote, CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.PutAsJsonAsync($"api/v1/Quote/{id}", quote, ApiJsonContext.Default.QuoteSave, cancellationToken);
+        return await ReadQuoteAsync(response, cancellationToken);
+    }
+
+    private async Task<QuoteItem> ReadQuoteAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync(ApiJsonContext.Default.QuoteItem, cancellationToken)
+               ?? throw new ApiException(response.StatusCode, "Empty response");
+    }
+
     public async Task<ProductWishList> GetProductWishesAsync(string status, CancellationToken cancellationToken = default) =>
         await GetAsync($"api/v1/ProductWish?status={Uri.EscapeDataString(status)}", ApiJsonContext.Default.ProductWishList, cancellationToken);
 

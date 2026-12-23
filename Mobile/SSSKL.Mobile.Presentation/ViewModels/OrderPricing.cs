@@ -8,19 +8,23 @@ public sealed record OrderSummary(decimal PerUser, decimal Total);
 /// </summary>
 public static class OrderPricing
 {
-    public static OrderSummary? Calculate(IEnumerable<decimal> productPrices, int userCount, int amount, bool split)
+    public static OrderSummary? Calculate(IEnumerable<decimal> productPrices, int userCount, int amount, bool split) =>
+        Calculate(productPrices.Select(price => (price, amount)), userCount, split);
+
+    /// <summary>The same, with an amount per product (2 beers and a cola).</summary>
+    public static OrderSummary? Calculate(IEnumerable<(decimal Price, int Amount)> lines, int userCount, bool split)
     {
-        var prices = productPrices.ToList();
-        if (prices.Count == 0 || userCount == 0)
+        var items = lines.ToList();
+        if (items.Count == 0 || userCount == 0)
         {
             return null;
         }
         var doSplit = split && userCount > 1;
-        var perUserCents = prices.Sum(price =>
+        var perUserCents = items.Sum(line =>
         {
-            var cents = Math.Round(price * 100m, MidpointRounding.AwayFromZero);
-            return doSplit ? Math.Ceiling(cents / userCount) : cents;
-        }) * amount;
+            var cents = Math.Round(line.Price * 100m, MidpointRounding.AwayFromZero);
+            return (doSplit ? Math.Ceiling(cents / userCount) : cents) * line.Amount;
+        });
         return new OrderSummary(perUserCents / 100m, perUserCents * userCount / 100m);
     }
 }

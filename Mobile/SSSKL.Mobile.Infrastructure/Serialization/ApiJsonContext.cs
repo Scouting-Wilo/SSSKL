@@ -70,6 +70,8 @@ namespace SSSKL.Mobile.Infrastructure.Serialization;
 [JsonSerializable(typeof(List<RoleItem>))]
 [JsonSerializable(typeof(Page<QuoteItem>))]
 [JsonSerializable(typeof(QuoteItem))]
+[JsonSerializable(typeof(QuoteSave))]
+[JsonSerializable(typeof(QuoteCreate))]
 [JsonSerializable(typeof(List<Reaction>))]
 [JsonSerializable(typeof(ToggleReaction))]
 [JsonSerializable(typeof(DeviceRegistration))]

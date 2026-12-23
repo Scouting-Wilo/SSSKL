@@ -168,6 +168,8 @@ public interface ISssklApi
     /// <summary>Votes, or takes your vote back. Returns whether you voted now.</summary>
     Task<bool> ToggleQuoteVoteAsync(Guid id, CancellationToken cancellationToken = default);
     Task DeleteQuoteAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<QuoteItem> CreateQuoteAsync(QuoteCreate quote, CancellationToken cancellationToken = default);
+    Task<QuoteItem> UpdateQuoteAsync(Guid id, QuoteSave quote, CancellationToken cancellationToken = default);
 
     /// <summary>Product wishes with this status (open, added, declined), most votes first.</summary>
     Task<ProductWishList> GetProductWishesAsync(string status, CancellationToken cancellationToken = default);

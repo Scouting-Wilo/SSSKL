@@ -41,10 +41,10 @@ public class FeatureSwitchIntegrationTests : IntegrationTestBase
 
         // An admin switches quotes and transfers off through the settings endpoint, as the settings page does.
         var put = await admin.PutAsync($"/api/v1/globalsettings/{GlobalSettingsKeys.DisabledFeatures}",
-            JsonContent.Create(new { value = "saldoTransfers,quotes,productWishes" }), CT);
+            JsonContent.Create(new { value = "saldoTransfers,quotes,productWishes,giftDraws" }), CT);
         put.StatusCode.Should().Be(HttpStatusCode.NoContent, await Describe(put));
 
-        (await DisabledAsync(member)).Should().Equal(AppFeatures.Quotes, AppFeatures.SaldoTransfers, AppFeatures.ProductWishes);
+        (await DisabledAsync(member)).Should().Equal(AppFeatures.Quotes, AppFeatures.SaldoTransfers, AppFeatures.ProductWishes, AppFeatures.GiftDraws);
         foreach (var client in new[] { member, admin })
         {
             var quotes = await client.GetAsync("/api/v1/quote", CT);
@@ -52,6 +52,7 @@ public class FeatureSwitchIntegrationTests : IntegrationTestBase
             (await ReadJsonAsync<JsonElement>(quotes)).GetProperty("code").GetString().Should().Be("feature_disabled");
             (await client.GetAsync("/api/v1/saldotransfer", CT)).StatusCode.Should().Be(HttpStatusCode.NotFound);
             (await client.GetAsync("/api/v1/productwish", CT)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+            (await client.GetAsync("/api/v1/giftdraw", CT)).StatusCode.Should().Be(HttpStatusCode.NotFound);
         }
 
         // Everything else keeps working.

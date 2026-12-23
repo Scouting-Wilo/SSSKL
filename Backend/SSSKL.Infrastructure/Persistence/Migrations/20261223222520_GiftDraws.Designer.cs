@@ -3,18 +3,18 @@ using System;
 using System.Collections.Generic;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
-using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 using SSSKL.Infrastructure.Persistence;
 
 #nullable disable
 
-namespace SSSKL.Infrastructure.PostgreSql.Migrations;
+namespace SSSKL.Infrastructure.Persistence.Migrations;
 
 [DbContext(typeof(ApplicationDbContext))]
-[Migration("20261223165247_EventPhotos")]
-partial class _20261223165247_EventPhotos
+[Migration("20261223222520_GiftDraws")]
+partial class _20261223222520_GiftDraws
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -22,17 +22,17 @@ partial class _20261223165247_EventPhotos
 #pragma warning disable 612, 618
         modelBuilder
             .HasAnnotation("ProductVersion", "11.0.1")
-            .HasAnnotation("Relational:MaxIdentifierLength", 63);
+            .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
-        NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+        SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
         modelBuilder.Entity("EventPollRequiredRoles", b =>
             {
                 b.Property<Guid>("PollId")
-                    .HasColumnType("uuid");
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<string>("RoleId")
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(450)");
 
                 b.HasKey("PollId", "RoleId");
 
@@ -44,10 +44,10 @@ partial class _20261223165247_EventPhotos
         modelBuilder.Entity("EventRequiredRoles", b =>
             {
                 b.Property<Guid>("EventId")
-                    .HasColumnType("uuid");
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<string>("RoleId")
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(450)");
 
                 b.HasKey("EventId", "RoleId");
 
@@ -59,25 +59,26 @@ partial class _20261223165247_EventPhotos
         modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole", b =>
             {
                 b.Property<string>("Id")
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(450)");
 
                 b.Property<string>("ConcurrencyStamp")
                     .IsConcurrencyToken()
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(max)");
 
                 b.Property<string>("Name")
                     .HasMaxLength(256)
-                    .HasColumnType("character varying(256)");
+                    .HasColumnType("nvarchar(256)");
 
                 b.Property<string>("NormalizedName")
                     .HasMaxLength(256)
-                    .HasColumnType("character varying(256)");
+                    .HasColumnType("nvarchar(256)");
 
                 b.HasKey("Id");
 
                 b.HasIndex("NormalizedName")
                     .IsUnique()
-                    .HasDatabaseName("RoleNameIndex");
+                    .HasDatabaseName("RoleNameIndex")
+                    .HasFilter("[NormalizedName] IS NOT NULL");
 
                 b.ToTable("AspNetRoles");
             });
@@ -86,19 +87,19 @@ partial class _20261223165247_EventPhotos
             {
                 var id = b.Property<int>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("integer");
+                    .HasColumnType("int");
 
-                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
                 b.Property<string>("ClaimType")
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(max)");
 
                 b.Property<string>("ClaimValue")
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(max)");
 
                 b.Property<string>("RoleId")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(450)");
 
                 b.HasKey("Id");
 
@@ -111,19 +112,19 @@ partial class _20261223165247_EventPhotos
             {
                 var id = b.Property<int>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("integer");
+                    .HasColumnType("int");
 
-                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
                 b.Property<string>("ClaimType")
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(max)");
 
                 b.Property<string>("ClaimValue")
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(max)");
 
                 b.Property<string>("UserId")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(450)");
 
                 b.HasKey("Id");
 
@@ -136,18 +137,18 @@ partial class _20261223165247_EventPhotos
             {
                 b.Property<string>("LoginProvider")
                     .HasMaxLength(128)
-                    .HasColumnType("character varying(128)");
+                    .HasColumnType("nvarchar(128)");
 
                 b.Property<string>("ProviderKey")
                     .HasMaxLength(128)
-                    .HasColumnType("character varying(128)");
+                    .HasColumnType("nvarchar(128)");
 
                 b.Property<string>("ProviderDisplayName")
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(max)");
 
                 b.Property<string>("UserId")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(450)");
 
                 b.HasKey("LoginProvider", "ProviderKey");
 
@@ -160,11 +161,11 @@ partial class _20261223165247_EventPhotos
             {
                 b.Property<byte[]>("CredentialId")
                     .HasMaxLength(1024)
-                    .HasColumnType("bytea");
+                    .HasColumnType("varbinary(1024)");
 
                 b.Property<string>("UserId")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(450)");
 
                 b.ComplexProperty(typeof(Dictionary<string, object>), "Data", "Microsoft.AspNetCore.Identity.IdentityUserPasskey<string>.Data#IdentityPasskeyData", b1 =>
                     {
@@ -197,7 +198,7 @@ partial class _20261223165247_EventPhotos
 
                         b1
                             .ToJson("Data")
-                            .HasColumnType("jsonb");
+                            .HasColumnType("nvarchar(max)");
                     });
 
                 b.HasKey("CredentialId");
@@ -210,10 +211,10 @@ partial class _20261223165247_EventPhotos
         modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserRole<string>", b =>
             {
                 b.Property<string>("UserId")
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(450)");
 
                 b.Property<string>("RoleId")
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(450)");
 
                 b.HasKey("UserId", "RoleId");
 
@@ -225,18 +226,18 @@ partial class _20261223165247_EventPhotos
         modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<string>", b =>
             {
                 b.Property<string>("UserId")
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(450)");
 
                 b.Property<string>("LoginProvider")
                     .HasMaxLength(128)
-                    .HasColumnType("character varying(128)");
+                    .HasColumnType("nvarchar(128)");
 
                 b.Property<string>("Name")
                     .HasMaxLength(128)
-                    .HasColumnType("character varying(128)");
+                    .HasColumnType("nvarchar(128)");
 
                 b.Property<string>("Value")
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(max)");
 
                 b.HasKey("UserId", "LoginProvider", "Name");
 
@@ -246,10 +247,10 @@ partial class _20261223165247_EventPhotos
         modelBuilder.Entity("QuoteRequiredRoles", b =>
             {
                 b.Property<Guid>("QuoteId")
-                    .HasColumnType("uuid");
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<string>("RoleId")
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(450)");
 
                 b.HasKey("QuoteId", "RoleId");
 
@@ -262,41 +263,41 @@ partial class _20261223165247_EventPhotos
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid");
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<int>("Action")
-                    .HasColumnType("integer");
+                    .HasColumnType("int");
 
                 b.Property<bool>("AutoAchieve")
-                    .HasColumnType("boolean");
+                    .HasColumnType("bit");
 
                 b.Property<int>("ComparisonOperator")
-                    .HasColumnType("integer");
+                    .HasColumnType("int");
 
                 b.Property<int>("ComparisonValue")
-                    .HasColumnType("integer");
+                    .HasColumnType("int");
 
                 b.Property<DateTime>("CreatedOn")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("timestamp without time zone")
-                    .HasDefaultValueSql("LOCALTIMESTAMP");
+                    .HasColumnType("datetime2")
+                    .HasDefaultValueSql("GETDATE()");
 
                 b.Property<string>("Description")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(max)");
 
                 b.Property<Guid?>("ImageId")
-                    .HasColumnType("uuid");
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<string>("Name")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(max)");
 
                 b.Property<Guid?>("ParentAchievementId")
-                    .HasColumnType("uuid");
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<int>("Tier")
-                    .HasColumnType("integer");
+                    .HasColumnType("int");
 
                 b.HasKey("Id");
 
@@ -304,7 +305,8 @@ partial class _20261223165247_EventPhotos
                     .IsUnique();
 
                 b.HasIndex("ImageId")
-                    .IsUnique();
+                    .IsUnique()
+                    .HasFilter("[ImageId] IS NOT NULL");
 
                 b.HasIndex("ParentAchievementId");
 
@@ -315,27 +317,27 @@ partial class _20261223165247_EventPhotos
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid");
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<Guid>("AchievementId")
-                    .HasColumnType("uuid");
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<DateTime>("CreatedOn")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("timestamp without time zone")
-                    .HasDefaultValueSql("LOCALTIMESTAMP");
+                    .HasColumnType("datetime2")
+                    .HasDefaultValueSql("GETDATE()");
 
                 b.Property<bool>("HasSeen")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("boolean")
+                    .HasColumnType("bit")
                     .HasDefaultValue(false);
 
                 b.Property<int>("Tier")
-                    .HasColumnType("integer");
+                    .HasColumnType("int");
 
                 b.Property<string>("UserId")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(450)");
 
                 b.HasKey("Id");
 
@@ -350,37 +352,37 @@ partial class _20261223165247_EventPhotos
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid");
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<DateTime>("CreatedOn")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("timestamp without time zone")
-                    .HasDefaultValueSql("LOCALTIMESTAMP");
+                    .HasColumnType("datetime2")
+                    .HasDefaultValueSql("GETDATE()");
 
                 b.Property<string>("Description")
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(max)");
 
                 b.Property<string>("FotoUrl")
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(max)");
 
                 b.Property<bool>("IsScheduled")
-                    .HasColumnType("boolean");
+                    .HasColumnType("bit");
 
                 b.Property<string>("Message")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(max)");
 
                 b.Property<int>("Order")
-                    .HasColumnType("integer");
+                    .HasColumnType("int");
 
                 b.Property<DateTime?>("PlannedFrom")
-                    .HasColumnType("timestamp without time zone");
+                    .HasColumnType("datetime2");
 
                 b.Property<DateTime?>("PlannedTill")
-                    .HasColumnType("timestamp without time zone");
+                    .HasColumnType("datetime2");
 
                 b.Property<string>("Url")
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(max)");
 
                 b.HasKey("Id");
 
@@ -390,113 +392,116 @@ partial class _20261223165247_EventPhotos
         modelBuilder.Entity("SSSKL.Domain.Entities.ApplicationUser", b =>
             {
                 b.Property<string>("Id")
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(450)");
 
                 b.Property<int>("AccessFailedCount")
-                    .HasColumnType("integer");
+                    .HasColumnType("int");
 
                 b.Property<DateTime?>("ArchivedOn")
-                    .HasColumnType("timestamp without time zone");
+                    .HasColumnType("datetime2");
 
                 b.Property<string>("CalendarFeedToken")
                     .HasMaxLength(64)
-                    .HasColumnType("character varying(64)");
+                    .HasColumnType("nvarchar(64)");
 
                 b.Property<string>("ConcurrencyStamp")
                     .IsConcurrencyToken()
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(max)");
 
                 b.Property<DateTime>("CreatedOn")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("timestamp without time zone")
-                    .HasDefaultValueSql("(now() AT TIME ZONE 'utc')");
+                    .HasColumnType("datetime2")
+                    .HasDefaultValueSql("GETUTCDATE()");
 
                 b.Property<string>("Description")
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(max)");
 
                 b.Property<string>("Email")
                     .HasMaxLength(256)
-                    .HasColumnType("character varying(256)");
+                    .HasColumnType("nvarchar(256)");
 
                 b.Property<bool>("EmailConfirmed")
-                    .HasColumnType("boolean");
+                    .HasColumnType("bit");
 
                 b.Property<DateTime?>("FeatureTourSeenOn")
-                    .HasColumnType("timestamp without time zone");
+                    .HasColumnType("datetime2");
 
                 b.Property<DateTime>("LastOrdered")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("timestamp without time zone")
-                    .HasDefaultValueSql("LOCALTIMESTAMP");
+                    .HasColumnType("datetime2")
+                    .HasDefaultValueSql("GETDATE()");
 
                 b.Property<bool>("LockoutEnabled")
-                    .HasColumnType("boolean");
+                    .HasColumnType("bit");
 
                 b.Property<DateTimeOffset?>("LockoutEnd")
-                    .HasColumnType("timestamp with time zone");
+                    .HasColumnType("datetimeoffset");
 
                 b.Property<DateTime?>("LowBalanceNotifiedOn")
-                    .HasColumnType("timestamp without time zone");
+                    .HasColumnType("datetime2");
 
                 b.Property<string>("Name")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(max)");
 
                 b.Property<string>("NormalizedEmail")
                     .HasMaxLength(256)
-                    .HasColumnType("character varying(256)");
+                    .HasColumnType("nvarchar(256)");
 
                 b.Property<string>("NormalizedUserName")
                     .HasMaxLength(256)
-                    .HasColumnType("character varying(256)");
+                    .HasColumnType("nvarchar(256)");
 
                 b.Property<DateTime?>("OnboardingDismissedOn")
-                    .HasColumnType("timestamp without time zone");
+                    .HasColumnType("datetime2");
 
                 b.Property<string>("PasswordHash")
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(max)");
 
                 b.Property<string>("PhoneNumber")
                     .HasMaxLength(256)
-                    .HasColumnType("character varying(256)");
+                    .HasColumnType("nvarchar(256)");
 
                 b.Property<bool>("PhoneNumberConfirmed")
-                    .HasColumnType("boolean");
+                    .HasColumnType("bit");
 
                 b.Property<Guid?>("ProfileImageId")
-                    .HasColumnType("uuid");
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<decimal>("Saldo")
                     .HasColumnType("decimal(18,2)");
 
                 b.Property<string>("SecurityStamp")
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(max)");
 
                 b.Property<string>("Surname")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(max)");
 
                 b.Property<bool>("TwoFactorEnabled")
-                    .HasColumnType("boolean");
+                    .HasColumnType("bit");
 
                 b.Property<string>("UserName")
                     .HasMaxLength(256)
-                    .HasColumnType("character varying(256)");
+                    .HasColumnType("nvarchar(256)");
 
                 b.HasKey("Id");
 
                 b.HasIndex("CalendarFeedToken")
-                    .IsUnique();
+                    .IsUnique()
+                    .HasFilter("[CalendarFeedToken] IS NOT NULL");
 
                 b.HasIndex("NormalizedEmail")
                     .HasDatabaseName("EmailIndex");
 
                 b.HasIndex("NormalizedUserName")
                     .IsUnique()
-                    .HasDatabaseName("UserNameIndex");
+                    .HasDatabaseName("UserNameIndex")
+                    .HasFilter("[NormalizedUserName] IS NOT NULL");
 
                 b.HasIndex("ProfileImageId")
-                    .IsUnique();
+                    .IsUnique()
+                    .HasFilter("[ProfileImageId] IS NOT NULL");
 
                 b.ToTable("AspNetUsers");
             });
@@ -505,55 +510,55 @@ partial class _20261223165247_EventPhotos
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid");
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<string>("Action")
                     .IsRequired()
                     .HasMaxLength(64)
-                    .HasColumnType("character varying(64)");
+                    .HasColumnType("nvarchar(64)");
 
                 b.Property<string>("ActorId")
                     .HasMaxLength(450)
-                    .HasColumnType("character varying(450)");
+                    .HasColumnType("nvarchar(450)");
 
                 b.Property<string>("ActorName")
                     .HasMaxLength(256)
-                    .HasColumnType("character varying(256)");
+                    .HasColumnType("nvarchar(256)");
 
                 b.Property<string>("After")
                     .HasMaxLength(4000)
-                    .HasColumnType("character varying(4000)");
+                    .HasColumnType("nvarchar(4000)");
 
                 b.Property<decimal?>("Amount")
                     .HasColumnType("decimal(18,2)");
 
                 b.Property<string>("Before")
                     .HasMaxLength(4000)
-                    .HasColumnType("character varying(4000)");
+                    .HasColumnType("nvarchar(4000)");
 
                 b.Property<DateTime>("CreatedOn")
-                    .HasColumnType("timestamp without time zone");
+                    .HasColumnType("datetime2");
 
                 b.Property<string>("TargetId")
                     .HasMaxLength(450)
-                    .HasColumnType("character varying(450)");
+                    .HasColumnType("nvarchar(450)");
 
                 b.Property<string>("TargetName")
                     .HasMaxLength(256)
-                    .HasColumnType("character varying(256)");
+                    .HasColumnType("nvarchar(256)");
 
                 b.Property<string>("TargetType")
                     .IsRequired()
                     .HasMaxLength(64)
-                    .HasColumnType("character varying(64)");
+                    .HasColumnType("nvarchar(64)");
 
                 b.Property<string>("TargetUserId")
                     .HasMaxLength(450)
-                    .HasColumnType("character varying(450)");
+                    .HasColumnType("nvarchar(450)");
 
                 b.Property<string>("TargetUserName")
                     .HasMaxLength(256)
-                    .HasColumnType("character varying(256)");
+                    .HasColumnType("nvarchar(256)");
 
                 b.HasKey("Id");
 
@@ -572,29 +577,29 @@ partial class _20261223165247_EventPhotos
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid");
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<string>("ContentType")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(max)");
 
                 b.Property<DateTime>("CreatedOn")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("timestamp without time zone")
-                    .HasDefaultValueSql("(now() AT TIME ZONE 'utc')");
+                    .HasColumnType("datetime2")
+                    .HasDefaultValueSql("GETUTCDATE()");
 
                 b.Property<string>("Discriminator")
                     .IsRequired()
                     .HasMaxLength(21)
-                    .HasColumnType("character varying(21)");
+                    .HasColumnType("nvarchar(21)");
 
                 b.Property<string>("FileName")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(max)");
 
                 b.Property<string>("Uri")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(max)");
 
                 b.HasKey("Id");
 
@@ -609,25 +614,25 @@ partial class _20261223165247_EventPhotos
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid");
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<DateTime>("CreatedOn")
-                    .HasColumnType("timestamp without time zone");
+                    .HasColumnType("datetime2");
 
                 b.Property<int>("Platform")
-                    .HasColumnType("integer");
+                    .HasColumnType("int");
 
                 b.Property<string>("Token")
                     .IsRequired()
                     .HasMaxLength(512)
-                    .HasColumnType("character varying(512)");
+                    .HasColumnType("nvarchar(512)");
 
                 b.Property<DateTime>("UpdatedOn")
-                    .HasColumnType("timestamp without time zone");
+                    .HasColumnType("datetime2");
 
                 b.Property<string>("UserId")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(450)");
 
                 b.HasKey("Id");
 
@@ -643,58 +648,59 @@ partial class _20261223165247_EventPhotos
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid");
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<DateTime>("CreatedOn")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("timestamp without time zone")
-                    .HasDefaultValueSql("(now() AT TIME ZONE 'utc')");
+                    .HasColumnType("datetime2")
+                    .HasDefaultValueSql("GETUTCDATE()");
 
                 b.Property<string>("CreatorId")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(450)");
 
                 b.Property<string>("Description")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(max)");
 
                 b.Property<DateTime>("EndDateTime")
-                    .HasColumnType("timestamp without time zone");
+                    .HasColumnType("datetime2");
 
                 b.Property<Guid?>("ImageId")
-                    .HasColumnType("uuid");
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<double?>("Latitude")
-                    .HasColumnType("double precision");
+                    .HasColumnType("float");
 
                 b.Property<string>("LocationName")
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(max)");
 
                 b.Property<double?>("Longitude")
-                    .HasColumnType("double precision");
+                    .HasColumnType("float");
 
                 b.Property<int?>("MaxAttendees")
-                    .HasColumnType("integer");
+                    .HasColumnType("int");
 
                 b.Property<DateTime?>("ReminderSentOn")
-                    .HasColumnType("timestamp without time zone");
+                    .HasColumnType("datetime2");
 
                 b.Property<DateTime?>("ResponseDeadline")
-                    .HasColumnType("timestamp without time zone");
+                    .HasColumnType("datetime2");
 
                 b.Property<DateTime>("StartDateTime")
-                    .HasColumnType("timestamp without time zone");
+                    .HasColumnType("datetime2");
 
                 b.Property<string>("Title")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(max)");
 
                 b.HasKey("Id");
 
                 b.HasIndex("CreatorId");
 
                 b.HasIndex("ImageId")
-                    .IsUnique();
+                    .IsUnique()
+                    .HasFilter("[ImageId] IS NOT NULL");
 
                 b.ToTable("Event");
             });
@@ -703,26 +709,26 @@ partial class _20261223165247_EventPhotos
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid");
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<string>("ClaimedById")
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(450)");
 
                 b.Property<DateTime?>("ClaimedOn")
-                    .HasColumnType("timestamp without time zone");
+                    .HasColumnType("datetime2");
 
                 b.Property<DateTime>("CreatedOn")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("timestamp without time zone")
-                    .HasDefaultValueSql("(now() AT TIME ZONE 'utc')");
+                    .HasColumnType("datetime2")
+                    .HasDefaultValueSql("GETUTCDATE()");
 
                 b.Property<Guid>("EventId")
-                    .HasColumnType("uuid");
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<string>("Name")
                     .IsRequired()
                     .HasMaxLength(100)
-                    .HasColumnType("character varying(100)");
+                    .HasColumnType("nvarchar(100)");
 
                 b.HasKey("Id");
 
@@ -736,10 +742,10 @@ partial class _20261223165247_EventPhotos
         modelBuilder.Entity("SSSKL.Domain.Entities.EventOrganiser", b =>
             {
                 b.Property<Guid>("EventId")
-                    .HasColumnType("uuid");
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<string>("UserId")
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(450)");
 
                 b.HasKey("EventId", "UserId");
 
@@ -748,82 +754,45 @@ partial class _20261223165247_EventPhotos
                 b.ToTable("EventOrganiser");
             });
 
-        modelBuilder.Entity("SSSKL.Domain.Entities.EventPhoto", b =>
-            {
-                b.Property<Guid>("Id")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid");
-
-                b.Property<DateTime>("CreatedOn")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("timestamp without time zone")
-                    .HasDefaultValueSql("(now() AT TIME ZONE 'utc')");
-
-                b.Property<Guid>("EventId")
-                    .HasColumnType("uuid");
-
-                b.Property<string>("FileName")
-                    .IsRequired()
-                    .HasColumnType("text");
-
-                b.Property<string>("ThumbnailFileName")
-                    .IsRequired()
-                    .HasColumnType("text");
-
-                b.Property<string>("UploadedById")
-                    .IsRequired()
-                    .HasColumnType("text");
-
-                b.HasKey("Id");
-
-                b.HasIndex("CreatedOn");
-
-                b.HasIndex("UploadedById");
-
-                b.HasIndex("EventId", "CreatedOn");
-
-                b.ToTable("EventPhoto");
-            });
-
         modelBuilder.Entity("SSSKL.Domain.Entities.EventPoll", b =>
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid");
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<Guid?>("ChosenOptionId")
-                    .HasColumnType("uuid");
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<DateTime?>("ClosedOn")
-                    .HasColumnType("timestamp without time zone");
+                    .HasColumnType("datetime2");
 
                 b.Property<DateTime>("CreatedOn")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("timestamp without time zone")
-                    .HasDefaultValueSql("(now() AT TIME ZONE 'utc')");
+                    .HasColumnType("datetime2")
+                    .HasDefaultValueSql("GETUTCDATE()");
 
                 b.Property<string>("CreatorId")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(450)");
 
                 b.Property<DateTime?>("Deadline")
-                    .HasColumnType("timestamp without time zone");
+                    .HasColumnType("datetime2");
 
                 b.Property<string>("Description")
                     .IsRequired()
                     .HasMaxLength(2000)
-                    .HasColumnType("character varying(2000)");
+                    .HasColumnType("nvarchar(2000)");
 
                 b.Property<Guid?>("EventId")
-                    .HasColumnType("uuid");
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<DateTime?>("ReminderSentOn")
-                    .HasColumnType("timestamp without time zone");
+                    .HasColumnType("datetime2");
 
                 b.Property<string>("Title")
                     .IsRequired()
                     .HasMaxLength(200)
-                    .HasColumnType("character varying(200)");
+                    .HasColumnType("nvarchar(200)");
 
                 b.HasKey("Id");
 
@@ -840,21 +809,21 @@ partial class _20261223165247_EventPhotos
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid");
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<DateTime>("CreatedOn")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("timestamp without time zone")
-                    .HasDefaultValueSql("(now() AT TIME ZONE 'utc')");
+                    .HasColumnType("datetime2")
+                    .HasDefaultValueSql("GETUTCDATE()");
 
                 b.Property<DateTime?>("EndDateTime")
-                    .HasColumnType("timestamp without time zone");
+                    .HasColumnType("datetime2");
 
                 b.Property<Guid>("PollId")
-                    .HasColumnType("uuid");
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<DateTime>("StartDateTime")
-                    .HasColumnType("timestamp without time zone");
+                    .HasColumnType("datetime2");
 
                 b.HasKey("Id");
 
@@ -866,16 +835,16 @@ partial class _20261223165247_EventPhotos
         modelBuilder.Entity("SSSKL.Domain.Entities.EventPollVote", b =>
             {
                 b.Property<Guid>("OptionId")
-                    .HasColumnType("uuid");
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<string>("UserId")
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(450)");
 
                 b.Property<int>("Answer")
-                    .HasColumnType("integer");
+                    .HasColumnType("int");
 
                 b.Property<DateTime>("UpdatedOn")
-                    .HasColumnType("timestamp without time zone");
+                    .HasColumnType("datetime2");
 
                 b.HasKey("OptionId", "UserId");
 
@@ -888,26 +857,26 @@ partial class _20261223165247_EventPhotos
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid");
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<DateTime>("CreatedOn")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("timestamp without time zone")
-                    .HasDefaultValueSql("(now() AT TIME ZONE 'utc')");
+                    .HasColumnType("datetime2")
+                    .HasDefaultValueSql("GETUTCDATE()");
 
                 b.Property<Guid>("EventId")
-                    .HasColumnType("uuid");
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<string>("Note")
                     .HasMaxLength(140)
-                    .HasColumnType("character varying(140)");
+                    .HasColumnType("nvarchar(140)");
 
                 b.Property<int>("Status")
-                    .HasColumnType("integer");
+                    .HasColumnType("int");
 
                 b.Property<string>("UserId")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(450)");
 
                 b.HasKey("Id");
 
@@ -918,30 +887,109 @@ partial class _20261223165247_EventPhotos
                 b.ToTable("EventResponse");
             });
 
+        modelBuilder.Entity("SSSKL.Domain.Entities.GiftDraw", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<decimal?>("Budget")
+                    .HasColumnType("decimal(18,2)");
+
+                b.Property<string>("CreatedById")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(450)");
+
+                b.Property<DateTime>("CreatedOn")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("datetime2")
+                    .HasDefaultValueSql("GETUTCDATE()");
+
+                b.Property<string>("Description")
+                    .HasMaxLength(1000)
+                    .HasColumnType("nvarchar(1000)");
+
+                b.Property<DateTime?>("DrawnOn")
+                    .HasColumnType("datetime2");
+
+                b.Property<DateOnly?>("ExchangeOn")
+                    .HasColumnType("date");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CreatedById");
+
+                b.HasIndex("CreatedOn");
+
+                b.ToTable("GiftDraw");
+            });
+
+        modelBuilder.Entity("SSSKL.Domain.Entities.GiftDrawParticipant", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTime>("CreatedOn")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("datetime2")
+                    .HasDefaultValueSql("GETUTCDATE()");
+
+                b.Property<Guid>("GiftDrawId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("RecipientId")
+                    .HasColumnType("nvarchar(450)");
+
+                b.Property<string>("UserId")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(450)");
+
+                b.Property<string>("Wishlist")
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("RecipientId");
+
+                b.HasIndex("UserId");
+
+                b.HasIndex("GiftDrawId", "UserId")
+                    .IsUnique();
+
+                b.ToTable("GiftDrawParticipant");
+            });
+
         modelBuilder.Entity("SSSKL.Domain.Entities.GlobalSetting", b =>
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid");
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<DateTime>("CreatedOn")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("timestamp without time zone")
-                    .HasDefaultValueSql("LOCALTIMESTAMP");
+                    .HasColumnType("datetime2")
+                    .HasDefaultValueSql("GETDATE()");
 
                 b.Property<string>("Key")
                     .IsRequired()
                     .HasMaxLength(150)
-                    .HasColumnType("character varying(150)");
+                    .HasColumnType("nvarchar(150)");
 
                 b.Property<DateTime>("UpdatedOn")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("timestamp without time zone")
-                    .HasDefaultValueSql("LOCALTIMESTAMP");
+                    .HasColumnType("datetime2")
+                    .HasDefaultValueSql("GETDATE()");
 
                 b.Property<string>("Value")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(max)");
 
                 b.HasKey("Id");
 
@@ -955,30 +1003,30 @@ partial class _20261223165247_EventPhotos
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid");
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<DateTime>("CreatedOn")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("timestamp without time zone")
-                    .HasDefaultValueSql("(now() AT TIME ZONE 'utc')");
+                    .HasColumnType("datetime2")
+                    .HasDefaultValueSql("GETUTCDATE()");
 
                 b.Property<bool>("IsRead")
-                    .HasColumnType("boolean");
+                    .HasColumnType("bit");
 
                 b.Property<string>("LinkUri")
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(max)");
 
                 b.Property<string>("Message")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(max)");
 
                 b.Property<string>("Title")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(max)");
 
                 b.Property<string>("UserId")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(450)");
 
                 b.HasKey("Id");
 
@@ -993,20 +1041,20 @@ partial class _20261223165247_EventPhotos
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid");
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<DateTime>("CreatedOn")
-                    .HasColumnType("timestamp without time zone");
+                    .HasColumnType("datetime2");
 
                 b.Property<bool>("PushEnabled")
-                    .HasColumnType("boolean");
+                    .HasColumnType("bit");
 
                 b.Property<int>("Type")
-                    .HasColumnType("integer");
+                    .HasColumnType("int");
 
                 b.Property<string>("UserId")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(450)");
 
                 b.HasKey("Id");
 
@@ -1020,19 +1068,19 @@ partial class _20261223165247_EventPhotos
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid");
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<DateTime>("CreatedOn")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("timestamp without time zone")
-                    .HasDefaultValueSql("LOCALTIMESTAMP");
+                    .HasColumnType("datetime2")
+                    .HasDefaultValueSql("GETDATE()");
 
                 b.Property<decimal>("Saldo")
                     .HasColumnType("decimal(18,2)");
 
                 b.Property<string>("Username")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(450)");
 
                 b.HasKey("Id");
 
@@ -1046,33 +1094,33 @@ partial class _20261223165247_EventPhotos
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid");
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<int>("Amount")
-                    .HasColumnType("integer");
+                    .HasColumnType("int");
 
                 b.Property<DateTime>("CreatedOn")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("timestamp without time zone")
-                    .HasDefaultValueSql("LOCALTIMESTAMP");
+                    .HasColumnType("datetime2")
+                    .HasDefaultValueSql("GETDATE()");
 
                 b.Property<decimal>("Paid")
                     .HasColumnType("decimal(18,2)");
 
                 b.Property<string>("PlacedById")
                     .HasMaxLength(450)
-                    .HasColumnType("character varying(450)");
+                    .HasColumnType("nvarchar(450)");
 
                 b.Property<Guid?>("ProductId")
-                    .HasColumnType("uuid");
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<string>("ProductNaam")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(max)");
 
                 b.Property<string>("UserId")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(450)");
 
                 b.HasKey("Id");
 
@@ -1089,48 +1137,48 @@ partial class _20261223165247_EventPhotos
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid");
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<string>("AdminNote")
                     .HasMaxLength(500)
-                    .HasColumnType("character varying(500)");
+                    .HasColumnType("nvarchar(500)");
 
                 b.Property<int>("Amount")
-                    .HasColumnType("integer");
+                    .HasColumnType("int");
 
                 b.Property<DateTime>("CreatedOn")
-                    .HasColumnType("timestamp without time zone");
+                    .HasColumnType("datetime2");
 
                 b.Property<string>("HandledById")
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(450)");
 
                 b.Property<DateTime?>("HandledOn")
-                    .HasColumnType("timestamp without time zone");
+                    .HasColumnType("datetime2");
 
                 b.Property<DateTime>("OrderCreatedOn")
-                    .HasColumnType("timestamp without time zone");
+                    .HasColumnType("datetime2");
 
                 b.Property<Guid?>("OrderId")
-                    .HasColumnType("uuid");
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<decimal>("Paid")
                     .HasColumnType("decimal(18,2)");
 
                 b.Property<string>("ProductName")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(max)");
 
                 b.Property<string>("Reason")
                     .IsRequired()
                     .HasMaxLength(500)
-                    .HasColumnType("character varying(500)");
+                    .HasColumnType("nvarchar(500)");
 
                 b.Property<int>("Status")
-                    .HasColumnType("integer");
+                    .HasColumnType("int");
 
                 b.Property<string>("UserId")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(450)");
 
                 b.HasKey("Id");
 
@@ -1149,19 +1197,19 @@ partial class _20261223165247_EventPhotos
             {
                 b.Property<string>("Key")
                     .HasMaxLength(200)
-                    .HasColumnType("character varying(200)");
+                    .HasColumnType("nvarchar(200)");
 
                 b.Property<DateTime>("CreatedOn")
-                    .HasColumnType("timestamp without time zone");
+                    .HasColumnType("datetime2");
 
                 b.Property<string>("RequestHash")
                     .IsRequired()
                     .HasMaxLength(64)
-                    .HasColumnType("character varying(64)");
+                    .HasColumnType("nvarchar(64)");
 
                 b.Property<string>("Result")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(max)");
 
                 b.HasKey("Key");
 
@@ -1174,39 +1222,39 @@ partial class _20261223165247_EventPhotos
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid");
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<Guid?>("CategoryId")
-                    .HasColumnType("uuid");
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<DateTime>("CreatedOn")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("timestamp without time zone")
-                    .HasDefaultValueSql("LOCALTIMESTAMP");
+                    .HasColumnType("datetime2")
+                    .HasDefaultValueSql("GETDATE()");
 
                 b.Property<string>("Description")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(max)");
 
                 b.Property<bool>("EnableLeaderboard")
-                    .HasColumnType("boolean");
+                    .HasColumnType("bit");
 
                 b.Property<Guid?>("ImageId")
-                    .HasColumnType("uuid");
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<string>("Name")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(450)");
 
                 b.Property<decimal>("Price")
                     .HasColumnType("decimal(18,2)");
 
                 b.Property<int>("Stock")
-                    .HasColumnType("integer");
+                    .HasColumnType("int");
 
                 b.Property<bool>("TrackStock")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("boolean")
+                    .HasColumnType("bit")
                     .HasDefaultValue(true);
 
                 b.HasKey("Id");
@@ -1225,18 +1273,18 @@ partial class _20261223165247_EventPhotos
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid");
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<DateTime>("CreatedOn")
-                    .HasColumnType("timestamp without time zone");
+                    .HasColumnType("datetime2");
 
                 b.Property<string>("Name")
                     .IsRequired()
                     .HasMaxLength(50)
-                    .HasColumnType("character varying(50)");
+                    .HasColumnType("nvarchar(50)");
 
                 b.Property<int>("SortOrder")
-                    .HasColumnType("integer");
+                    .HasColumnType("int");
 
                 b.HasKey("Id");
 
@@ -1250,29 +1298,29 @@ partial class _20261223165247_EventPhotos
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid");
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<DateTime>("CreatedOn")
-                    .HasColumnType("timestamp without time zone");
+                    .HasColumnType("datetime2");
 
                 b.Property<DateTime?>("LastOrderDate")
-                    .HasColumnType("timestamp without time zone");
+                    .HasColumnType("datetime2");
 
                 b.Property<Guid>("ProductId")
-                    .HasColumnType("uuid");
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<int>("TotalAmount")
-                    .HasColumnType("integer");
+                    .HasColumnType("int");
 
                 b.Property<int>("TotalOrders")
-                    .HasColumnType("integer");
+                    .HasColumnType("int");
 
                 b.Property<decimal>("TotalSpent")
                     .HasColumnType("decimal(18,2)");
 
                 b.Property<string>("UserId")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(450)");
 
                 b.HasKey("Id");
 
@@ -1288,31 +1336,31 @@ partial class _20261223165247_EventPhotos
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid");
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<string>("CreatedById")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(450)");
 
                 b.Property<DateTime>("CreatedOn")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("timestamp without time zone")
-                    .HasDefaultValueSql("(now() AT TIME ZONE 'utc')");
+                    .HasColumnType("datetime2")
+                    .HasDefaultValueSql("GETUTCDATE()");
 
                 b.Property<string>("Name")
                     .IsRequired()
                     .HasMaxLength(100)
-                    .HasColumnType("character varying(100)");
+                    .HasColumnType("nvarchar(100)");
 
                 b.Property<string>("Note")
                     .HasMaxLength(300)
-                    .HasColumnType("character varying(300)");
+                    .HasColumnType("nvarchar(300)");
 
                 b.Property<int>("Status")
-                    .HasColumnType("integer");
+                    .HasColumnType("int");
 
                 b.Property<DateTime?>("StatusChangedOn")
-                    .HasColumnType("timestamp without time zone");
+                    .HasColumnType("datetime2");
 
                 b.HasKey("Id");
 
@@ -1327,19 +1375,19 @@ partial class _20261223165247_EventPhotos
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid");
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<DateTime>("CreatedOn")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("timestamp without time zone")
-                    .HasDefaultValueSql("(now() AT TIME ZONE 'utc')");
+                    .HasColumnType("datetime2")
+                    .HasDefaultValueSql("GETUTCDATE()");
 
                 b.Property<Guid>("ProductWishId")
-                    .HasColumnType("uuid");
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<string>("UserId")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(450)");
 
                 b.HasKey("Id");
 
@@ -1355,28 +1403,28 @@ partial class _20261223165247_EventPhotos
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid");
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<string>("Auth")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(max)");
 
                 b.Property<DateTime>("CreatedOn")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("timestamp without time zone")
-                    .HasDefaultValueSql("(now() AT TIME ZONE 'utc')");
+                    .HasColumnType("datetime2")
+                    .HasDefaultValueSql("GETUTCDATE()");
 
                 b.Property<string>("Endpoint")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(450)");
 
                 b.Property<string>("P256dh")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(max)");
 
                 b.Property<string>("UserId")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(450)");
 
                 b.HasKey("Id");
 
@@ -1390,23 +1438,23 @@ partial class _20261223165247_EventPhotos
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid");
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<string>("CreatedById")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(450)");
 
                 b.Property<DateTime>("CreatedOn")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("timestamp without time zone")
-                    .HasDefaultValueSql("(now() AT TIME ZONE 'utc')");
+                    .HasColumnType("datetime2")
+                    .HasDefaultValueSql("GETUTCDATE()");
 
                 b.Property<DateTime>("DateSaid")
-                    .HasColumnType("timestamp without time zone");
+                    .HasColumnType("datetime2");
 
                 b.Property<string>("Text")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(max)");
 
                 b.HasKey("Id");
 
@@ -1422,21 +1470,21 @@ partial class _20261223165247_EventPhotos
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid");
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<string>("ApplicationUserId")
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(450)");
 
                 b.Property<DateTime>("CreatedOn")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("timestamp without time zone")
-                    .HasDefaultValueSql("(now() AT TIME ZONE 'utc')");
+                    .HasColumnType("datetime2")
+                    .HasDefaultValueSql("GETUTCDATE()");
 
                 b.Property<string>("CustomName")
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(max)");
 
                 b.Property<Guid>("QuoteId")
-                    .HasColumnType("uuid");
+                    .HasColumnType("uniqueidentifier");
 
                 b.HasKey("Id");
 
@@ -1451,19 +1499,19 @@ partial class _20261223165247_EventPhotos
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid");
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<DateTime>("CreatedOn")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("timestamp without time zone")
-                    .HasDefaultValueSql("(now() AT TIME ZONE 'utc')");
+                    .HasColumnType("datetime2")
+                    .HasDefaultValueSql("GETUTCDATE()");
 
                 b.Property<Guid>("QuoteId")
-                    .HasColumnType("uuid");
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<string>("UserId")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(450)");
 
                 b.HasKey("Id");
 
@@ -1479,26 +1527,26 @@ partial class _20261223165247_EventPhotos
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid");
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<string>("Content")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(max)");
 
                 b.Property<DateTime>("CreatedOn")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("timestamp without time zone")
-                    .HasDefaultValueSql("(now() AT TIME ZONE 'utc')");
+                    .HasColumnType("datetime2")
+                    .HasDefaultValueSql("GETUTCDATE()");
 
                 b.Property<Guid>("TargetId")
-                    .HasColumnType("uuid");
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<int>("TargetType")
-                    .HasColumnType("integer");
+                    .HasColumnType("int");
 
                 b.Property<string>("UserId")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(450)");
 
                 b.HasKey("Id");
 
@@ -1513,34 +1561,35 @@ partial class _20261223165247_EventPhotos
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid");
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<decimal>("Amount")
                     .HasColumnType("decimal(18,2)");
 
                 b.Property<DateTime>("CreatedOn")
-                    .HasColumnType("timestamp without time zone");
+                    .HasColumnType("datetime2");
 
                 b.Property<string>("Message")
                     .HasMaxLength(100)
-                    .HasColumnType("character varying(100)");
+                    .HasColumnType("nvarchar(100)");
 
                 b.Property<string>("RecipientId")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(450)");
 
                 b.Property<string>("RequestKey")
                     .HasMaxLength(200)
-                    .HasColumnType("character varying(200)");
+                    .HasColumnType("nvarchar(200)");
 
                 b.Property<string>("SenderId")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(450)");
 
                 b.HasKey("Id");
 
                 b.HasIndex("RequestKey")
-                    .IsUnique();
+                    .IsUnique()
+                    .HasFilter("[RequestKey] IS NOT NULL");
 
                 b.HasIndex("RecipientId", "CreatedOn");
 
@@ -1553,23 +1602,23 @@ partial class _20261223165247_EventPhotos
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid");
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<DateTime>("CreatedOn")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("timestamp without time zone")
-                    .HasDefaultValueSql("LOCALTIMESTAMP");
+                    .HasColumnType("datetime2")
+                    .HasDefaultValueSql("GETDATE()");
 
                 b.Property<string>("Description")
                     .HasMaxLength(100)
-                    .HasColumnType("character varying(100)");
+                    .HasColumnType("nvarchar(100)");
 
                 b.Property<decimal>("Saldo")
                     .HasColumnType("decimal(18,2)");
 
                 b.Property<string>("UserId")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(450)");
 
                 b.HasKey("Id");
 
@@ -1584,58 +1633,58 @@ partial class _20261223165247_EventPhotos
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid");
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<DateTime>("CreatedOn")
-                    .HasColumnType("timestamp without time zone");
+                    .HasColumnType("datetime2");
 
                 b.Property<int>("CurrentStreak")
-                    .HasColumnType("integer");
+                    .HasColumnType("int");
 
                 b.Property<DateTime?>("LastActivityDate")
-                    .HasColumnType("timestamp without time zone");
+                    .HasColumnType("datetime2");
 
                 b.Property<DateTime?>("LastOrderDate")
-                    .HasColumnType("timestamp without time zone");
+                    .HasColumnType("datetime2");
 
                 b.Property<DateTime?>("LastStatsRecalculatedAt")
-                    .HasColumnType("timestamp without time zone");
+                    .HasColumnType("datetime2");
 
                 b.Property<DateTime?>("LastTopUpDate")
-                    .HasColumnType("timestamp without time zone");
+                    .HasColumnType("datetime2");
 
                 b.Property<int>("MaxOrdersPerHour")
-                    .HasColumnType("integer");
+                    .HasColumnType("int");
 
                 b.Property<decimal>("MaxSingleTopUp")
                     .HasColumnType("decimal(18,2)");
 
                 b.Property<DateTime?>("MembershipStartDate")
-                    .HasColumnType("timestamp without time zone");
+                    .HasColumnType("datetime2");
 
                 b.Property<int>("MinMinutesBetweenOrders")
-                    .HasColumnType("integer");
+                    .HasColumnType("int");
 
                 b.Property<int>("MinMinutesBetweenTopUp")
-                    .HasColumnType("integer");
+                    .HasColumnType("int");
 
                 b.Property<int>("QuoteCount")
-                    .HasColumnType("integer");
+                    .HasColumnType("int");
 
                 b.Property<int>("QuoteVotesGiven")
-                    .HasColumnType("integer");
+                    .HasColumnType("int");
 
                 b.Property<int>("QuoteVotesReceived")
-                    .HasColumnType("integer");
+                    .HasColumnType("int");
 
                 b.Property<int>("ReactionCount")
-                    .HasColumnType("integer");
+                    .HasColumnType("int");
 
                 b.Property<int>("TotalItemsBought")
-                    .HasColumnType("integer");
+                    .HasColumnType("int");
 
                 b.Property<int>("TotalOrders")
-                    .HasColumnType("integer");
+                    .HasColumnType("int");
 
                 b.Property<decimal>("TotalSpent")
                     .HasColumnType("decimal(18,2)");
@@ -1645,7 +1694,7 @@ partial class _20261223165247_EventPhotos
 
                 b.Property<string>("UserId")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasColumnType("nvarchar(450)");
 
                 b.HasKey("Id");
 
@@ -1913,25 +1962,6 @@ partial class _20261223165247_EventPhotos
                 b.Navigation("User");
             });
 
-        modelBuilder.Entity("SSSKL.Domain.Entities.EventPhoto", b =>
-            {
-                b.HasOne("SSSKL.Domain.Entities.Event", "Event")
-                    .WithMany()
-                    .HasForeignKey("EventId")
-                    .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired();
-
-                b.HasOne("SSSKL.Domain.Entities.ApplicationUser", "UploadedBy")
-                    .WithMany()
-                    .HasForeignKey("UploadedById")
-                    .OnDelete(DeleteBehavior.Restrict)
-                    .IsRequired();
-
-                b.Navigation("Event");
-
-                b.Navigation("UploadedBy");
-            });
-
         modelBuilder.Entity("SSSKL.Domain.Entities.EventPoll", b =>
             {
                 b.HasOne("SSSKL.Domain.Entities.ApplicationUser", "Creator")
@@ -1995,6 +2025,43 @@ partial class _20261223165247_EventPhotos
                     .IsRequired();
 
                 b.Navigation("Event");
+
+                b.Navigation("User");
+            });
+
+        modelBuilder.Entity("SSSKL.Domain.Entities.GiftDraw", b =>
+            {
+                b.HasOne("SSSKL.Domain.Entities.ApplicationUser", "CreatedBy")
+                    .WithMany()
+                    .HasForeignKey("CreatedById")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("CreatedBy");
+            });
+
+        modelBuilder.Entity("SSSKL.Domain.Entities.GiftDrawParticipant", b =>
+            {
+                b.HasOne("SSSKL.Domain.Entities.GiftDraw", "GiftDraw")
+                    .WithMany()
+                    .HasForeignKey("GiftDrawId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("SSSKL.Domain.Entities.ApplicationUser", "Recipient")
+                    .WithMany()
+                    .HasForeignKey("RecipientId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("SSSKL.Domain.Entities.ApplicationUser", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("GiftDraw");
+
+                b.Navigation("Recipient");
 
                 b.Navigation("User");
             });

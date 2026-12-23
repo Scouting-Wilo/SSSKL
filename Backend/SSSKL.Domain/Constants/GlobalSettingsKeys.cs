@@ -93,6 +93,12 @@ public static class GlobalSettingsKeys
     public const string LiveDisplayDefaultMemesImportedOn = "LiveDisplayDefaultMemesImportedOn";
 
     /// <summary>
+    /// The month (yyyy-MM, club time) whose monthly statement was sent last, so each month's goes out once. Set by
+    /// <c>SendScheduledNotificationsCommand</c>; empty: none sent yet.
+    /// </summary>
+    public const string MonthlyStatementSentFor = "MonthlyStatementSentFor";
+
+    /// <summary>
     /// The day (yyyy-MM-dd, club time) the Jaaroverzicht goes live for members. It covers the calendar year of that
     /// day (from July on) or the year before (January to June), and stays open for 60 days. Empty: not scheduled
     /// (admins can still preview it). Public.

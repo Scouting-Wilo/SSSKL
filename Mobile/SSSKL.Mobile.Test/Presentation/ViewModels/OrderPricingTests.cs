@@ -25,4 +25,9 @@ public class OrderPricingTests
     [TestMethod]
     public void Calculate_SplitWithOneUser_IsIgnored() =>
         OrderPricing.Calculate([1.00m], 1, 1, true).Should().Be(new OrderSummary(1.00m, 1.00m));
+
+    [TestMethod]
+    public void Calculate_AmountPerProduct_MultipliesEachProduct() =>
+        // (2 × 1.25 + 1 × 0.50) per person, split over 2: 0.63 × 2 + 0.25 = 1.51 each
+        OrderPricing.Calculate([(1.25m, 2), (0.50m, 1)], 2, true).Should().Be(new OrderSummary(1.51m, 3.02m));
 }
