@@ -7,6 +7,7 @@ using NSubstitute.ReturnsExtensions;
 using SSSKL.Application.Features.Maintenance;
 using SSSKL.Application.Features.Maintenance.Commands.ApplyRetention;
 using SSSKL.Application.Shared;
+using SSSKL.Contracts.Agents;
 using SSSKL.Contracts.Repositories;
 using SSSKL.Domain.Constants;
 using SSSKL.Domain.Entities;
@@ -25,6 +26,8 @@ public class ApplyRetentionHandlerTests
     private IApplicationUserRepository _users = null!;
     private UserManager<ApplicationUser> _userManager = null!;
     private IAuditLog _auditLog = null!;
+    private IEventPhotoRepository _photos = null!;
+    private IBlobStorageAgent _blobs = null!;
     private readonly Dictionary<string, string> _values = new();
 
     [TestInitialize]
@@ -41,10 +44,13 @@ public class ApplyRetentionHandlerTests
         _userManager = Substitute.For<UserManager<ApplicationUser>>(
             Substitute.For<IUserStore<ApplicationUser>>(), null, null, null, null, null, null, null, null);
         _auditLog = Substitute.For<IAuditLog>();
+        _photos = Substitute.For<IEventPhotoRepository>();
+        _photos.GetCreatedBefore(Arg.Any<DateTime>()).Returns([]);
+        _blobs = Substitute.For<IBlobStorageAgent>();
     }
 
     private async Task<RetentionResult> Run() =>
-        await new ApplyRetentionHandler(_settings, _notifications, _audit, _tokens, _users, _userManager, _auditLog,
+        await new ApplyRetentionHandler(_settings, _notifications, _audit, _tokens, _users, _photos, _blobs, _userManager, _auditLog,
                 NullLogger<ApplyRetentionHandler>.Instance)
             .Handle(new ApplyRetentionCommand(Now), CancellationToken.None);
 
@@ -57,6 +63,23 @@ public class ApplyRetentionHandlerTests
         await _audit.Received(1).DeleteCreatedBefore(Now.AddDays(-730));
         await _tokens.Received(1).DeleteNotUpdatedSince(Now.AddDays(-180));
         await _users.Received(1).GetUnconfirmedIdsWithoutHistory(Now.AddDays(-7));
+        // Event photos are kept until an admin sets a period.
+        await _photos.DidNotReceiveWithAnyArgs().GetCreatedBefore(default);
+    }
+
+    [TestMethod]
+    public async Task EventPhotos_OlderThanThePeriod_GoWithTheirFiles()
+    {
+        _values[GlobalSettingsKeys.RetentionEventPhotosDays] = "365";
+        var photo = new EventPhoto { Id = Guid.NewGuid(), FileName = "p.jpg", ThumbnailFileName = "p-thumb.jpg" };
+        _photos.GetCreatedBefore(Now.AddDays(-365)).Returns([photo]);
+
+        var result = await Run();
+
+        result.EventPhotos.Should().Be(1);
+        await _photos.Received(1).Delete(photo.Id);
+        await _blobs.Received(1).DeleteFileToBlobAsync("p.jpg");
+        await _blobs.Received(1).DeleteFileToBlobAsync("p-thumb.jpg");
     }
 
     [TestMethod]

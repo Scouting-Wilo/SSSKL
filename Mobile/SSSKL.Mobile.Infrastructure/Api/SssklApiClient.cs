@@ -297,6 +297,23 @@ public sealed class SssklApiClient(HttpClient httpClient) : ISssklApi
                ?? throw new ApiException(response.StatusCode, "Empty response");
     }
 
+    public Task<EventPhotoList> GetEventPhotosAsync(Guid eventId, CancellationToken cancellationToken = default) =>
+        GetAsync($"api/v1/Events/{eventId}/photos", ApiJsonContext.Default.EventPhotoList, cancellationToken);
+
+    public async Task<EventPhoto> AddEventPhotoAsync(Guid eventId, Base64FileUpload photo, CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.PostAsJsonAsync($"api/v1/Events/{eventId}/photos", photo, ApiJsonContext.Default.Base64FileUpload, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync(ApiJsonContext.Default.EventPhoto, cancellationToken)
+               ?? throw new ApiException(response.StatusCode, "Empty response");
+    }
+
+    public async Task DeleteEventPhotoAsync(Guid eventId, Guid photoId, CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.DeleteAsync($"api/v1/Events/{eventId}/photos/{photoId}", cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+    }
+
     public async Task UpdateEventImageAsync(Guid id, Base64FileUpload image, CancellationToken cancellationToken = default)
     {
         using var response = await httpClient.PostAsJsonAsync($"api/v1/Events/{id}/image", image, ApiJsonContext.Default.Base64FileUpload, cancellationToken);

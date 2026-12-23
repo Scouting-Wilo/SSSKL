@@ -7,6 +7,8 @@ import {
   EventBringItemDto,
   EventBringListDto,
   EventDto,
+  EventPhotoDto,
+  EventPhotoListDto,
   EventResponseStatus,
   PaginationObject,
 } from '../../../core/models/event.model';
@@ -115,5 +117,26 @@ export class EventService {
   claimBringItem(id: string, itemId: string, claim: boolean): Observable<EventBringItemDto> {
     const url = `${this.apiUrl}/${id}/bringlist/${itemId}/claim`;
     return claim ? this.http.post<EventBringItemDto>(url, {}) : this.http.delete<EventBringItemDto>(url);
+  }
+
+  getPhotos(id: string): Observable<EventPhotoListDto> {
+    return this.http.get<EventPhotoListDto>(`${this.apiUrl}/${id}/photos`);
+  }
+
+  /** Sent as base64 JSON like the event image (see `fileToBase64`); the API re-encodes it. */
+  addPhoto(id: string, file: File): Observable<EventPhotoDto> {
+    return from(fileToBase64(file)).pipe(
+      switchMap(base64Content =>
+        this.http.post<EventPhotoDto>(`${this.apiUrl}/${id}/photos`, {
+          fileName: file.name || 'photo',
+          contentType: file.type || 'application/octet-stream',
+          base64Content
+        })
+      )
+    );
+  }
+
+  deletePhoto(id: string, photoId: string): Observable<void> {
+    return this.http.delete<void>(`${this.apiUrl}/${id}/photos/${photoId}`);
   }
 }

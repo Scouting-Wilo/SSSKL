@@ -9,6 +9,7 @@ const PERIODS = [
   { key: 'RetentionAuditDays', fallback: 730, text: 'retention_info_audit', forever: 'retention_info_forever_audit' },
   { key: 'RetentionPushTokensDays', fallback: 180, text: 'retention_info_push_tokens', forever: 'retention_info_forever_push_tokens' },
   { key: 'RetentionUnconfirmedAccountDays', fallback: 7, text: 'retention_info_unconfirmed', forever: 'retention_info_forever_unconfirmed' },
+  { key: 'RetentionEventPhotosDays', fallback: 0, text: 'retention_info_event_photos', forever: 'retention_info_forever_event_photos' },
 ] as const;
 
 /** The setting as whole days, like the API reads it: the default when unset or not a whole number. */

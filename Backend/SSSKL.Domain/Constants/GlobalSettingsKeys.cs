@@ -62,6 +62,14 @@ public static class GlobalSettingsKeys
     public const string RetentionPushTokensDays = "RetentionPushTokensDays";
     public const int DefaultRetentionPushTokensDays = 180;
 
+    /// <summary>Event photos, counted from when they were added. Default 0: kept until removed.</summary>
+    public const string RetentionEventPhotosDays = "RetentionEventPhotosDays";
+    public const int DefaultRetentionEventPhotosDays = 0;
+
+    /// <summary>How many photos one event can have (default <see cref="DefaultEventPhotosMaxPerEvent"/>). Public.</summary>
+    public const string EventPhotosMaxPerEvent = "EventPhotosMaxPerEvent";
+    public const int DefaultEventPhotosMaxPerEvent = 100;
+
     /// <summary>Accounts whose email address was never confirmed and that have no orders or top-ups.</summary>
     public const string RetentionUnconfirmedAccountDays = "RetentionUnconfirmedAccountDays";
     public const int DefaultRetentionUnconfirmedAccountDays = 7;

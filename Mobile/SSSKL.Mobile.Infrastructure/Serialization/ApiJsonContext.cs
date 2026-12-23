@@ -59,6 +59,8 @@ namespace SSSKL.Mobile.Infrastructure.Serialization;
 [JsonSerializable(typeof(EventBringList))]
 [JsonSerializable(typeof(EventBringItem))]
 [JsonSerializable(typeof(EventBringItemSave))]
+[JsonSerializable(typeof(EventPhotoList))]
+[JsonSerializable(typeof(EventPhoto))]
 [JsonSerializable(typeof(Page<EventPollItem>))]
 [JsonSerializable(typeof(EventPollItem))]
 [JsonSerializable(typeof(EventPollAnswerBody))]

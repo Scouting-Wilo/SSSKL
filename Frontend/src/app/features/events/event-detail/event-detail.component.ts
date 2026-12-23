@@ -43,6 +43,7 @@ import { ReactionListComponent } from '../../../shared/components/reaction-list/
 import { FriendlyDatePipe } from '../../../shared/pipes/friendly-date.pipe';
 import { InputTextModule } from '@openng/optimus-ui/inputtext';
 import { EventBringListComponent } from './event-bring-list.component';
+import { EventPhotosComponent } from './event-photos.component';
 
 @Component({
   selector: 'app-event-detail',
@@ -64,6 +65,7 @@ import { EventBringListComponent } from './event-bring-list.component';
     MenuModule,
     InputTextModule,
     EventBringListComponent,
+    EventPhotosComponent,
   ],
   template: `
     <div class="max-w-4xl mx-auto">
@@ -404,6 +406,7 @@ import { EventBringListComponent } from './event-bring-list.component';
 
               @if (authService.isAuthenticated() && canRsvp()) {
                 <app-event-bring-list [eventId]="event()!.id" [canAct]="isMember()" />
+                <app-event-photos [eventId]="event()!.id" />
               }
 
               <p-card header="Reacties">

@@ -945,6 +945,35 @@ public class SssklApiClientTests
     }
 
     [TestMethod]
+    public async Task EventPhotos_UseTheirEndpoints()
+    {
+        // Arrange
+        var eventId = Guid.Parse("11111111-1111-1111-1111-111111111111");
+        var photoId = Guid.Parse("33333333-3333-3333-3333-333333333333");
+        const string photo = """{"id":"33333333-3333-3333-3333-333333333333","imageUrl":"/api/v1/blob/event/photo/33333333-3333-3333-3333-333333333333","thumbnailUrl":"/t","uploadedById":"me","uploadedByName":"Ik","createdOn":"2026-12-20T19:00:00","canDelete":true}""";
+        var handler = new StubHttpHandler((request, _) => request.Method == HttpMethod.Get
+            ? StubHttpHandler.Json($$"""{"items":[{{photo}}],"canUpload":true,"maxPhotos":100}""")
+            : request.Method == HttpMethod.Delete ? StubHttpHandler.Status(HttpStatusCode.NoContent) : StubHttpHandler.Json(photo));
+        var sut = CreateSut(handler);
+        var ct = TestContext.CancellationToken;
+
+        // Act
+        var list = await sut.GetEventPhotosAsync(eventId, ct);
+        var added = await sut.AddEventPhotoAsync(eventId, new Base64FileUpload("kamp.jpg", "image/jpeg", "AQID"), ct);
+        await sut.DeleteEventPhotoAsync(eventId, photoId, ct);
+
+        // Assert
+        list.Items.Should().ContainSingle().Which.UploadedByName.Should().Be("Ik");
+        list.MaxPhotos.Should().Be(100);
+        added.CanDelete.Should().BeTrue();
+        handler.Requests.Select(r => $"{r.Request.Method} {r.Request.RequestUri!.PathAndQuery}").Should().Equal(
+            $"GET /api/v1/Events/{eventId}/photos",
+            $"POST /api/v1/Events/{eventId}/photos",
+            $"DELETE /api/v1/Events/{eventId}/photos/{photoId}");
+        handler.Requests[1].Body.Should().Contain("\"base64Content\":\"AQID\"");
+    }
+
+    [TestMethod]
     public async Task EventAnswersAndBringList_EmptyAnswers_Throw()
     {
         // Arrange

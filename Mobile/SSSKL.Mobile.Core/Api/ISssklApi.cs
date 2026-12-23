@@ -129,6 +129,10 @@ public interface ISssklApi
     Task DeleteBringItemAsync(Guid eventId, Guid itemId, CancellationToken cancellationToken = default);
     /// <summary>Claims ("ik neem het mee") or frees an item; 409 when someone else claimed it first.</summary>
     Task<EventBringItem> ClaimBringItemAsync(Guid eventId, Guid itemId, bool claim, CancellationToken cancellationToken = default);
+    Task<EventPhotoList> GetEventPhotosAsync(Guid eventId, CancellationToken cancellationToken = default);
+    /// <summary>The API re-encodes the photo; 409 at the event's maximum.</summary>
+    Task<EventPhoto> AddEventPhotoAsync(Guid eventId, Base64FileUpload photo, CancellationToken cancellationToken = default);
+    Task DeleteEventPhotoAsync(Guid eventId, Guid photoId, CancellationToken cancellationToken = default);
     Task UpdateEventImageAsync(Guid id, Base64FileUpload image, CancellationToken cancellationToken = default);
     Task DeleteEventAsync(Guid id, CancellationToken cancellationToken = default);
     /// <summary>Creates an event (members and admins) and returns it.</summary>

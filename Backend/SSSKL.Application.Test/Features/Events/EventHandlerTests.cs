@@ -33,6 +33,7 @@ public class EventHandlerTests
     private IBlobStorageAgent _blobStorageAgent = null!;
     private IUserRoleProvider _roleProvider = null!;
     private IEventNotifier _eventNotifier = null!;
+    private IEventPhotoRepository _photoRepository = Substitute.For<IEventPhotoRepository>();
     private IRoleRepository _roleRepository = null!;
     private IApplicationUserRepository _userRepository = null!;
     private FakeTimeProvider _timeProvider = null!;
@@ -80,7 +81,7 @@ public class EventHandlerTests
         await new UpdateEventImageHandler(_eventRepository, _blobStorageAgent, _eventNotifier).Handle(new UpdateEventImageCommand(id, userId, isAdmin, imageContent, contentType), CancellationToken.None);
 
     private async Task DeleteEvent(Guid id, string userId, bool isAdmin) =>
-        await new DeleteEventHandler(_eventRepository, _eventNotifier).Handle(new DeleteEventCommand(id, userId, isAdmin), CancellationToken.None);
+        await new DeleteEventHandler(_eventRepository, _eventNotifier, _photoRepository, _blobStorageAgent).Handle(new DeleteEventCommand(id, userId, isAdmin), CancellationToken.None);
 
     private async Task RespondToEvent(Guid id, string userId, EventResponseStatus status) =>
         await new RespondToEventHandler(_eventRepository, _roleProvider, _timeProvider).Handle(new RespondToEventCommand(id, userId, status), CancellationToken.None);

@@ -398,7 +398,7 @@ export default class AdminGlobalSettingsComponent implements OnInit {
     { id: 'security', label: 'gs_tab_security', icon: 'pi pi-shield',
       controls: ['turnstileEnabled', 'turnstileSiteKey', 'turnstileSecretKey', 'turnstileAllowedHostnames'] },
     { id: 'privacy', label: 'gs_tab_privacy', icon: 'pi pi-eye-slash',
-      controls: ['retentionNotificationsDays', 'retentionAuditDays', 'retentionPushTokensDays', 'retentionUnconfirmedAccountDays'] }
+      controls: ['retentionNotificationsDays', 'retentionAuditDays', 'retentionPushTokensDays', 'retentionUnconfirmedAccountDays', 'retentionEventPhotosDays', 'eventPhotosMaxPerEvent'] }
   ];
 
   /** The switches on the Functies tab, in the API's order (`AppFeatures`). */
@@ -414,7 +414,9 @@ export default class AdminGlobalSettingsComponent implements OnInit {
     { control: 'retentionNotificationsDays', label: 'retention_notifications_days', help: 'retention_notifications_days_help', placeholder: '180' },
     { control: 'retentionAuditDays', label: 'retention_audit_days', help: 'retention_audit_days_help', placeholder: '730' },
     { control: 'retentionPushTokensDays', label: 'retention_push_tokens_days', help: 'retention_push_tokens_days_help', placeholder: '180' },
-    { control: 'retentionUnconfirmedAccountDays', label: 'retention_unconfirmed_days', help: 'retention_unconfirmed_days_help', placeholder: '7' }
+    { control: 'retentionUnconfirmedAccountDays', label: 'retention_unconfirmed_days', help: 'retention_unconfirmed_days_help', placeholder: '7' },
+    { control: 'retentionEventPhotosDays', label: 'retention_event_photos_days', help: 'retention_event_photos_days_help', placeholder: '0' },
+    { control: 'eventPhotosMaxPerEvent', label: 'event_photos_max', help: 'event_photos_max_help', placeholder: '100' }
   ] as const;
 
   private readonly router = inject(Router);
@@ -471,6 +473,8 @@ export default class AdminGlobalSettingsComponent implements OnInit {
     retentionAuditDays: 'RetentionAuditDays',
     retentionPushTokensDays: 'RetentionPushTokensDays',
     retentionUnconfirmedAccountDays: 'RetentionUnconfirmedAccountDays',
+    retentionEventPhotosDays: 'RetentionEventPhotosDays',
+    eventPhotosMaxPerEvent: 'EventPhotosMaxPerEvent',
     christmasTheme: CHRISTMAS_THEME_SETTING,
     enabledFeatures: DISABLED_FEATURES_SETTING
   } as const;
@@ -561,6 +565,8 @@ export default class AdminGlobalSettingsComponent implements OnInit {
     retentionAuditDays: ['', Validators.pattern(AdminGlobalSettingsComponent.daysPattern)],
     retentionPushTokensDays: ['', Validators.pattern(AdminGlobalSettingsComponent.daysPattern)],
     retentionUnconfirmedAccountDays: ['', Validators.pattern(AdminGlobalSettingsComponent.daysPattern)],
+    retentionEventPhotosDays: ['', Validators.pattern(AdminGlobalSettingsComponent.daysPattern)],
+    eventPhotosMaxPerEvent: ['', Validators.pattern(/^\s*\d{1,4}\s*$/)],
     christmasTheme: ['auto' as ChristmasThemeMode],
     // On (true) unless listed in DisabledFeatures.
     enabledFeatures: this.fb.nonNullable.group(
@@ -662,6 +668,8 @@ export default class AdminGlobalSettingsComponent implements OnInit {
       retentionAuditDays: get('RetentionAuditDays'),
       retentionPushTokensDays: get('RetentionPushTokensDays'),
       retentionUnconfirmedAccountDays: get('RetentionUnconfirmedAccountDays'),
+      retentionEventPhotosDays: get('RetentionEventPhotosDays'),
+      eventPhotosMaxPerEvent: get('EventPhotosMaxPerEvent'),
       christmasTheme: get(CHRISTMAS_THEME_SETTING),
       disabledFeatures: get(DISABLED_FEATURES_SETTING)
     }).subscribe({
@@ -697,6 +705,8 @@ export default class AdminGlobalSettingsComponent implements OnInit {
           retentionAuditDays: results.retentionAuditDays.value,
           retentionPushTokensDays: results.retentionPushTokensDays.value,
           retentionUnconfirmedAccountDays: results.retentionUnconfirmedAccountDays.value,
+          retentionEventPhotosDays: results.retentionEventPhotosDays.value,
+          eventPhotosMaxPerEvent: results.eventPhotosMaxPerEvent.value,
           christmasTheme: parseChristmasThemeMode(results.christmasTheme.value),
           enabledFeatures: AdminGlobalSettingsComponent.enabledFeatures(results.disabledFeatures.value)
         });
