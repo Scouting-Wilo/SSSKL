@@ -24,6 +24,7 @@ public sealed record MoneyMovement(DateTime CreatedOn, decimal Amount, int Items
 /// <summary>Counts and money overviews for the admin pages "Te doen" and "Penningmeester".</summary>
 public interface IAdminOverviewRepository
 {
+    /// <summary>The numbers behind "Te doen": what waits for an admin.</summary>
     /// <param name="lowStockThreshold">Products whose stock is tracked and at most this count as low.</param>
     /// <param name="minimumSaldo">Members (not archived, pending, kiosk or review accounts) below this count.</param>
     Task<AdminTodoCounts> GetTodoCounts(int lowStockThreshold, decimal minimumSaldo);

@@ -5,7 +5,7 @@ import { ButtonModule } from '@openng/optimus-ui/button';
 import { CardModule } from '@openng/optimus-ui/card';
 import { SkeletonModule } from '@openng/optimus-ui/skeleton';
 import { LanguageService } from '../../../core/services/language.service';
-import { AdminOverviewService, AdminTodo } from '../services/admin-overview.service';
+import { AdminOverviewService } from '../services/admin-overview.service';
 
 interface TodoRow {
   id: string;
