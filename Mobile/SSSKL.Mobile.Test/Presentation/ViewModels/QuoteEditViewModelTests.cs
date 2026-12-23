@@ -3,6 +3,7 @@ using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
+using NSubstitute.ReturnsExtensions;
 using NSubstitute.ExceptionExtensions;
 using SSSKL.Mobile.Core.Api;
 using SSSKL.Mobile.Core.Configuration;
@@ -32,7 +33,7 @@ public class QuoteEditViewModelTests
     {
         SignIn("me", RoleNames.User);
         _api.GetRolesAsync(Arg.Any<CancellationToken>()).Returns([new RoleItem("1", "Leiding"), new RoleItem("2", "Bevers")]);
-        _api.GetGlobalSettingAsync(QuotesViewModel.AllowedRolesSetting, Arg.Any<CancellationToken>()).Returns((GlobalSetting?)null);
+        _api.GetGlobalSettingAsync(QuotesViewModel.AllowedRolesSetting, Arg.Any<CancellationToken>()).ReturnsNull();
         _api.GetUsersAsync(0, 1000, Arg.Any<CancellationToken>()).Returns(new Page<UserSummary>
         {
             Items =

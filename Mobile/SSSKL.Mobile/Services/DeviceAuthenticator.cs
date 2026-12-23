@@ -15,8 +15,9 @@ public sealed partial class DeviceAuthenticator(ILogger<DeviceAuthenticator> log
         {
             return Task.FromResult(IsAvailablePlatform());
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
+            // Platform exceptions (Java, NSError wrappers) have no common type here.
             logger.LogWarning(ex, "Checking the device lock failed");
             return Task.FromResult(false);
         }
@@ -28,7 +29,7 @@ public sealed partial class DeviceAuthenticator(ILogger<DeviceAuthenticator> log
         {
             return await MainThread.InvokeOnMainThreadAsync(() => AuthenticatePlatformAsync(reason));
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             // Whatever the platform throws counts as "not confirmed": the lock stays.
             logger.LogWarning(ex, "The device check failed");
