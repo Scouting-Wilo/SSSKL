@@ -191,13 +191,18 @@ describe('PersonalTopUpsComponent (Mijn saldo, rendered)', () => {
     expect(fixture.nativeElement.querySelector('p-button[icon="pi pi-send"]')).toBeNull();
   });
 
-  it('shows an empty state, hides the transfer button for kiosks, and toasts a failed load', async () => {
+  it('shows a retry instead of an empty list when the first load fails, and hides the transfer button for kiosks', async () => {
     roles = ['Kiosk'];
     history.get.mockReturnValue(throwError(() => new Error('offline')));
     const fixture = await create();
 
-    expect(messages.add).toHaveBeenCalledWith(expect.objectContaining({ severity: 'error' }));
-    expect(fixture.nativeElement.textContent).toContain('Hier staat nog niets.');
+    expect(fixture.nativeElement.textContent).toContain('Laden is mislukt');
+    expect(fixture.nativeElement.textContent).not.toContain('Hier staat nog niets.');
     expect(fixture.nativeElement.textContent).not.toContain('Saldo overmaken');
+
+    history.get.mockReturnValue(of({ items: [], totalCount: 0, currentSaldo: 0 }));
+    fixture.nativeElement.querySelector('app-load-error button').click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Hier staat nog niets.');
   });
 });

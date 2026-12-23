@@ -121,3 +121,23 @@ body {
     --tab-bar-safe-bottom: 0px;
   }
 }
+
+/* A member's name or avatar that opens their profile (or a row that opens something): a real button, so it is
+   reachable with Tab and announced, that looks like the text it wraps. */
+.member-link {
+  display: inline-flex;
+  align-items: center;
+  gap: .75rem;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  border-radius: .375rem;
+}
+.member-link:hover { opacity: .75; }
+.member-link:focus-visible { outline: 2px solid var(--p-primary-500); outline-offset: 2px; }

@@ -116,11 +116,11 @@ import { FriendlyDatePipe } from '../../pipes/friendly-date.pipe';
             @if (stats(); as s) {
               <div class="grid grid-cols-2 gap-2 w-full mt-2">
                 <div class="bg-surface-50 dark:bg-surface-800/50 p-2 rounded-lg text-center border border-surface-100 dark:border-surface-700 shadow-sm">
-                  <span class="text-xs text-surface-500 block uppercase font-bold tracking-wider">Orders</span>
+                  <span class="text-xs text-surface-500 block uppercase font-bold tracking-wider">{{ ls.t().drawer_orders }}</span>
                   <span class="font-bold text-lg text-primary">{{ s.totalOrders }}</span>
                 </div>
                 <div class="bg-surface-50 dark:bg-surface-800/50 p-2 rounded-lg text-center border border-surface-100 dark:border-surface-700 shadow-sm">
-                  <span class="text-xs text-surface-500 block uppercase font-bold tracking-wider">Dag streak</span>
+                  <span class="text-xs text-surface-500 block uppercase font-bold tracking-wider">{{ ls.t().drawer_day_streak }}</span>
                   <div class="flex items-center justify-center gap-1">
                     <i class="pi pi-bolt text-amber-500 animate-pulse"></i>
                     <span class="font-bold text-lg text-primary">{{ s.currentStreak }}</span>
@@ -129,7 +129,7 @@ import { FriendlyDatePipe } from '../../pipes/friendly-date.pipe';
               </div>
               @if (isAdmin()) {
                 <p-button
-                  label="Statistieken herberekenen"
+                  [label]="ls.t().drawer_recalculate_stats"
                   icon="pi pi-refresh"
                   size="small"
                   severity="secondary"
@@ -154,7 +154,7 @@ import { FriendlyDatePipe } from '../../pipes/friendly-date.pipe';
             }
             @if (isCurrentUser() || isAdmin()) {
                 <p-button
-                  [label]="isCurrentUser() ? 'Mijn statistieken' : 'Statistieken bekijken'"
+                  [label]="isCurrentUser() ? ls.t().drawer_my_stats : ls.t().drawer_view_stats"
                   icon="pi pi-chart-bar"
                   size="small"
                   severity="info"
@@ -189,13 +189,13 @@ import { FriendlyDatePipe } from '../../pipes/friendly-date.pipe';
                 <p-editor [(ngModel)]="editDescription" [style]="{ height: '180px' }">
                   <ng-template #header>
                     <span class="ql-formats">
-                        <button type="button" class="ql-bold" aria-label="Bold"></button>
-                        <button type="button" class="ql-italic" aria-label="Italic"></button>
-                        <button type="button" class="ql-underline" aria-label="Underline"></button>
+                        <button type="button" class="ql-bold" [attr.aria-label]="ls.t().editor_bold"></button>
+                        <button type="button" class="ql-italic" [attr.aria-label]="ls.t().editor_italic"></button>
+                        <button type="button" class="ql-underline" [attr.aria-label]="ls.t().editor_underline"></button>
                     </span>
                     <span class="ql-formats">
-                        <button type="button" class="ql-list" value="ordered" aria-label="Ordered List"></button>
-                        <button type="button" class="ql-list" value="bullet" aria-label="Bullet List"></button>
+                        <button type="button" class="ql-list" value="ordered" [attr.aria-label]="ls.t().editor_ordered_list"></button>
+                        <button type="button" class="ql-list" value="bullet" [attr.aria-label]="ls.t().editor_bullet_list"></button>
                     </span>
                   </ng-template>
                 </p-editor>
@@ -215,24 +215,24 @@ import { FriendlyDatePipe } from '../../pipes/friendly-date.pipe';
             @if (features.isEnabled('achievements')) {
               <section class="border-t border-surface-200 dark:border-surface-700 pt-6">
                 <div class="flex justify-between items-center mb-4">
-                  <h4 
-                    (click)="navigateToAchievements()" 
-                    class="text-xl font-semibold m-0 flex items-center gap-2 cursor-pointer hover:text-primary transition-colors group"
-                  >
-                    <i class="pi pi-trophy text-primary"></i> 
-                    {{ ls.t().achievements }}
-                    <i class="pi pi-chevron-right text-sm opacity-0 group-hover:opacity-100 transition-opacity"></i>
+                  <h4 class="text-xl font-semibold m-0">
+                    <button type="button" (click)="navigateToAchievements()"
+                      class="member-link gap-2 hover:text-primary transition-colors group">
+                      <i class="pi pi-trophy text-primary" aria-hidden="true"></i>
+                      {{ ls.t().achievements }}
+                      <i class="pi pi-chevron-right text-sm opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity" aria-hidden="true"></i>
+                    </button>
                   </h4>
                 </div>
 
                 @if (achievements().length > 0) {
                   <div class="flex flex-wrap gap-4">
                     @for (ach of achievements(); track ach.id) {
-                      <div 
+                      <button type="button"
                         (click)="navigateToAchievementDetail(ach.achievementId)"
                         [pTooltip]="ach.achievementName"
                         tooltipPosition="top"
-                        class="flex flex-col items-center gap-1 cursor-pointer hover:scale-105 transition-transform"
+                        class="member-link flex-col gap-1 hover:scale-105 transition-transform"
                       >
                         <div class="w-14 h-14 rounded-xl bg-surface-100 dark:bg-surface-800 flex items-center justify-center overflow-hidden border border-surface-200 dark:border-surface-700 shadow-sm relative group-hover:border-primary transition-colors">
                           @if (ach.imageUrl) {
@@ -251,7 +251,7 @@ import { FriendlyDatePipe } from '../../pipes/friendly-date.pipe';
                           </div>
                         </div>
                         <span class="text-[10px] font-medium text-surface-500 dark:text-surface-400 max-w-[56px] truncate text-center">{{ ach.achievementName }}</span>
-                      </div>
+                      </button>
                     }
                   </div>
                 } @else {
@@ -266,45 +266,45 @@ import { FriendlyDatePipe } from '../../pipes/friendly-date.pipe';
             @if (hasQuoteAccess() && features.isEnabled('quotes')) {
               <section class="border-t border-surface-200 dark:border-surface-700 pt-6">
                 <div class="flex justify-between items-center mb-4">
-                  <h4 
-                    (click)="navigateToQuotes()" 
-                    class="text-xl font-semibold m-0 flex items-center gap-2 cursor-pointer hover:text-primary transition-colors group"
-                  >
-                    <i class="pi pi-comment text-primary"></i> 
-                    {{ ls.t().quotes }}
-                    <i class="pi pi-chevron-right text-sm opacity-0 group-hover:opacity-100 transition-opacity"></i>
+                  <h4 class="text-xl font-semibold m-0">
+                    <button type="button" (click)="navigateToQuotes()"
+                      class="member-link gap-2 hover:text-primary transition-colors group">
+                      <i class="pi pi-comment text-primary" aria-hidden="true"></i>
+                      {{ ls.t().quotes }}
+                      <i class="pi pi-chevron-right text-sm opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity" aria-hidden="true"></i>
+                    </button>
                   </h4>
                 </div>
   
                 @if (quotes().length > 0) {
                   <div class="flex flex-col gap-3">
                     @for (quote of quotes(); track quote.id) {
-                      <div 
+                      <button type="button"
                         (click)="navigateToQuoteDetail(quote.id)"
-                        class="p-4 bg-surface-50 dark:bg-surface-800/50 rounded-xl border border-surface-200 dark:border-surface-700 cursor-pointer hover:border-primary transition-colors"
+                        class="quote-row w-full text-left p-4 bg-surface-50 dark:bg-surface-800/50 rounded-xl border border-surface-200 dark:border-surface-700 cursor-pointer hover:border-primary transition-colors"
                       >
-                        <p class="m-0 italic text-surface-900 dark:text-surface-0 line-clamp-2">"{{ quote.text }}"</p>
-                        <div class="flex justify-between items-center mt-2">
+                        <span class="block m-0 italic text-surface-900 dark:text-surface-0 line-clamp-2">"{{ quote.text }}"</span>
+                        <span class="flex justify-between items-center mt-2">
                           <span class="text-xs text-surface-500">
                             {{ quote.dateSaid | friendlyDate:'day' }}
                           </span>
-                          <div class="flex items-center gap-3">
-                            <div class="flex items-center gap-1 text-xs text-surface-500">
-                              <i class="pi pi-heart-fill text-red-400"></i>
-                              <span>{{ quote.voteCount || 0 }}</span>
-                            </div>
-                            <div class="flex items-center gap-1 text-xs text-surface-500">
-                              <i class="pi pi-comments text-primary-400"></i>
-                              <span>{{ quote.commentsCount || 0 }}</span>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
+                          <span class="flex items-center gap-3">
+                            <span class="flex items-center gap-1 text-xs text-surface-500" [attr.aria-label]="ls.translate('quote_vote_count', { count: quote.voteCount || 0 })">
+                              <i class="pi pi-heart-fill text-red-400" aria-hidden="true"></i>
+                              <span aria-hidden="true">{{ quote.voteCount || 0 }}</span>
+                            </span>
+                            <span class="flex items-center gap-1 text-xs text-surface-500" [attr.aria-label]="ls.translate('quote_comments_label', { count: quote.commentsCount || 0 })">
+                              <i class="pi pi-comments text-primary-400" aria-hidden="true"></i>
+                              <span aria-hidden="true">{{ quote.commentsCount || 0 }}</span>
+                            </span>
+                          </span>
+                        </span>
+                      </button>
                     }
                   </div>
                 } @else {
                   <div class="p-6 text-center bg-surface-50 dark:bg-surface-800/50 rounded-xl border border-dashed border-surface-200 dark:border-surface-700">
-                    <p class="text-surface-500 m-0 italic text-sm">Geen quotes gevonden.</p>
+                    <p class="text-surface-500 m-0 italic text-sm">{{ ls.t().no_quotes_found }}</p>
                   </div>
                 }
               </section>
@@ -313,8 +313,8 @@ import { FriendlyDatePipe } from '../../pipes/friendly-date.pipe';
         </div>
       } @else {
         <div class="p-8 text-center text-surface-500">
-          <i class="pi pi-exclamation-triangle text-4xl mb-3 text-red-400"></i>
-          <p>Gebruiker niet gevonden.</p>
+          <i class="pi pi-exclamation-triangle text-4xl mb-3 text-red-400" aria-hidden="true"></i>
+          <p>{{ ls.t().user_not_found }}</p>
         </div>
       }
     </p-drawer>
@@ -415,11 +415,11 @@ export class UserProfileDrawerComponent {
       next: (stats) => {
         this.stats.set(stats);
         this.recalculatingStats.set(false);
-        this.messageService.add({ severity: 'success', summary: 'Statistieken bijgewerkt', detail: 'Gebruikersstatistieken zijn herberekend.' });
+        this.messageService.add({ severity: 'success', summary: this.ls.t().drawer_stats_recalculated_title, detail: this.ls.t().drawer_stats_recalculated });
       },
       error: () => {
         this.recalculatingStats.set(false);
-        this.messageService.add({ severity: 'error', summary: 'Fout', detail: 'Gebruikersstatistieken konden niet worden herberekend.' });
+        this.messageService.add({ severity: 'error', summary: this.ls.t().error, detail: this.ls.t().drawer_stats_recalculate_failed });
       }
     });
   }
@@ -497,11 +497,11 @@ export class UserProfileDrawerComponent {
         if (current) {
           this.user.set({ ...current, description: this.editDescription });
         }
-        this.messageService.add({ severity: 'success', summary: 'Opgeslagen', detail: 'Beschrijving bijgewerkt.' });
+        this.messageService.add({ severity: 'success', summary: this.ls.t().drawer_saved, detail: this.ls.t().drawer_description_saved });
       },
       error: () => {
         this.saving.set(false);
-        this.messageService.add({ severity: 'error', summary: 'Fout', detail: 'Kon beschrijving niet bijwerken.' });
+        this.messageService.add({ severity: 'error', summary: this.ls.t().error, detail: this.ls.t().drawer_description_failed });
       }
     });
   }
@@ -570,16 +570,16 @@ export class UserProfileDrawerComponent {
         
         this.messageService.add({
           severity: 'success',
-          summary: this.ls.t().success || 'Success',
-          detail: 'Profielfoto geupdatet.'
+          summary: this.ls.t().success,
+          detail: this.ls.t().drawer_picture_updated
         });
       },
       error: (err) => {
         this.isUploadingPicture.set(false);
         this.messageService.add({
           severity: 'error',
-          summary: this.ls.t().error || 'Error',
-          detail: 'Kon profielfoto niet uploaden.'
+          summary: this.ls.t().error,
+          detail: this.ls.t().drawer_picture_upload_failed
         });
       }
     });
@@ -587,8 +587,8 @@ export class UserProfileDrawerComponent {
 
   onDeleteProfilePicture() {
     this.confirmationService.confirm({
-      message: 'Weet je zeker dat je je profielfoto wilt verwijderen?',
-      header: 'Verwijder Profielfoto',
+      message: this.ls.t().drawer_picture_delete_confirm,
+      header: this.ls.t().drawer_picture_delete_title,
       icon: 'pi pi-exclamation-triangle',
       accept: () => {
         this.authService.deleteProfilePicture().subscribe({
@@ -597,15 +597,15 @@ export class UserProfileDrawerComponent {
             if (id) this.loadUser(id);
             this.messageService.add({
               severity: 'success',
-              summary: this.ls.t().success || 'Success',
-              detail: 'Profielfoto verwijderd.'
+              summary: this.ls.t().success,
+              detail: this.ls.t().drawer_picture_deleted
             });
           },
           error: (err) => {
             this.messageService.add({
               severity: 'error',
-              summary: this.ls.t().error || 'Error',
-              detail: 'Kon profielfoto niet verwijderen.'
+              summary: this.ls.t().error,
+              detail: this.ls.t().drawer_picture_delete_failed
             });
           }
         });

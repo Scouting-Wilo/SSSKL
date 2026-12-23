@@ -54,7 +54,10 @@ describe('UserProfileDrawerComponent', () => {
     };
 
     mockLanguageService = {
+      translate: (key: string, params?: Record<string, string | number>) =>
+        Object.entries(params ?? {}).reduce((text, [k, v]) => text.replace(`{${k}}`, String(v)), key),
       t: signal({
+        ...new LanguageService().t(),
         profile: 'Profile',
         profile_picture_of: 'Picture of {name}',
         change_picture: 'Change Picture',
@@ -257,7 +260,7 @@ describe('UserProfileDrawerComponent', () => {
       fixture.detectChanges();
 
       expect(component.editMode()).toBe(true);
-      expect(document.body.textContent).toContain('Geen quotes gevonden.');
+      expect(document.body.textContent).toContain('Nog geen quotes gevonden.');
     });
 
     it('renders another user as admin with a stats recalculation button', () => {

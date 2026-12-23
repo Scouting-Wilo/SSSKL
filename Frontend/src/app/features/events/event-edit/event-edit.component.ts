@@ -244,26 +244,26 @@ import {
             <p-editor formControlName="description" [style]="{ height: '320px' }">
               <ng-template #header>
                 <span class="ql-formats">
-                  <button type="button" class="ql-bold" aria-label="Bold"></button>
-                  <button type="button" class="ql-italic" aria-label="Italic"></button>
-                  <button type="button" class="ql-underline" aria-label="Underline"></button>
+                  <button type="button" class="ql-bold" [attr.aria-label]="ls.t().editor_bold"></button>
+                  <button type="button" class="ql-italic" [attr.aria-label]="ls.t().editor_italic"></button>
+                  <button type="button" class="ql-underline" [attr.aria-label]="ls.t().editor_underline"></button>
                 </span>
                 <span class="ql-formats">
                   <button
                     type="button"
                     class="ql-list"
                     value="ordered"
-                    aria-label="Ordered List"
+                    [attr.aria-label]="ls.t().editor_ordered_list"
                   ></button>
                   <button
                     type="button"
                     class="ql-list"
                     value="bullet"
-                    aria-label="Bullet List"
+                    [attr.aria-label]="ls.t().editor_bullet_list"
                   ></button>
                 </span>
                 <span class="ql-formats">
-                  <button type="button" class="ql-link" aria-label="Insert Link"></button>
+                  <button type="button" class="ql-link" [attr.aria-label]="ls.t().editor_link"></button>
                 </span>
               </ng-template>
             </p-editor>

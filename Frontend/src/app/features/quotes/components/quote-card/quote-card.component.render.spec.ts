@@ -1,5 +1,5 @@
 import { TestBed, ComponentFixture } from '@angular/core/testing';
-import { Router } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
 import { QuoteCardComponent } from './quote-card.component';
@@ -10,7 +10,7 @@ import { UserProfileDrawerService } from '../../../../core/services/user-profile
 describe('QuoteCardComponent (rendered)', () => {
   let fixture: ComponentFixture<QuoteCardComponent>;
   let component: QuoteCardComponent;
-  let router: { navigate: ReturnType<typeof vi.fn> };
+  let navigate: ReturnType<typeof vi.spyOn>;
   let drawer: { open: ReturnType<typeof vi.fn> };
 
   const quote = (hasVoted: boolean) =>
@@ -31,17 +31,17 @@ describe('QuoteCardComponent (rendered)', () => {
   const el = () => fixture.nativeElement as HTMLElement;
 
   function create(hasVoted: boolean, canEdit: boolean) {
-    router = { navigate: vi.fn() };
     drawer = { open: vi.fn() };
     TestBed.configureTestingModule({
       imports: [QuoteCardComponent],
       providers: [
-        { provide: Router, useValue: router },
+        provideRouter([]),
         { provide: QuoteService, useValue: { toggleVote: vi.fn(() => of(void 0)) } },
         { provide: UrlService, useValue: { resolveApiUrl: (u: string | null | undefined) => (u ? `https://api${u}` : undefined) } },
         { provide: UserProfileDrawerService, useValue: drawer },
       ],
     });
+    navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
     fixture = TestBed.createComponent(QuoteCardComponent);
     component = fixture.componentInstance;
     component.quote = quote(hasVoted);
@@ -58,6 +58,8 @@ describe('QuoteCardComponent (rendered)', () => {
     expect(el().textContent).toContain('Oom Kees');
     expect(el().querySelectorAll('p-button')).toHaveLength(2);
     expect(el().querySelector('.pi-heart-fill')).toBeTruthy();
+    expect(el().querySelector('a.card-link')!.getAttribute('href')).toBe('/quotes/q1');
+    expect(el().querySelector('.vote-button')!.getAttribute('aria-pressed')).toBe('true');
   });
 
   it('opens an author profile and runs the card actions', () => {
@@ -67,9 +69,9 @@ describe('QuoteCardComponent (rendered)', () => {
     component.edit.subscribe(edit);
     component.remove.subscribe(remove);
 
-    el().querySelector<HTMLElement>('.group\\/author')!.click();
+    el().querySelector<HTMLElement>('button.member-link')!.click();
     expect(drawer.open).toHaveBeenCalledWith('u1');
-    expect(router.navigate).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
 
     el().querySelector<HTMLButtonElement>('p-button[icon="pi pi-pencil"] button')!.click();
     el().querySelector<HTMLButtonElement>('p-button[icon="pi pi-trash"] button')!.click();
