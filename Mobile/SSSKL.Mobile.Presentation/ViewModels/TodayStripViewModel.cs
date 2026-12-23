@@ -60,6 +60,13 @@ public sealed partial class TodayStripViewModel(
     [ObservableProperty]
     public partial Guid? Answering { get; set; }
 
+    /// <summary>"Gefeliciteerd, Sanne en Bram!" (or for you) when it is a member's birthday; null otherwise.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasBirthdays))]
+    public partial string? BirthdayText { get; set; }
+
+    public bool HasBirthdays => BirthdayText is not null;
+
     /// <summary>Members and admins; not kiosks, guests or review accounts.</summary>
     public bool IsMember =>
         currentUser.User is { } user &&
@@ -98,7 +105,8 @@ public sealed partial class TodayStripViewModel(
             {
                 Items.Add(FromPoll(poll));
             }
-            IsVisible = Items.Count > 0;
+            BirthdayText = DescribeBirthdays(today.Birthdays, currentUser.User?.Id);
+            IsVisible = Items.Count > 0 || HasBirthdays;
         }
         catch (Exception ex) when (IsExpected(ex))
         {
@@ -110,6 +118,29 @@ public sealed partial class TodayStripViewModel(
         {
             _loading = false;
         }
+    }
+
+    /// <summary>"Sanne", "Sanne en Bram", "Sanne, Bram en Lotte".</summary>
+    internal static string JoinNames(IReadOnlyList<string> names) => names.Count switch
+    {
+        0 => "",
+        1 => names[0],
+        _ => $"{string.Join(", ", names.Take(names.Count - 1))} en {names[^1]}",
+    };
+
+    /// <summary>The birthday line: yours first, then the others' names joined the Dutch way.</summary>
+    internal static string? DescribeBirthdays(IReadOnlyList<TodayBirthday> birthdays, string? myId)
+    {
+        if (birthdays.Count == 0)
+        {
+            return null;
+        }
+        var others = birthdays.Where(b => b.UserId != myId).Select(b => b.Name).ToList();
+        if (others.Count < birthdays.Count)
+        {
+            return others.Count == 0 ? Texts.BirthdayYou : Texts.BirthdayYouAnd(JoinNames(others));
+        }
+        return Texts.BirthdayCongrats(JoinNames(others));
     }
 
     [RelayCommand]
@@ -216,6 +247,7 @@ public sealed partial class TodayStripViewModel(
     private void Clear()
     {
         Items.Clear();
+        BirthdayText = null;
         IsVisible = false;
     }
 

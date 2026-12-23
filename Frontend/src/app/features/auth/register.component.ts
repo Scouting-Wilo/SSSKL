@@ -11,6 +11,7 @@ import { BrandingComponent } from '../../shared/components/branding/branding.com
 import { LanguageService } from '../../core/services/language.service';
 import { TurnstileComponent } from '../../shared/components/turnstile/turnstile.component';
 import { TurnstileService, isTurnstileFailure } from '../../core/services/turnstile.service';
+import { InviteLinkService } from '../../core/services/invite-link.service';
 
 @Component({
   selector: 'app-register',
@@ -42,6 +43,12 @@ import { TurnstileService, isTurnstileFailure } from '../../core/services/turnst
             <h3 class="text-xl font-medium mt-0 mb-3 text-surface-900 dark:text-surface-0">{{ lang.t().create_account }}</h3>
             <p class="text-surface-500 m-0">{{ lang.t().already_have_account }} <a [routerLink]="['/login']" [queryParams]="{ returnUrl: route.snapshot.queryParams['returnUrl'] }" class="text-primary hover:underline cursor-pointer">{{ lang.t().login }}</a></p>
         </div>
+
+        @if (invite() === 'valid') {
+          <p-message severity="success" class="w-full mb-4" icon="pi pi-envelope">{{ lang.t().register_invited }}</p-message>
+        } @else if (invite() === 'invalid') {
+          <p-message severity="warn" class="w-full mb-4">{{ lang.t().register_invite_invalid }}</p-message>
+        }
 
         <form [formGroup]="registerForm" (ngSubmit)="onSubmit()">
           
@@ -203,6 +210,22 @@ export default class RegisterComponent {
     password: ['', [Validators.required, Validators.minLength(6)]]
   });
 
+  /** The code of the invite link this page was opened with (?invite=), if any. */
+  private readonly inviteCode = this.route.snapshot.queryParamMap.get('invite')?.trim() || null;
+  /** Whether that link still works: a working one skips the admin's approval. */
+  readonly invite = signal<'none' | 'checking' | 'valid' | 'invalid'>(this.inviteCode ? 'checking' : 'none');
+  private readonly invites = inject(InviteLinkService);
+
+  constructor() {
+    if (this.inviteCode) {
+      this.invites.check(this.inviteCode).subscribe({
+        next: result => this.invite.set(result.valid ? 'valid' : 'invalid'),
+        // Unknown: send it anyway, the API decides.
+        error: () => this.invite.set('none'),
+      });
+    }
+  }
+
   isLoading = signal(false);
   errorMessage = signal('');
   successMessage = signal('');
@@ -221,13 +244,19 @@ export default class RegisterComponent {
     this.errorMessage.set('');
     this.successMessage.set('');
 
-    const userData = this.registerForm.getRawValue();
+    const userData = {
+      ...this.registerForm.getRawValue(),
+      ...(this.inviteCode && this.invite() !== 'invalid' ? { inviteCode: this.inviteCode } : {}),
+    };
+    const invited = this.invite() === 'valid';
 
     this.authService.register(userData, this.turnstileToken()).subscribe({
       next: () => {
         this.isLoading.set(false);
         this.turnstileWidget()?.reset();
-        this.successMessage.set('Registratie succesvol! Controleer je mailbox om je e-mailadres te bevestigen.');
+        this.successMessage.set(invited
+          ? this.lang.t().register_success_invited
+          : 'Registratie succesvol! Controleer je mailbox om je e-mailadres te bevestigen.');
       },
       error: (err) => {
         this.isLoading.set(false);

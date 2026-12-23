@@ -13,8 +13,8 @@ using SSSKL.Infrastructure.Persistence;
 namespace SSSKL.Infrastructure.PostgreSql.Migrations;
 
 [DbContext(typeof(ApplicationDbContext))]
-[Migration("20261223234350_EventPhotos")]
-partial class _20261223234350_EventPhotos
+[Migration("20261223235614_EventPhotos")]
+partial class _20261223235614_EventPhotos
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -397,6 +397,12 @@ partial class _20261223234350_EventPhotos
 
                 b.Property<DateTime?>("ArchivedOn")
                     .HasColumnType("timestamp without time zone");
+
+                b.Property<int?>("BirthdayDay")
+                    .HasColumnType("integer");
+
+                b.Property<int?>("BirthdayMonth")
+                    .HasColumnType("integer");
 
                 b.Property<string>("CalendarFeedToken")
                     .HasMaxLength(64)
@@ -1028,6 +1034,56 @@ partial class _20261223234350_EventPhotos
                     .IsUnique();
 
                 b.ToTable("GlobalSetting");
+            });
+
+        modelBuilder.Entity("SSSKL.Domain.Entities.InviteLink", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Code")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)");
+
+                b.Property<string>("CreatedById")
+                    .IsRequired()
+                    .HasMaxLength(450)
+                    .HasColumnType("character varying(450)");
+
+                b.Property<string>("CreatedByName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.Property<DateTime>("CreatedOn")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp without time zone")
+                    .HasDefaultValueSql("(now() AT TIME ZONE 'utc')");
+
+                b.Property<DateTime>("ExpiresOn")
+                    .HasColumnType("timestamp without time zone");
+
+                b.Property<int?>("MaxUses")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Note")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<DateTime?>("RevokedOn")
+                    .HasColumnType("timestamp without time zone");
+
+                b.Property<int>("UseCount")
+                    .HasColumnType("integer");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Code")
+                    .IsUnique();
+
+                b.ToTable("InviteLink");
             });
 
         modelBuilder.Entity("SSSKL.Domain.Entities.Notification", b =>

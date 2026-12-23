@@ -45,6 +45,7 @@ namespace SSSKL.Infrastructure.Persistence
         public DbSet<AuditEntry> AuditEntry { get; set; } = default!;
         public DbSet<SaldoTransfer> SaldoTransfer { get; set; } = default!;
         public DbSet<ProductWish> ProductWish { get; set; } = default!;
+        public DbSet<InviteLink> InviteLink { get; set; } = default!;
         public DbSet<ProductWishVote> ProductWishVote { get; set; } = default!;
         public DbSet<GiftDraw> GiftDraw { get; set; } = default!;
         public DbSet<GiftDrawParticipant> GiftDrawParticipant { get; set; } = default!;
@@ -346,6 +347,7 @@ namespace SSSKL.Infrastructure.Persistence
 
             ConfigureEventPolls(builder, utcNow);
             ConfigureProductWishes(builder, utcNow);
+            ConfigureInviteLinks(builder, utcNow);
             ConfigureGiftDraws(builder, utcNow);
 
             builder.Entity<EventImage>()
@@ -584,6 +586,25 @@ namespace SSSKL.Infrastructure.Persistence
             builder.Entity<QuoteVote>()
                 .HasIndex(p => new { p.QuoteId, p.UserId })
                 .IsUnique();
+        }
+
+        private static void ConfigureInviteLinks(ModelBuilder builder, string utcNow)
+        {
+            builder.Entity<InviteLink>(link =>
+            {
+                link.Property(l => l.Code).IsRequired().HasMaxLength(Domain.Entities.InviteLink.CodeLength);
+                link.HasIndex(l => l.Code).IsUnique();
+                link.Property(l => l.Note).HasMaxLength(Domain.Entities.InviteLink.MaxNoteLength);
+                link.Property(l => l.CreatedById).IsRequired().HasMaxLength(450);
+                link.Property(l => l.CreatedByName).IsRequired().HasMaxLength(200);
+                link.Property(l => l.CreatedOn)
+                    .HasDefaultValueSql(utcNow)
+                    .HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+                link.Property(l => l.ExpiresOn)
+                    .HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+                link.Property(l => l.RevokedOn)
+                    .HasConversion(v => v, v => v.HasValue ? DateTime.SpecifyKind(v.Value, DateTimeKind.Utc) : v);
+            });
         }
 
         private static void ConfigureGiftDraws(ModelBuilder builder, string utcNow)

@@ -702,6 +702,7 @@ public static class Texts
     public static string On => "Aan";
     public static string Off => "Uit";
     public static string PersonalData => "Persoonlijke gegevens";
+    public static string Birthday => "Verjaardag";
     public static string AppLockTitle => "App vergrendelen";
     public static string AppLockHint => "Vraag Face ID, je vingerafdruk of de code van je telefoon bij het openen en na 5 minuten weg.";
     public static string AppLockConfirmReason => "Bevestig om de app te vergrendelen";
@@ -763,4 +764,10 @@ public static class Texts
     public static string ProductWishStatusSaved => "Status opgeslagen";
     public static string ProductWishDelete => "Wens verwijderen";
     public static string ProductWishDeleteConfirmFormat => "\"{0}\" en alle stemmen erop verwijderen?";
+
+    // Birthdays on the "Vandaag" strip
+    public static string BirthdayToday => "Jarig vandaag";
+    public static string BirthdayYou => "Gefeliciteerd met je verjaardag!";
+    public static string BirthdayYouAnd(string names) => $"Gefeliciteerd, jij en {names}!";
+    public static string BirthdayCongrats(string names) => $"Gefeliciteerd, {names}!";
 }

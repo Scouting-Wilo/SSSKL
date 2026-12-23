@@ -75,6 +75,7 @@ export function assignMemes<T extends { type: Slide['type']; meme?: string }>(
 import { AutoScrollDirective } from '../../../shared/directives/auto-scroll.directive';
 import { SnowfallComponent } from '../../../shared/components/festive/snowfall.component';
 import { FestiveService } from '../../../core/services/festive.service';
+import { BirthdayService, joinNames } from '../../../core/services/birthday.service';
 
 @Component({
   selector: 'app-live-display',
@@ -126,6 +127,9 @@ import { FestiveService } from '../../../core/services/festive.service';
           <span class="text-xs font-bold text-primary-400 tracking-[0.2em] uppercase opacity-80"
             >{{ festive.christmas() ? ls.t().festive_greeting : 'SSSKL Live Dashboard' }}</span
           >
+          @if (birthdayGreeting(); as greeting) {
+            <span class="birthday-greeting mt-1 text-lg font-bold text-white"><i class="pi pi-gift mr-2 text-primary-400" aria-hidden="true"></i>{{ greeting }}</span>
+          }
         </div>
       </div>
 
@@ -1035,6 +1039,9 @@ export class LiveDisplayComponent implements OnInit, OnDestroy {
   private router = inject(Router);
   private wakeLock = inject(WakeLockService);
   readonly ls = inject(LanguageService);
+  private readonly birthdays = inject(BirthdayService);
+  /** "Gefeliciteerd, Sanne en Bram!" on a member's birthday (first names, for those who added one). */
+  readonly birthdayGreeting = signal<string | null>(null);
   /** Snow and a seasonal greeting in the Christmas season. */
   protected readonly festive = inject(FestiveService);
   private releaseWakeLock: (() => void) | null = null;
@@ -1110,6 +1117,7 @@ export class LiveDisplayComponent implements OnInit, OnDestroy {
       this.startManualCycle();
     }
     this.initSignalR();
+    this.refreshBirthdays();
   }
 
   startManualCycle() {
@@ -1134,6 +1142,7 @@ export class LiveDisplayComponent implements OnInit, OnDestroy {
       const next = (p + 1) % this.slides().length;
       if (next === 0) {
         this.refreshMemes();
+        this.refreshBirthdays();
       }
       this.currentPage.set(next);
     }
@@ -1266,6 +1275,17 @@ export class LiveDisplayComponent implements OnInit, OnDestroy {
    * After each round: fetch the memes again (so changes on the admin page show without reloading the display) and
    * deal them out anew. When the fetch fails the last known memes stay.
    */
+  /** Today's birthdays; checked at start and after every round, so they follow the date. */
+  refreshBirthdays() {
+    this.birthdays.greetings().subscribe({
+      next: list => this.birthdayGreeting.set(list.length === 0
+        ? null
+        : this.ls.translate('birthday_congrats', { names: joinNames(list.map(b => b.firstName)) })),
+      // Optional: an older API has no birthdays.
+      error: () => this.birthdayGreeting.set(null),
+    });
+  }
+
   refreshMemes() {
     this.memeService
       .getAll()

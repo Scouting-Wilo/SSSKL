@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace SSSKL.Infrastructure.PostgreSql.Migrations;
 
 /// <inheritdoc />
-public partial class _20261223234350_EventPhotos : Migration
+public partial class _20261223235614_EventPhotos : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)

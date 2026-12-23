@@ -75,6 +75,35 @@ public class TodayAndTopUpViewModelTests
     }
 
     [TestMethod]
+    public async Task Strip_ShowsBirthdays_EvenWithNothingElseOn()
+    {
+        await SignInAsync(RoleNames.User);
+        _api.GetTodayAsync(Arg.Any<CancellationToken>()).Returns(new TodayOverview
+        {
+            Date = "2026-12-18",
+            Birthdays = [new TodayBirthday { UserId = "s", Name = "Sanne B" }, new TodayBirthday { UserId = "b", Name = "Bram V" }]
+        });
+        var sut = Strip();
+
+        await sut.LoadCommand.ExecuteAsync(null);
+
+        sut.IsVisible.Should().BeTrue();
+        sut.Items.Should().BeEmpty();
+        sut.BirthdayText.Should().Be("Gefeliciteerd, Sanne B en Bram V!");
+    }
+
+    [TestMethod]
+    public void DescribeBirthdays_CongratulatesYouFirst()
+    {
+        TodayStripViewModel.DescribeBirthdays([new TodayBirthday { UserId = "me", Name = "Ik" }], "me").Should().Be(Texts.BirthdayYou);
+        TodayStripViewModel.DescribeBirthdays(
+            [new TodayBirthday { UserId = "me", Name = "Ik" }, new TodayBirthday { UserId = "a", Name = "A" }, new TodayBirthday { UserId = "b", Name = "B" }], "me")
+            .Should().Be("Gefeliciteerd, jij en A en B!");
+        TodayStripViewModel.DescribeBirthdays([], "me").Should().BeNull();
+        TodayStripViewModel.JoinNames(["A", "B", "C"]).Should().Be("A, B en C");
+    }
+
+    [TestMethod]
     public async Task Strip_RunningEventSaysNow_AndShowsTheAnswerGiven()
     {
         await SignInAsync(RoleNames.User);

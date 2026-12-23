@@ -13,8 +13,8 @@ using SSSKL.Infrastructure.Persistence;
 namespace SSSKL.Infrastructure.Persistence.Migrations;
 
 [DbContext(typeof(ApplicationDbContext))]
-[Migration("20261223234342_EventPhotos")]
-partial class _20261223234342_EventPhotos
+[Migration("20261223235608_EventPhotos")]
+partial class _20261223235608_EventPhotos
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -399,6 +399,12 @@ partial class _20261223234342_EventPhotos
 
                 b.Property<DateTime?>("ArchivedOn")
                     .HasColumnType("datetime2");
+
+                b.Property<int?>("BirthdayDay")
+                    .HasColumnType("int");
+
+                b.Property<int?>("BirthdayMonth")
+                    .HasColumnType("int");
 
                 b.Property<string>("CalendarFeedToken")
                     .HasMaxLength(64)
@@ -1034,6 +1040,56 @@ partial class _20261223234342_EventPhotos
                     .IsUnique();
 
                 b.ToTable("GlobalSetting");
+            });
+
+        modelBuilder.Entity("SSSKL.Domain.Entities.InviteLink", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("Code")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("nvarchar(32)");
+
+                b.Property<string>("CreatedById")
+                    .IsRequired()
+                    .HasMaxLength(450)
+                    .HasColumnType("nvarchar(450)");
+
+                b.Property<string>("CreatedByName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<DateTime>("CreatedOn")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("datetime2")
+                    .HasDefaultValueSql("GETUTCDATE()");
+
+                b.Property<DateTime>("ExpiresOn")
+                    .HasColumnType("datetime2");
+
+                b.Property<int?>("MaxUses")
+                    .HasColumnType("int");
+
+                b.Property<string>("Note")
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<DateTime?>("RevokedOn")
+                    .HasColumnType("datetime2");
+
+                b.Property<int>("UseCount")
+                    .HasColumnType("int");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Code")
+                    .IsUnique();
+
+                b.ToTable("InviteLink");
             });
 
         modelBuilder.Entity("SSSKL.Domain.Entities.Notification", b =>

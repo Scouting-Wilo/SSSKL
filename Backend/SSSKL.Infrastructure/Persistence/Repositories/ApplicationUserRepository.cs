@@ -263,6 +263,8 @@ public class ApplicationUserRepository(
                 .SetProperty(u => u.LockoutEnd, DateTimeOffset.MaxValue)
                 .SetProperty(u => u.AccessFailedCount, 0)
                 .SetProperty(u => u.CalendarFeedToken, (string?)null)
+                .SetProperty(u => u.BirthdayMonth, (int?)null)
+                .SetProperty(u => u.BirthdayDay, (int?)null)
                 .SetProperty(u => u.ProfileImageId, (Guid?)null)
                 .SetProperty(u => u.ArchivedOn, archivedOn));
         if (updated == 0) throw new NotFoundException("ApplicationUser not found");
@@ -284,6 +286,42 @@ public class ApplicationUserRepository(
         await context.Notification.Where(n => n.UserId == userId).ExecuteDeleteAsync();
 
         await transaction.CommitAsync();
+    }
+
+    public async Task<IList<ApplicationUser>> GetWithBirthday(IReadOnlyCollection<(int Month, int Day)> days)
+    {
+        if (days.Count == 0) return [];
+        var months = days.Select(d => (int?)d.Month).Distinct().ToList();
+        var dayNumbers = days.Select(d => (int?)d.Day).Distinct().ToList();
+
+        await using var context = await dbContextFactory.CreateDbContextAsync();
+        var candidates = await GetConsumerUsersQuery(context)
+            .Where(u => months.Contains(u.BirthdayMonth) && dayNumbers.Contains(u.BirthdayDay))
+            .ToListAsync();
+        return candidates
+            .Where(u => days.Contains((u.BirthdayMonth!.Value, u.BirthdayDay!.Value)))
+            .OrderBy(u => u.Name).ThenBy(u => u.Surname)
+            .ToList();
+    }
+
+    public async Task<IList<ApplicationUser>> GetAllWithBirthday()
+    {
+        await using var context = await dbContextFactory.CreateDbContextAsync();
+        return await GetConsumerUsersQuery(context)
+            .Where(u => u.BirthdayMonth != null && u.BirthdayDay != null)
+            .OrderBy(u => u.BirthdayMonth).ThenBy(u => u.BirthdayDay)
+            .ToListAsync();
+    }
+
+    public async Task SetBirthday(string userId, int? month, int? day)
+    {
+        await using var context = await dbContextFactory.CreateDbContextAsync();
+        var updated = await context.Users
+            .Where(u => u.Id == userId)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(u => u.BirthdayMonth, month)
+                .SetProperty(u => u.BirthdayDay, day));
+        if (updated == 0) throw new NotFoundException("ApplicationUser not found");
     }
 
     /// <summary>The display name of an archived account.</summary>

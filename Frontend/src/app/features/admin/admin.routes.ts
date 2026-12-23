@@ -65,6 +65,13 @@ export const routes: Routes = [
         title: 'Live Display Memes Beheren - SSSKL'
       },
       {
+        path: 'invites',
+        loadComponent: () => import('./invites/invite-links.component'),
+        canActivate: [roleGuard],
+        data: { roles: ['Admin'] },
+        title: 'Uitnodigingslinks - SSSKL'
+      },
+      {
         path: 'users',
         loadComponent: () => import('./users/users.component'),
         canActivate: [roleGuard],

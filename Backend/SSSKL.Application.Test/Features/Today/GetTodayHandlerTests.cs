@@ -4,6 +4,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using NSubstitute;
 using SSSKL.Application.Features.Today.Queries.GetToday;
 using SSSKL.Application.Shared;
+using SSSKL.Contracts.Dto.Api.v1;
 using SSSKL.Contracts.Repositories;
 using SSSKL.Domain.Constants;
 using SSSKL.Domain.Entities;
@@ -20,6 +21,7 @@ public class GetTodayHandlerTests
     private IEventRepository _events = null!;
     private IEventPollRepository _polls = null!;
     private IUserRoleProvider _roles = null!;
+    private IApplicationUserRepository _users = null!;
     private FakeTimeProvider _time = null!;
 
     [TestInitialize]
@@ -28,6 +30,8 @@ public class GetTodayHandlerTests
         _events = Substitute.For<IEventRepository>();
         _polls = Substitute.For<IEventPollRepository>();
         _roles = Substitute.For<IUserRoleProvider>();
+        _users = Substitute.For<IApplicationUserRepository>();
+        _users.GetWithBirthday(default!).ReturnsForAnyArgs(new List<ApplicationUser>());
         _time = new FakeTimeProvider(new DateTimeOffset(Now));
         _roles.GetRoles(Arg.Any<string>()).Returns([Roles.User]);
         _events.GetRunningBetween(default, default, default, default).ReturnsForAnyArgs(new List<Event>());
@@ -36,7 +40,7 @@ public class GetTodayHandlerTests
 
     private readonly TestFeatureSwitches _features = new();
 
-    private GetTodayHandler Handler() => new(_events, _polls, _roles, _time, _features);
+    private GetTodayHandler Handler() => new(_events, _polls, _roles, _users, _time, _features);
 
     private static EventPoll Poll(string title, DateTime? deadline, string? answeredBy = null, bool closed = false)
     {
@@ -59,6 +63,21 @@ public class GetTodayHandlerTests
             new DateTime(2026, 12, 18, 23, 0, 0, DateTimeKind.Utc),
             Arg.Is<IList<string>>(r => r.Contains(Roles.User)),
             false);
+    }
+
+    [TestMethod]
+    public async Task Handle_ListsTodaysBirthdaysInAmsterdam()
+    {
+        var sanne = new ApplicationUser { Id = "sanne", Name = "Sanne", Surname = "B", ProfileImageId = Guid.NewGuid() };
+        _users.GetWithBirthday(Arg.Is<IReadOnlyCollection<(int Month, int Day)>>(d => d.Count == 1 && d.First().Month == 12 && d.First().Day == 18))
+            .Returns(new List<ApplicationUser> { sanne });
+
+        var result = await Handler().Handle(new GetTodayQuery("me"), CancellationToken.None);
+
+        result.Birthdays.Should().ContainSingle().Which.Should().BeEquivalentTo(new BirthdayMemberDto
+        {
+            UserId = "sanne", Name = "Sanne B", ProfilePictureUrl = $"/api/v1/blob/profilepicture/image/{sanne.ProfileImageId}"
+        });
     }
 
     [TestMethod]

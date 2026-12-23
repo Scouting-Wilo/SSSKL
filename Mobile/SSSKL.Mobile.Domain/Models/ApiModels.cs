@@ -657,6 +657,16 @@ public sealed record TodayOverview
     public IReadOnlyList<EventItem> Events { get; init; } = [];
     /// <summary>Date polls you haven't answered, soonest deadline first (at most 3).</summary>
     public IReadOnlyList<EventPollItem> OpenPolls { get; init; } = [];
+    /// <summary>Members whose birthday is today (empty from older APIs).</summary>
+    public IReadOnlyList<TodayBirthday> Birthdays { get; init; } = [];
+}
+
+/// <summary>A member whose birthday is today, on the "Vandaag" strip.</summary>
+public sealed record TodayBirthday
+{
+    public string UserId { get; init; } = "";
+    public string Name { get; init; } = "";
+    public string? ProfilePictureUrl { get; init; }
 }
 
 /// <summary><c>GET yearinreview</c>: whether the Jaaroverzicht (the SPA's <c>/jaaroverzicht</c>) can be opened.</summary>

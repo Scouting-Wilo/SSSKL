@@ -17,7 +17,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223234350_EventPhotos";
+    public override string LastMigrationId => "20261223235614_EventPhotos";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -399,6 +399,12 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<DateTime?>("ArchivedOn")
                     .HasColumnType("timestamp without time zone");
+
+                b.Property<int?>("BirthdayDay")
+                    .HasColumnType("integer");
+
+                b.Property<int?>("BirthdayMonth")
+                    .HasColumnType("integer");
 
                 b.Property<string>("CalendarFeedToken")
                     .HasMaxLength(64)
@@ -1030,6 +1036,56 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("GlobalSetting");
+            });
+
+        modelBuilder.Entity("SSSKL.Domain.Entities.InviteLink", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Code")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)");
+
+                b.Property<string>("CreatedById")
+                    .IsRequired()
+                    .HasMaxLength(450)
+                    .HasColumnType("character varying(450)");
+
+                b.Property<string>("CreatedByName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.Property<DateTime>("CreatedOn")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp without time zone")
+                    .HasDefaultValueSql("(now() AT TIME ZONE 'utc')");
+
+                b.Property<DateTime>("ExpiresOn")
+                    .HasColumnType("timestamp without time zone");
+
+                b.Property<int?>("MaxUses")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Note")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<DateTime?>("RevokedOn")
+                    .HasColumnType("timestamp without time zone");
+
+                b.Property<int>("UseCount")
+                    .HasColumnType("integer");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Code")
+                    .IsUnique();
+
+                b.ToTable("InviteLink");
             });
 
         modelBuilder.Entity("SSSKL.Domain.Entities.Notification", b =>
