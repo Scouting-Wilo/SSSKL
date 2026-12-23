@@ -23,8 +23,8 @@ public partial class QuoteDetailPage : ContentPage, INativePage
     }
 
     /// <summary>
-    /// Loads on the first visit, and again on every return: the SPA's form in the WebView (new, edit) may
-    /// have changed what this page shows.
+    /// Loads on the first visit, and again on every return: the quote form may have changed what this page
+    /// shows.
     /// </summary>
     protected override async void OnAppearing()
     {

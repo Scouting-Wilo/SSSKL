@@ -110,7 +110,7 @@ internal static class QuoteVoting
 
 /// <summary>
 /// Quotes (SPA quotes), newest first, a page at a time, with a vote (❤️) per card. Adding one opens the
-/// SPA's form (quotes?new) in the WebView, for those the QuotesFeatureAllowedRoles setting allows.
+/// native form (quotes?new), for those the QuotesFeatureAllowedRoles setting allows.
 /// </summary>
 public sealed partial class QuotesViewModel(
     ISssklApi api,
@@ -161,12 +161,12 @@ public sealed partial class QuotesViewModel(
     private Task OpenAsync(QuoteRow row) => navigator.OpenAsync($"quotes/{row.Id}");
 
     [RelayCommand]
-    private Task NewQuoteAsync() => navigator.OpenWebAsync("quotes?new=1");
+    private Task NewQuoteAsync() => navigator.OpenAsync("quotes?new=1");
 }
 
 /// <summary>
 /// One quote (SPA quotes/{id}): the text, who said it (members open their profile), the vote, and the
-/// comments. Editing opens the SPA's form (quotes?edit=) in the WebView; deleting asks first.
+/// comments. Editing opens the native form (quotes?edit=); deleting asks first.
 /// </summary>
 public sealed partial class QuoteDetailViewModel(
     ISssklApi api,
@@ -254,7 +254,7 @@ public sealed partial class QuoteDetailViewModel(
         author.UserId is null ? Task.CompletedTask : navigator.OpenAsync(NativeRoutes.UserProfilePath(author.UserId));
 
     [RelayCommand]
-    private Task EditAsync() => navigator.OpenWebAsync($"quotes?edit={_id}");
+    private Task EditAsync() => navigator.OpenAsync($"quotes?edit={_id}");
 
     [RelayCommand]
     private async Task DeleteAsync()

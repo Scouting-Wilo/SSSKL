@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:controls="clr-namespace:SSSKL.Mobile.Controls"
+             xmlns:vm="clr-namespace:SSSKL.Mobile.Presentation.ViewModels;assembly=SSSKL.Mobile.Presentation"
+             xmlns:loc="clr-namespace:SSSKL.Mobile.Presentation.Localization;assembly=SSSKL.Mobile.Presentation"
+             x:Class="SSSKL.Mobile.Views.QuoteEditPage"
+             x:DataType="vm:QuoteEditViewModel"
+             Title="{Binding PageTitle}">
+
+    <ContentPage.ToolbarItems>
+        <ToolbarItem Text="{x:Static loc:Texts.Save}" IconImageSource="ti_check.png" Command="{Binding SaveCommand}"
+                     SemanticProperties.Description="{x:Static loc:Texts.Save}" />
+    </ContentPage.ToolbarItems>
+
+    <Grid>
+        <ScrollView>
+            <VerticalStackLayout Padding="16,4,16,32" Spacing="6" IsVisible="{Binding HasLoaded}">
+
+                <!-- What and when -->
+                <Border Style="{StaticResource Group}" Padding="16" Margin="0,8,0,0">
+                    <VerticalStackLayout Spacing="14">
+                        <VerticalStackLayout Spacing="6">
+                            <Label Text="{x:Static loc:Texts.QuoteText}" Style="{StaticResource FieldLabel}" />
+                            <Border Style="{StaticResource FieldBox}">
+                                <Editor Text="{Binding Text}" Placeholder="{x:Static loc:Texts.QuoteTextPlaceholder}"
+                                        AutoSize="TextChanges" MinimumHeightRequest="96" Keyboard="Text"
+                                        SemanticProperties.Description="{x:Static loc:Texts.QuoteText}" />
+                            </Border>
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Spacing="6">
+                            <Label Text="{x:Static loc:Texts.QuoteDateSaid}" Style="{StaticResource FieldLabel}" />
+                            <Border Style="{StaticResource FieldBox}">
+                                <DatePicker Date="{Binding DateSaid}" MaximumDate="{Binding MaximumDate}" Format="ddd d MMM yyyy"
+                                            SemanticProperties.Description="{x:Static loc:Texts.QuoteDateSaid}" />
+                            </Border>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- Who said it -->
+                <Label Text="{x:Static loc:Texts.QuoteAuthors}" Style="{StaticResource GroupCaption}" SemanticProperties.HeadingLevel="Level2" />
+                <Border Style="{StaticResource Group}" Padding="16">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="{x:Static loc:Texts.QuoteAuthorsHint}" Style="{StaticResource Muted}" FontSize="{StaticResource FontSizeFootnote}" />
+                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding Authors}" IsVisible="{Binding HasAuthors}">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="vm:QuoteAuthorChoice">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" MinimumHeightRequest="44">
+                                        <controls:AvatarView Size="30" Initials="{Binding Initials}" PictureUrl="{Binding PictureUrl}" VerticalOptions="Center" />
+                                        <Label Grid.Column="1" Text="{Binding Name}" VerticalOptions="Center"
+                                               TextColor="{AppThemeBinding Light={StaticResource HeadingLight}, Dark={StaticResource HeadingDark}}" />
+                                        <controls:Pressable Grid.Column="2" Padding="10" VerticalOptions="Center"
+                                                            SemanticProperties.Description="{Binding RemoveText}"
+                                                            Command="{Binding RemoveAuthorCommand, Source={RelativeSource AncestorType={x:Type vm:QuoteEditViewModel}}, x:DataType=vm:QuoteEditViewModel}"
+                                                            CommandParameter="{Binding .}">
+                                            <controls:IconView Icon="{x:Static loc:Icons.X}" Size="18"
+                                                               Color="{AppThemeBinding Light={StaticResource MutedLight}, Dark={StaticResource MutedDark}}" />
+                                        </controls:Pressable>
+                                    </Grid>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                        <Border Style="{StaticResource FieldBox}">
+                            <Entry Text="{Binding AuthorQuery}" Placeholder="{x:Static loc:Texts.QuoteAuthorSearchPlaceholder}"
+                                   Keyboard="Text" ReturnType="Done" ClearButtonVisibility="WhileEditing"
+                                   ReturnCommand="{Binding AddTypedAuthorCommand}"
+                                   SemanticProperties.Description="{x:Static loc:Texts.QuoteAuthorSearchPlaceholder}" />
+                        </Border>
+                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding AuthorMatches}">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="vm:QuoteAuthorChoice">
+                                    <controls:Pressable Padding="4,8" SemanticProperties.Description="{Binding Name}"
+                                                        Command="{Binding AddAuthorCommand, Source={RelativeSource AncestorType={x:Type vm:QuoteEditViewModel}}, x:DataType=vm:QuoteEditViewModel}"
+                                                        CommandParameter="{Binding .}">
+                                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                                            <controls:AvatarView Size="30" Initials="{Binding Initials}" PictureUrl="{Binding PictureUrl}" VerticalOptions="Center" />
+                                            <Label Grid.Column="1" Text="{Binding Name}" VerticalOptions="Center" />
+                                            <controls:IconView Grid.Column="2" Icon="{x:Static loc:Icons.Plus}" Size="18" VerticalOptions="Center"
+                                                               Color="{AppThemeBinding Light={StaticResource Primary600}, Dark={StaticResource Primary400}}" />
+                                        </Grid>
+                                    </controls:Pressable>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                        <Button Text="{Binding AddTypedAuthorText}" Command="{Binding AddTypedAuthorCommand}" IsVisible="{Binding CanAddTypedAuthor}"
+                                Style="{StaticResource SecondaryButton}" HorizontalOptions="Start" LineBreakMode="TailTruncation" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- Who may see it -->
+                <Label Text="{x:Static loc:Texts.QuoteVisibleToRoles}" Style="{StaticResource GroupCaption}" SemanticProperties.HeadingLevel="Level2"
+                       IsVisible="{Binding HasRoles}" />
+                <Border Style="{StaticResource Group}" Padding="16,8" IsVisible="{Binding HasRoles}">
+                    <VerticalStackLayout>
+                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding Roles}">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="vm:RoleChoice">
+                                    <Grid ColumnDefinitions="*,Auto" MinimumHeightRequest="44">
+                                        <Label Text="{Binding Name}" VerticalOptions="Center" FontSize="{StaticResource FontSizeCallout}"
+                                               TextColor="{AppThemeBinding Light={StaticResource HeadingLight}, Dark={StaticResource HeadingDark}}" />
+                                        <CheckBox Grid.Column="1" IsChecked="{Binding IsSelected}" Color="{StaticResource Primary500}" VerticalOptions="Center"
+                                                  SemanticProperties.Description="{Binding Name}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                        <Label Text="{x:Static loc:Texts.QuoteVisibleToRolesHint}" Style="{StaticResource Muted}" FontSize="{StaticResource FontSizeFootnote}" Margin="0,4,0,8" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- Notify (new quotes only) -->
+                <Border Style="{StaticResource Group}" Padding="16" Margin="0,8,0,0" IsVisible="{Binding IsNew}">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                            <Label Text="{x:Static loc:Texts.QuoteSendNotification}" FontSize="{StaticResource FontSizeCallout}"
+                                   TextColor="{AppThemeBinding Light={StaticResource HeadingLight}, Dark={StaticResource HeadingDark}}" />
+                            <Label Text="{x:Static loc:Texts.QuoteSendNotificationHint}" Style="{StaticResource Muted}" />
+                        </VerticalStackLayout>
+                        <Switch Grid.Column="1" IsToggled="{Binding SendNotification}" VerticalOptions="Center" OnColor="{StaticResource Primary500}"
+                                SemanticProperties.Description="{x:Static loc:Texts.QuoteSendNotification}" />
+                    </Grid>
+                </Border>
+
+                <Grid Margin="0,16,0,0">
+                    <Button Text="{x:Static loc:Texts.Save}" Command="{Binding SaveCommand}" Style="{StaticResource PrimaryButton}" />
+                    <ActivityIndicator IsRunning="{Binding IsSaving}" IsVisible="{Binding IsSaving}" Color="White"
+                                       HeightRequest="20" WidthRequest="20" HorizontalOptions="End" Margin="0,0,16,0" />
+                </Grid>
+            </VerticalStackLayout>
+        </ScrollView>
+        <ActivityIndicator IsRunning="{Binding IsLoading}" IsVisible="{Binding IsLoading}" HorizontalOptions="Center" VerticalOptions="Center" />
+    </Grid>
+</ContentPage>

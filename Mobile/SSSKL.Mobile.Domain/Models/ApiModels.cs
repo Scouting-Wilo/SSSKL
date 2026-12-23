@@ -445,6 +445,30 @@ public sealed record QuoteItem
     public int VoteCount { get; init; }
     public int CommentsCount { get; init; }
     public bool HasVoted { get; init; }
+    /// <summary>The roles that may see it; empty: everyone who may see quotes.</summary>
+    public IReadOnlyList<string> VisibleToRoles { get; init; } = [];
+}
+
+/// <summary>A quote as the form saves it (PUT api/v1/quote/{id}, QuoteUpdateDto).</summary>
+public record QuoteSave
+{
+    public string Text { get; init; } = "";
+    public DateTime DateSaid { get; init; }
+    public IReadOnlyList<QuoteAuthorSave> Authors { get; init; } = [];
+    public IReadOnlyList<string> VisibleToRoles { get; init; } = [];
+}
+
+/// <summary>A new quote (POST api/v1/quote, QuoteCreateDto): also whether to notify everyone who may see it.</summary>
+public sealed record QuoteCreate : QuoteSave
+{
+    public bool SendNotification { get; init; }
+}
+
+/// <summary>Who said it: a member's id, or a free-text name.</summary>
+public sealed record QuoteAuthorSave
+{
+    public string? ApplicationUserId { get; init; }
+    public string? CustomName { get; init; }
 }
 
 /// <summary>Who said it: a member (<see cref="ApplicationUser"/>) or a free-text name.</summary>

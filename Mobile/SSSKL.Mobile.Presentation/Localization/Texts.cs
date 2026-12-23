@@ -319,6 +319,24 @@ public static class Texts
     public static string DeleteQuote => "Quote verwijderen";
     public static string QuoteDeleted => "Quote verwijderd";
     public static string QuoteNotFound => "Quote niet gevonden.";
+    public static string EditQuote => "Quote bewerken";
+    public static string EditQuoteNotAllowed => "Alleen wie de quote plaatste, wie hem zei of een beheerder kan hem bewerken.";
+    public static string QuoteText => "Quote";
+    public static string QuoteTextPlaceholder => "Wat werd er gezegd?";
+    public static string QuoteDateSaid => "Wanneer werd het gezegd?";
+    public static string QuoteAuthors => "Wie zei het?";
+    public static string QuoteAuthorSearchPlaceholder => "Zoek een lid of typ een naam";
+    public static string QuoteAuthorsHint => "Kies een lid, of voeg een naam toe voor iemand zonder account.";
+    public static string AddQuoteAuthorName(string name) => $"“{name}” toevoegen als naam";
+    public static string RemoveQuoteAuthor(string name) => $"{name} weghalen";
+    public static string QuoteVisibleToRoles => "Zichtbaar voor";
+    public static string QuoteVisibleToRolesHint => "Niets aangevinkt: iedereen die quotes mag zien.";
+    public static string QuoteSendNotification => "Melding sturen";
+    public static string QuoteSendNotificationHint => "Iedereen die de quote mag zien krijgt een melding.";
+    public static string QuoteTextRequired => "Vul de quote in.";
+    public static string QuoteAuthorsRequired => "Kies wie het zei.";
+    public static string QuoteSaved => "Quote opgeslagen";
+    public static string QuoteSaveFailed => "De quote kon niet worden opgeslagen. Probeer het opnieuw.";
     public static string SaidBy => "Gezegd door";
 
     // Reacties
@@ -656,6 +674,14 @@ public static class Texts
     public static string On => "Aan";
     public static string Off => "Uit";
     public static string PersonalData => "Persoonlijke gegevens";
+    public static string AppLockTitle => "App vergrendelen";
+    public static string AppLockHint => "Vraag Face ID, je vingerafdruk of de code van je telefoon bij het openen en na 5 minuten weg.";
+    public static string AppLockConfirmReason => "Bevestig om de app te vergrendelen";
+    public static string AppLockUnlockReason => "Ontgrendel SSSKL";
+    public static string AppLockNotTurnedOn => "Dat lukte niet. Stel een schermvergrendeling in op je telefoon en probeer het opnieuw.";
+    public static string AppLocked => "SSSKL is vergrendeld";
+    public static string AppLockedHint => "Ontgrendel met Face ID, je vingerafdruk of de code van je telefoon.";
+    public static string Unlock => "Ontgrendelen";
     public static string AppVersion => "Versie";
 
     // Site search (Meer tab)
