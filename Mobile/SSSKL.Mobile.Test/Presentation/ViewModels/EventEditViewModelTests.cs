@@ -614,4 +614,76 @@ public class EventEditViewModelTests
 
         sut.Validate().Should().Be(Texts.EventRepeatUntilInvalid);
     }
+
+    [TestMethod]
+    public async Task Close_Unchanged_ClosesWithoutAsking()
+    {
+        // Arrange
+        _api.GetEventAsync(EventId, Arg.Any<CancellationToken>()).Returns(Event());
+        var sut = Sut(EventId);
+        await sut.LoadAsync();
+
+        // Act
+        await sut.CloseCommand.ExecuteAsync(null);
+
+        // Assert
+        sut.HasUnsavedChanges.Should().BeFalse();
+        await _dialogs.DidNotReceiveWithAnyArgs().ConfirmAsync(default!, default!, default!, default!);
+        await _navigator.Received(1).CloseAsync();
+    }
+
+    [TestMethod]
+    public async Task Close_WithChanges_AsksAndStays()
+    {
+        // Arrange
+        _api.GetEventAsync(EventId, Arg.Any<CancellationToken>()).Returns(Event());
+        var sut = Sut(EventId);
+        await sut.LoadAsync();
+        sut.Roles.First(r => r.Name == "Leiding").IsSelected = false;
+        _dialogs.ConfirmAsync(Texts.UnsavedChangesTitle, Texts.UnsavedChangesMessage, Texts.Discard, Texts.Stay).Returns(false);
+
+        // Act
+        await sut.CloseCommand.ExecuteAsync(null);
+
+        // Assert
+        sut.HasUnsavedChanges.Should().BeTrue();
+        await _navigator.DidNotReceive().CloseAsync();
+    }
+
+    [TestMethod]
+    public async Task Close_WithChanges_Discarded_Closes()
+    {
+        // Arrange
+        var sut = await LoadedNewAsync();
+        _dialogs.ConfirmAsync(Texts.UnsavedChangesTitle, Texts.UnsavedChangesMessage, Texts.Discard, Texts.Stay).Returns(true);
+
+        // Act
+        await sut.CloseCommand.ExecuteAsync(null);
+
+        // Assert
+        await _navigator.Received(1).CloseAsync();
+    }
+
+    [TestMethod]
+    public async Task Save_ThenClose_DoesNotAsk()
+    {
+        // Arrange
+        _api.GetEventAsync(EventId, Arg.Any<CancellationToken>()).Returns(Event());
+        var sut = Sut(EventId);
+        await sut.LoadAsync();
+        sut.Title = "Zomerkamp";
+
+        // Act
+        await sut.SaveCommand.ExecuteAsync(null);
+
+        // Assert
+        sut.HasUnsavedChanges.Should().BeFalse();
+    }
+
+    [TestMethod]
+    public void Close_BeforeLoading_DoesNotAsk()
+    {
+        // Act / Assert
+        Sut(EventId).HasUnsavedChanges.Should().BeFalse();
+    }
 }

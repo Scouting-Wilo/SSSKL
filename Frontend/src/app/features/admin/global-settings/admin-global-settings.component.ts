@@ -1,4 +1,5 @@
 import { Component, ChangeDetectionStrategy, inject, signal, OnInit, DestroyRef, ElementRef, afterNextRender } from '@angular/core';
+import { HasUnsavedChanges, warnBeforeUnload } from '../../../core/guards/unsaved-changes.guard';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -383,9 +384,10 @@ interface SettingsSection {
     </div>
   `,
   styles: [],
-  changeDetection: ChangeDetectionStrategy.OnPush
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
 })
-export default class AdminGlobalSettingsComponent implements OnInit {
+export default class AdminGlobalSettingsComponent implements OnInit, HasUnsavedChanges {
   /** The page's tabs, each with the form controls it shows (for the unsaved and invalid markers). */
   readonly sections: readonly SettingsSection[] = [
     { id: 'general', label: 'gs_tab_general', icon: 'pi pi-sliders-h', controls: ['whatsNewContent', 'quotesAllowedRoles', 'yearInReviewLiveOn', 'christmasTheme'] },
@@ -617,6 +619,14 @@ export default class AdminGlobalSettingsComponent implements OnInit {
   dirtyCount(): number {
     this.formVersion();
     return Object.values(this.globalSettingsForm.controls).filter(control => control.dirty).length;
+  }
+
+  hasUnsavedChanges(): boolean {
+    return this.globalSettingsForm.dirty;
+  }
+
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    warnBeforeUnload(event, this.hasUnsavedChanges());
   }
 
   /** Puts every field back to what was loaded (secrets back to empty). */

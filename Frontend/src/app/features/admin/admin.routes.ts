@@ -1,3 +1,4 @@
+import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 import { featureGuard } from '../../core/services/feature-switches';
 import { Routes } from '@angular/router';
 import { roleGuard } from '../../core/auth/role.guard';
@@ -23,6 +24,7 @@ export const routes: Routes = [
       {
         path: 'products',
         loadComponent: () => import('./products/products.component'),
+        canDeactivate: [unsavedChangesGuard],
         canActivate: [roleGuard],
         data: { roles: ['Admin'] },
         title: 'Producten Beheren - SSSKL'
@@ -101,6 +103,7 @@ export const routes: Routes = [
         path: 'global-settings',
         loadComponent: () => import('./global-settings/admin-global-settings.component'),
         canActivate: [roleGuard],
+        canDeactivate: [unsavedChangesGuard],
         data: { roles: ['Admin'] },
         title: 'Globale Instellingen Beheren - SSSKL'
       }

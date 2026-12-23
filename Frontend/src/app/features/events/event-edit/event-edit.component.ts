@@ -24,6 +24,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { LanguageService } from '../../../core/services/language.service';
 import { MessageService } from '@openng/optimus-ui/api';
 import { ProgressSpinnerModule } from '@openng/optimus-ui/progressspinner';
+import { HasUnsavedChanges, warnBeforeUnload } from '../../../core/guards/unsaved-changes.guard';
 import { FileUploadModule } from '@openng/optimus-ui/fileupload';
 import { MultiSelect } from '@openng/optimus-ui/multiselect';
 import { ResolveApiUrlPipe } from '../../../shared/pipes/resolve-api-url.pipe';
@@ -300,8 +301,9 @@ import {
   `,
   styles: [],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
 })
-export default class EventEditComponent implements OnInit {
+export default class EventEditComponent implements OnInit, HasUnsavedChanges {
   private readonly fb = inject(FormBuilder);
   private readonly eventService = inject(EventService);
   private readonly authService = inject(AuthService);
@@ -508,6 +510,8 @@ export default class EventEditComponent implements OnInit {
   }
 
   onLocationChanged(location: LocationResult | null): void {
+    // A programmatic patch doesn't mark the form dirty, but a chosen place is a change.
+    this.eventForm.markAsDirty();
     if (location) {
       this.eventForm.patchValue({
         locationName: location.name,
@@ -521,6 +525,14 @@ export default class EventEditComponent implements OnInit {
         longitude: null,
       });
     }
+  }
+
+  hasUnsavedChanges(): boolean {
+    return this.eventForm.dirty;
+  }
+
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    warnBeforeUnload(event, this.hasUnsavedChanges());
   }
 
   onSubmit(): void {
@@ -583,6 +595,8 @@ export default class EventEditComponent implements OnInit {
     request.subscribe({
       next: (saved?: { id?: string; createdCount?: number | null } | null) => {
         this.submitting.set(false);
+        // Saved: leaving for the event page must not ask to discard anything.
+        this.eventForm.markAsPristine();
         const count = saved?.createdCount ?? 1;
         this.messageService.add({
           severity: 'success',

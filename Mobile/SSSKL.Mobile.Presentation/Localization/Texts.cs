@@ -531,6 +531,10 @@ public static class Texts
     public static string DescriptionLosesFormattingTitle => "Opmaak gaat verloren";
     public static string DescriptionLosesFormatting => "Je omschrijving heeft opmaak (zoals vet, lijsten of links) die de app niet kan bewaren. Bewerk hem op de website om die te houden.";
     public static string SaveAnyway => "Toch opslaan";
+    public static string UnsavedChangesTitle => "Wijzigingen weggooien?";
+    public static string UnsavedChangesMessage => "Je hebt wijzigingen die nog niet zijn opgeslagen. Als je teruggaat, ben je ze kwijt.";
+    public static string Discard => "Weggooien";
+    public static string Stay => "Blijven";
     public static string ProfilePictureFailed => "Profielfoto bijwerken mislukt";
     public static string Settings => "Instellingen";
     public static string Stats => "Statistieken";

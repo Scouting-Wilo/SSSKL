@@ -12,6 +12,14 @@ public partial class EventEditPage : ContentPage, INativePage
     {
         InitializeComponent();
         BindingContext = _viewModel = viewModel;
+        // Going back asks first when something changed (the view model decides).
+        Shell.SetBackButtonBehavior(this, new BackButtonBehavior { Command = viewModel.CloseCommand });
+    }
+
+    protected override bool OnBackButtonPressed()
+    {
+        _viewModel.CloseCommand.Execute(null);
+        return true;
     }
 
     public NativeRoute? Route { get; private set; }
