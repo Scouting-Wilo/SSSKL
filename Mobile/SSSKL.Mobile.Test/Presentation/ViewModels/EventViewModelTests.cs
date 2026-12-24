@@ -539,6 +539,167 @@ public class EventViewModelTests
         sut.BringItems[0].ActionText.Should().Be(Texts.BringListUnclaim);
     }
 
+    private static EventPhoto Photo(Guid id, bool canDelete = false) => new()
+    {
+        Id = id, ImageUrl = $"/api/v1/blob/event/photo/{id}", ThumbnailUrl = $"/api/v1/blob/event/photo/{id}/thumbnail",
+        UploadedById = "anna", UploadedByName = "Anna", CreatedOn = new DateTime(2026, 11, 10, 19, 30, 0, DateTimeKind.Utc), CanDelete = canDelete,
+    };
+
+    [TestMethod]
+    public async Task Detail_Photos_ShowTheGridWithResolvedUrlsAndTheCount()
+    {
+        SignIn();
+        await _currentUser.RefreshAsync(TestContext.CancellationToken);
+        _api.GetEventAsync(EventId, Arg.Any<CancellationToken>()).Returns(Event());
+        var id = Guid.NewGuid();
+        var sut = Detail();
+        _api.GetEventPhotosAsync(EventId, Arg.Any<CancellationToken>()).Returns(new EventPhotoList { Items = [Photo(id)], CanUpload = true, MaxPhotos = 100 });
+
+        await sut.LoadCommand.ExecuteAsync(null);
+
+        sut.ShowsPhotos.Should().BeTrue();
+        sut.ShowsPhotosHint.Should().BeFalse();
+        sut.PhotoCountText.Should().Be(Texts.EventPhotosCount(1, 100));
+        sut.Photos[0].ThumbnailUrl.Should().Be($"https://api.test/api/v1/blob/event/photo/{id}/thumbnail");
+        sut.Photos[0].AltText.Should().Be(Texts.EventPhotoAlt("Anna"));
+        sut.Photos[0].Caption.Should().StartWith("Door Anna · Gisteren");
+        sut.AddPhotoCommand.CanExecute(null).Should().BeTrue();
+    }
+
+    [TestMethod]
+    public async Task Detail_Photos_HiddenWithoutPhotosForSomeoneWhoCannotAdd()
+    {
+        SignIn("kiosk", RoleNames.Kiosk);
+        await _currentUser.RefreshAsync(TestContext.CancellationToken);
+        _api.GetEventAsync(EventId, Arg.Any<CancellationToken>()).Returns(Event());
+        var sut = Detail();
+        _api.GetEventPhotosAsync(EventId, Arg.Any<CancellationToken>()).Returns(new EventPhotoList { MaxPhotos = 100 });
+
+        await sut.LoadCommand.ExecuteAsync(null);
+
+        sut.ShowsPhotos.Should().BeFalse();
+        sut.AddPhotoCommand.CanExecute(null).Should().BeFalse();
+    }
+
+    [TestMethod]
+    public async Task Detail_Photos_AddsAPickedPhotoUntilTheEventIsFull()
+    {
+        SignIn();
+        await _currentUser.RefreshAsync(TestContext.CancellationToken);
+        _api.GetEventAsync(EventId, Arg.Any<CancellationToken>()).Returns(Event());
+        var sut = Detail();
+        _api.GetEventPhotosAsync(EventId, Arg.Any<CancellationToken>()).Returns(new EventPhotoList { CanUpload = true, MaxPhotos = 1 });
+        _photoPicker.PickAsync().Returns(new PickedPhoto("kamp.jpg", "image/jpeg", [1, 2, 3]));
+        var added = Guid.NewGuid();
+        _api.AddEventPhotoAsync(EventId, Arg.Any<Base64FileUpload>(), Arg.Any<CancellationToken>()).Returns(Photo(added, canDelete: true));
+
+        await sut.LoadCommand.ExecuteAsync(null);
+        sut.ShowsPhotosHint.Should().BeTrue();
+        await sut.AddPhotoCommand.ExecuteAsync(null);
+
+        await _api.Received(1).AddEventPhotoAsync(EventId, Arg.Is<Base64FileUpload>(u => u.FileName == "kamp.jpg" && u.Base64Content == "AQID"), Arg.Any<CancellationToken>());
+        sut.Photos.Should().ContainSingle(p => p.Id == added);
+        sut.PhotosFull.Should().BeTrue();
+        sut.AddPhotoCommand.CanExecute(null).Should().BeFalse();
+        await _dialogs.Received(1).ToastAsync(Texts.EventPhotoAdded);
+    }
+
+    [TestMethod]
+    public async Task Detail_Photos_RefusesTooLargeFilesAndShowsTheApiReason()
+    {
+        SignIn();
+        await _currentUser.RefreshAsync(TestContext.CancellationToken);
+        _api.GetEventAsync(EventId, Arg.Any<CancellationToken>()).Returns(Event());
+        var sut = Detail();
+        _api.GetEventPhotosAsync(EventId, Arg.Any<CancellationToken>()).Returns(new EventPhotoList { CanUpload = true, MaxPhotos = 100 });
+        await sut.LoadCommand.ExecuteAsync(null);
+
+        _photoPicker.PickAsync().Returns(new PickedPhoto("groot.jpg", "image/jpeg", new byte[EventDetailViewModel.MaxPhotoBytes + 1]));
+        await sut.AddPhotoCommand.ExecuteAsync(null);
+        await _dialogs.Received(1).AlertAsync(Texts.Error, Texts.EventPhotoTooLarge);
+
+        _photoPicker.PickAsync().Returns(new PickedPhoto("kamp.jpg", "image/jpeg", [1]));
+        _api.AddEventPhotoAsync(EventId, Arg.Any<Base64FileUpload>(), Arg.Any<CancellationToken>())
+            .Returns<EventPhoto>(_ => throw new ApiException(HttpStatusCode.Conflict, "Dit evenement heeft al 100 foto's."));
+        await sut.AddPhotoCommand.ExecuteAsync(null);
+
+        await _dialogs.Received(1).AlertAsync(Texts.Error, "Dit evenement heeft al 100 foto's.");
+        sut.Photos.Should().BeEmpty();
+    }
+
+    [TestMethod]
+    public async Task Detail_Photos_TapViewsOrDeletesAfterConfirming()
+    {
+        SignIn();
+        await _currentUser.RefreshAsync(TestContext.CancellationToken);
+        _api.GetEventAsync(EventId, Arg.Any<CancellationToken>()).Returns(Event());
+        var id = Guid.NewGuid();
+        var sut = Detail();
+        _api.GetEventPhotosAsync(EventId, Arg.Any<CancellationToken>()).Returns(new EventPhotoList { Items = [Photo(id, canDelete: true)], CanUpload = true, MaxPhotos = 100 });
+        await sut.LoadCommand.ExecuteAsync(null);
+
+        _dialogs.ActionSheetAsync(Arg.Any<string?>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<string[]>()).Returns(Texts.EventPhotoView);
+        await sut.OpenPhotoCommand.ExecuteAsync(sut.Photos[0]);
+        await _launcher.Received(1).OpenAsync(new Uri($"https://api.test/api/v1/blob/event/photo/{id}"));
+
+        _dialogs.ActionSheetAsync(Arg.Any<string?>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<string[]>()).Returns(Texts.EventPhotoDelete);
+        _dialogs.ConfirmAsync(default!, default!, default!, default!).ReturnsForAnyArgs(true);
+        await sut.OpenPhotoCommand.ExecuteAsync(sut.Photos[0]);
+
+        await _api.Received(1).DeleteEventPhotoAsync(EventId, id, Arg.Any<CancellationToken>());
+        sut.Photos.Should().BeEmpty();
+        sut.ShowsPhotosHint.Should().BeTrue();
+    }
+
+    [TestMethod]
+    public async Task Detail_Photos_FailuresKeepThePageWorking()
+    {
+        SignIn();
+        await _currentUser.RefreshAsync(TestContext.CancellationToken);
+        _api.GetEventAsync(EventId, Arg.Any<CancellationToken>()).Returns(Event());
+        var id = Guid.NewGuid();
+        var sut = Detail();
+        // An older API without photos: the page loads without them.
+        _api.GetEventPhotosAsync(EventId, Arg.Any<CancellationToken>()).Returns<EventPhotoList>(_ => throw new ApiException(HttpStatusCode.NotFound, "Not found"));
+        await sut.LoadCommand.ExecuteAsync(null);
+        sut.ShowsPhotos.Should().BeFalse();
+
+        _api.GetEventPhotosAsync(EventId, Arg.Any<CancellationToken>()).Returns(new EventPhotoList { Items = [Photo(id, canDelete: true)], CanUpload = true, MaxPhotos = 100 });
+        await sut.LoadCommand.ExecuteAsync(null);
+
+        // Cancelled, failed or empty picks add nothing.
+        _photoPicker.PickAsync().Returns(Task.FromException<PickedPhoto?>(new OperationCanceledException()));
+        await sut.AddPhotoCommand.ExecuteAsync(null);
+        _photoPicker.PickAsync().Returns(Task.FromException<PickedPhoto?>(new InvalidOperationException("No permission")));
+        await sut.AddPhotoCommand.ExecuteAsync(null);
+        _photoPicker.PickAsync().Returns(Task.FromResult<PickedPhoto?>(null));
+        await sut.AddPhotoCommand.ExecuteAsync(null);
+        _photoPicker.PickAsync().Returns(new PickedPhoto("kamp.jpg", "image/jpeg", [1]));
+        _api.AddEventPhotoAsync(EventId, Arg.Any<Base64FileUpload>(), Arg.Any<CancellationToken>())
+            .Returns<EventPhoto>(_ => throw new HttpRequestException("offline"));
+        await sut.AddPhotoCommand.ExecuteAsync(null);
+
+        await _dialogs.Received(2).AlertAsync(Texts.Error, Texts.EventPhotoFailed);
+        sut.Photos.Should().ContainSingle();
+        sut.IsUploadingPhoto.Should().BeFalse();
+
+        // Declining the confirmation keeps the photo; a failed delete says so; one already gone drops off.
+        _dialogs.ActionSheetAsync(Arg.Any<string?>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<string[]>()).Returns(Texts.EventPhotoDelete);
+        _dialogs.ConfirmAsync(default!, default!, default!, default!).ReturnsForAnyArgs(false);
+        await sut.OpenPhotoCommand.ExecuteAsync(sut.Photos[0]);
+        await _api.DidNotReceiveWithAnyArgs().DeleteEventPhotoAsync(default, default, default);
+
+        _dialogs.ConfirmAsync(default!, default!, default!, default!).ReturnsForAnyArgs(true);
+        _api.DeleteEventPhotoAsync(EventId, id, Arg.Any<CancellationToken>()).Returns(Task.FromException(new HttpRequestException("offline")));
+        await sut.OpenPhotoCommand.ExecuteAsync(sut.Photos[0]);
+        await _dialogs.Received(1).AlertAsync(Texts.Error, Texts.EventPhotoDeleteFailed);
+        sut.Photos.Should().ContainSingle();
+
+        _api.DeleteEventPhotoAsync(EventId, id, Arg.Any<CancellationToken>()).Returns(Task.FromException(new ApiException(HttpStatusCode.NotFound, "Not found")));
+        await sut.OpenPhotoCommand.ExecuteAsync(sut.Photos[0]);
+        sut.Photos.Should().BeEmpty();
+    }
+
     [TestMethod]
     public async Task Detail_BringList_OrganisersAddItems()
     {
@@ -692,5 +853,63 @@ public class EventViewModelTests
         sut.BringItems.Should().ContainSingle(i => i.Id == keep);
         sut.HasBringItems.Should().BeTrue();
         await _dialogs.Received(1).AlertAsync(Texts.Error, Texts.BringListFailed);
+    }
+
+    [TestMethod]
+    public async Task Detail_Photos_DownloadsTheZipIntoTheShareSheet()
+    {
+        SignIn();
+        await _currentUser.RefreshAsync(TestContext.CancellationToken);
+        _api.GetEventAsync(EventId, Arg.Any<CancellationToken>()).Returns(Event() with { Title = "Kamp: zomer" });
+        _api.GetEventPhotosAsync(EventId, Arg.Any<CancellationToken>())
+            .Returns(new EventPhotoList { Items = [Photo(Guid.NewGuid()), Photo(Guid.NewGuid())], MaxPhotos = 100 });
+        Func<Stream, Task>? writer = null;
+        _share.ShareFileAsync(default!, default!, default!, default!).ReturnsForAnyArgs(ci =>
+        {
+            writer = ci.ArgAt<Func<Stream, Task>>(3);
+            return Task.CompletedTask;
+        });
+        var sut = Detail();
+
+        await sut.LoadCommand.ExecuteAsync(null);
+        sut.CanDownloadPhotos.Should().BeTrue();
+        await sut.DownloadPhotosCommand.ExecuteAsync(null);
+        using var destination = new MemoryStream();
+        await writer!(destination);
+
+        await _share.Received(1).ShareFileAsync(Texts.EventPhotosDownload, "Kamp zomer - foto's.zip", "application/zip", Arg.Any<Func<Stream, Task>>());
+        await _api.Received(1).DownloadEventPhotosAsync(EventId, destination, Arg.Any<CancellationToken>());
+        sut.IsDownloadingPhotos.Should().BeFalse();
+    }
+
+    [TestMethod]
+    public async Task Detail_Photos_DownloadNeedsTwoPhotos_AndAFailureAlerts()
+    {
+        SignIn();
+        await _currentUser.RefreshAsync(TestContext.CancellationToken);
+        _api.GetEventAsync(EventId, Arg.Any<CancellationToken>()).Returns(Event());
+        _api.GetEventPhotosAsync(EventId, Arg.Any<CancellationToken>())
+            .Returns(new EventPhotoList { Items = [Photo(Guid.NewGuid())], MaxPhotos = 100 });
+        _share.ShareFileAsync(default!, default!, default!, default!)
+            .ReturnsForAnyArgs(Task.FromException(new HttpRequestException("offline")));
+        var sut = Detail();
+
+        await sut.LoadCommand.ExecuteAsync(null);
+        sut.CanDownloadPhotos.Should().BeFalse();
+        sut.DownloadPhotosCommand.CanExecute(null).Should().BeFalse();
+        sut.Photos.Add(sut.Photos[0] with { Id = Guid.NewGuid() });
+        await sut.DownloadPhotosCommand.ExecuteAsync(null);
+
+        await _dialogs.Received(1).AlertAsync(Texts.Error, Texts.EventPhotosDownloadFailed);
+        sut.IsDownloadingPhotos.Should().BeFalse();
+    }
+
+    [TestMethod]
+    public void SafeFileName_DropsCharactersFileSystemsRefuse()
+    {
+        EventDetailViewModel.SafeFileName("  ..Bonte/avond?..  ").Should().Be("Bonte avond");
+        EventDetailViewModel.SafeFileName(null).Should().BeEmpty();
+        EventDetailViewModel.SafeFileName(new string('a', 80)).Should().HaveLength(60);
+        Texts.EventPhotosArchiveName("").Should().Be("fotos.zip");
     }
 }

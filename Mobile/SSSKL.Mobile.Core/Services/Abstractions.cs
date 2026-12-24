@@ -83,6 +83,9 @@ public interface IUserDialogs
 public interface IShareService
 {
     Task ShareAsync(string title, string text, Uri url);
+
+    /// <summary>Writes a file into the app's cache through <paramref name="write"/>, then offers it in the share sheet (save, AirDrop, WhatsApp...).</summary>
+    Task ShareFileAsync(string title, string fileName, string contentType, Func<Stream, Task> write);
 }
 
 /// <summary>The system clipboard (MAUI Clipboard in the app).</summary>

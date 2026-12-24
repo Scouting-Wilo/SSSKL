@@ -24,6 +24,7 @@ namespace SSSKL.Infrastructure.Persistence
         public DbSet<Event> Event { get; set; } = default!;
         public DbSet<EventResponse> EventResponse { get; set; } = default!;
         public DbSet<EventImage> EventImage { get; set; } = default!;
+        public DbSet<EventPhoto> EventPhoto { get; set; } = default!;
         public DbSet<EventOrganiser> EventOrganiser { get; set; } = default!;
         public DbSet<EventBringItem> EventBringItem { get; set; } = default!;
         public DbSet<EventPoll> EventPoll { get; set; } = default!;
@@ -323,6 +324,26 @@ namespace SSSKL.Infrastructure.Persistence
                 .OnDelete(DeleteBehavior.SetNull);
             builder.Entity<EventBringItem>()
                 .HasIndex(i => new { i.EventId, i.CreatedOn });
+
+            // The event's delete handler removes the blobs first; the rows go with the event.
+            builder.Entity<EventPhoto>()
+                .HasOne(p => p.Event)
+                .WithMany()
+                .HasForeignKey(p => p.EventId)
+                .OnDelete(DeleteBehavior.Cascade);
+            builder.Entity<EventPhoto>()
+                .HasOne(p => p.UploadedBy)
+                .WithMany()
+                .HasForeignKey(p => p.UploadedById)
+                .OnDelete(DeleteBehavior.Restrict);
+            builder.Entity<EventPhoto>()
+                .Property(p => p.CreatedOn)
+                .HasDefaultValueSql(utcNow)
+                .HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+            builder.Entity<EventPhoto>()
+                .HasIndex(p => new { p.EventId, p.CreatedOn });
+            builder.Entity<EventPhoto>()
+                .HasIndex(p => p.CreatedOn);
 
             ConfigureEventPolls(builder, utcNow);
             ConfigureProductWishes(builder, utcNow);

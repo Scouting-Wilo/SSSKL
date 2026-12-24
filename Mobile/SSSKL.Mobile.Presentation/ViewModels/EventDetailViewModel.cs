@@ -37,6 +37,9 @@ public sealed partial class EventDetailViewModel(
     /// <summary>Event images above this size are rejected client-side, like profile pictures.</summary>
     public const int MaxImageBytes = 5 * 1024 * 1024;
 
+    /// <summary>Photos for the event's photo grid; the API re-encodes them (at most 2048 px), so this only bounds the upload.</summary>
+    public const int MaxPhotoBytes = 15 * 1024 * 1024;
+
     private Guid _id;
     private Uri? _mapsUrl;
     private Uri? _directionsUrl;
@@ -48,6 +51,41 @@ public sealed partial class EventDetailViewModel(
     public ObservableCollection<MemberRow> Declined { get; } = [];
     public ObservableCollection<MemberRow> Maybe { get; } = [];
     public ObservableCollection<BringItemRow> BringItems { get; } = [];
+    public ObservableCollection<EventPhotoRow> Photos { get; } = [];
+
+    /// <summary>Members and admins who may see the event add photos (kiosks and review accounts only look).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsPhotos), nameof(ShowsPhotosHint), nameof(PhotosFull), nameof(PhotoCountText))]
+    [NotifyCanExecuteChangedFor(nameof(AddPhotoCommand))]
+    public partial bool CanUploadPhotos { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PhotosFull), nameof(PhotoCountText))]
+    [NotifyCanExecuteChangedFor(nameof(AddPhotoCommand))]
+    public partial int MaxPhotos { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsPhotos), nameof(ShowsPhotosHint), nameof(PhotosFull), nameof(PhotoCountText))]
+    [NotifyCanExecuteChangedFor(nameof(AddPhotoCommand))]
+    public partial bool HasPhotos { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(AddPhotoCommand))]
+    public partial bool IsUploadingPhoto { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(DownloadPhotosCommand))]
+    public partial bool IsDownloadingPhotos { get; set; }
+
+    /// <summary>"Alle foto's downloaden": worth it from two photos on.</summary>
+    public bool CanDownloadPhotos => Photos.Count > 1;
+    private bool CanStartDownload() => CanDownloadPhotos && !IsDownloadingPhotos;
+
+    public bool ShowsPhotos => HasPhotos || CanUploadPhotos;
+    public bool ShowsPhotosHint => CanUploadPhotos && !HasPhotos;
+    public bool PhotosFull => MaxPhotos > 0 && Photos.Count >= MaxPhotos;
+    public string PhotoCountText => HasPhotos && MaxPhotos > 0 ? Texts.EventPhotosCount(Photos.Count, MaxPhotos) : "";
+    private bool CanAddPhoto() => CanUploadPhotos && !PhotosFull && !IsUploadingPhoto;
 
     [ObservableProperty]
     public partial string Title { get; set; } = "";
@@ -213,6 +251,7 @@ public sealed partial class EventDetailViewModel(
             var me = currentUser.User ?? await currentUser.RefreshAsync();
             var commentsTask = comments.LoadAsync();
             var bringTask = FetchBringListAsync();
+            var photosTask = FetchPhotosAsync();
             var item = await api.GetEventAsync(_id);
             Apply(item, me);
             HasLoaded = true;
@@ -220,6 +259,7 @@ public sealed partial class EventDetailViewModel(
             // After Apply: who may claim follows CanRsvp.
             var bring = await bringTask;
             ApplyBringList(bring.Items, bring.CanManage);
+            ApplyPhotos(await photosTask);
         }
         catch (ApiException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
         {
@@ -391,6 +431,179 @@ public sealed partial class EventDetailViewModel(
         {
             logger.LogWarning(ex, "Removing from the bring list of event {Id} failed", _id);
             await dialogs.AlertAsync(Texts.Error, Texts.BringListFailed);
+        }
+    }
+
+    private async Task<EventPhotoList> FetchPhotosAsync()
+    {
+        try
+        {
+            return await api.GetEventPhotosAsync(_id) ?? new EventPhotoList();
+        }
+        catch (Exception ex) when (IsExpected(ex))
+        {
+            // An older API without photos, or a hiccup: the page works without them.
+            logger.LogInformation(ex, "Loading the photos of event {Id} failed", _id);
+            return new EventPhotoList();
+        }
+    }
+
+    private void ApplyPhotos(EventPhotoList list)
+    {
+        Photos.Clear();
+        foreach (var photo in list.Items)
+        {
+            Photos.Add(ToRow(photo));
+        }
+        MaxPhotos = list.MaxPhotos;
+        CanUploadPhotos = list.CanUpload;
+        PhotosChanged();
+    }
+
+    private EventPhotoRow ToRow(EventPhoto photo) => new(
+        photo.Id,
+        endpoints.ResolveApiUrl(photo.ThumbnailUrl) ?? photo.ThumbnailUrl,
+        endpoints.ResolveApiUrl(photo.ImageUrl) ?? photo.ImageUrl,
+        Texts.EventPhotoAlt(photo.UploadedByName),
+        Texts.EventPhotoBy(photo.UploadedByName, Display.FriendlyDateTime(photo.CreatedOn, time.GetUtcNow().UtcDateTime)),
+        photo.CanDelete);
+
+    private void PhotosChanged()
+    {
+        HasPhotos = Photos.Count > 0;
+        OnPropertyChanged(nameof(PhotosFull));
+        OnPropertyChanged(nameof(PhotoCountText));
+        AddPhotoCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(CanDownloadPhotos));
+        DownloadPhotosCommand.NotifyCanExecuteChanged();
+    }
+
+    /// <summary>Picks a photo and adds it to the event's photos.</summary>
+    [RelayCommand(CanExecute = nameof(CanAddPhoto))]
+    private async Task AddPhotoAsync()
+    {
+        PickedPhoto? picked;
+        try
+        {
+            picked = await photoPicker.PickAsync();
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // Permission or decoding errors from the platform picker (Presentation can't name MAUI's exception types).
+            logger.LogWarning(ex, "Picking an event photo failed");
+            await dialogs.AlertAsync(Texts.Error, Texts.EventPhotoFailed);
+            return;
+        }
+        if (picked is null)
+        {
+            return;
+        }
+        if (picked.Content.Length > MaxPhotoBytes)
+        {
+            await dialogs.AlertAsync(Texts.Error, Texts.EventPhotoTooLarge);
+            return;
+        }
+
+        IsUploadingPhoto = true;
+        try
+        {
+            var photo = await api.AddEventPhotoAsync(_id,
+                new Base64FileUpload(picked.FileName, picked.ContentType, Convert.ToBase64String(picked.Content)));
+            Photos.Add(ToRow(photo));
+            PhotosChanged();
+            await dialogs.ToastAsync(Texts.EventPhotoAdded);
+        }
+        catch (ApiException ex) when (ex.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Conflict && !string.IsNullOrWhiteSpace(ex.Message))
+        {
+            // The API's Dutch reason: the event is full, or the file isn't a usable picture.
+            await dialogs.AlertAsync(Texts.Error, ex.Message);
+        }
+        catch (Exception ex) when (IsExpected(ex))
+        {
+            logger.LogWarning(ex, "Adding a photo to event {Id} failed", _id);
+            await dialogs.AlertAsync(Texts.Error, Texts.EventPhotoFailed);
+        }
+        finally
+        {
+            IsUploadingPhoto = false;
+        }
+    }
+
+    /// <summary>Every photo as one zip (the API streams it), offered in the share sheet to save or send on.</summary>
+    [RelayCommand(CanExecute = nameof(CanStartDownload))]
+    private async Task DownloadPhotosAsync()
+    {
+        IsDownloadingPhotos = true;
+        try
+        {
+            await share.ShareFileAsync(Texts.EventPhotosDownload, Texts.EventPhotosArchiveName(SafeFileName(Title)), "application/zip",
+                destination => api.DownloadEventPhotosAsync(_id, destination));
+        }
+        catch (Exception ex) when (IsExpected(ex) || ex is IOException)
+        {
+            logger.LogWarning(ex, "Downloading the photos of event {Id} failed", _id);
+            await dialogs.AlertAsync(Texts.Error, Texts.EventPhotosDownloadFailed);
+        }
+        finally
+        {
+            IsDownloadingPhotos = false;
+        }
+    }
+
+    /// <summary>The event's title without characters file systems refuse, at most 60 long (like the API's zip name).</summary>
+    internal static string SafeFileName(string? title)
+    {
+        if (string.IsNullOrWhiteSpace(title))
+        {
+            return "";
+        }
+        var chars = title.Select(c => char.IsControl(c) || "\\/:*?\"<>|".Contains(c) ? ' ' : c).ToArray();
+        var cleaned = string.Join(' ', new string(chars).Split(' ', StringSplitOptions.RemoveEmptyEntries)).Trim('.', ' ');
+        return cleaned.Length > 60 ? cleaned[..60].TrimEnd('.', ' ') : cleaned;
+    }
+
+    /// <summary>A tapped thumbnail: view it full size (the phone's browser), or remove it when allowed.</summary>
+    [RelayCommand]
+    private async Task OpenPhotoAsync(EventPhotoRow row)
+    {
+        var choice = await dialogs.ActionSheetAsync(row.Caption, Texts.Cancel, row.CanDelete ? Texts.EventPhotoDelete : null, Texts.EventPhotoView);
+        if (choice == Texts.EventPhotoView)
+        {
+            await launcher.OpenAsync(new Uri(row.ImageUrl));
+        }
+        else if (choice == Texts.EventPhotoDelete && row.CanDelete)
+        {
+            await DeletePhotoAsync(row);
+        }
+    }
+
+    private async Task DeletePhotoAsync(EventPhotoRow row)
+    {
+        if (!await dialogs.ConfirmAsync(Texts.EventPhotoDelete, Texts.EventPhotoDeleteConfirm, Texts.Delete, Texts.Cancel))
+        {
+            return;
+        }
+        try
+        {
+            await api.DeleteEventPhotoAsync(_id, row.Id);
+            Photos.Remove(row);
+            PhotosChanged();
+            await dialogs.ToastAsync(Texts.EventPhotoDeleted);
+        }
+        catch (ApiException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+        {
+            // Someone else removed it first.
+            Photos.Remove(row);
+            PhotosChanged();
+        }
+        catch (Exception ex) when (IsExpected(ex))
+        {
+            logger.LogWarning(ex, "Removing photo {Photo} of event {Id} failed", row.Id, _id);
+            await dialogs.AlertAsync(Texts.Error, Texts.EventPhotoDeleteFailed);
         }
     }
 
@@ -662,3 +875,6 @@ public sealed record BringItemRow(Guid Id, string Name, string Status, bool IsCl
         return new BringItemRow(item.Id, item.Name, status, item.ClaimedBy is not null, mine, action, canManage);
     }
 }
+
+/// <summary>A thumbnail in the event's photo grid (URLs already resolved against the API).</summary>
+public sealed record EventPhotoRow(Guid Id, string ThumbnailUrl, string ImageUrl, string AltText, string Caption, bool CanDelete);

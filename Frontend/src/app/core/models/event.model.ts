@@ -28,6 +28,25 @@ export interface EventBringListDto {
   canManage: boolean;
 }
 
+/** A photo a member added to an event; the files are served by the API (`resolveApiUrl`). */
+export interface EventPhotoDto {
+  id: string;
+  imageUrl: string;
+  thumbnailUrl: string;
+  uploadedById: string;
+  uploadedByName: string;
+  createdOn: string;
+  /** The uploader, the organiser and admins remove a photo. */
+  canDelete: boolean;
+}
+
+export interface EventPhotoListDto {
+  items: EventPhotoDto[];
+  /** Members (and admins) who may see the event add photos. */
+  canUpload: boolean;
+  maxPhotos: number;
+}
+
 export interface EventCreateDto {
   title: string;
   description: string;

@@ -74,6 +74,7 @@ describe('EventDetailComponent', () => {
       rsvp: vi.fn(() => of(void 0)),
       answer: vi.fn(() => of(null)),
       getBringList: vi.fn(() => of({ items: [], canManage: false })),
+      getPhotos: vi.fn(() => of({ items: [], canUpload: true, maxPhotos: 100 })),
       deleteEvent: vi.fn(() => of(void 0)),
     };
     messageService = { add: vi.fn() };

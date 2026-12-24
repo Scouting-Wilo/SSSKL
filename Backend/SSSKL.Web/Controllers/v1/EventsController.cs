@@ -1,3 +1,4 @@
+using Microsoft.Net.Http.Headers;
 using SSSKL.Infrastructure.Hosting;
 using System.Net.Mime;
 using System.Text;
@@ -8,6 +9,7 @@ using Microsoft.AspNetCore.Mvc;
 using SSSKL.Application.Features.Events.Calendar;
 using SSSKL.Application.Features.Events;
 using SSSKL.Application.Features.Events.BringList;
+using SSSKL.Application.Features.Events.Photos;
 using SSSKL.Application.Features.Events.Commands.CreateEvent;
 using SSSKL.Application.Features.Events.Commands.DeleteEvent;
 using SSSKL.Application.Features.Events.Commands.ResetCalendarFeed;
@@ -307,6 +309,74 @@ public class EventsController(ISender sender, ILogger<EventsController> logger, 
         if (string.IsNullOrEmpty(userId)) return Unauthorized();
 
         await sender.Send(new DeleteBringItemCommand(id, itemId, userId));
+        return NoContent();
+    }
+
+    // GET v1/events/{id}/photos - the photos members added
+    [HttpGet("{id:guid}/photos")]
+    public async Task<ActionResult<EventPhotoListDto>> GetPhotos(Guid id)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(userId)) return Unauthorized();
+
+        return Ok(await sender.Send(new GetEventPhotosQuery(id, userId)));
+    }
+
+    // GET v1/events/{id}/photos/archive - every photo in one zip, streamed (404 without photos)
+    [HttpGet("{id:guid}/photos/archive")]
+    public async Task GetPhotosArchive(Guid id)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(userId))
+        {
+            Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return;
+        }
+
+        var archive = await sender.Send(new GetEventPhotosArchiveQuery(id, userId), HttpContext.RequestAborted);
+        Response.ContentType = "application/zip";
+        Response.Headers.ContentDisposition = new ContentDispositionHeaderValue("attachment")
+        {
+            FileName = "fotos.zip",
+            FileNameStar = archive.FileName
+        }.ToString();
+        await archive.WriteToAsync(Response.Body, HttpContext.RequestAborted);
+    }
+
+    // POST v1/events/{id}/photos - one photo, JSON base64 (like the live display memes)
+    [Authorize(Roles = "User,Admin")]
+    [HttpPost("{id:guid}/photos")]
+    public async Task<ActionResult<EventPhotoDto>> AddPhoto(Guid id, [FromBody] Base64FileUploadDto? image)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(userId)) return Unauthorized();
+        if (image == null || !Base64FileDecoder.TryDecode(image.Base64Content, out var bytes))
+            return BadRequest("Image file is required.");
+
+        var contentType = ContentTypeToExtensionMapper.NormalizeContentType(image.ContentType, image.FileName);
+        if (contentType == null) return BadRequest(WebImage.UnreadableMessage);
+        if (WebImage.IsHeic(contentType)) return BadRequest(WebImage.HeicMessage);
+
+        try
+        {
+            using var stream = new MemoryStream(bytes);
+            var photo = await sender.Send(new AddEventPhotoCommand(id, userId, stream, contentType));
+            return Created(photo.ImageUrl, photo);
+        }
+        catch (ArgumentException ex) when (ex.Message is WebImage.UnreadableMessage or WebImage.HeicMessage)
+        {
+            return BadRequest(ex.Message);
+        }
+    }
+
+    [Authorize(Roles = "User,Admin")]
+    [HttpDelete("{id:guid}/photos/{photoId:guid}")]
+    public async Task<IActionResult> DeletePhoto(Guid id, Guid photoId)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(userId)) return Unauthorized();
+
+        await sender.Send(new DeleteEventPhotoCommand(id, photoId, userId));
         return NoContent();
     }
 

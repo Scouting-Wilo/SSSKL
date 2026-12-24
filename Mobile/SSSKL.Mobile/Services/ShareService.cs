@@ -12,6 +12,27 @@ public sealed class ShareService : IShareService
             Text = text,
             Uri = url.ToString()
         }));
+
+    public async Task ShareFileAsync(string title, string fileName, string contentType, Func<Stream, Task> write)
+    {
+        var folder = Path.Combine(FileSystem.CacheDirectory, "share");
+        Directory.CreateDirectory(folder);
+        // Only the newest shared file is kept: the share sheet has finished with older ones.
+        foreach (var old in Directory.EnumerateFiles(folder))
+        {
+            File.Delete(old);
+        }
+        var path = Path.Combine(folder, fileName);
+        await using (var file = File.Create(path))
+        {
+            await write(file);
+        }
+        await MainThread.InvokeOnMainThreadAsync(() => Share.Default.RequestAsync(new ShareFileRequest
+        {
+            Title = title,
+            File = new ShareFile(path, contentType)
+        }));
+    }
 }
 
 public sealed class ClipboardService : IClipboardService

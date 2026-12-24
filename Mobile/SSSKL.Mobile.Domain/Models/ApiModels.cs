@@ -344,6 +344,27 @@ public sealed record EventBringList
 
 public sealed record EventBringItemSave(string Name);
 
+/// <summary>A photo a member added to an event (EventPhotoDto); the URLs are relative to the API.</summary>
+public sealed record EventPhoto
+{
+    public Guid Id { get; init; }
+    public string ImageUrl { get; init; } = "";
+    public string ThumbnailUrl { get; init; } = "";
+    public string? UploadedById { get; init; }
+    public string UploadedByName { get; init; } = "";
+    public DateTime CreatedOn { get; init; }
+    /// <summary>The uploader, the organiser and admins remove a photo.</summary>
+    public bool CanDelete { get; init; }
+}
+
+public sealed record EventPhotoList
+{
+    public IReadOnlyList<EventPhoto> Items { get; init; } = [];
+    /// <summary>Members and admins who may see the event add photos.</summary>
+    public bool CanUpload { get; init; }
+    public int MaxPhotos { get; init; }
+}
+
 /// <summary>A new or changed event, as the event form sends it (EventCreateDto, multipart form). Times are UTC.</summary>
 public sealed record EventSave
 {

@@ -263,6 +263,37 @@
                             </Grid>
                         </VerticalStackLayout>
 
+                        <!-- Photos members took at the event: thumbnails that wrap; a tap views or removes one -->
+                        <VerticalStackLayout Spacing="8" IsVisible="{Binding ShowsPhotos}">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <Label Text="{x:Static loc:Texts.EventPhotos}" Style="{StaticResource SectionHeader}" Margin="0" VerticalOptions="Center"
+                                       SemanticProperties.HeadingLevel="Level2" />
+                                <Label Grid.Column="1" Text="{Binding PhotoCountText}" Style="{StaticResource Muted}" VerticalOptions="Center" />
+                            </Grid>
+                            <Label Text="{x:Static loc:Texts.EventPhotosEmpty}" IsVisible="{Binding ShowsPhotosHint}" Style="{StaticResource Muted}" />
+                            <FlexLayout Wrap="Wrap" Direction="Row" JustifyContent="Start" IsVisible="{Binding HasPhotos}"
+                                        BindableLayout.ItemsSource="{Binding Photos}">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:EventPhotoRow">
+                                        <controls:Pressable Margin="0,0,6,6" WidthRequest="104" HeightRequest="104"
+                                                            Command="{Binding OpenPhotoCommand, Source={RelativeSource AncestorType={x:Type vm:EventDetailViewModel}}, x:DataType=vm:EventDetailViewModel}"
+                                                            CommandParameter="{Binding .}"
+                                                            SemanticProperties.Description="{Binding AltText}">
+                                            <Border StrokeThickness="0" StrokeShape="RoundRectangle 10" BackgroundColor="{AppThemeBinding Light={StaticResource SunkenLight}, Dark={StaticResource SunkenDark}}">
+                                                <controls:FadeImage Source="{Binding ThumbnailUrl}" Aspect="AspectFill" />
+                                            </Border>
+                                        </controls:Pressable>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </FlexLayout>
+                            <Button Text="{x:Static loc:Texts.EventPhotosAdd}" Command="{Binding AddPhotoCommand}"
+                                    IsVisible="{Binding CanUploadPhotos}" Style="{StaticResource SecondaryButton}" HorizontalOptions="Start" Padding="14,0" />
+                            <ActivityIndicator IsRunning="{Binding IsUploadingPhoto}" IsVisible="{Binding IsUploadingPhoto}" HorizontalOptions="Start" />
+                            <Button Text="{x:Static loc:Texts.EventPhotosDownload}" Command="{Binding DownloadPhotosCommand}"
+                                    IsVisible="{Binding CanDownloadPhotos}" Style="{StaticResource SecondaryButton}" HorizontalOptions="Start" Padding="14,0" />
+                            <ActivityIndicator IsRunning="{Binding IsDownloadingPhotos}" IsVisible="{Binding IsDownloadingPhotos}" HorizontalOptions="Start" />
+                        </VerticalStackLayout>
+
                         <!-- Organisers and admins; deleting only the creator and admins -->
                         <Border Style="{StaticResource Group}" IsVisible="{Binding CanEdit}">
                             <VerticalStackLayout>

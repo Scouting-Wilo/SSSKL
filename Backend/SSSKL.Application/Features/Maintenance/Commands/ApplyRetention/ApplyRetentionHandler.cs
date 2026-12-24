@@ -1,7 +1,9 @@
 using System.Diagnostics;
 using Mediator;
 using Microsoft.AspNetCore.Identity;
+using SSSKL.Application.Features.Events.Photos;
 using SSSKL.Application.Shared;
+using SSSKL.Contracts.Agents;
 using SSSKL.Contracts.Repositories;
 using SSSKL.Contracts.Telemetry;
 using SSSKL.Domain.Constants;
@@ -15,6 +17,8 @@ internal sealed partial class ApplyRetentionHandler(
     IAuditRepository auditEntries,
     IDevicePushTokenRepository pushTokens,
     IApplicationUserRepository users,
+    IEventPhotoRepository eventPhotos,
+    IBlobStorageAgent blobs,
     UserManager<ApplicationUser> userManager,
     IAuditLog auditLog,
     ILogger<ApplyRetentionHandler> logger) : IRequestHandler<ApplyRetentionCommand, RetentionResult>
@@ -49,10 +53,11 @@ internal sealed partial class ApplyRetentionHandler(
             await Run("notifications", periods.NotificationsDays, notifications.DeleteCreatedBefore),
             await Run("audit_entries", periods.AuditDays, auditEntries.DeleteCreatedBefore),
             await Run("push_tokens", periods.PushTokensDays, pushTokens.DeleteNotUpdatedSince),
-            await Run("unconfirmed_accounts", periods.UnconfirmedAccountDays, DeleteUnconfirmedAccounts)
+            await Run("unconfirmed_accounts", periods.UnconfirmedAccountDays, DeleteUnconfirmedAccounts),
+            await Run("event_photos", periods.EventPhotosDays, DeleteEventPhotos)
         ];
         var failed = Array.Exists(counts, count => count is null);
-        var result = new RetentionResult(counts[0] ?? 0, counts[1] ?? 0, counts[2] ?? 0, counts[3] ?? 0);
+        var result = new RetentionResult(counts[0] ?? 0, counts[1] ?? 0, counts[2] ?? 0, counts[3] ?? 0, counts[4] ?? 0);
 
         LogDeleted(logger, result.Notifications, result.AuditEntries, result.PushTokens, result.UnconfirmedAccounts);
         SssklTelemetry.RecordJob("data_retention", failed ? "failed" : "completed", stopwatch.Elapsed);
@@ -66,7 +71,8 @@ internal sealed partial class ApplyRetentionHandler(
                     notifications = result.Notifications,
                     auditEntries = result.AuditEntries,
                     pushTokens = result.PushTokens,
-                    unconfirmedAccounts = result.UnconfirmedAccounts
+                    unconfirmedAccounts = result.UnconfirmedAccounts,
+                    eventPhotos = result.EventPhotos
                 }
             }, cancellationToken);
         }
@@ -97,6 +103,18 @@ internal sealed partial class ApplyRetentionHandler(
             }
         }
         return deleted;
+    }
+
+    /// <summary>Row first, then its files, so a photo never points at a missing file.</summary>
+    private async Task<int> DeleteEventPhotos(DateTime createdBefore)
+    {
+        var photos = await eventPhotos.GetCreatedBefore(createdBefore);
+        foreach (var photo in photos)
+        {
+            await eventPhotos.Delete(photo.Id);
+            await EventPhotoAccess.DeleteBlobs(blobs, photo);
+        }
+        return photos.Count;
     }
 
     [LoggerMessage(Level = LogLevel.Information,

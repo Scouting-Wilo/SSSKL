@@ -17,7 +17,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223234142_InviteLinksAndBirthdays";
+    public override string LastMigrationId => "20261223235614_EventPhotos";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -754,6 +754,43 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("UserId");
 
                 b.ToTable("EventOrganiser");
+            });
+
+        modelBuilder.Entity("SSSKL.Domain.Entities.EventPhoto", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime>("CreatedOn")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp without time zone")
+                    .HasDefaultValueSql("(now() AT TIME ZONE 'utc')");
+
+                b.Property<Guid>("EventId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("FileName")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("ThumbnailFileName")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("UploadedById")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CreatedOn");
+
+                b.HasIndex("UploadedById");
+
+                b.HasIndex("EventId", "CreatedOn");
+
+                b.ToTable("EventPhoto");
             });
 
         modelBuilder.Entity("SSSKL.Domain.Entities.EventPoll", b =>
@@ -2011,6 +2048,25 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Event");
 
                 b.Navigation("User");
+            });
+
+        modelBuilder.Entity("SSSKL.Domain.Entities.EventPhoto", b =>
+            {
+                b.HasOne("SSSKL.Domain.Entities.Event", "Event")
+                    .WithMany()
+                    .HasForeignKey("EventId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("SSSKL.Domain.Entities.ApplicationUser", "UploadedBy")
+                    .WithMany()
+                    .HasForeignKey("UploadedById")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Event");
+
+                b.Navigation("UploadedBy");
             });
 
         modelBuilder.Entity("SSSKL.Domain.Entities.EventPoll", b =>
