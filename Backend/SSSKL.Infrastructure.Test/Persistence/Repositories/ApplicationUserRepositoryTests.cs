@@ -1,6 +1,7 @@
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using NSubstitute;
 using System;
@@ -160,6 +161,33 @@ public class ApplicationUserRepositoryTests : RepositoryTest
         (await check.PushSubscription.CountAsync(p => p.UserId == user.Id)).Should().Be(0);
         (await check.Order.CountAsync(o => o.User.Id == user.Id)).Should().Be(1);
         (await check.TopUp.CountAsync(t => t.User.Id == user.Id)).Should().Be(1);
+    }
+
+    [TestMethod]
+    public async Task Archive_WithARetryingExecutionStrategy_Works()
+    {
+        // Production (SQL Server, PostgreSQL) retries transient errors, and a retrying strategy refuses a
+        // transaction that it doesn't run itself.
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>(GetOptions())
+            .UseSqlite(sqlite => sqlite.ExecutionStrategy(d => new RetryingTestStrategy(d)))
+            .Options;
+        var sut = new ApplicationUserRepository(new MockDbContextFactory(options));
+        var user = new ApplicationUser { UserName = "retry", Email = "retry@example.com", Name = "Retry", Surname = "User" };
+        await using (var context = await _dbContextFactory.CreateDbContextAsync())
+        {
+            context.Users.Add(user);
+            await context.SaveChangesAsync();
+        }
+
+        await sut.Archive(user.Id, "archived-retry", DateTime.UtcNow);
+
+        (await _sut.GetById(user.Id)).ArchivedOn.Should().NotBeNull();
+    }
+
+    private sealed class RetryingTestStrategy(ExecutionStrategyDependencies dependencies)
+        : ExecutionStrategy(dependencies, maxRetryCount: 3, maxRetryDelay: TimeSpan.FromMilliseconds(10))
+    {
+        protected override bool ShouldRetryOn(Exception exception) => false;
     }
 
     [TestMethod]
