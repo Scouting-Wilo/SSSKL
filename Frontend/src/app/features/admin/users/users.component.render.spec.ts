@@ -155,6 +155,15 @@ describe('UsersComponent (rendered)', () => {
     expect(messageService.add).toHaveBeenCalledWith(expect.objectContaining({ severity: 'success' }));
   });
 
+  it('deletes a pending registration for good and says so', () => {
+    component.confirmDelete({ ...user, membershipPending: true });
+    expect(confirmationService.confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ message: expect.stringContaining('wordt helemaal verwijderd') }),
+    );
+    expect(userService.deleteUser).toHaveBeenCalledWith('u1');
+    expect(messageService.add).toHaveBeenCalledWith(expect.objectContaining({ detail: 'Registratie verwijderd' }));
+  });
+
   it('reports a failed delete', () => {
     userService.deleteUser.mockReturnValue(throwError(() => new Error('x')));
     component.deleteUser('u1');

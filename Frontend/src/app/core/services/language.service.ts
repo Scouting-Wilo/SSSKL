@@ -373,6 +373,9 @@ export class LanguageService {
     'update_failed': 'Bijwerken gebruiker mislukt',
     'confirm_delete_user': 'Weet je zeker dat je gebruiker {user} wilt verwijderen? Het account wordt geanonimiseerd en kan niet meer inloggen; bestellingen, opwaarderingen en het saldo blijven bewaard voor de boekhouding. Dit kan niet ongedaan worden gemaakt.',
     'user_deleted': 'Gebruiker gearchiveerd',
+    'confirm_delete_pending_user':
+      'Weet je zeker dat je de registratie van {user} wilt verwijderen? Het account wacht nog op goedkeuring en wordt helemaal verwijderd. Dit kan niet ongedaan worden gemaakt.',
+    'pending_user_deleted': 'Registratie verwijderd',
     'user_tag_pending': 'Wacht op goedkeuring',
     'user_tag_archived': 'Gearchiveerd',
     'users_filter_pending': 'Alleen wachtend op goedkeuring',

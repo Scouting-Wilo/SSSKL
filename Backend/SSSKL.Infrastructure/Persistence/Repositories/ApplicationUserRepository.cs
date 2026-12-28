@@ -46,8 +46,23 @@ public class ApplicationUserRepository(
     public async Task<IList<string>> GetUnconfirmedIdsWithoutHistory(DateTime createdBefore)
     {
         await using var context = await dbContextFactory.CreateDbContextAsync();
-        return await context.Users
-            .Where(u => !u.EmailConfirmed && u.CreatedOn < createdBefore && u.Saldo == 0)
+        return await WithoutHistory(context, context.Users.Where(u => !u.EmailConfirmed && u.CreatedOn < createdBefore))
+            .Select(u => u.Id)
+            .ToListAsync();
+    }
+
+    public async Task<bool> HasHistory(string userId)
+    {
+        await using var context = await dbContextFactory.CreateDbContextAsync();
+        if (!await context.Users.AnyAsync(u => u.Id == userId))
+            throw new NotFoundException("ApplicationUser not found");
+        return !await WithoutHistory(context, context.Users.Where(u => u.Id == userId)).AnyAsync();
+    }
+
+    /// <summary>Users without saldo, orders, top-ups, transfers, order corrections, quotes or events: safe to delete.</summary>
+    private static IQueryable<ApplicationUser> WithoutHistory(ApplicationDbContext context, IQueryable<ApplicationUser> users) =>
+        users
+            .Where(u => u.Saldo == 0)
             .Where(u => !context.Order.Any(o => o.User.Id == u.Id || o.PlacedById == u.Id))
             .Where(u => !context.TopUp.Any(t => t.User.Id == u.Id))
             .Where(u => !context.SaldoTransfer.Any(t => t.SenderId == u.Id || t.RecipientId == u.Id))
@@ -55,10 +70,7 @@ public class ApplicationUserRepository(
             // Restricted foreign keys: deleting these users would fail anyway.
             .Where(u => !context.Quote.Any(q => q.CreatedById == u.Id))
             .Where(u => !context.QuoteAuthor.Any(a => a.ApplicationUserId == u.Id))
-            .Where(u => !context.Event.Any(e => e.CreatorId == u.Id))
-            .Select(u => u.Id)
-            .ToListAsync();
-    }
+            .Where(u => !context.Event.Any(e => e.CreatorId == u.Id));
 
     public async Task SetOnboardingDismissed(string userId, DateTime dismissedOn)
     {
@@ -239,53 +251,60 @@ public class ApplicationUserRepository(
 
     public async Task Archive(string userId, string anonymousUserName, DateTime archivedOn)
     {
-        await using var context = await dbContextFactory.CreateDbContextAsync();
-        await using var transaction = await context.Database.BeginTransactionAsync();
-
-        var updated = await context.Users
-            .Where(u => u.Id == userId)
-            .ExecuteUpdateAsync(s => s
-                .SetProperty(u => u.Name, OldMemberName)
-                .SetProperty(u => u.Surname, string.Empty)
-                .SetProperty(u => u.Description, (string?)null)
-                .SetProperty(u => u.Email, (string?)null)
-                .SetProperty(u => u.NormalizedEmail, (string?)null)
-                .SetProperty(u => u.EmailConfirmed, false)
-                .SetProperty(u => u.PhoneNumber, (string?)null)
-                .SetProperty(u => u.PhoneNumberConfirmed, false)
-                .SetProperty(u => u.UserName, anonymousUserName)
-                .SetProperty(u => u.NormalizedUserName, anonymousUserName.ToUpperInvariant())
-                .SetProperty(u => u.PasswordHash, (string?)null)
-                .SetProperty(u => u.SecurityStamp, Guid.NewGuid().ToString("N").ToUpperInvariant())
-                .SetProperty(u => u.ConcurrencyStamp, Guid.NewGuid().ToString())
-                .SetProperty(u => u.TwoFactorEnabled, false)
-                .SetProperty(u => u.LockoutEnabled, true)
-                .SetProperty(u => u.LockoutEnd, DateTimeOffset.MaxValue)
-                .SetProperty(u => u.AccessFailedCount, 0)
-                .SetProperty(u => u.CalendarFeedToken, (string?)null)
-                .SetProperty(u => u.BirthdayMonth, (int?)null)
-                .SetProperty(u => u.BirthdayDay, (int?)null)
-                .SetProperty(u => u.ProfileImageId, (Guid?)null)
-                .SetProperty(u => u.ArchivedOn, archivedOn));
-        if (updated == 0) throw new NotFoundException("ApplicationUser not found");
-
-        // Sign-in data: roles, claims, external logins, tokens (authenticator key, recovery codes) and passkeys.
-        await context.UserRoles.Where(r => r.UserId == userId).ExecuteDeleteAsync();
-        await context.UserClaims.Where(c => c.UserId == userId).ExecuteDeleteAsync();
-        await context.UserLogins.Where(l => l.UserId == userId).ExecuteDeleteAsync();
-        await context.UserTokens.Where(t => t.UserId == userId).ExecuteDeleteAsync();
-        // Passkeys are in the model with Identity schema version 3 (the app); a context built without the
-        // Identity options (repository tests) doesn't have the table.
-        if (context.Model.FindEntityType(typeof(IdentityUserPasskey<string>)) != null)
+        // SQL Server and PostgreSQL retry on transient errors, and a retrying strategy refuses a transaction it
+        // doesn't run itself: the whole unit goes through the strategy so a retry starts it again.
+        await using var strategyContext = await dbContextFactory.CreateDbContextAsync();
+        var strategy = strategyContext.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async () =>
         {
-            await context.UserPasskeys.Where(p => p.UserId == userId).ExecuteDeleteAsync();
-        }
+            await using var context = await dbContextFactory.CreateDbContextAsync();
+            await using var transaction = await context.Database.BeginTransactionAsync();
 
-        await context.PushSubscription.Where(p => p.UserId == userId).ExecuteDeleteAsync();
-        await context.DevicePushToken.Where(t => t.UserId == userId).ExecuteDeleteAsync();
-        await context.Notification.Where(n => n.UserId == userId).ExecuteDeleteAsync();
+            var updated = await context.Users
+                .Where(u => u.Id == userId)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(u => u.Name, OldMemberName)
+                    .SetProperty(u => u.Surname, string.Empty)
+                    .SetProperty(u => u.Description, (string?)null)
+                    .SetProperty(u => u.Email, (string?)null)
+                    .SetProperty(u => u.NormalizedEmail, (string?)null)
+                    .SetProperty(u => u.EmailConfirmed, false)
+                    .SetProperty(u => u.PhoneNumber, (string?)null)
+                    .SetProperty(u => u.PhoneNumberConfirmed, false)
+                    .SetProperty(u => u.UserName, anonymousUserName)
+                    .SetProperty(u => u.NormalizedUserName, anonymousUserName.ToUpperInvariant())
+                    .SetProperty(u => u.PasswordHash, (string?)null)
+                    .SetProperty(u => u.SecurityStamp, Guid.NewGuid().ToString("N").ToUpperInvariant())
+                    .SetProperty(u => u.ConcurrencyStamp, Guid.NewGuid().ToString())
+                    .SetProperty(u => u.TwoFactorEnabled, false)
+                    .SetProperty(u => u.LockoutEnabled, true)
+                    .SetProperty(u => u.LockoutEnd, DateTimeOffset.MaxValue)
+                    .SetProperty(u => u.AccessFailedCount, 0)
+                    .SetProperty(u => u.CalendarFeedToken, (string?)null)
+                    .SetProperty(u => u.BirthdayMonth, (int?)null)
+                    .SetProperty(u => u.BirthdayDay, (int?)null)
+                    .SetProperty(u => u.ProfileImageId, (Guid?)null)
+                    .SetProperty(u => u.ArchivedOn, archivedOn));
+            if (updated == 0) throw new NotFoundException("ApplicationUser not found");
 
-        await transaction.CommitAsync();
+            // Sign-in data: roles, claims, external logins, tokens (authenticator key, recovery codes) and passkeys.
+            await context.UserRoles.Where(r => r.UserId == userId).ExecuteDeleteAsync();
+            await context.UserClaims.Where(c => c.UserId == userId).ExecuteDeleteAsync();
+            await context.UserLogins.Where(l => l.UserId == userId).ExecuteDeleteAsync();
+            await context.UserTokens.Where(t => t.UserId == userId).ExecuteDeleteAsync();
+            // Passkeys are in the model with Identity schema version 3 (the app); a context built without the
+            // Identity options (repository tests) doesn't have the table.
+            if (context.Model.FindEntityType(typeof(IdentityUserPasskey<string>)) != null)
+            {
+                await context.UserPasskeys.Where(p => p.UserId == userId).ExecuteDeleteAsync();
+            }
+
+            await context.PushSubscription.Where(p => p.UserId == userId).ExecuteDeleteAsync();
+            await context.DevicePushToken.Where(t => t.UserId == userId).ExecuteDeleteAsync();
+            await context.Notification.Where(n => n.UserId == userId).ExecuteDeleteAsync();
+
+            await transaction.CommitAsync();
+        });
     }
 
     public async Task<IList<ApplicationUser>> GetWithBirthday(IReadOnlyCollection<(int Month, int Day)> days)

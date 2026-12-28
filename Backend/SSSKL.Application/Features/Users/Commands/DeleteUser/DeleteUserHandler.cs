@@ -42,8 +42,23 @@ internal sealed class DeleteUserHandler(
             roles = string.Join(", ", roles)
         };
 
-        // The picture is personal data too; the blob goes before the account is anonymised.
+        // The picture is personal data too; the blob goes before the account is anonymised or deleted.
         await ProfilePictures.Remove(user, userImageRepository, blobAgent, userManager);
+
+        // A registration nobody approved yet, with nothing to keep for the bookkeeping, goes for good.
+        if (Roles.IsMembershipPending(roles) && !await applicationUserRepository.HasHistory(user.Id))
+        {
+            (await userManager.DeleteAsync(user)).ThrowIfFailed();
+            await auditLog.RecordAsync(new AuditRecord(AuditActions.UserDeleted, "User", user.Id, before.userName)
+            {
+                TargetUserId = user.Id,
+                TargetUserName = before.userName,
+                Before = before,
+                After = new { removed = true }
+            }, cancellationToken);
+            return Unit.Value;
+        }
+
         await applicationUserRepository.Archive(user.Id, $"archived-{Guid.NewGuid():N}", DateTime.UtcNow);
 
         await auditLog.RecordAsync(new AuditRecord(AuditActions.UserDeleted, "User", user.Id, before.userName)

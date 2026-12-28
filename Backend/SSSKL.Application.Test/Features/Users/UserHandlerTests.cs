@@ -857,6 +857,56 @@ public class UserHandlerTests
     }
 
     [TestMethod]
+    public async Task DeleteUser_PendingWithoutHistory_DeletesForGood()
+    {
+        var user = CreateApplicationUser("user1");
+        var deleted = false;
+        var fake = (FakeUserManager)_fakeUserManager;
+        fake.FindByIdFunc = _ => Task.FromResult<ApplicationUser?>(user);
+        fake.GetRolesFunc = _ => Task.FromResult<IList<string>>(new List<string> { Roles.Guest });
+        fake.DeleteFunc = _ =>
+        {
+            deleted = true;
+            return Task.FromResult(IdentityResult.Success);
+        };
+        _mockUserRepository.HasHistory("user1").Returns(false);
+
+        await DeleteUser("user1");
+
+        deleted.Should().BeTrue();
+        await _mockUserRepository.DidNotReceive().Archive(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<DateTime>());
+        await _adminAlerts.DidNotReceiveWithAnyArgs().MemberDeletedAsync(default!, default);
+    }
+
+    [TestMethod]
+    public async Task DeleteUser_PendingWithHistory_Archives()
+    {
+        var user = CreateApplicationUser("user1");
+        var fake = (FakeUserManager)_fakeUserManager;
+        fake.FindByIdFunc = _ => Task.FromResult<ApplicationUser?>(user);
+        fake.GetRolesFunc = _ => Task.FromResult<IList<string>>(new List<string> { Roles.Guest });
+        _mockUserRepository.HasHistory("user1").Returns(true);
+
+        await DeleteUser("user1");
+
+        await _mockUserRepository.Received(1).Archive("user1", Arg.Any<string>(), Arg.Any<DateTime>());
+    }
+
+    [TestMethod]
+    public async Task DeleteUser_ApprovedMember_ArchivesWithoutCheckingHistory()
+    {
+        var user = CreateApplicationUser("user1");
+        var fake = (FakeUserManager)_fakeUserManager;
+        fake.FindByIdFunc = _ => Task.FromResult<ApplicationUser?>(user);
+        fake.GetRolesFunc = _ => Task.FromResult<IList<string>>(new List<string> { Roles.Guest, Roles.User });
+
+        await DeleteUser("user1");
+
+        await _mockUserRepository.DidNotReceive().HasHistory(Arg.Any<string>());
+        await _mockUserRepository.Received(1).Archive("user1", Arg.Any<string>(), Arg.Any<DateTime>());
+    }
+
+    [TestMethod]
     public async Task DeleteUser_AlreadyArchived_IsAConflict()
     {
         var user = CreateApplicationUser("user1");

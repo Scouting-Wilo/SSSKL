@@ -54,6 +54,11 @@ public interface IApplicationUserRepository
     /// have no history: no saldo, orders, top-ups, order corrections, quotes or events. Safe to delete.
     /// </summary>
     public Task<IList<string>> GetUnconfirmedIdsWithoutHistory(DateTime createdBefore);
+    /// <summary>
+    /// Whether the user has anything that must outlive the account: a saldo, orders, top-ups, transfers, order
+    /// corrections, quotes or events. Without it the account can be deleted instead of archived.
+    /// </summary>
+    public Task<bool> HasHistory(string userId);
     /// <summary>Records that the user closed the onboarding checklist.</summary>
     public Task SetOnboardingDismissed(string userId, DateTime dismissedOn);
     /// <summary>Records that the user saw the "Ontdek SSSKL" page.</summary>
