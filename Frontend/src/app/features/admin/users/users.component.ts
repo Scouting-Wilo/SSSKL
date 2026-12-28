@@ -576,16 +576,19 @@ export default class UsersComponent implements OnInit, OnDestroy {
 
   confirmDelete(user: ApplicationUserDto): void {
     this.confirmationService.confirm({
-      message: this.ls.translate('confirm_delete_user', { user: user.userName }),
+      // Accounts still waiting for approval are deleted for good instead of archived.
+      message: this.ls.translate(user.membershipPending ? 'confirm_delete_pending_user' : 'confirm_delete_user', {
+        user: user.userName,
+      }),
       header: this.ls.t().confirm_delete_title,
       icon: 'pi pi-exclamation-triangle',
       acceptButtonStyleClass: 'p-button-danger',
       accept: () => {
-        this.deleteUser(user.id);
+        this.deleteUser(user.id, !!user.membershipPending);
       },
     });
   }
-  deleteUser(id: string): void {
+  deleteUser(id: string, pending = false): void {
     this.deletingUserId.set(id);
     this.userService
       .deleteUser(id)
@@ -595,7 +598,7 @@ export default class UsersComponent implements OnInit, OnDestroy {
           this.messageService.add({
             severity: 'success',
             summary: this.ls.t().success,
-            detail: this.ls.t().user_deleted,
+            detail: pending ? this.ls.t().pending_user_deleted : this.ls.t().user_deleted,
           });
           this.loadUsers();
         },

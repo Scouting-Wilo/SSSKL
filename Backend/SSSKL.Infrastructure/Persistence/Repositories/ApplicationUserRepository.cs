@@ -46,8 +46,23 @@ public class ApplicationUserRepository(
     public async Task<IList<string>> GetUnconfirmedIdsWithoutHistory(DateTime createdBefore)
     {
         await using var context = await dbContextFactory.CreateDbContextAsync();
-        return await context.Users
-            .Where(u => !u.EmailConfirmed && u.CreatedOn < createdBefore && u.Saldo == 0)
+        return await WithoutHistory(context, context.Users.Where(u => !u.EmailConfirmed && u.CreatedOn < createdBefore))
+            .Select(u => u.Id)
+            .ToListAsync();
+    }
+
+    public async Task<bool> HasHistory(string userId)
+    {
+        await using var context = await dbContextFactory.CreateDbContextAsync();
+        if (!await context.Users.AnyAsync(u => u.Id == userId))
+            throw new NotFoundException("ApplicationUser not found");
+        return !await WithoutHistory(context, context.Users.Where(u => u.Id == userId)).AnyAsync();
+    }
+
+    /// <summary>Users without saldo, orders, top-ups, transfers, order corrections, quotes or events: safe to delete.</summary>
+    private static IQueryable<ApplicationUser> WithoutHistory(ApplicationDbContext context, IQueryable<ApplicationUser> users) =>
+        users
+            .Where(u => u.Saldo == 0)
             .Where(u => !context.Order.Any(o => o.User.Id == u.Id || o.PlacedById == u.Id))
             .Where(u => !context.TopUp.Any(t => t.User.Id == u.Id))
             .Where(u => !context.SaldoTransfer.Any(t => t.SenderId == u.Id || t.RecipientId == u.Id))
@@ -55,10 +70,7 @@ public class ApplicationUserRepository(
             // Restricted foreign keys: deleting these users would fail anyway.
             .Where(u => !context.Quote.Any(q => q.CreatedById == u.Id))
             .Where(u => !context.QuoteAuthor.Any(a => a.ApplicationUserId == u.Id))
-            .Where(u => !context.Event.Any(e => e.CreatorId == u.Id))
-            .Select(u => u.Id)
-            .ToListAsync();
-    }
+            .Where(u => !context.Event.Any(e => e.CreatorId == u.Id));
 
     public async Task SetOnboardingDismissed(string userId, DateTime dismissedOn)
     {

@@ -88,6 +88,19 @@ public class ArchiveIntegrationTests : IntegrationTestBase
     }
 
     [TestMethod]
+    public async Task AdminDelete_PendingRegistration_DeletesTheAccountForGood()
+    {
+        var (admin, _) = await CreateAuthenticatedClientAsync(Roles.Admin);
+        var guest = await CreateUserAsync(Roles.Guest);
+
+        var response = await admin.DeleteAsync($"/api/v1/applicationuser/{guest.Id}", CT);
+
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent, await Describe(response));
+        (await WithDbAsync(db => db.Users.AsNoTracking().AnyAsync(u => u.Id == guest.Id, CT))).Should().BeFalse();
+        (await WithDbAsync(db => db.UserRoles.CountAsync(r => r.UserId == guest.Id, CT))).Should().Be(0);
+    }
+
+    [TestMethod]
     public async Task AdminList_FlagsPendingAccounts()
     {
         var (admin, _) = await CreateAuthenticatedClientAsync(Roles.Admin);

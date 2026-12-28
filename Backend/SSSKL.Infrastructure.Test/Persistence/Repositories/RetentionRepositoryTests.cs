@@ -1,6 +1,7 @@
 using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using SSSKL.Domain.Entities;
+using SSSKL.Domain.Exceptions;
 using SSSKL.Infrastructure.Persistence;
 using SSSKL.Infrastructure.Persistence.Repositories;
 using SSSKL.Infrastructure.Test.Util;
@@ -108,6 +109,23 @@ public class RetentionRepositoryTests : RepositoryTest
         var ids = await new ApplicationUserRepository(_factory).GetUnconfirmedIdsWithoutHistory(Cutoff);
 
         ids.Should().Equal("candidate");
+    }
+
+    [TestMethod]
+    public async Task HasHistory_LooksAtSaldoOrdersAndTopUps()
+    {
+        var old = Cutoff.AddDays(-1);
+        await Seed(c =>
+        {
+            c.Users.AddRange(User("clean", old), User("with-saldo", old, saldo: 1m), User("with-topup", old));
+        });
+        await Seed(c => c.TopUp.Add(new TopUp { Saldo = 0m, CreatedOn = old, User = c.Users.Single(u => u.Id == "with-topup") }));
+        var sut = new ApplicationUserRepository(_factory);
+
+        (await sut.HasHistory("clean")).Should().BeFalse();
+        (await sut.HasHistory("with-saldo")).Should().BeTrue();
+        (await sut.HasHistory("with-topup")).Should().BeTrue();
+        await Assert.ThrowsAsync<NotFoundException>(() => sut.HasHistory("nobody"));
     }
 
     [TestMethod]
