@@ -125,10 +125,13 @@ The app is iPhone only (D5 in the plan), so App Store Connect needs only the 6.9
 
 ```bash
 bundle exec fastlane android listing_images        # feature graphic, icon and phone screenshots to Play
+bundle exec fastlane android listing_texts         # title, short and full description to Play
 bundle exec fastlane ios listing_screenshots       # screenshots to the App Store version being prepared
 ```
 
 Or upload the files by hand in Play Console and App Store Connect. The release lanes never touch the listing.
+
+**Google Play texts.** The Dutch listing texts are committed in `Mobile/fastlane/metadata/android/nl-NL/`: `title.txt` (at most 30 characters), `short_description.txt` (80) and `full_description.txt` (4000). Change them there and upload them with `listing_texts`, or paste them into Play Console.
 
 **Google Play graphics.** The feature graphic (1024×500) and the 512×512 Play icon are committed in `Mobile/fastlane/metadata/android/nl-NL/images/` (`featureGraphic.png`, `icon.png`). They are rendered from `Mobile/screenshots/store-graphics/*.html` and the app icon's artwork; after changing either, run `node Mobile/screenshots/store-graphics/render.mjs` from the repo root.
 
