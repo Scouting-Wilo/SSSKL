@@ -48,6 +48,16 @@ appId: nl.scoutingwilo.ssskl
 # Eight screens, the most Google Play takes: the four tabs Kassa, Saldo, Evenementen (+ an event) and Profiel,
 # then Leaderboard, Achievements and Quotes from the Meer tab.
 
+# A first sign-in opens the "Ontdek SSSKL" page over Kassa; its button goes to Kassa.
+- extendedWaitUntil:
+    visible: "Cola|Naar de kassa"
+    timeout: 60000
+- runFlow:
+    when:
+      visible: "Naar de kassa"
+    commands:
+      - tapOn: "Naar de kassa"
+
 # Kassa
 - extendedWaitUntil:
     visible: "Cola"
