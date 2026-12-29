@@ -125,6 +125,15 @@ public static class MauiProgram
                 MultiTouchPlatform.Connect(handler, multiTouch);
             }
         });
+        // Lists open with their header in view, not scrolled to the first row (Controls/HeaderAnchor).
+        Microsoft.Maui.Controls.Handlers.Items.CollectionViewHandler.Mapper.AppendToMapping(
+            ItemsView.ItemsSourceProperty.PropertyName, (_, view) =>
+            {
+                if (view is CollectionView list)
+                {
+                    HeaderAnchor.Watch(list);
+                }
+            });
         // Entries sit in their own rounded boxes (FieldBox style): drop the platform underline / border.
         Microsoft.Maui.Handlers.EntryHandler.Mapper.AppendToMapping("Borderless", (handler, _) =>
         {
