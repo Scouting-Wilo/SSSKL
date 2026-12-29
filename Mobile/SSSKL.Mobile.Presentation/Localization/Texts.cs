@@ -58,7 +58,6 @@ public static class Texts
     public static string TopUps => "Opwaarderingen";
     public static string NoTopUps => "Nog geen opwaarderingen";
     public static string NoTopUpsHint => "Opwaarderingen van je saldo verschijnen hier.";
-    public static string SaldoHistory => "Geschiedenis";
     public static string SaldoFilterAll => "Alles";
     public static string SaldoFilterOrders => "Bestellingen";
     public static string SaldoFilterTopUps => "Opwaarderingen";
@@ -75,7 +74,8 @@ public static class Texts
     /// <summary>The refund line of an order an admin took back after a correction request.</summary>
     public static string SaldoKindRefund(string product) => $"Teruggestort: {product}";
     /// <summary>On the order line an approved correction took back.</summary>
-    public static string SaldoRefunded => "teruggestort";
+    public static string SaldoRefunded => "Teruggestort";
+    public static string SaldoHistoryFilteredNote => "Het saldo na elke regel staat alleen bij Alles.";
     public static string SaldoOrderActions => "Wat wil je met deze bestelling?";
     public static string SaldoOrderWrong => "Klopt niet?";
     public static string SaldoOrderCorrectionPending => "Er is al een correctie voor deze bestelling aangevraagd.";

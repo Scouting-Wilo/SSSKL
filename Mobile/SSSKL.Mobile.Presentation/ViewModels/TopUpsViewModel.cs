@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using SSSKL.Mobile.Core.Api;
+using SSSKL.Mobile.Core.Navigation;
 using SSSKL.Mobile.Core.Services;
 using SSSKL.Mobile.Domain.Models;
 using SSSKL.Mobile.Presentation.Localization;
@@ -10,7 +11,7 @@ namespace SSSKL.Mobile.Presentation.ViewModels;
 
 /// <summary>One change of the saldo on Mijn saldo.</summary>
 /// <param name="Title">"2× Bier", "Opwaardering", "Naar Bram J", a charge's description.</param>
-/// <param name="Detail">When, plus who placed the order, the message or the description.</param>
+/// <param name="Detail">The time (the day is the heading above), plus who placed the order, the message or the description.</param>
 /// <param name="BalanceText">"Saldo € 12,50" after this change; null on a filtered list.</param>
 /// <param name="IsIncoming">The saldo went up.</param>
 /// <param name="CanDelete">Orders: you can still delete it yourself.</param>
@@ -20,18 +21,61 @@ public sealed record SaldoHistoryRow(
     Guid Id, string Kind, string Icon, string Title, string Detail, string AmountText, string? BalanceText, bool IsIncoming,
     bool CanDelete = false, string? CorrectionStatus = null, bool IsActionable = false, string? ProductName = null)
 {
+    /// <summary>Row positions within a day's card, for the page's corners (like the SPA's list per day).</summary>
+    public const string Single = "single", First = "first", Middle = "middle", Last = "last";
+
+    /// <summary>The day heading this line falls under: "Vandaag", "Gisteren", "za 20 jun".</summary>
+    public string Day { get; init; } = "";
+
+    /// <summary>The first line of its day: the day heading shows above it and the day's card starts here.</summary>
+    public bool IsFirstInDay { get; init; } = true;
+
+    /// <summary>The last line of its day (so far): the day's card ends here.</summary>
+    public bool IsLastInDay { get; init; } = true;
+
+    /// <summary>An order an approved correction refunded: struck through, with a "Teruggestort" tag.</summary>
+    public bool IsRefunded { get; init; }
+
+    public string Position => (IsFirstInDay, IsLastInDay) switch
+    {
+        (true, true) => Single,
+        (true, false) => First,
+        (false, true) => Last,
+        _ => Middle,
+    };
+
+    public bool IsCorrectionPending => !IsRefunded && CorrectionStatus == "Pending";
+
     public bool HasBalance => BalanceText is not null;
 
     /// <summary>A correction can be asked for: too late to delete, and none waiting or approved.</summary>
     public bool CanRequestCorrection => IsActionable && !CanDelete && CorrectionStatus is null or "Rejected";
 
-    public string Description => BalanceText is null
-        ? $"{Title}, {AmountText}, {Detail}"
-        : $"{Title}, {AmountText}, {Detail}, {BalanceText}";
+    public string Description => string.Join(", ", new[]
+    {
+        Title, AmountText, $"{Day} {Detail}".Trim(), IsRefunded ? Texts.SaldoRefunded : null, IsCorrectionPending ? Texts.CorrectionPending : null,
+        BalanceText,
+    }.Where(p => !string.IsNullOrEmpty(p)));
+
+    /// <summary>
+    /// Sets the day positions of a page of lines, continuing the day of <paramref name="previous"/> (the last line
+    /// already shown) when the page starts on that day.
+    /// </summary>
+    public static IReadOnlyList<SaldoHistoryRow> ArrangeDays(IReadOnlyList<SaldoHistoryRow> rows, SaldoHistoryRow? previous = null)
+    {
+        var arranged = new List<SaldoHistoryRow>(rows.Count);
+        for (var i = 0; i < rows.Count; i++)
+        {
+            var before = i == 0 ? previous : rows[i - 1];
+            var after = i + 1 < rows.Count ? rows[i + 1] : null;
+            arranged.Add(rows[i] with { IsFirstInDay = before?.Day != rows[i].Day, IsLastInDay = after?.Day != rows[i].Day });
+        }
+        return arranged;
+    }
 
     public static SaldoHistoryRow From(SaldoHistoryEntry entry, DateTime nowUtc)
     {
-        var when = Display.FriendlyDateTime(entry.CreatedOn, nowUtc);
+        var when = Display.ToLocal(entry.CreatedOn).ToString("HH:mm", Display.Dutch);
         string Detail(params string?[] parts) =>
             string.Join(" · ", new[] { when }.Concat(parts.Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p!.Trim())));
         var incoming = entry.Amount > 0;
@@ -45,8 +89,7 @@ public sealed record SaldoHistoryRow(
         var (icon, title, detail) = entry.Kind switch
         {
             "order" => (Icons.ShoppingCart, product,
-                Detail(entry.OtherUserName is null ? null : Texts.SaldoPlacedBy(entry.OtherUserName), refunded ? Texts.SaldoRefunded : null,
-                    entry.CorrectionStatus == "Pending" ? Texts.CorrectionPending : null)),
+                Detail(entry.OtherUserName is null ? null : Texts.SaldoPlacedBy(entry.OtherUserName))),
             "refund" => (Icons.ArrowBackUp, Texts.SaldoKindRefund(product), Detail(entry.Description)),
             "topUp" => (Icons.Wallet, Texts.SaldoKindTopUp, Detail(entry.Description)),
             "charge" => (Icons.Receipt, string.IsNullOrWhiteSpace(entry.Description) ? Texts.SaldoKindCharge : entry.Description.Trim(),
@@ -58,7 +101,11 @@ public sealed record SaldoHistoryRow(
         // An older API sends no CanDelete: then the line can't be acted on here.
         var actionable = entry.Kind == "order" && !refunded && entry.CanDelete is not null;
         return new SaldoHistoryRow(entry.Id, entry.Kind, icon, title, detail, amount, balance, incoming,
-            entry.CanDelete == true, entry.CorrectionStatus, actionable, entry.ProductName);
+            entry.CanDelete == true, entry.CorrectionStatus, actionable, entry.ProductName)
+        {
+            Day = Display.FriendlyDay(entry.CreatedOn, nowUtc),
+            IsRefunded = refunded,
+        };
     }
 }
 
@@ -73,6 +120,7 @@ public sealed partial class TopUpsViewModel(
     TimeProvider time,
     IClipboardService clipboard,
     IExternalLauncher launcher,
+    IAppNavigator navigator,
     ILogger<TopUpsViewModel> logger) : PagedListViewModel<SaldoHistoryRow>(dialogs, logger)
 {
     /// <summary>Longest correction reason the API accepts.</summary>
@@ -104,7 +152,31 @@ public sealed partial class TopUpsViewModel(
     public partial bool IsSaldoNegative { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsFilteredNote))]
     public partial SaldoHistoryFilter Filter { get; set; } = SaldoHistoryFilter.All;
+
+    /// <summary>The filter chips above the list (Alles, Bestellingen, Opwaarderingen, Overmakingen), like the SPA's.</summary>
+    public IReadOnlyList<SaldoFilterChip> FilterChips { get; } =
+    [
+        new(SaldoHistoryFilter.All, Texts.SaldoFilterAll) { IsActive = true },
+        new(SaldoHistoryFilter.Orders, Texts.SaldoFilterOrders),
+        new(SaldoHistoryFilter.TopUps, Texts.SaldoFilterTopUps),
+        new(SaldoHistoryFilter.Transfers, Texts.SaldoFilterTransfers),
+    ];
+
+    /// <summary>"Saldo overmaken" under the title, unless admins switched transfers off.</summary>
+    public bool ShowsTransfer => currentUser.IsFeatureEnabled(AppFeatures.SaldoTransfers);
+
+    /// <summary>Below a filtered list: the balance after each line is only on "Alles".</summary>
+    public bool ShowsFilteredNote => Filter != SaldoHistoryFilter.All && Items.Count > 0;
+
+    partial void OnFilterChanged(SaldoHistoryFilter value)
+    {
+        foreach (var chip in FilterChips)
+        {
+            chip.IsActive = chip.Value == value;
+        }
+    }
 
     protected override async Task<(IReadOnlyList<SaldoHistoryRow> Items, int Total)> FetchAsync(int skip, int take)
     {
@@ -114,8 +186,18 @@ public sealed partial class TopUpsViewModel(
             ApplySaldo(page.CurrentSaldo);
         }
         var now = time.GetUtcNow().UtcDateTime;
-        return (page.Items.Select(e => SaldoHistoryRow.From(e, now)).ToList(), page.TotalCount);
+        var previous = skip == 0 || Items.Count == 0 ? null : Items[^1];
+        var rows = SaldoHistoryRow.ArrangeDays(page.Items.Select(e => SaldoHistoryRow.From(e, now)).ToList(), previous);
+        // The next page goes on with the same day: the day's card no longer ends at the line shown last.
+        if (previous is not null && rows.Count > 0 && !rows[0].IsFirstInDay)
+        {
+            Items[^1] = previous with { IsLastInDay = false };
+        }
+        return (rows, page.TotalCount);
     }
+
+    [RelayCommand]
+    private Task OpenTransferAsync() => navigator.OpenAsync(NativeRoutes.SaldoTransferPath);
 
     // The same order line can't come twice, but a top-up and an order could share an id in theory.
     protected override object KeyOf(SaldoHistoryRow item) => (item.Kind, item.Id);
@@ -134,6 +216,7 @@ public sealed partial class TopUpsViewModel(
     // The Profiel tab and the widget show the same saldo: keep the shared user in step.
     protected override async Task OnLoadedAsync()
     {
+        OnPropertyChanged(nameof(ShowsFilteredNote));
         try
         {
             await currentUser.RefreshAsync();
@@ -142,6 +225,7 @@ public sealed partial class TopUpsViewModel(
         {
             Logger.LogWarning(ex, "Refreshing the current user failed");
         }
+        OnPropertyChanged(nameof(ShowsTransfer));
 
         // Optional: without instructions the page works as before.
         try
@@ -264,8 +348,22 @@ public sealed partial class TopUpsViewModel(
         var index = Items.IndexOf(row);
         if (index >= 0)
         {
-            Items[index] = row with { CorrectionStatus = "Pending", Detail = $"{row.Detail} · {Texts.CorrectionPending}" };
+            Items[index] = row with { CorrectionStatus = "Pending" };
         }
         await Dialogs.ToastAsync(Texts.CorrectionSent);
     }
+}
+
+/// <summary>One filter chip above Mijn saldo's list.</summary>
+public sealed partial class SaldoFilterChip(SaldoHistoryFilter value, string label) : ObservableObject
+{
+    public SaldoHistoryFilter Value => value;
+    public string Label => label;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Description))]
+    public partial bool IsActive { get; set; }
+
+    /// <summary>For screen readers: "Bestellingen, geselecteerd".</summary>
+    public string Description => IsActive ? $"{label}, {Texts.CategoryActive}" : label;
 }
