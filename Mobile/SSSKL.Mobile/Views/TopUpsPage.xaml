@@ -11,7 +11,7 @@
              Title="{x:Static loc:Texts.MySaldoPage}">
     <Grid>
         <RefreshView IsRefreshing="{Binding IsRefreshing}" Command="{Binding LoadCommand}">
-            <CollectionView x:Name="HistoryList" controls:ListAnimation.Rows="True" ItemsSource="{Binding Items}" SelectionMode="None"
+            <CollectionView controls:ListAnimation.Rows="True" ItemsSource="{Binding Items}" SelectionMode="None"
                             RemainingItemsThreshold="5" RemainingItemsThresholdReachedCommand="{Binding LoadMoreCommand}">
                 <CollectionView.ItemsLayout>
                     <!-- No spacing: the lines of a day join into one card (like the SPA), the day heading spaces the days -->
