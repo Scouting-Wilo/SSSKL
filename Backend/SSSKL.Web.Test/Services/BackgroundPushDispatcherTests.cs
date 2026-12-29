@@ -13,26 +13,36 @@ public class BackgroundPushDispatcherTests
 {
     private readonly IWebPushService _webPush = Substitute.For<IWebPushService>();
     private readonly INativePushService _nativePush = Substitute.For<INativePushService>();
+    private ServiceProvider _services = null!;
+    private BackgroundWorkQueue _queue = null!;
 
-    private BackgroundPushDispatcher CreateSut()
+    [TestInitialize]
+    public void Initialize()
     {
-        var services = new ServiceCollection()
+        _services = new ServiceCollection()
             .AddSingleton(_webPush)
             .AddSingleton(_nativePush)
             .BuildServiceProvider();
-        return new BackgroundPushDispatcher(services.GetRequiredService<IServiceScopeFactory>(), NullLogger<BackgroundPushDispatcher>.Instance);
+        _queue = new BackgroundWorkQueue(_services.GetRequiredService<IServiceScopeFactory>(), NullLogger<BackgroundWorkQueue>.Instance);
     }
+
+    [TestCleanup]
+    public async Task Cleanup()
+    {
+        _queue.Dispose();
+        await _services.DisposeAsync();
+    }
+
+    private BackgroundPushDispatcher CreateSut() => new(_queue, NullLogger<BackgroundPushDispatcher>.Instance);
 
     [TestMethod]
     public async Task DispatchAsync_ReturnsBeforeSending_AndTheQueueSendsOnStop()
     {
-        var sut = CreateSut();
-
-        await sut.DispatchAsync(["a", "b"], "Titel", "Bericht", "/pos");
+        await CreateSut().DispatchAsync(["a", "b"], "Titel", "Bericht", "/pos");
         await _webPush.DidNotReceiveWithAnyArgs().SendNotificationAsync(default!, default!, default!, default);
 
-        await sut.StartAsync(CancellationToken.None);
-        await sut.StopAsync(CancellationToken.None);
+        await _queue.StartAsync(CancellationToken.None);
+        await _queue.StopAsync(CancellationToken.None);
 
         await _webPush.Received(1).SendNotificationAsync("a", "Titel", "Bericht", "/pos");
         await _webPush.Received(1).SendNotificationAsync("b", "Titel", "Bericht", "/pos");
@@ -45,24 +55,35 @@ public class BackgroundPushDispatcherTests
     {
         _webPush.SendNotificationAsync("a", Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>())
             .ThrowsAsync(new HttpRequestException("push service down"));
-        var sut = CreateSut();
 
-        await sut.SendAsync(new BackgroundPushDispatcher.PushJob(["a", "b"], "Titel", "Bericht", null));
+        await CreateSut().SendAsync(_services, ["a", "b"], "Titel", "Bericht", null);
 
         await _webPush.Received(1).SendNotificationAsync("b", "Titel", "Bericht", null);
         await _nativePush.Received(1).SendNotificationAsync("b", "Titel", "Bericht", null);
     }
 
     [TestMethod]
-    public async Task DispatchAsync_AfterStop_DropsTheJobWithoutThrowing()
+    public async Task DispatchAsync_AfterStop_DropsTheWorkWithoutThrowing()
     {
-        var sut = CreateSut();
-        await sut.StartAsync(CancellationToken.None);
-        await sut.StopAsync(CancellationToken.None);
+        await _queue.StartAsync(CancellationToken.None);
+        await _queue.StopAsync(CancellationToken.None);
 
-        var dispatch = () => sut.DispatchAsync(["a"], "Titel", "Bericht", null);
+        var dispatch = () => CreateSut().DispatchAsync(["a"], "Titel", "Bericht", null);
 
         await dispatch.Should().NotThrowAsync();
         await _webPush.DidNotReceiveWithAnyArgs().SendNotificationAsync(default!, default!, default!, default);
+    }
+
+    [TestMethod]
+    public async Task Queue_FailingWork_DoesNotStopTheNextWork()
+    {
+        var ran = false;
+        _queue.TryEnqueue("fails", _ => throw new InvalidOperationException("boom"));
+        _queue.TryEnqueue("runs", _ => { ran = true; return Task.CompletedTask; });
+
+        await _queue.StartAsync(CancellationToken.None);
+        await _queue.StopAsync(CancellationToken.None);
+
+        ran.Should().BeTrue();
     }
 }
