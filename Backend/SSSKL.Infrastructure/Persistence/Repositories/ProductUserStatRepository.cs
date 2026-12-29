@@ -42,12 +42,14 @@ public class ProductUserStatRepository(ApplicationDbContext context) : IProductU
 
     public async Task<IList<ProductUserStat>> RecalculateByUserId(string userId)
     {
+        // Only the columns the stats need, untracked (see UserStatRepository.RecalculateByUserId)
         var orders = await context.Order
-            .Include(order => order.Product)
+            .AsNoTracking()
             .Where(order => order.User.Id == userId && order.Product != null)
+            .Select(order => new { ProductId = order.Product!.Id, order.Amount, order.Paid, order.CreatedOn })
             .ToListAsync();
 
-        var grouped = orders.GroupBy(order => order.Product!.Id).ToList();
+        var grouped = orders.GroupBy(order => order.ProductId).ToList();
 
         var existingStats = await context.ProductUserStats
             .Where(s => s.UserId == userId)

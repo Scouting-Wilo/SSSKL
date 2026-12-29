@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Azure.SignalR;
 using Microsoft.OpenApi;
 using Scalar.AspNetCore;
@@ -9,6 +10,7 @@ using SSSKL.Contracts.Services;
 using SSSKL.Domain.Exceptions;
 using SSSKL.Infrastructure;
 using SSSKL.Infrastructure.Hosting;
+using SSSKL.Infrastructure.Services;
 using SSSKL.Web.Hubs;
 using SSSKL.Web.Registrations;
 using SSSKL.Web.Services;
@@ -129,6 +131,17 @@ builder.Services
     .AddSingleton<IEventNotifier, EventNotifier>()
     .AddHttpContextAccessor()
     .AddScoped<ICurrentActor, HttpCurrentActor>();
+
+// Pushes and admin alert emails are sent after the response instead of during it (BackgroundWorkQueue). The test
+// environments send them inline, so tests see them straight away; Push:Background=false does the same elsewhere.
+if (!builder.Environment.IsTestLike() && builder.Configuration.GetValue("Push:Background", true))
+{
+    builder.Services.AddSingleton<BackgroundWorkQueue>();
+    builder.Services.AddHostedService(sp => sp.GetRequiredService<BackgroundWorkQueue>());
+    builder.Services.Replace(ServiceDescriptor.Singleton<IPushDispatcher, BackgroundPushDispatcher>());
+    builder.Services.AddTransient<SmtpEmailSender>();
+    builder.Services.Replace(ServiceDescriptor.Singleton<IAdminAlertSender, BackgroundAdminAlertSender>());
+}
 
 // Event reminders and the weekly negative-saldo push. Not in the test environments, whose tests send the
 // command themselves; Notifications:Scheduler:Enabled=false turns it off (e.g. on a second instance).

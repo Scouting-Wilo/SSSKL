@@ -8,8 +8,7 @@ internal sealed class UserNotifier(
     INotificationRepository notificationRepository,
     IApplicationUserRepository applicationUserRepository,
     INotificationPreferenceRepository preferenceRepository,
-    IWebPushService webPushService,
-    INativePushService nativePushService) : IUserNotifier
+    IPushDispatcher pushDispatcher) : IUserNotifier
 {
     public Task NotifyAsync(string userId, string title, string message, string? linkUri = null, bool sendPush = false,
         NotificationType type = NotificationType.General)
@@ -39,10 +38,10 @@ internal sealed class UserNotifier(
             ? new HashSet<string>()
             : await preferenceRepository.GetUserIdsWithPushDisabled(type, targetUserIds);
 
-        foreach (var userId in targetUserIds.Where(id => !optedOut.Contains(id)))
+        var pushUserIds = targetUserIds.Where(id => !optedOut.Contains(id)).ToList();
+        if (pushUserIds.Count > 0)
         {
-            await webPushService.SendNotificationAsync(userId, title, message, linkUri);
-            await nativePushService.SendNotificationAsync(userId, title, message, linkUri);
+            await pushDispatcher.DispatchAsync(pushUserIds, title, message, linkUri);
         }
     }
 }
