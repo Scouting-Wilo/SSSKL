@@ -243,8 +243,10 @@ public class OrdersAndTopUpsViewModelTests
     {
         var time = Substitute.For<TimeProvider>();
         time.GetUtcNow().Returns(new DateTimeOffset(Now));
-        return new TopUpsViewModel(_api, _currentUser, _dialogs, time, _clipboard, _launcher, NullLogger<TopUpsViewModel>.Instance);
+        return new TopUpsViewModel(_api, _currentUser, _dialogs, time, _clipboard, _launcher, _navigator, NullLogger<TopUpsViewModel>.Instance);
     }
+
+    private readonly IAppNavigator _navigator = Substitute.For<IAppNavigator>();
 
     private readonly IClipboardService _clipboard = Substitute.For<IClipboardService>();
     private readonly IExternalLauncher _launcher = Substitute.For<IExternalLauncher>();
@@ -264,8 +266,10 @@ public class OrdersAndTopUpsViewModelTests
         refund.IsActionable.Should().BeFalse();
 
         var refunded = SaldoHistoryRow.From(OrderLine(false, "Approved") with { Refunded = true }, Now);
-        refunded.Detail.Should().Contain("teruggestort");
+        refunded.IsRefunded.Should().BeTrue();
+        refunded.Description.Should().Contain("Teruggestort");
         refunded.IsActionable.Should().BeFalse();
+        SaldoHistoryRow.From(OrderLine(false, "Pending"), Now).IsCorrectionPending.Should().BeTrue();
 
         // An older API sends no canDelete: nothing to tap.
         SaldoHistoryRow.From(OrderLine(null), Now).IsActionable.Should().BeFalse();
@@ -309,6 +313,7 @@ public class OrdersAndTopUpsViewModelTests
         // Assert
         await _api.Received(1).RequestOrderCorrectionAsync(id, "Niet besteld", Arg.Any<CancellationToken>());
         sut.Items[0].CorrectionStatus.Should().Be("Pending");
+        sut.Items[0].IsCorrectionPending.Should().BeTrue();
         sut.Items[0].CanRequestCorrection.Should().BeFalse();
     }
 
@@ -504,15 +509,67 @@ public class OrdersAndTopUpsViewModelTests
         sut.Saldo.Should().Be("€ 12,50");
         sut.IsSaldoNegative.Should().BeFalse();
         sut.Items.Select(r => r.Title).Should().Equal("Van Bram J", "2× Bier", "Contributie", "Opwaardering", "Naar Bram J");
-        sut.Items[0].Detail.Should().Be("Gisteren, 14:00 · Pizza");
+        sut.Items[0].Detail.Should().Be("14:00 · Pizza");
+        sut.Items[0].Day.Should().Be("Gisteren");
         sut.Items[0].AmountText.Should().Be("+€ 2,00");
         sut.Items[0].IsIncoming.Should().BeTrue();
-        sut.Items[1].Detail.Should().Be("Gisteren, 14:00 · besteld door Anna V");
+        sut.Items[1].Detail.Should().Be("14:00 · besteld door Anna V");
         sut.Items[1].AmountText.Should().Be("−€ 1,20");
         sut.Items[1].BalanceText.Should().Be("Saldo € 10,50");
-        sut.Items[2].Detail.Should().Be("Gisteren, 14:00 · Afschrijving");
-        sut.Items[3].Detail.Should().Be("za 20 jun, 14:00");
+        sut.Items[2].Detail.Should().Be("14:00 · Afschrijving");
+        sut.Items[3].Detail.Should().Be("14:00");
+        sut.Items[3].Day.Should().Be("za 20 jun");
         sut.Items[4].HasBalance.Should().BeFalse();
+        // Grouped by day like the SPA: yesterday's three lines form one card, 20 June one, yesterday again one.
+        sut.Items.Select(r => r.Position).Should().Equal(
+            SaldoHistoryRow.First, SaldoHistoryRow.Middle, SaldoHistoryRow.Last, SaldoHistoryRow.Single, SaldoHistoryRow.Single);
+        sut.Items[0].Description.Should().Be("Van Bram J, +€ 2,00, Gisteren 14:00 · Pizza, Saldo € 12,50");
+    }
+
+    [TestMethod]
+    public async Task TopUps_LoadMore_ContinuesTheDayOfTheLastLine()
+    {
+        // Arrange: a full first page of one day, the next page starts on that day and then goes on to the day before.
+        var at = new DateTime(2026, 7, 1, 12, 0, 0);
+        SaldoHistoryEntry Line(DateTime on) => new() { Id = Guid.NewGuid(), Kind = "topUp", CreatedOn = on, Amount = 1m };
+        var first = Enumerable.Range(0, PagedListViewModel<SaldoHistoryRow>.PageSize).Select(_ => Line(at)).ToArray();
+        _api.GetSaldoHistoryAsync(Arg.Is(0), Arg.Any<int>(), SaldoHistoryFilter.All, Arg.Any<CancellationToken>())
+            .Returns(new SaldoHistoryPage { Items = first, TotalCount = 23 });
+        _api.GetSaldoHistoryAsync(Arg.Is(PagedListViewModel<SaldoHistoryRow>.PageSize), Arg.Any<int>(), SaldoHistoryFilter.All, Arg.Any<CancellationToken>())
+            .Returns(new SaldoHistoryPage { Items = [Line(at), Line(at.AddDays(-1)), Line(at.AddDays(-1))], TotalCount = 23 });
+        var sut = TopUps();
+        await sut.LoadCommand.ExecuteAsync(null);
+        sut.Items[^1].IsLastInDay.Should().BeTrue();
+
+        // Act
+        await sut.LoadMoreCommand.ExecuteAsync(null);
+
+        // Assert
+        sut.Items.Should().HaveCount(23);
+        sut.Items[19].Position.Should().Be(SaldoHistoryRow.Middle);
+        sut.Items[20].Position.Should().Be(SaldoHistoryRow.Last);
+        sut.Items[21].Position.Should().Be(SaldoHistoryRow.First);
+        sut.Items[22].Position.Should().Be(SaldoHistoryRow.Last);
+    }
+
+    [TestMethod]
+    public async Task TopUps_TransferButton_FollowsTheFeatureSwitchAndOpensTheTransferPage()
+    {
+        // Arrange
+        ReturnHistory(SaldoHistoryFilter.All);
+        var sut = TopUps();
+        await sut.LoadCommand.ExecuteAsync(null);
+        sut.ShowsTransfer.Should().BeTrue();
+
+        // Act
+        await sut.OpenTransferCommand.ExecuteAsync(null);
+
+        // Assert
+        await _navigator.Received(1).OpenAsync("orders/transfer");
+
+        _api.GetMeAsync(Arg.Any<CancellationToken>()).Returns(new CurrentUser { Id = "me", DisabledFeatures = [AppFeatures.SaldoTransfers] });
+        await sut.LoadCommand.ExecuteAsync(null);
+        sut.ShowsTransfer.Should().BeFalse();
     }
 
     [TestMethod]
@@ -530,6 +587,9 @@ public class OrdersAndTopUpsViewModelTests
         // Assert
         sut.Filter.Should().Be(SaldoHistoryFilter.Orders);
         sut.Items.Should().ContainSingle().Which.Title.Should().Be("1× Cola");
+        sut.FilterChips.Where(c => c.IsActive).Should().ContainSingle().Which.Value.Should().Be(SaldoHistoryFilter.Orders);
+        sut.FilterChips[1].Description.Should().Be("Bestellingen, geselecteerd");
+        sut.ShowsFilteredNote.Should().BeTrue();
     }
 
     [TestMethod]
