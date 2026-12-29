@@ -1,0 +1,44 @@
+SSSKL is de app van de bar en het clubhuis van Scouting Wilo. Streep je drankje af, houd je saldo bij, zie wat er op de agenda staat en volg wat er in de club gebeurt. Alles op één plek, voor leden van Scouting Wilo.
+
+BESTELLEN AAN DE BAR
+• Streep je drankjes en snacks in een paar tikken af, voor jezelf of voor iemand anders.
+• Rekening delen? Kies meerdere leden en verdeel het bedrag.
+• Per product een eigen aantal, en je vaste producten staan vooraan.
+• Per ongeluk besteld? Maak het direct ongedaan.
+• Geen bereik in het clubhuis? Je bestelling wacht en gaat vanzelf door zodra je weer online bent.
+
+JE SALDO
+• Zie in één overzicht je bestellingen, opwaarderingen en overboekingen, met je saldo na elke regel.
+• Lees hoe je opwaardeert, zodra je saldo onder nul komt.
+• Stuur een deel van je saldo naar een ander lid.
+• Klopt een bestelling niet? Vraag een correctie aan.
+• Met de widget zie je je saldo en je volgende activiteit op je beginscherm.
+
+ACTIVITEITEN
+• Bekijk de agenda van de club en laat weten of je erbij bent: ja, misschien of nee.
+• Zie wie er komen, wie wat meeneemt en waar het is, met kaart en route.
+• Deel foto's van een activiteit en download ze allemaal in één keer.
+• Prik samen een datum met een datumpeiling.
+• Zet de agenda in je eigen kalender.
+
+DE CLUB
+• Leaderboards per product: wie staat er deze maand bovenaan?
+• Verdien achievements en bekijk je statistieken en je jaaroverzicht.
+• Lees en stem op de beste quotes van de club, en reageer op activiteiten.
+• Wens je een product aan de bar? Dien een productwens in en stem op die van anderen.
+• Lootjes trekken voor Sinterklaas of kerst, met je verlanglijstje erbij.
+• Vingeren: iedereen een vinger op het scherm, de app kiest wie er moet (of maakt teams).
+
+ALTIJD OP DE HOOGTE
+• Pushmeldingen voor nieuwe activiteiten, herinneringen, je maandoverzicht en meer; per soort zelf in of uit te zetten.
+• Je verjaardag op het scherm van de bar, als je dat wilt.
+
+VEILIG
+• Inloggen met een passkey, zonder wachtwoord.
+• Vergrendel de app desgewenst met je vingerafdruk, gezicht of schermvergrendeling.
+
+Voor wie?
+SSSKL is bedoeld voor leden van Scouting Wilo. Nieuw? Maak een account aan; een beheerder keurt je aanmelding goed, of meld je aan met een uitnodigingslink van de club.
+
+Open source
+SSSKL is open source (AGPL-3.0) en wordt door vrijwilligers van Scouting Wilo gemaakt. De broncode staat op GitHub: https://github.com/Scouting-Wilo/SSSKL

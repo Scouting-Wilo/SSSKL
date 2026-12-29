@@ -45,6 +45,19 @@ appId: nl.scoutingwilo.ssskl
       - inputText: ${PASSWORD}
       - pressKey: Enter # submits the form; the keyboard can cover the button
 
+# Eight screens, the most Google Play takes: the four tabs Kassa, Saldo, Evenementen (+ an event) and Profiel,
+# then Leaderboard, Achievements and Quotes from the Meer tab.
+
+# A first sign-in opens the "Ontdek SSSKL" page over Kassa; its button goes to Kassa.
+- extendedWaitUntil:
+    visible: "Cola|Naar de kassa"
+    timeout: 60000
+- runFlow:
+    when:
+      visible: "Naar de kassa"
+    commands:
+      - tapOn: "Naar de kassa"
+
 # Kassa
 - extendedWaitUntil:
     visible: "Cola"
@@ -52,44 +65,37 @@ appId: nl.scoutingwilo.ssskl
 - waitForAnimationToEnd
 - takeScreenshot: 01-kassa
 
-- tapOn: "Notificaties"
-- extendedWaitUntil:
-    visible: "Pubquiz is gepland. Ben je erbij?"
-    timeout: 20000
-- waitForAnimationToEnd
-- takeScreenshot: 02-notificaties
-
-- tapOn: "Profiel"
-- extendedWaitUntil:
-    visible: "Lotte.*"
-    timeout: 20000
-- waitForAnimationToEnd
-- takeScreenshot: 03-profiel
-
-- tapOn: "Meer"
-- tapOn: "Mijn saldo"
+# Saldo tab (Mijn saldo)
+- tapOn: "Saldo"
 - extendedWaitUntil:
     visible: ".*€.*"
     timeout: 20000
 - waitForAnimationToEnd
-- takeScreenshot: 04-saldo
-- runFlow: back.yaml
+- takeScreenshot: 02-saldo
 
+# Evenementen tab and an event
 - tapOn: "Evenementen"
 - extendedWaitUntil:
     visible: "Kampvuuravond"
     timeout: 20000
 - waitForAnimationToEnd
-- takeScreenshot: 05-evenementen
+- takeScreenshot: 03-evenementen
 - tapOn: "Kampvuuravond"
 - extendedWaitUntil:
     visible: ".*Marshmallows.*"
     timeout: 20000
 - waitForAnimationToEnd
-- takeScreenshot: 06-evenement
-- runFlow: back.yaml
-- runFlow: back.yaml
+- takeScreenshot: 04-evenement
 
+# Profiel tab (with the Notificaties card)
+- tapOn: "Profiel"
+- extendedWaitUntil:
+    visible: "Lotte.*"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: 05-profiel
+
+- tapOn: "Meer"
 - tapOn: "Leaderboard"
 # Pick the product explicitly: the picker shows no selection after the first load, and the period
 # switch then shows an empty list.
@@ -110,7 +116,7 @@ appId: nl.scoutingwilo.ssskl
     visible: "Lotte.*"
     timeout: 20000
 - waitForAnimationToEnd
-- takeScreenshot: 07-leaderboard
+- takeScreenshot: 06-leaderboard
 - runFlow: back.yaml
 
 - tapOn: "Achievements"
@@ -118,7 +124,7 @@ appId: nl.scoutingwilo.ssskl
     visible: "Vaste klant"
     timeout: 20000
 - waitForAnimationToEnd
-- takeScreenshot: 08-achievements
+- takeScreenshot: 07-achievements
 - runFlow: back.yaml
 
 - tapOn: "Quotes"
@@ -126,4 +132,4 @@ appId: nl.scoutingwilo.ssskl
     visible: ".*alternatieve route.*"
     timeout: 20000
 - waitForAnimationToEnd
-- takeScreenshot: 09-quotes
+- takeScreenshot: 08-quotes
