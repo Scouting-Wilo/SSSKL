@@ -44,8 +44,7 @@ public class NotificationHandlerTests : RepositoryTest
             _notificationRepository,
             new ApplicationUserRepository(new MockDbContextFactory(GetOptions())),
             new NotificationPreferenceRepository(new MockDbContextFactory(GetOptions())),
-            _webPushService,
-            _nativePushService);
+            new InlinePushDispatcher(_webPushService, _nativePushService));
     }
 
     // The tests below were written against NotificationService; these helpers send the same calls to the handlers.

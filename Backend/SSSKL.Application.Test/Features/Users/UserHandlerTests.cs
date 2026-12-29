@@ -102,7 +102,7 @@ public class UserHandlerTests
         await new DeleteUserHandler(_mockUserRepository, _fakeUserManager, _mockUserImageRepository, _mockBlobAgent, Substitute.For<IAuditLog>(), _adminAlerts)
             .Handle(new DeleteUserCommand(UserReference.ById(id), selfService), CancellationToken.None);
 
-    private Task<IList<string>> GetUserRoles(string id) => new UserRoleProvider(_fakeUserManager).GetRoles(id);
+    private Task<IList<string>> GetUserRoles(string id) => new UserRoleProvider(_mockRoleRepository, _mockUserRepository).GetRoles(id);
 
     private async Task<PaginationObject<ApplicationUserDto>> GetUsers(int skip, int take, bool forAdmin = false) =>
         await new GetUsersHandler(_mockUserRepository, _mockRoleRepository).Handle(new GetUsersQuery(skip, take, forAdmin), CancellationToken.None);
@@ -1215,21 +1215,37 @@ public class UserHandlerTests
     }
 
     [TestMethod]
-    public async Task GetUserRoles_ShouldReturnRolesFromUserManager()
+    public async Task GetUserRoles_ShouldReturnTheRoleNamesInOneQuery()
     {
         var id = "user1";
-        var user = CreateApplicationUser(id);
-        var roles = new List<string> { "Role1", "Role2" };
-        ((FakeUserManager)_fakeUserManager).FindByIdFunc = _ => Task.FromResult<ApplicationUser?>(user);
-        ((FakeUserManager)_fakeUserManager).GetRolesFunc = _ => Task.FromResult<IList<string>>(roles);
+        _mockRoleRepository.GetRoleNamesByUserIds(Arg.Is<IEnumerable<string>>(ids => ids.Single() == id))
+            .Returns(new Dictionary<string, IReadOnlyList<string>> { [id] = ["Role1", "Role2"] });
 
         var result = await GetUserRoles(id);
-        result.Should().BeEquivalentTo(roles);
+
+        result.Should().BeEquivalentTo(["Role1", "Role2"]);
+        await _mockUserRepository.DidNotReceive().FindById(Arg.Any<string>());
+    }
+
+    [TestMethod]
+    public async Task GetUserRoles_UserWithoutRoles_ReturnsEmpty()
+    {
+        var id = "archived";
+        _mockRoleRepository.GetRoleNamesByUserIds(Arg.Any<IEnumerable<string>>())
+            .Returns(new Dictionary<string, IReadOnlyList<string>>());
+        _mockUserRepository.FindById(id).Returns(CreateApplicationUser(id));
+
+        var result = await GetUserRoles(id);
+
+        result.Should().BeEmpty();
     }
 
     [TestMethod]
     public async Task GetUserRoles_WhenUserMissing_ThrowsNotFound()
     {
+        _mockRoleRepository.GetRoleNamesByUserIds(Arg.Any<IEnumerable<string>>())
+            .Returns(new Dictionary<string, IReadOnlyList<string>>());
+
         var act = () => GetUserRoles("missing");
         await act.Should().ThrowAsync<NotFoundException>();
     }

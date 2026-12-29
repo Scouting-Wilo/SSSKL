@@ -26,14 +26,20 @@ public class UserStatRepository(ApplicationDbContext context, IProductUserStatRe
     public async Task<UserStat> RecalculateByUserId(string userId)
     {
         var stats = await GetOrCreateByUserId(userId);
+        // Only the columns the stats need, untracked: a member's whole order history can be thousands of rows,
+        // and this runs on every un-vote, deleted reaction or quote and undone order.
         var orders = await context.Order
+            .AsNoTracking()
             .Where(order => order.User.Id == userId)
             .OrderBy(order => order.CreatedOn)
+            .Select(order => new { order.CreatedOn, order.Paid, order.Amount })
             .ToListAsync();
         // Charges (negative, booked by an admin for many members) aren't top-ups for the stats and achievements
         var topUps = await context.TopUp
+            .AsNoTracking()
             .Where(topUp => topUp.User.Id == userId && topUp.Saldo > 0)
             .OrderBy(topUp => topUp.CreatedOn)
+            .Select(topUp => new { topUp.CreatedOn, topUp.Saldo })
             .ToListAsync();
         var quoteDates = await context.Quote
             .Where(quote => quote.CreatedById == userId)

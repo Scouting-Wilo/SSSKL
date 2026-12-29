@@ -296,7 +296,7 @@ traces
 | order by timestamp desc
 ```
 
-Push errors per user:
+Push errors per user (also the background queue's "Sending push notification to user ... failed in the background"; "Push queue closed" means pushes were dropped at shutdown):
 
 ```kusto
 traces

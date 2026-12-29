@@ -8,6 +8,7 @@ using SSSKL.Application.Features.Quotes;
 using SSSKL.Application.Features.Users.Stats;
 using SSSKL.Application.Shared;
 using SSSKL.Contracts.Events;
+using SSSKL.Contracts.Services;
 
 namespace SSSKL.Application;
 
@@ -30,6 +31,8 @@ public static class ApplicationServiceCollectionExtensions
             .AddSingleton<StatsRecalculationJob>()
             .AddSingleton<OrderCsvExportJob>()
             .AddTransient<IUserNotifier, UserNotifier>()
+            // The API replaces this with the background dispatcher outside the test environments (Program.cs)
+            .AddTransient<IPushDispatcher, InlinePushDispatcher>()
             .AddTransient<IAchievementAwarder, AchievementAwarder>()
             .AddTransient<IFeatureSwitches, FeatureSwitches>()
             .AddTransient<IPushWarnings, PushWarnings>()

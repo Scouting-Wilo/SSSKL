@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Azure.SignalR;
 using Microsoft.OpenApi;
 using Scalar.AspNetCore;
@@ -129,6 +130,15 @@ builder.Services
     .AddSingleton<IEventNotifier, EventNotifier>()
     .AddHttpContextAccessor()
     .AddScoped<ICurrentActor, HttpCurrentActor>();
+
+// Pushes are sent after the response instead of during it (BackgroundPushDispatcher). The test environments send
+// them inline, so tests see them straight away; Push:Background=false does the same elsewhere.
+if (!builder.Environment.IsTestLike() && builder.Configuration.GetValue("Push:Background", true))
+{
+    builder.Services.AddSingleton<BackgroundPushDispatcher>();
+    builder.Services.Replace(ServiceDescriptor.Singleton<IPushDispatcher>(sp => sp.GetRequiredService<BackgroundPushDispatcher>()));
+    builder.Services.AddHostedService(sp => sp.GetRequiredService<BackgroundPushDispatcher>());
+}
 
 // Event reminders and the weekly negative-saldo push. Not in the test environments, whose tests send the
 // command themselves; Notifications:Scheduler:Enabled=false turns it off (e.g. on a second instance).
