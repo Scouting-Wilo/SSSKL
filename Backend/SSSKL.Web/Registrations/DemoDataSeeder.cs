@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using SSSKL.Contracts.Repositories;
+using SSSKL.Contracts.Services;
 using SSSKL.Domain.Constants;
 using SSSKL.Domain.Entities;
 using SSSKL.Infrastructure.Persistence;
@@ -142,7 +143,12 @@ internal static class DemoDataSeeder
         SeedAchievements(db, lotte, now);
         SeedNotifications(db, lotte, events, now);
 
+        // Store screenshots are taken all year round: keep the Christmas look (on by default from 6 December
+        // to 6 January) out of them.
+        db.GlobalSetting.Add(new GlobalSetting { Key = GlobalSettingsKeys.ChristmasTheme, Value = "off" });
+
         await db.SaveChangesAsync();
+        services.GetRequiredService<IGlobalSettingsCache>().Invalidate();
 
         // Stats, leaderboards and streaks come from the raw data, as after the admin's "recalculate".
         var stats = services.GetRequiredService<IUserStatRepository>();
