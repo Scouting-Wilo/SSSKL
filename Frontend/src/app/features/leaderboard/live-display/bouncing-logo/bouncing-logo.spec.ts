@@ -84,6 +84,70 @@ describe('bouncing logo helpers', () => {
 });
 
 describe('BouncingLogoComponent', () => {
+  let frames: FrameRequestCallback[];
+
+  beforeEach(() => {
+    frames = [];
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => frames.push(cb));
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => undefined);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  /** Gives the host and the logo a size: jsdom lays nothing out. */
+  function size(el: HTMLElement, width: number, height: number, client = false) {
+    Object.defineProperty(el, client ? 'clientWidth' : 'offsetWidth', { configurable: true, value: width });
+    Object.defineProperty(el, client ? 'clientHeight' : 'offsetHeight', { configurable: true, value: height });
+  }
+
+  /** Where the transform put the logo (jsdom shortens a translate of 0). */
+  function position(el: HTMLElement): number[] {
+    const [x = 0, y = 0] = (el.style.transform.match(/-?[\d.]+px/g) ?? []).map((v) => Number.parseFloat(v));
+    return [x, y];
+  }
+
+  /** Runs every frame callback that is waiting (Angular's own scheduler uses some too), at `time` ms. */
+  function frame(time: number) {
+    const waiting = frames.splice(0);
+    expect(waiting.length).toBeGreaterThan(0);
+    waiting.forEach((cb) => cb(time));
+  }
+
+  it('bounces off the edges, changes colour and celebrates a corner', async () => {
+    // Starts in the top-left corner heading up and left, so the first step hits two edges at once.
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    const fixture = TestBed.createComponent(BouncingLogoComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const host = fixture.nativeElement as HTMLElement;
+    const logo = host.querySelector<HTMLElement>('[data-testid="bouncing-logo"]')!;
+    size(host, 1000, 500, true);
+    size(logo, 200, 100);
+
+    frame(0);
+    expect(position(logo)).toEqual([0, 0]);
+    expect(logo.style.color).not.toBe('');
+    expect(logo.classList.contains('corner')).toBe(true);
+
+    frame(100);
+    expect(position(logo)).toEqual([6, 6]);
+
+    vi.advanceTimersByTime(1200);
+    expect(logo.classList.contains('corner')).toBe(false);
+
+    // A bigger screen (rotation, resize) speeds it up and keeps its direction.
+    size(host, 2000, 1000, true);
+    frame(200);
+    expect(position(logo)).toEqual([18, 18]);
+
+    fixture.destroy();
+    expect(window.cancelAnimationFrame).toHaveBeenCalled();
+  });
+
   it('draws the logo as decoration that never takes a tap', async () => {
     const fixture = TestBed.createComponent(BouncingLogoComponent);
     fixture.detectChanges();
