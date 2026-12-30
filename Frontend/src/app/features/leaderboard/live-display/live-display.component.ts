@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   inject,
   signal,
+  computed,
   OnInit,
   OnDestroy,
 } from '@angular/core';
@@ -26,6 +27,8 @@ import { ResolveApiUrlPipe } from '../../../shared/pipes/resolve-api-url.pipe';
 import { UrlService } from '../../../core/services/url.service';
 import { LiveDisplayMemeService } from '../../admin/services/live-display-meme.service';
 import { BouncingLogoComponent } from './bouncing-logo/bouncing-logo.component';
+import { ScreensaverSettings, loadScreensaverSettings } from './screensaver-settings';
+import { HttpClient } from '@angular/common/http';
 
 interface AchievementEvent {
   achievementName: string;
@@ -778,7 +781,12 @@ import { BirthdayService, joinNames } from '../../../core/services/birthday.serv
       </div>
     }
 
-    @if (screensaver()) {
+    @if (blackScreen()) {
+      <!-- Screensaver without the live display (Globale instellingen), or while its settings load. -->
+      <div class="fixed inset-0 z-[2060] bg-black pointer-events-none" data-testid="screensaver-black"></div>
+    }
+
+    @if (showBouncingLogo()) {
       <!-- The screensaver's retro logo, bouncing around like on the old DVD players. -->
       <app-bouncing-logo />
     }
@@ -787,7 +795,7 @@ import { BirthdayService, joinNames } from '../../../core/services/birthday.serv
       <!-- Screensaver of a kiosk POS: any tap (or key) goes back to ordering. -->
       <button
         type="button"
-        class="kiosk-return fixed inset-0 z-[200] w-full h-full cursor-pointer bg-transparent border-0 p-0"
+        class="kiosk-return fixed inset-0 z-[2080] w-full h-full cursor-pointer bg-transparent border-0 p-0"
         (click)="returnToPos()"
       >
         <span
@@ -1044,6 +1052,7 @@ export class LiveDisplayComponent implements OnInit, OnDestroy {
   private datePipe = inject(DatePipe);
   private urlService = inject(UrlService);
   private router = inject(Router);
+  private http = inject(HttpClient);
   private wakeLock = inject(WakeLockService);
   readonly ls = inject(LanguageService);
   private readonly birthdays = inject(BirthdayService);
@@ -1060,6 +1069,11 @@ export class LiveDisplayComponent implements OnInit, OnDestroy {
    * takes the taps itself). Adds the bouncing retro logo.
    */
   readonly screensaver = signal(false);
+  /** The admins' screensaver switches (Globale instellingen); undefined while they load. */
+  readonly screensaverSettings = signal<ScreensaverSettings | undefined>(undefined);
+  /** A black screen over the live display: switched off, or not known yet (no flash of the display). */
+  readonly blackScreen = computed(() => this.screensaver() && this.screensaverSettings()?.liveDisplay !== true);
+  readonly showBouncingLogo = computed(() => this.screensaver() && this.screensaverSettings()?.bouncingLogo === true);
 
   productId = signal<string | null>(null);
   product = signal<ProductDto | null>(null);
@@ -1114,6 +1128,9 @@ export class LiveDisplayComponent implements OnInit, OnDestroy {
     const query = this.route.snapshot.queryParamMap;
     this.kioskMode.set(query.get('kiosk') === '1');
     this.screensaver.set(this.kioskMode() || query.get('screensaver') === '1');
+    if (this.screensaver()) {
+      loadScreensaverSettings(this.http).subscribe((settings) => this.screensaverSettings.set(settings));
+    }
     const id = this.route.snapshot.paramMap.get('id');
     if (id) {
       this.productId.set(id);

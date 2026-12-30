@@ -30,7 +30,8 @@ const CORNER_CELEBRATION_MS = 1200;
     :host {
       position: fixed;
       inset: 0;
-      z-index: 150;
+      /* Over the screensaver's black screen (2060), under the tap-to-order layer (2080). */
+      z-index: 2070;
       pointer-events: none;
       overflow: hidden;
       contain: strict;

@@ -22,6 +22,7 @@ import { Role } from '../../../core/models/role.model';
 import { finalize, forkJoin, of, catchError, map } from 'rxjs';
 import { APP_FEATURES, AppFeature, DISABLED_FEATURES_SETTING, parseDisabledFeatures } from '../../../core/services/feature-switches';
 import { AuthService } from '../../../core/auth/auth.service';
+import { SCREENSAVER_BOUNCING_LOGO_SETTING, SCREENSAVER_LIVE_DISPLAY_SETTING, settingIsOn } from '../../leaderboard/live-display/screensaver-settings';
 import { CHRISTMAS_THEME_SETTING, ChristmasThemeMode, FestiveService, parseChristmasThemeMode } from '../../../core/services/festive.service';
 
 type SettingsForm = AdminGlobalSettingsComponent['globalSettingsForm'];
@@ -129,6 +130,26 @@ interface SettingsSection {
                       <p-selectbutton formControlName="christmasTheme" [options]="christmasThemeOptions" optionLabel="label" optionValue="value"
                                       [allowEmpty]="false" ariaLabelledBy="christmasThemeLabel" class="w-fit" />
                       <small class="text-surface-500">{{ ls.t().christmas_theme_help }}</small>
+                    </div>
+                  </p-card>
+
+                  <!-- The kiosk screensaver (live display ?kiosk=1 / ?screensaver=1): the display itself and the bouncing logo -->
+                  <p-card [header]="ls.t().gs_screensaver_title" [subheader]="ls.t().gs_screensaver_desc">
+                    <div class="flex flex-col gap-4">
+                      <div class="flex items-start gap-3">
+                        <p-toggleswitch inputId="kioskScreensaverLiveDisplay" formControlName="kioskScreensaverLiveDisplay" class="shrink-0" />
+                        <div class="flex flex-col gap-1">
+                          <label id="kioskScreensaverLiveDisplayLabel" for="kioskScreensaverLiveDisplay" class="font-bold">{{ ls.t().gs_screensaver_live_display }}</label>
+                          <small class="text-surface-500">{{ ls.t().gs_screensaver_live_display_help }}</small>
+                        </div>
+                      </div>
+                      <div class="flex items-start gap-3">
+                        <p-toggleswitch inputId="kioskScreensaverBouncingLogo" formControlName="kioskScreensaverBouncingLogo" class="shrink-0" />
+                        <div class="flex flex-col gap-1">
+                          <label id="kioskScreensaverBouncingLogoLabel" for="kioskScreensaverBouncingLogo" class="font-bold">{{ ls.t().gs_screensaver_bouncing_logo }}</label>
+                          <small class="text-surface-500">{{ ls.t().gs_screensaver_bouncing_logo_help }}</small>
+                        </div>
+                      </div>
                     </div>
                   </p-card>
 
@@ -390,7 +411,8 @@ interface SettingsSection {
 export default class AdminGlobalSettingsComponent implements OnInit, HasUnsavedChanges {
   /** The page's tabs, each with the form controls it shows (for the unsaved and invalid markers). */
   readonly sections: readonly SettingsSection[] = [
-    { id: 'general', label: 'gs_tab_general', icon: 'pi pi-sliders-h', controls: ['whatsNewContent', 'quotesAllowedRoles', 'yearInReviewLiveOn', 'christmasTheme'] },
+    { id: 'general', label: 'gs_tab_general', icon: 'pi pi-sliders-h', controls: ['whatsNewContent', 'quotesAllowedRoles', 'yearInReviewLiveOn', 'christmasTheme',
+        'kioskScreensaverLiveDisplay', 'kioskScreensaverBouncingLogo'] },
     { id: 'features', label: 'gs_tab_features', icon: 'pi pi-th-large', controls: ['enabledFeatures'] },
     { id: 'orders', label: 'gs_tab_orders', icon: 'pi pi-wallet',
       controls: ['minimumSaldo', 'orderSelfDeleteHours', 'lowBalanceThreshold', 'saldoReminderThreshold', 'largeTopUpAlertThreshold',
@@ -478,6 +500,8 @@ export default class AdminGlobalSettingsComponent implements OnInit, HasUnsavedC
     retentionEventPhotosDays: 'RetentionEventPhotosDays',
     eventPhotosMaxPerEvent: 'EventPhotosMaxPerEvent',
     christmasTheme: CHRISTMAS_THEME_SETTING,
+    kioskScreensaverLiveDisplay: SCREENSAVER_LIVE_DISPLAY_SETTING,
+    kioskScreensaverBouncingLogo: SCREENSAVER_BOUNCING_LOGO_SETTING,
     enabledFeatures: DISABLED_FEATURES_SETTING
   } as const;
 
@@ -570,6 +594,8 @@ export default class AdminGlobalSettingsComponent implements OnInit, HasUnsavedC
     retentionEventPhotosDays: ['', Validators.pattern(AdminGlobalSettingsComponent.daysPattern)],
     eventPhotosMaxPerEvent: ['', Validators.pattern(/^\s*\d{1,4}\s*$/)],
     christmasTheme: ['auto' as ChristmasThemeMode],
+    kioskScreensaverLiveDisplay: [true],
+    kioskScreensaverBouncingLogo: [true],
     // On (true) unless listed in DisabledFeatures.
     enabledFeatures: this.fb.nonNullable.group(
       Object.fromEntries(APP_FEATURES.map(feature => [feature, true])) as Record<AppFeature, boolean>)
@@ -681,6 +707,8 @@ export default class AdminGlobalSettingsComponent implements OnInit, HasUnsavedC
       retentionEventPhotosDays: get('RetentionEventPhotosDays'),
       eventPhotosMaxPerEvent: get('EventPhotosMaxPerEvent'),
       christmasTheme: get(CHRISTMAS_THEME_SETTING),
+      kioskScreensaverLiveDisplay: get(SCREENSAVER_LIVE_DISPLAY_SETTING),
+      kioskScreensaverBouncingLogo: get(SCREENSAVER_BOUNCING_LOGO_SETTING),
       disabledFeatures: get(DISABLED_FEATURES_SETTING)
     }).subscribe({
       next: (results) => {
@@ -718,6 +746,8 @@ export default class AdminGlobalSettingsComponent implements OnInit, HasUnsavedC
           retentionEventPhotosDays: results.retentionEventPhotosDays.value,
           eventPhotosMaxPerEvent: results.eventPhotosMaxPerEvent.value,
           christmasTheme: parseChristmasThemeMode(results.christmasTheme.value),
+          kioskScreensaverLiveDisplay: settingIsOn(results.kioskScreensaverLiveDisplay.value),
+          kioskScreensaverBouncingLogo: settingIsOn(results.kioskScreensaverBouncingLogo.value),
           enabledFeatures: AdminGlobalSettingsComponent.enabledFeatures(results.disabledFeatures.value)
         });
         this.globalSettingsForm.markAsPristine();
