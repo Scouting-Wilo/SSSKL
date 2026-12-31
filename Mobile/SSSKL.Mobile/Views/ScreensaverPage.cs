@@ -13,7 +13,8 @@ namespace SSSKL.Mobile.Views;
 
 /// <summary>
 /// A kiosk's screensaver: the SPA's live display (leaderboard, latest orders, events) full screen, opened by Kassa
-/// after a few idle minutes. A transparent layer on top takes every tap, so the display itself is never operated;
+/// after a few idle minutes. <c>?screensaver=1</c> makes the SPA draw its retro SSSKL logo bouncing over it, like the
+/// website's kiosk screensaver. A transparent layer on top takes every tap, so the display itself is never operated;
 /// the first tap closes the page and Kassa is back. <see cref="Closed"/> completes however the page goes away.
 /// </summary>
 public sealed class ScreensaverPage : ContentPage
@@ -34,7 +35,7 @@ public sealed class ScreensaverPage : ContentPage
 
         var webView = new SssklWebView
         {
-            Source = new UrlWebViewSource { Url = endpoints.WebUrl("/leaderboard/livedisplay").ToString() },
+            Source = new UrlWebViewSource { Url = endpoints.WebUrl("/leaderboard/livedisplay?screensaver=1").ToString() },
             BackgroundColor = BackgroundColor,
             InputTransparent = true
         };

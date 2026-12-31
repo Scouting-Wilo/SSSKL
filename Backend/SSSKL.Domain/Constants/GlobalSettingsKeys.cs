@@ -111,6 +111,12 @@ public static class GlobalSettingsKeys
     /// </summary>
     public const string ChristmasTheme = "ChristmasTheme";
 
+    // The kiosk screensaver (the live display page with ?kiosk=1 or ?screensaver=1). Read by the clients only.
+    /// <summary><c>false</c> hides the live display behind a black screen on the kiosk screensaver. Empty: shown.</summary>
+    public const string KioskScreensaverLiveDisplay = "KioskScreensaverLiveDisplay";
+    /// <summary><c>false</c> turns the bouncing retro logo of the kiosk screensaver off. Empty: on.</summary>
+    public const string KioskScreensaverBouncingLogo = "KioskScreensaverBouncingLogo";
+
     // "Zo waardeer je op" on Mijn saldo (GET v1/topup/instructions). Public: members see them.
     /// <summary>Free text on how to top up, e.g. "Maak het bedrag over met je naam erbij". Plain text, line breaks kept.</summary>
     public const string TopUpInstructions = "TopUpInstructions";
