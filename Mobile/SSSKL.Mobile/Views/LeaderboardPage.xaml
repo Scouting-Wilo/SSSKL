@@ -8,35 +8,35 @@
              x:Class="SSSKL.Mobile.Views.LeaderboardPage"
              x:DataType="vm:LeaderboardViewModel"
              Title="{x:Static loc:Texts.Leaderboard}">
-    <Grid>
-        <RefreshView IsRefreshing="{Binding IsRefreshing}" Command="{Binding LoadCommand}">
+    <Grid RowDefinitions="Auto,*">
+        <!-- Outside the list: inside a CollectionView header the Android picker lost its shown selection whenever
+             the RecyclerView rebound the header (it showed "Product" while the ranking was for the picked one). -->
+        <VerticalStackLayout Grid.Row="0" Padding="16,8,16,8" Spacing="12">
+            <!-- Product -->
+            <VerticalStackLayout Spacing="6">
+                <Label Text="{x:Static loc:Texts.Product}" Style="{StaticResource FieldLabel}" />
+                <Border Style="{StaticResource FieldBox}">
+                    <Picker ItemsSource="{Binding Products}" ItemDisplayBinding="{Binding Name, x:DataType=models:Product}"
+                            SelectedItem="{Binding SelectedProduct}" Title="{x:Static loc:Texts.Product}"
+                            BackgroundColor="Transparent" MinimumHeightRequest="44"
+                            TextColor="{AppThemeBinding Light={StaticResource HeadingLight}, Dark={StaticResource HeadingDark}}"
+                            SemanticProperties.Description="{x:Static loc:Texts.Product}" />
+                </Border>
+            </VerticalStackLayout>
+
+            <!-- Period -->
+            <controls:SegmentedControl SelectedValue="{Binding Period}" Command="{Binding SetPeriodCommand}">
+                <controls:SegmentItem Text="{x:Static loc:Texts.Last12Hours}" Value="{x:Static models:LeaderboardPeriod.Last12Hours}" />
+                <controls:SegmentItem Text="{x:Static loc:Texts.ThisMonth}" Value="{x:Static models:LeaderboardPeriod.Month}" />
+                <controls:SegmentItem Text="{x:Static loc:Texts.AllTime}" Value="{x:Static models:LeaderboardPeriod.AllTime}" />
+            </controls:SegmentedControl>
+        </VerticalStackLayout>
+
+        <RefreshView Grid.Row="1" IsRefreshing="{Binding IsRefreshing}" Command="{Binding LoadCommand}">
             <CollectionView controls:ListAnimation.Rows="True" ItemsSource="{Binding Entries}" SelectionMode="None">
                 <CollectionView.ItemsLayout>
                     <LinearItemsLayout Orientation="Vertical" ItemSpacing="8" />
                 </CollectionView.ItemsLayout>
-
-                <CollectionView.Header>
-                    <VerticalStackLayout Padding="16,8,16,8" Spacing="12">
-                        <!-- Product -->
-                        <VerticalStackLayout Spacing="6">
-                            <Label Text="{x:Static loc:Texts.Product}" Style="{StaticResource FieldLabel}" />
-                            <Border Style="{StaticResource FieldBox}">
-                                <Picker ItemsSource="{Binding Products}" ItemDisplayBinding="{Binding Name, x:DataType=models:Product}"
-                                        SelectedItem="{Binding SelectedProduct}" Title="{x:Static loc:Texts.Product}"
-                                        BackgroundColor="Transparent" MinimumHeightRequest="44"
-                                        TextColor="{AppThemeBinding Light={StaticResource HeadingLight}, Dark={StaticResource HeadingDark}}"
-                                        SemanticProperties.Description="{x:Static loc:Texts.Product}" />
-                            </Border>
-                        </VerticalStackLayout>
-
-                        <!-- Period -->
-                        <controls:SegmentedControl SelectedValue="{Binding Period}" Command="{Binding SetPeriodCommand}">
-                            <controls:SegmentItem Text="{x:Static loc:Texts.Last12Hours}" Value="{x:Static models:LeaderboardPeriod.Last12Hours}" />
-                            <controls:SegmentItem Text="{x:Static loc:Texts.ThisMonth}" Value="{x:Static models:LeaderboardPeriod.Month}" />
-                            <controls:SegmentItem Text="{x:Static loc:Texts.AllTime}" Value="{x:Static models:LeaderboardPeriod.AllTime}" />
-                        </controls:SegmentedControl>
-                    </VerticalStackLayout>
-                </CollectionView.Header>
 
                 <CollectionView.ItemTemplate>
                     <DataTemplate x:DataType="vm:MemberRow">
@@ -53,9 +53,9 @@
                 </CollectionView.Footer>
             </CollectionView>
         </RefreshView>
-        <ActivityIndicator IsRunning="{Binding IsLoading}" IsVisible="{Binding IsLoading}" HorizontalOptions="Center" VerticalOptions="Center" />
+        <ActivityIndicator Grid.Row="1" IsRunning="{Binding IsLoading}" IsVisible="{Binding IsLoading}" HorizontalOptions="Center" VerticalOptions="Center" />
         <!-- First load: placeholders in the page's shape; a failed first load: error with retry -->
-        <controls:SkeletonView Kind="Rows" IsVisible="{Binding ShowSkeleton}" />
-        <controls:ErrorStateView IsVisible="{Binding HasLoadError}" RetryCommand="{Binding LoadCommand}" />
+        <controls:SkeletonView Grid.Row="1" Kind="Rows" IsVisible="{Binding ShowSkeleton}" />
+        <controls:ErrorStateView Grid.Row="1" IsVisible="{Binding HasLoadError}" RetryCommand="{Binding LoadCommand}" />
     </Grid>
 </ContentPage>
